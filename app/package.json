@@ -1,0 +1,23 @@
+{
+  "name": "@kpx/app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "KPX TypeScript implementation workspace",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "schema": "node src/apply-schema.ts",
+    "smoke": "node src/smoke.ts",
+    "start": "node src/index.ts",
+    "up": "docker compose up --abort-on-container-exit --exit-code-from smoke",
+    "down": "docker compose down --remove-orphans"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "5.9.3"
+  }
+}
