@@ -1,0 +1,21 @@
+# Containerized sandbox harness for the app smoke test.
+# SQLite is embedded, so there is no database service.
+#
+#   npm run up     build the schema and run the smoke test in node:26-slim
+#   npm run down   remove the container
+#
+# The repository is mounted read-only; the throwaway database lives in the
+# container's /tmp so the host worktree stays clean.
+name: kpx-sandbox
+
+services:
+  smoke:
+    image: node:26-slim
+    working_dir: /work/app
+    volumes:
+      - ..:/work:ro
+    environment:
+      KPX_REPO_ROOT: /work
+      KPX_MODULES_DIR: /work/db/modules
+      KPX_DB_PATH: /tmp/kpx-sandbox/kpx.db
+    command: ["node", "src/smoke.ts"]
