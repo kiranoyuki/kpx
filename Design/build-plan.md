@@ -2,9 +2,13 @@
 
 How to turn `core-entities/entities.md` into a working schema, one module at a time.
 
-**41 entities, 10 modules.** Module order is derived from the actual foreign keys in the
-design, not from workflow intuition — the two disagree in one place, and following
-workflow order there would force a rebuild.
+**41 entities in modules 1–10; module 12 adds 13 more.** Module order is derived from the
+actual foreign keys in the design, not from workflow intuition — the two disagree in one
+place, and following workflow order there would force a rebuild.
+
+Module 11 is the service/resource scheduling model under review (PR #14); module 12 is the
+visit-operations layer adopted 2026-12-05 from the three published flows. Module 10 stays
+Booking Requests — the later modules were numbered around it, not over it.
 
 ---
 
@@ -67,9 +71,14 @@ order wins.
 | 8 | Payroll & Commission | 7 | 1, 2, 3, 5, 6 |
 | 9 | Notifications | 1 | 1 |
 | 10 | Booking Requests | 1 | 1, 2, 3 |
+| 12 | Visit Operations | 13 | 1–6 |
+
+Module 11 (service/resource scheduling, PR #14) sits between 10 and 12 but is not part of
+this build plan's original ten.
 
 Modules 7 and 9 are off the critical path and can be built in parallel or deferred.
-Module 10 arrives with the patient web app — see `plan/checklist.md` Phase P.
+Module 10 arrives with the patient web app — see `plan/checklist.md` Phase P. Module 12
+depends on 1–6 and is not yet scheduled into an implementation phase.
 
 ---
 
@@ -264,6 +273,50 @@ it into a reserved slot through the normal booking path, where every rule applie
 - `handledBy` and `handledAt` are set together or not at all
 - `referenceCode` is unique — it is the only handle the patient has
 - A booked request's `appointmentId` resolves to a real appointment with a chair
+
+---
+
+### Module 12 — Visit Operations
+
+`Visit`, `VisitWait`, `ChairReadiness`, `VisitHandover`, `VisitStaffChange`, `FollowUpTask`,
+`ContactAttempt`, `ChairChoice`, `Deposit`, `DepositAllocation`, `PaymentAllocation`,
+`ClinicalEntryLog`, `AppointmentChange`
+
+Added 2026-12-05, after the three published flow pages were read end to end. This is the
+operating layer the flows describe, not a second scheduling or billing model: `Appointment`
+stays the booked slot, `ProcedureSession` stays the work done, `Invoice`/`Payment` stay the
+money, and module 12 records the attendance, the queue, the chair handovers, the patient's
+at-chair decision, deposits held before they belong to a line, per-item allocation, the
+follow-up work and the clinical audit trail.
+
+**Why it is not folded into modules 3 and 6.** A walk-in has no appointment, so a visit
+cannot be a column on `Appointment`; a deposit is not a payment until it is allocated, so it
+cannot be a `Payment` row; and the four at-chair choices are alternatives at one moment, not
+four procedure statuses. The 13 tables each answer a question the baseline could not.
+
+**Demonstrates**
+- A booked visit and a walk-in in the same queue, with arrival order and blocking wait
+- A chair readiness check blocked by sterilisation, and a late patient whose capacity was
+  checked before a new time was promised
+- A `ToChair` ticket accepted by the assistant, a `ToDesk` ticket still pending at checkout
+- A mid-visit doctor change accepted, and one declined with the original doctor staying
+- All four at-chair choices, including "still considering" with consent to call
+- A deposit partly allocated, partly refunded, and one still held; payments allocated per line
+  so pre-chair and post-chair money is visible
+- A follow-up task with two failed attempts and a next attempt time
+- A receptionist entering a doctor's note, with the audit row naming the typist
+- A reschedule and a cancellation that release the old chair, and a no-show that does not
+
+**Verify**
+- `PRAGMA foreign_key_check` is empty; `integrity_check` is `ok`
+- `v_visit_balance.balance_vnd` equals charged − paid − deposit applied for every visit
+- `v_deposit_balance.remaining_vnd` equals amount − allocated − refunded
+- `v_invoice_balance.balance_due` counts allocated deposits as funding
+- A second open visit for the same person is rejected
+- A closed visit without `left_chair_at` is rejected
+- A `ToChair` ticket with desk content, or an accepted ticket without an accepter, is rejected
+- A refund larger than its deposit, or an allocation larger than its line, is rejected
+- A `StillConsidering` choice without a note, or without consent when it links a task, is rejected
 
 ---
 

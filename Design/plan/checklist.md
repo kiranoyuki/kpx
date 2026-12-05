@@ -3,7 +3,14 @@
 Standing rules live in `conventions.md` and are not repeated here. A step may take 1–3 PRs;
 the size rule wins. Tick a box only when its **Verify** line has actually been run.
 
-**Progress:** rules ported 0 / 89 · steps done 9 / 25 planned
+**Progress:** rules ported 0 / 89 scheduled · steps done 9 / 25 planned
+
+> **2026-12-05 flow adoption.** The three published flow pages add rules 90–139 and schema
+> module 12 (`1201_visit_operations_schema.sql`, `1209_visit_operations_seed.sql`). They are
+> specified in `rule-catalogue.md` and `core-entities/entities.md`, but no implementation
+> phase is opened for them yet. The denominators here stay at the 89 rules that are actually
+> scheduled, so "ported" does not overstate what is built. The five waitlist rules 135–139
+> belong to module 10 and land with Phase P, not with module 12.
 
 | | Phase | Steps | Rules | Proves |
 |---|---|---|---|---|
@@ -11,8 +18,9 @@ the size rule wins. Tick a box only when its **Verify** line has actually been r
 | B0 | Register a patient | 14–18 | 0 | the plumbing works, end to end |
 | B1 | Appointments | 19–25 | 1–6 | the architecture works, under a cross-entity invariant |
 | C | Clinic setup and staff | 26+ | 0 | |
-| P | Patient app — the second front end | P1–P6 | 88–89 | one API serves two audiences |
+| P | Patient app — the second front end | P1–P6 | 88–89 (plus 135–139 when module 10 is built) | one API serves two audiences |
 | D+ | Remaining modules | | 7–87 | |
+| V | Visit operations — specified, not scheduled | — | 90–134 | the three published flows |
 
 Two slices before the rest, deliberately: B0 debugs React, Ant Design, TanStack Query,
 Fastify, Zod, Kysely and Playwright against a workflow carrying **no catalogue rules and no
@@ -104,9 +112,11 @@ are owned separately and never edited together in one PR — except where a chan
 exported surface requires its consumer to move with it, which is one concern and therefore one
 PR. `Design/**` is owned by none of them.
 
-**`db/modules/**` — the schema itself — stays frozen during implementation work**, with one
-scheduled exception: step P1, which adds `db/modules/1001_booking_request_schema.sql`. The
-freeze is on the SQL, not on the package around it.
+**`db/modules/**` — the schema itself — stays frozen during implementation work**, with two
+exceptions. Step P1 adds `db/modules/1001_booking_request_schema.sql`. The 2026-12-05 flow
+adoption adds module 12 — `1201_visit_operations_schema.sql` and
+`1209_visit_operations_seed.sql` — as a one-off design change; it is not a licence for further
+schema edits during implementation. The freeze is on the SQL, not on the package around it.
 
 ---
 
@@ -444,7 +454,12 @@ Steps are lettered so they do not collide with the unassigned 26+ numbering.
 
 ## Step P1 — Schema module 10: `booking_request`
 
-The one scheduled exception to the `db/**` freeze.
+One of the two scheduled exceptions to the `db/**` freeze (the other is module 12, added
+2026-12-05).
+
+The 2026-12-05 flows settle the shape: a public request is a **waitlist entry**, not a
+booking. It holds no chair and takes no money; the assistant and manager are notified. Rules
+135–139 in `rule-catalogue.md` are the checks this step must add when it is built.
 
 - [ ] `db/modules/1001_booking_request_schema.sql` — depends on modules 1, 2, 3; no cycle
 - [ ] `status` in `Pending | Booked | Declined | Withdrawn`; `appointment_id` set on booking;

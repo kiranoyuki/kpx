@@ -26,6 +26,23 @@ export interface Appointment {
   type: string;
 }
 
+export interface AppointmentChange {
+  appointment_id: string;
+  capacity_checked: number | null;
+  capacity_checked_by: string | null;
+  chair_released: Generated<number>;
+  change_type: string;
+  changed_at: Generated<string>;
+  changed_by: string;
+  id: string | null;
+  new_chair_id: string | null;
+  new_scheduled_at: string | null;
+  note: string | null;
+  previous_chair_id: string | null;
+  previous_scheduled_at: string | null;
+  reason: string | null;
+}
+
 export interface AppUser {
   address: string | null;
   created_at: Generated<string>;
@@ -61,10 +78,52 @@ export interface Chair {
   status: Generated<string>;
 }
 
+export interface ChairChoice {
+  choice: string;
+  contact_agreed: Generated<number>;
+  decided_at: Generated<string>;
+  decided_by: string;
+  follow_up_task_id: string | null;
+  id: string | null;
+  note: string | null;
+  patient_consent: Generated<number>;
+  procedure_id: string | null;
+  quoted_amount_vnd: number | null;
+  visit_id: string;
+}
+
+export interface ChairReadiness {
+  appointment_id: string;
+  blocker_owner_id: string | null;
+  blocker_reason: string | null;
+  chair_id: string;
+  checked_at: Generated<string>;
+  checked_by: string;
+  expected_ready_at: string | null;
+  id: string | null;
+  note: string | null;
+  ready_at: string | null;
+  status: Generated<string>;
+}
+
 export interface ChairType {
   description: string | null;
   id: string | null;
   name: string;
+}
+
+export interface ClinicalEntryLog {
+  action: string;
+  after_summary: string | null;
+  before_summary: string | null;
+  entity_id: string;
+  entity_type: string;
+  id: string | null;
+  patient_id: string;
+  reason: string | null;
+  recorded_at: Generated<string>;
+  recorded_by: string;
+  summary: string;
 }
 
 export interface CommissionEntry {
@@ -92,6 +151,42 @@ export interface CommissionRule {
   service_category_id: string | null;
   set_by: string;
   staff_id: string | null;
+}
+
+export interface ContactAttempt {
+  attempted_at: Generated<string>;
+  attempted_by: string;
+  channel: string;
+  id: string | null;
+  next_attempt_at: string | null;
+  note: string | null;
+  outcome: string;
+  task_id: string;
+}
+
+export interface Deposit {
+  amount_vnd: number;
+  direction: Generated<string>;
+  id: string | null;
+  method: string;
+  notes: string | null;
+  patient_id: string;
+  reason: string | null;
+  received_at: Generated<string>;
+  received_by: string;
+  reference_number: string | null;
+  refund_of_deposit_id: string | null;
+  treatment_plan_id: string | null;
+}
+
+export interface DepositAllocation {
+  allocated_at: Generated<string>;
+  allocated_by: string;
+  amount_vnd: number;
+  deposit_id: string;
+  id: string | null;
+  invoice_line_id: string;
+  note: string | null;
 }
 
 export interface DiscountProposal {
@@ -141,6 +236,24 @@ export interface EquipmentMaintenance {
   performed_by: string | null;
   type: string;
   vendor_id: string | null;
+}
+
+export interface FollowUpTask {
+  cancelled_reason: string | null;
+  completed_at: string | null;
+  created_at: Generated<string>;
+  created_by: string;
+  due_at: string;
+  id: string | null;
+  instructions: string | null;
+  outcome: string | null;
+  owner_id: string;
+  patient_id: string;
+  source: string;
+  status: Generated<string>;
+  task_type: string;
+  title: string;
+  visit_id: string | null;
 }
 
 export interface HealthRecord {
@@ -226,6 +339,7 @@ export interface InvoiceLine {
   unit_price: number;
   vat_amount: Generated<number>;
   vat_rate: Generated<number>;
+  visit_id: string | null;
 }
 
 export interface MaterialOption {
@@ -283,6 +397,18 @@ export interface Payment {
   paid_at: Generated<string>;
   received_by: string;
   reference_number: string | null;
+  timing: Generated<string>;
+  visit_id: string | null;
+}
+
+export interface PaymentAllocation {
+  allocated_at: Generated<string>;
+  allocated_by: string;
+  amount_vnd: number;
+  id: string | null;
+  invoice_line_id: string;
+  note: string | null;
+  payment_id: string;
 }
 
 export interface PayrollAdjustment {
@@ -364,6 +490,7 @@ export interface ProcedureSession {
   progress_note: string | null;
   session_number: number;
   status: Generated<string>;
+  visit_id: string | null;
   vitals: string | null;
 }
 
@@ -556,6 +683,20 @@ export interface VBookableChair {
   status: string | null;
 }
 
+export interface VChairChoice {
+  choice: string | null;
+  choice_id: string | null;
+  contact_agreed: number | null;
+  decided_at: string | null;
+  note: string | null;
+  patient: string | null;
+  patient_consent: number | null;
+  quoted_amount_vnd: number | null;
+  recorded_by: string | null;
+  service: string | null;
+  visit_id: string | null;
+}
+
 export interface VChairOccupancy {
   chair: string | null;
   chair_status: string | null;
@@ -564,6 +705,33 @@ export interface VChairOccupancy {
   occupancy: string | null;
   patient: string | null;
   scheduled_at: string | null;
+}
+
+export interface VChairReadiness {
+  appointment_id: string | null;
+  blocker_owner: string | null;
+  blocker_reason: string | null;
+  chair: string | null;
+  checked_at: string | null;
+  checked_by: string | null;
+  expected_ready_at: string | null;
+  patient: string | null;
+  readiness_id: string | null;
+  ready_at: string | null;
+  scheduled_at: string | null;
+  status: string | null;
+}
+
+export interface VClinicalEntryTrail {
+  action: string | null;
+  entity_id: string | null;
+  entity_type: string | null;
+  id: string | null;
+  patient: string | null;
+  reason: string | null;
+  recorded_at: string | null;
+  recorded_by: string | null;
+  summary: string | null;
 }
 
 export interface VCommissionDashboard {
@@ -637,6 +805,16 @@ export interface VDeclinedWork {
   service: string | null;
 }
 
+export interface VDepositBalance {
+  allocated_vnd: string | null;
+  amount_vnd: number | null;
+  deposit_id: string | null;
+  patient: string | null;
+  plan: string | null;
+  refunded_vnd: string | null;
+  remaining_vnd: string | null;
+}
+
 export interface VDualProfile {
   employment_status: string | null;
   full_name: string | null;
@@ -690,6 +868,19 @@ export interface VFindingTreatment {
   tooth: string | null;
 }
 
+export interface VFollowUpQueue {
+  due_at: string | null;
+  last_attempt_at: string | null;
+  next_attempt_at: string | null;
+  overdue: string | null;
+  owner: string | null;
+  patient: string | null;
+  status: string | null;
+  task_id: string | null;
+  task_type: string | null;
+  title: string | null;
+}
+
 export interface VIdentityFunnel {
   is_patient: string | null;
   is_staff: string | null;
@@ -716,6 +907,7 @@ export interface VInbox {
 
 export interface VInvoiceBalance {
   balance_due: string | null;
+  deposit_applied: string | null;
   discount: number | null;
   invoice_id: string | null;
   legal_number: string | null;
@@ -744,6 +936,78 @@ export interface VInvoiceDetail {
   unit_price: number | null;
   vat: number | null;
   vat_rate: string | null;
+}
+
+export interface Visit {
+  appointment_id: string | null;
+  arrived_at: string;
+  assessment_requested: Generated<number>;
+  assessment_requested_at: string | null;
+  chair_id: string | null;
+  closed_at: string | null;
+  closed_by: string | null;
+  id: string | null;
+  left_chair_at: string | null;
+  new_issue_reported: Generated<number>;
+  notes: string | null;
+  opened_by: string;
+  path: string | null;
+  person_id: string;
+  reason: string;
+  source: string;
+  status: Generated<string>;
+  waiting_area: string | null;
+}
+
+export interface VisitHandover {
+  accepted_at: string | null;
+  accepted_by: string | null;
+  actual_work_note: string | null;
+  declined_reason: string | null;
+  deferred_note: string | null;
+  extra_work_note: string | null;
+  follow_up_note: string | null;
+  from_user_id: string;
+  id: string | null;
+  kind: string;
+  next_visit_note: string | null;
+  open_task_due_at: string | null;
+  open_task_owner_id: string | null;
+  sent_at: Generated<string>;
+  status: Generated<string>;
+  to_role: string | null;
+  to_user_id: string | null;
+  visit_id: string;
+}
+
+export interface VisitStaffChange {
+  accepted_at: string | null;
+  declined_reason: string | null;
+  from_staff_id: string;
+  id: string | null;
+  pending_note: string | null;
+  reason: string;
+  requested_at: Generated<string>;
+  requested_by: string;
+  role: string;
+  status: Generated<string>;
+  to_staff_id: string;
+  visit_id: string;
+  work_in_progress_note: string | null;
+}
+
+export interface VisitWait {
+  blocks_chair: Generated<number>;
+  detail: string | null;
+  expected_ready_at: string | null;
+  id: string | null;
+  owner_id: string;
+  reason: string;
+  resolution_note: string | null;
+  resolved_at: string | null;
+  resolved_by: string | null;
+  started_at: Generated<string>;
+  visit_id: string;
 }
 
 export interface VLowStock {
@@ -955,6 +1219,66 @@ export interface VVatCheck {
   vat_if_charged_on_gross: string | null;
 }
 
+export interface VVisitBalance {
+  arrived_at: string | null;
+  balance_vnd: string | null;
+  charged_vnd: string | null;
+  deposit_applied_vnd: string | null;
+  left_chair_at: string | null;
+  paid_vnd: string | null;
+  patient: string | null;
+  status: string | null;
+  visit_id: string | null;
+}
+
+export interface VVisitHandover {
+  accepted_at: string | null;
+  accepted_by: string | null;
+  actual_work_note: string | null;
+  deferred_note: string | null;
+  extra_work_note: string | null;
+  follow_up_note: string | null;
+  from_user: string | null;
+  handover_id: string | null;
+  kind: string | null;
+  next_visit_note: string | null;
+  open_task_due_at: string | null;
+  patient: string | null;
+  sent_at: string | null;
+  status: string | null;
+  to_whom: string | null;
+  visit_id: string | null;
+}
+
+export interface VVisitQueue {
+  appointment_id: string | null;
+  arrived_at: string | null;
+  blocking_owner: string | null;
+  blocking_reason: string | null;
+  chair: string | null;
+  expected_ready_at: string | null;
+  path: string | null;
+  patient: string | null;
+  phone: string | null;
+  queue_position: string | null;
+  scheduled_at: string | null;
+  source: string | null;
+  status: string | null;
+  visit_id: string | null;
+  waiting_area: string | null;
+}
+
+export interface VVisitReconciliation {
+  arrived_at: string | null;
+  charged_vnd: string | null;
+  deposit_applied_vnd: string | null;
+  left_chair_at: string | null;
+  paid_vnd: string | null;
+  patient: string | null;
+  status: string | null;
+  visit_id: string | null;
+}
+
 export interface WageRate {
   effective_from: string;
   id: string | null;
@@ -968,15 +1292,23 @@ export interface WageRate {
 export interface DB {
   app_user: AppUser;
   appointment: Appointment;
+  appointment_change: AppointmentChange;
   attendance_log: AttendanceLog;
   chair: Chair;
+  chair_choice: ChairChoice;
+  chair_readiness: ChairReadiness;
   chair_type: ChairType;
+  clinical_entry_log: ClinicalEntryLog;
   commission_entry: CommissionEntry;
   commission_rule: CommissionRule;
+  contact_attempt: ContactAttempt;
+  deposit: Deposit;
+  deposit_allocation: DepositAllocation;
   discount_proposal: DiscountProposal;
   doctor_schedule: DoctorSchedule;
   equipment: Equipment;
   equipment_maintenance: EquipmentMaintenance;
+  follow_up_task: FollowUpTask;
   health_record: HealthRecord;
   inventory_batch: InventoryBatch;
   inventory_item: InventoryItem;
@@ -988,6 +1320,7 @@ export interface DB {
   patient_media: PatientMedia;
   patient_profile: PatientProfile;
   payment: Payment;
+  payment_allocation: PaymentAllocation;
   payroll_adjustment: PayrollAdjustment;
   payroll_record: PayrollRecord;
   price_list: PriceList;
@@ -1010,17 +1343,22 @@ export interface DB {
   v_appointment_off_roster: VAppointmentOffRoster;
   v_attendance_priced: VAttendancePriced;
   v_bookable_chair: VBookableChair;
+  v_chair_choice: VChairChoice;
   v_chair_occupancy: VChairOccupancy;
+  v_chair_readiness: VChairReadiness;
+  v_clinical_entry_trail: VClinicalEntryTrail;
   v_commission_dashboard: VCommissionDashboard;
   v_commission_detail: VCommissionDetail;
   v_current_price: VCurrentPrice;
   v_current_wage: VCurrentWage;
   v_day_sheet: VDaySheet;
   v_declined_work: VDeclinedWork;
+  v_deposit_balance: VDepositBalance;
   v_dual_profile: VDualProfile;
   v_equipment_status: VEquipmentStatus;
   v_expired_stock: VExpiredStock;
   v_finding_treatment: VFindingTreatment;
+  v_follow_up_queue: VFollowUpQueue;
   v_identity_funnel: VIdentityFunnel;
   v_inbox: VInbox;
   v_invoice_balance: VInvoiceBalance;
@@ -1044,6 +1382,14 @@ export interface DB {
   v_unread_count: VUnreadCount;
   v_unsettled: VUnsettled;
   v_vat_check: VVatCheck;
+  v_visit_balance: VVisitBalance;
+  v_visit_handover: VVisitHandover;
+  v_visit_queue: VVisitQueue;
+  v_visit_reconciliation: VVisitReconciliation;
   vendor: Vendor;
+  visit: Visit;
+  visit_handover: VisitHandover;
+  visit_staff_change: VisitStaffChange;
+  visit_wait: VisitWait;
   wage_rate: WageRate;
 }

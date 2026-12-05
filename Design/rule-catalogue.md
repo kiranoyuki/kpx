@@ -17,9 +17,9 @@
 > `shared/errors/constraint-map.ts`, which a test keeps in step with the schema in
 > both directions.
 >
-> Declarative constraints are **not** listed here — 176 CHECK, 108 foreign keys and 35
-> unique constraints stay in the schema and continue to be enforced by SQLite. This
-> document covers only what the API now has to own.
+> Declarative constraints are **not** listed here — the CHECK, foreign-key and unique
+> constraints stay in the schema and continue to be enforced by SQLite. This document
+> covers only what the API now has to own.
 
 **How to read the third column.** A `CHECK` constraint can only see the row being
 written. Every rule below needed to look somewhere else, which is why none of them
@@ -125,6 +125,87 @@ could be declarative, and why each one now becomes application code. Where it re
 
 ---
 
+## Visit-operations rules (90–134)
+
+The three published flows — Bệnh nhân, Tiếp tân, Trợ thủ — add the operating layer between
+the booked slot and the invoice. None of these rules had a trigger; each would have been one
+had the database still enforced procedural rules. They live in module 12
+(`1201_visit_operations_schema.sql`).
+
+Single-row rules are inline CHECKs in that file and are not repeated here. Module 12
+deliberately uses **unnamed** CHECKs: the 65 named `ck_*` constraints, `constraint-map.ts`
+and its test are unchanged by this change set. The codes below are the stable identifiers
+the API will use; they stay design-doc-only until the visit-operations endpoints exist, at
+which point they move into `src/api/src/shared/errors/catalogue.ts` and the rule-assertion
+set grows.
+
+| # | Rule | Needs to look at | Message to the user | Stable code |
+|---|------|------------------|---------------------|-------------|
+| 90 | *no trigger — visit lifecycle* <br> *before insert on* `visit` | `appointment.person_id` | that appointment belongs to a different person | `VISIT_APPOINTMENT_OTHER_PERSON` |
+| 91 | *no trigger — visit lifecycle* <br> *before insert on* `visit` | `appointment.status` | that appointment was cancelled or marked no-show | `VISIT_APPOINTMENT_NOT_ATTENDABLE` |
+| 92 | *no trigger — visit lifecycle* <br> *before update of status on* `visit` | `chair_readiness.status` | the chair is not ready for this appointment | `VISIT_CHAIR_NOT_READY` |
+| 93 | *no trigger — visit lifecycle* <br> *before update of status on* `visit` | `visit_handover` | the chair handover has not been accepted | `VISIT_TO_CHAIR_NOT_ACCEPTED` |
+| 94 | *no trigger — visit lifecycle* <br> *before update of status on* `visit` | `visit.new_issue_reported`, `visit.assessment_requested_at` | the new issue has not been assessed by a doctor | `VISIT_NEW_ISSUE_NOT_ASSESSED` |
+| 95 | *no trigger — visit lifecycle* <br> *before update of status on* `visit` | open `visit_wait`, pending `visit_handover` | the visit still has an open blocker or an unaccepted desk handover | `VISIT_CLOSE_BLOCKED` |
+| 96 | *no trigger — visit lifecycle* <br> *before update of status on* `visit` | `v_visit_balance`, `follow_up_task` | the visit still has an unpaid balance and no agreed follow-up | `VISIT_CLOSE_BALANCE` |
+| 97 | *no trigger — chair readiness* <br> *before insert or update on* `chair_readiness` | `appointment.chair_id` | the readiness check is for a different chair than the appointment | `READINESS_CHAIR_MISMATCH` |
+| 98 | *no trigger — chair readiness* <br> *before update of status on* `chair_readiness` | `appointment.status` | that appointment is cancelled or no-show | `READINESS_APPOINTMENT_CLOSED` |
+| 99 | *no trigger — chair readiness* <br> *before insert or update on* `chair_readiness` | `staff_profile.employment_status` | the blocker owner is not currently working | `READINESS_OWNER_NOT_ACTIVE` |
+| 100 | *no trigger — handover* <br> *before update of status on* `visit_handover` | `app_user.role` | that user does not hold the role this handover was sent to | `HANDOVER_ROLE_MISMATCH` |
+| 101 | *no trigger — handover* <br> *on update/delete of* `visit_handover` | —  (no re-open path) | a declined handover cannot be re-opened; raise a new ticket | `HANDOVER_DECLINED_FINAL` |
+| 102 | *no trigger — staff change* <br> *before insert on* `visit_staff_change` | `staff_profile` → `app_user.role` | that staff member does not hold the role being handed over | `STAFF_CHANGE_ROLE_MISMATCH` |
+| 103 | *no trigger — staff change* <br> *before insert on* `visit_staff_change` | `staff_profile.employment_status` | the incoming staff member is not currently bookable | `STAFF_CHANGE_INCOMING_NOT_BOOKABLE` |
+| 104 | *no trigger — staff change* <br> *before update of status on* `visit_staff_change` | `visit.status` | the visit is already closed | `STAFF_CHANGE_VISIT_CLOSED` |
+| 105 | *no trigger — at-chair choice* <br> *before insert on* `chair_choice` | `treatment_procedure` → `treatment_plan.patient_id` | that procedure belongs to a different patient | `CHOICE_PROCEDURE_OTHER_PATIENT` |
+| 106 | *no trigger — at-chair choice* <br> *before insert on* `chair_choice` | `follow_up_task.patient_id` | that follow-up task belongs to a different patient | `CHOICE_TASK_OTHER_PATIENT` |
+| 107 | *no trigger — at-chair choice* <br> *before insert on* `chair_choice` | `visit.status` | the visit is already closed | `CHOICE_VISIT_CLOSED` |
+| 108 | *no trigger — at-chair choice* <br> *before insert on* `invoice_line` | `chair_choice` | work the patient deferred cannot be charged today | `CHOICE_FUTURE_WORK_BILLED_TODAY` |
+| 109 | *no trigger — deposit* <br> *before insert on* `deposit_allocation` | earlier `deposit_allocation`, refund `deposit` rows | the deposit does not have enough left for this allocation | `DEPOSIT_ALLOCATION_EXCEEDS_BALANCE` |
+| 110 | *no trigger — deposit* <br> *before insert on* `deposit` | earlier `deposit_allocation`, refund `deposit` rows | the refund is larger than the deposit balance | `DEPOSIT_REFUND_EXCEEDS_BALANCE` |
+| 111 | *no trigger — deposit* <br> *before insert on* `deposit_allocation` | `invoice_line` → `invoice.patient_id` | that invoice line belongs to a different patient | `DEPOSIT_LINE_OTHER_PATIENT` |
+| 112 | *no trigger — deposit* <br> *before insert on* `deposit` | `treatment_plan.patient_id` | that treatment plan belongs to a different patient | `DEPOSIT_PLAN_OTHER_PATIENT` |
+| 113 | *no trigger — deposit* <br> *before insert on* `deposit` | `deposit.direction` of the referenced row | a refund must point at the original deposit, not at another refund | `DEPOSIT_REFUND_NOT_ORIGINAL` |
+| 114 | *no trigger — deposit* <br> *before insert on* `deposit_allocation` | `invoice_line`, earlier funding | the line is already settled; the deposit cannot be applied to it | `DEPOSIT_ALLOCATION_EXCEEDS_LINE` |
+| 115 | *no trigger — payment allocation* <br> *before insert on* `payment_allocation` | earlier `payment_allocation` rows | the allocations add up to more than the payment | `PAYMENT_ALLOCATION_EXCEEDS_PAYMENT` |
+| 116 | *no trigger — payment allocation* <br> *before insert on* `payment_allocation` | `invoice_line`, earlier funding | the line is already settled; the payment cannot be applied to it | `PAYMENT_ALLOCATION_EXCEEDS_LINE` |
+| 117 | *no trigger — payment allocation* <br> *before insert on* `payment_allocation` | `invoice_line.invoice_id`, `payment.invoice_id` | that line is on a different invoice | `PAYMENT_LINE_OTHER_INVOICE` |
+| 118 | *no trigger — payment allocation* <br> *before insert on* `payment_allocation` | `payment.direction` | a refund is not applied to a line; it reverses money already received | `REFUND_NOT_ALLOCATABLE` |
+| 119 | *no trigger — payment allocation* <br> *before insert on* `payment_allocation` | `payment.visit_id`, `invoice_line.visit_id` | the payment is linked to a different visit than the lines it settles | `PAYMENT_VISIT_MISMATCH` |
+| 120 | *no trigger — payment allocation* <br> *before insert on* `payment` | `procedure_session.completed_at` | the payment timing does not match when the chair work happened | `PAYMENT_TIMING_MISMATCH` |
+| 121 | *no trigger — payment allocation* <br> *before insert on* `payment` | `payment.direction` | record whether the money was taken before or after the chair | `PAYMENT_TIMING_REQUIRED` |
+| 122 | *no trigger — follow-up* <br> *before insert on* `contact_attempt` | `follow_up_task.status` | that follow-up task is already closed | `FOLLOW_UP_TASK_CLOSED` |
+| 123 | *no trigger — follow-up* <br> *before update of status on* `follow_up_task` | `contact_attempt.next_attempt_at` | the next attempt is still scheduled; complete or cancel it first | `FOLLOW_UP_NEXT_ATTEMPT_PENDING` |
+| 124 | *no trigger — follow-up* <br> *before insert on* `follow_up_task` | `visit` → `patient_profile` | that task belongs to a different patient than the visit | `FOLLOW_UP_PATIENT_MISMATCH` |
+| 125 | *no trigger — follow-up* <br> *before insert on* `follow_up_task` | `staff_profile.employment_status` | the task owner is not currently working | `FOLLOW_UP_OWNER_NOT_ACTIVE` |
+| 126 | *no trigger — follow-up* <br> *before insert on* `follow_up_task` | `chair_choice` | record the patient's still-considering choice before opening the task | `FOLLOW_UP_CONSIDERING_NO_CHOICE` |
+| 127 | *no trigger — clinical audit* <br> *after insert or update on* clinical tables | `clinical_entry_log` | clinical data entered by another user needs an audit entry | `CLINICAL_ENTRY_LOG_REQUIRED` |
+| 128 | *no trigger — clinical audit* <br> *before insert on* `clinical_entry_log` | `procedure_session` / `tooth_condition` / `patient_media` / `health_record` | that clinical record belongs to a different patient | `CLINICAL_LOG_ENTITY_OTHER_PATIENT` |
+| 129 | *no trigger — clinical audit* <br> *on update/delete of* `clinical_entry_log` | —  (no edit path) | the clinical audit trail is append-only | `CLINICAL_LOG_APPEND_ONLY` |
+| 130 | *no trigger — clinical audit* <br> *before update of* `procedure_session.performed_by` | `clinical_entry_log`, `app_user.role` | the treating clinician is a clinical fact, not a data-entry field | `CLINICAL_PERFORMER_IMMUTABLE` |
+| 131 | *no trigger — appointment change* <br> *before insert on* `appointment_change` | `appointment.chair_id` | the old chair was not released | `APPOINTMENT_CHAIR_NOT_RELEASED` |
+| 132 | *no trigger — appointment change* <br> *before insert on* `appointment_change` | `appointment.scheduled_at`, `chair_id` | the appointment has moved since this change was prepared | `APPOINTMENT_CHANGE_STALE` |
+| 133 | *no trigger — appointment change* <br> *before update of status on* `appointment` | `visit.status` | that appointment is closed but its visit is still open | `APPOINTMENT_CLOSED_VISIT_OPEN` |
+| 134 | *no trigger — appointment change* <br> *on update/delete of* `appointment_change` | —  (no edit path) | appointment changes are history; add a new change instead | `APPOINTMENT_CHANGE_APPEND_ONLY` |
+
+---
+
+## Booking-waitlist rules (135–139)
+
+These five arrive with the `booking_request` entity in Phase P. They are listed here now
+because the flows settle the shape: a public request is a **waitlist entry**, not a
+confirmed booking. The module 10 schema is still planned; no table is added by this change
+set.
+
+| # | Rule | Needs to look at | Message to the user | Stable code |
+|---|------|------------------|---------------------|-------------|
+| 135 | *no trigger — waitlist* <br> *on create of a public request* | `booking_request`, `appointment` | a public request is a waitlist entry until staff confirms it | `WAITLIST_NOT_APPOINTMENT` |
+| 136 | *no trigger — waitlist* <br> *on create or confirm* | `booking_request`, `chair` | a waitlist request cannot reserve a chair | `WAITLIST_NO_CAPACITY_HOLD` |
+| 137 | *no trigger — waitlist* <br> *after insert on* `booking_request` | `notification` | the assistant and manager must be notified of a new request | `WAITLIST_NOTIFY_STAFF` |
+| 138 | *no trigger — waitlist* <br> *on create of a request* | `deposit`, `payment` | a waitlist request cannot take money | `WAITLIST_NO_PAYMENT` |
+| 139 | *no trigger — waitlist* <br> *before insert on* `booking_request` | open `booking_request` rows | an open request already exists for this phone and window | `WAITLIST_DUPLICATE` |
+
+---
+
 ## By module
 
 | Module | | Triggers | Rules |
@@ -136,8 +217,9 @@ could be declarative, and why each one now becomes application code. Where it re
 | 7 | Inventory | 7 | 8 |
 | 8 | Payroll & Commission | 20 | 30 |
 | 9 | Notifications | 5 | 15 |
-| 10 | Booking Requests | 0 | 2 |
-| | **total** | **56** | **89** |
+| 10 | Booking Requests | 0 | 7 |
+| 12 | Visit Operations | 0 | 45 |
+| | **total** | **56** | **139** |
 
 ---
 

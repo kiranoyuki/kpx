@@ -77,6 +77,49 @@ may not.
 
 ---
 
+## Blocking the visit-operations build — module 12
+
+**11. Notification channel and ownership for a waitlist request.**
+The 2026-12-05 ruling says the assistant and manager are notified when a public request
+arrives, but not how. In-app only, or Zalo/SMS/email as well? And who owns the request until
+it is booked or declined — the assistant, reception, or the manager? Delivery is out of scope,
+but the recipient and the queue owner are not.
+
+**12. Deposit policy.**
+The schema can hold a deposit, allocate it, refund it and show the remaining balance. It does
+not say when a deposit is required, how much it is, whether it is refundable, who approves a
+refund, or whether one deposit may be allocated across lines on different invoices. The flow
+pages assume the desk checks the deposit before using it; the policy behind that check is not
+written down.
+
+**13. Follow-up consent and cadence.**
+`chair_choice.contact_agreed` records whether the patient agreed to be contacted about a
+"still considering" decision. What happens when it is false — is the task refused, or is a
+different contact route allowed? How many attempts before a task is closed, and how long may
+it stay open? The schema records attempts and the next attempt time; it does not set the
+cadence.
+
+**14. What counts as capacity for a late patient.**
+Rule 132 records that a human checked capacity before promising a new time. The check itself
+is undefined: doctor free, chair free, assistant free, enough time before the next booking, or
+all four? The flow says "kiểm tra còn chỗ" without saying which resource decides it.
+
+**15. How far may a receptionist go in clinical data?**
+The ruling allows a receptionist to log or update clinical data with a trail. Transcribing a
+doctor's note is clear. Correcting a doctor's finding, changing a tooth number, or marking a
+condition `EnteredInError` may not be. Which fields are data-entry and which are clinical
+judgment? The audit trail records either, but the authority differs.
+
+**16. Where do operating costs live?**
+Rent, electricity, lab fees and marketing are manager-entered operating costs. No expense
+entity exists in modules 1–12. Does this need a new module, or are these costs out of the
+product for now and left to the accountant's spreadsheet?
+
+**17. Waitlist expiry.**
+A public request is a waitlist entry, not a booking. When the requested window passes, does it
+expire automatically, stay open until staff decline it, or become a "call back" task? The
+answer decides whether `booking_request` needs an expiry column and a scheduled job.
+
 ## Answered
 
 *(none yet — move items here with the date and who confirmed)*

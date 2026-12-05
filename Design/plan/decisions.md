@@ -5,6 +5,90 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-05 — The three published flows become the operating layer (module 12)
+
+**Was.** The design went from a booked `Appointment` to `ProcedureSession` to `Invoice` and
+`Payment`. It had no row for a patient arriving, no way to queue a walk-in, no place for a
+deposit held before it belongs to an invoice line, no per-item payment allocation, no chair
+readiness or handover, no home for an at-chair "still considering" decision, and no follow-up
+task with attempts. The three published pages — Bệnh nhân, Tiếp tân, Trợ thủ — describe all of
+that as normal daily work, so the gap was not cosmetic.
+
+**Now.** Module 12 (`db/modules/1201_visit_operations_schema.sql`) adds 13 tables:
+`visit`, `visit_wait`, `chair_readiness`, `visit_handover`, `visit_staff_change`,
+`follow_up_task`, `contact_attempt`, `chair_choice`, `deposit`, `deposit_allocation`,
+`payment_allocation`, `clinical_entry_log`, `appointment_change`. Four columns are added to
+existing tables: `payment.timing`, `payment.visit_id`, `procedure_session.visit_id`,
+`invoice_line.visit_id`. `v_invoice_balance` is redefined so an allocated deposit counts as
+funding. The seed (`1209_visit_operations_seed.sql`) walks every flow case through the
+existing people, appointments, sessions, invoices and payments.
+
+**Why module 12.** Module 10 is reserved for `booking_request` (`plan/checklist.md` P1), and
+PR #14 is using module 11 for the service/resource scheduling model. Renumbering either would
+rewrite a planned phase or an open PR for no behaviour change, so the flow layer takes the
+next free number. The module header and `build-plan.md` say so.
+
+**The rulings this change set records.**
+
+1. **The manager may do every role's work.** No separate manager-only workflow is needed for
+   reception, chair-side or clinical tasks. Where a manager enters clinical data, the same
+   audit trail below applies.
+2. **A receptionist may log or update clinical data, with a trail.** `clinical_entry_log` is
+   append-only and names the patient, the target record, the action and the person who typed
+   it. `ProcedureSession.performedBy` stays the treating clinician: the typist is not the
+   performer, and the performer is a clinical fact rather than a data-entry field. The API
+   owns the cross-row rules (127–130).
+3. **A public booking is a waitlist request, not a confirmed booking.** It holds no chair and
+   takes no money; the assistant and manager are notified, and staff turn it into a real
+   appointment through the normal booking path. The notification channel is still open
+   (`open-questions.md` 11). Module 10 is still planned; only its shape is settled here, and
+   rules 135–139 are recorded in the catalogue without a table.
+4. **Rent, electricity, lab fees and marketing are operating costs the manager enters at
+   discretion.** This change set does not add an expense table; it records the authority and
+   leaves the accounting surface to the phase that builds it (`open-questions.md` 16).
+5. **Low-stock warnings are read in the app; staff restock.** No automatic purchase order and
+   no supplier notification are implied by the warning.
+6. **Notifications and reminders are recorded, not delivered.** `notification` already holds
+   what should be sent and to whom; delivery, channel and retry stay out of scope. The same
+   answer applies to waitlist alerts and follow-up reminders.
+7. **Payroll is out of scope.** Module 8 stays as built. The new visit and allocation rows do
+   not change commission arithmetic, and no payroll API work is part of this change set.
+8. **Money is per item, and timing is explicit.** A payment is allocated to invoice lines;
+   `payment.timing` says whether it was taken before or after the chair. A deposit is patient
+   money held before it belongs to a line; it becomes funding only through
+   `deposit_allocation`. Refunds are new `Out` rows, never edits.
+9. **The day has an operating record.** `visit` holds arrival, reason, path, waiting area and
+   status; `visit_wait` holds why the patient is waiting, who owns the fix and when it should
+   clear; `chair_readiness` is one preparation check per appointment; `visit_handover` carries
+   the reception→assistant and assistant→reception tickets; `visit_staff_change` records a
+   mid-visit doctor or assistant change and the incoming person's acceptance.
+10. **The chair conversation has four outcomes.** Keep the plan, add work now, do it another
+    day, or still considering. They are one `chair_choice` row with four values, not four
+    procedure statuses. "Still considering" requires a note and, when it opens a follow-up
+    task, the patient's agreement to be contacted.
+11. **Scheduling changes are history.** `appointment_change` records reschedules,
+    cancellations, late arrivals, chair moves, duration changes and no-shows. A reschedule or
+    cancellation releases the old chair; a late patient gets a new time only after someone
+    records that capacity was checked. A stale change is refused rather than applied over a
+    newer one.
+12. **No triggers, and no new named `ck_*` constraints.** Every cross-row rule is in
+    `rule-catalogue.md` as the API's specification; single-row rules are unnamed inline
+    CHECKs. The 65 named constraints, `constraint-map.ts` and its test are unchanged, so the
+    flow change does not move the API's constraint count.
+
+**Superseded, not rewritten.** `Design/user_requirements/*.md` are the original interviews and
+stay as written. Where they differ from the published flows — the assistant logging progress,
+the receptionist following up, the patient booking — the flows and this decision win. The
+workflow docs that describe the old shape are cited here rather than edited.
+
+**Verification.** `db/build.sh` builds 56 tables, 46 views and 127 indexes with
+`integrity_check = ok` and zero foreign-key errors. The seed exercises the queue, visit and
+invoice balances, deposit balances, follow-up queue, all four choices, both handover kinds,
+readiness, appointment changes and the clinical trail. `npm run codegen` regenerates
+`db/schema.ts`, and `npm test` in `db/` passes 25 tests across 3 files.
+
+---
+
 ## 2026-09-06 — Time handling policy: scheduling is business time, events are UTC
 
 **Was:** `conventions.md` §4 said an Instant is stored as ISO-8601 UTC. The schema and seed,

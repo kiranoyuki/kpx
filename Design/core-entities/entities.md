@@ -263,12 +263,17 @@ A scheduled visit linking a patient to a doctor at a specific time.
 - 1–N → `ProcedureSession` — **what was actually done at this visit**, one row per procedure worked on
 - N–1 → `StaffProfile` (assistant, optional)
 - 1–N → `Notification` (reminders)
+- 0–1 → `Visit` — the attendance row, created when the patient arrives; a walk-in has a `Visit` and no `Appointment`
+- 1–N → `AppointmentChange` — reschedules, cancellations, late arrivals and chair moves, append-only
+- 0–1 → `ChairReadiness` — the assistant's preparation check for this booked slot
 
 > A visit routinely covers more than one procedure — a filling and a scale in the same chair — so the work done is a list of `ProcedureSession` rows, not a single foreign key on the appointment. All of those sessions share the appointment's chair, which is why the chair sits here rather than on the session.
 
 > **Two appointments may never overlap in the same chair.** That constraint is the whole reason `Chair` exists, and it cannot be expressed without it.
 
 > `followedUpBy` is the key field for receptionist follow-up KPI: a completed `Followup`-type appointment with `followedUpBy` set counts as a successful returning-patient acquisition for that receptionist.
+
+> **An appointment is a booked slot; a visit is an attendance.** The flow pages need both: a walk-in has no appointment at all, and a booked patient who arrives needs a row that can hold arrival time, waiting reason, chair handover and the day's money. `Visit` is that row (module 12). Keeping them separate is what lets the appointment stay a scheduling fact while the visit carries the operating state.
 
 ---
 
@@ -505,7 +510,8 @@ Every procedure has at least one session, even a single-visit filling. That keep
 | id | UUID | PK |
 | procedureId | UUID | FK → TreatmentProcedure |
 | sessionNumber | int | 1, 2, 3 … within the procedure |
-| appointmentId | UUID | FK → Appointment; nullable — the visit it happened at |
+| appointmentId | UUID | FK → Appointment; nullable — the booked slot it happened at |
+| visitId | UUID | FK → Visit; nullable — the attendance it happened at. Required when the patient was a walk-in and there is no appointment |
 | status | enum | Scheduled, Completed, Cancelled |
 | performedBy | UUID | FK → StaffProfile — the doctor for **this** session |
 | assistantId | UUID | FK → StaffProfile; nullable — the assistant for **this** session |
@@ -525,7 +531,7 @@ Every procedure has at least one session, even a single-visit filling. That keep
 > **Why sessions rather than the appointment itself.** A single visit often covers more than one procedure — a filling and a scale in the same chair. Hanging work off `Appointment` with one FK could only ever record one of them. Sessions invert the link: an appointment has many sessions, each pointing at its own procedure, so "what happened at this visit" is a list rather than a single value.
 
 **Relationships**
-- N–1 → `TreatmentProcedure`, `Appointment`, `StaffProfile` (performer and assistant)
+- N–1 → `TreatmentProcedure`, `Appointment`, `Visit`, `StaffProfile` (performer and assistant)
 - 0–1 → `InvoiceLine` (created when the session completes)
 - 1–N → `CommissionEntry` (one for the doctor, one for the assistant on this session)
 
@@ -943,6 +949,7 @@ One billable item, frozen at the moment the invoice is issued. This is the join 
 | invoiceId | UUID | FK → Invoice |
 | sessionId | UUID | FK → ProcedureSession; nullable — set when billing a completed session |
 | procedureId | UUID | FK → TreatmentProcedure; nullable — set when billing a whole procedure up front |
+| visitId | UUID | FK → Visit; nullable — the attendance that generated this charge. Null on a credit line: a correction is not a visit |
 | description | string | **snapshot** — "Porcelain crown (Zirconia) — tooth 24" |
 | toothCodes | string | **snapshot** — "24", or "14, 15, 16" for a bridge; null when not tooth-specific |
 | surfaces | string | **snapshot** — "MOD"; null when not surface-specific |
@@ -972,6 +979,7 @@ One billable item, frozen at the moment the invoice is issued. This is the join 
 - `vatAmount` is always computed on `lineTotal − discountAmount`. This is the rule that keeps the tax correct on a mixed-rate invoice.
 - A credit line has a negative `lineTotal` and names the line it reverses in `creditsLineId`. Refunding a failed veneer credits the original charge and returns the money as a `Payment` with `direction = Out`, leaving the invoice balanced at zero rather than silently rewritten.
 - No session is billed twice: at most one line per `sessionId`.
+- `visitId` is the visit whose chair work or checkout produced the charge. A line with a session can derive it from that session; an `Upfront` line bills the procedure and has no session, so the column is the only way to answer "what did this visit cost". A credit line leaves it null.
 
 **Relationships**
 - N–1 → `Invoice`
@@ -987,13 +995,17 @@ An individual payment transaction against an invoice.
 |-------|------|-------|
 | id | UUID | PK |
 | invoiceId | UUID | FK → Invoice |
+| visitId | UUID | FK → Visit; nullable — the attendance the money belongs to. Null on a refund |
 | direction | enum | **In, Out** — In is money received, Out is a refund returned to the patient |
+| timing | enum | PreChair, PostChair, Other — whether the money was taken before or after the chair work. `Other` keeps pre-flow rows valid |
 | amount | decimal | always positive; `direction` carries the sign |
 | method | enum | Cash, BankTransfer, Card, Other |
 | paidAt | timestamp | |
 | receivedBy | UUID | FK → User (Receptionist) |
 | referenceNumber | string | nullable; for transfer/card |
 | notes | text | |
+
+> **A payment is not a deposit.** A payment settles an invoice; a `Deposit` is patient money the clinic holds before it belongs to a line. A deposit becomes funding only through a `DepositAllocation`, and the invoice balance view counts it exactly like a payment once allocated.
 
 ---
 
@@ -1302,3 +1314,375 @@ A manager-created manual credit or debit applied to a staff member's payroll. Us
 > **Typical debit scenarios:** work the clinic judged its own fault, charged to the staff who performed it (links `relatedFailureId`, and `relatedInvoiceId` for the refunded invoice); commission clawback when a commission was paid on a treatment later cancelled (links `relatedCommissionEntryId`). The amount is the manager's judgment and may exceed the refund itself, since a lab remake and the free chair time are real losses too.
 
 > **Typical credit scenarios:** one-off end-of-year bonus; compensation for a shift covered at short notice.
+
+---
+
+## Domain: Visit Operations
+
+The operating layer between the booked slot and the invoice, adopted on 2026-12-05 from the
+three published flow pages (Bệnh nhân, Tiếp tân, Trợ thủ). Module 12 holds these tables.
+Money is integer đồng; event times are UTC; appointment times stay clinic wall time.
+
+The domain exists because the baseline could not express four everyday facts: a walk-in has
+no appointment, a deposit is patient money held before it belongs to an invoice, a payment
+was invoice-level rather than item-level, and the chair-side decisions and handovers had
+nowhere to live. None of it duplicates `Appointment`, `ProcedureSession`, `Invoice` or
+`Payment`; it records the operating state around them.
+
+### Visit
+One attendance at the clinic. This is the row the queue, chair handover and end-of-visit
+reconciliation hang from.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| personId | UUID | FK → User — the same person link as `Appointment.personId`, so a walk-in needs no appointment |
+| appointmentId | UUID | FK → Appointment; **unique**, nullable — set only for a booked visit |
+| chairId | UUID | FK → Chair; nullable until the patient is seated |
+| source | enum | Booked, WalkIn |
+| arrivedAt | timestamp | |
+| reason | text | why the patient came; required |
+| path | enum | ExamOnly, TreatToday, Followup; nullable until the desk knows |
+| status | enum | Waiting, InConsult, ReadyForChair, InChair, Checkout, Closed, LeftWithoutBeingSeen |
+| waitingArea | string | nullable |
+| newIssueReported | boolean | a complaint raised at the chair that the doctor must assess |
+| assessmentRequested | boolean | |
+| assessmentRequestedAt | timestamp | nullable; required when `assessmentRequested` is set |
+| leftChairAt | timestamp | nullable |
+| openedBy | UUID | FK → User |
+| closedAt | timestamp | nullable |
+| closedBy | UUID | FK → User; nullable |
+| notes | text | |
+
+**Invariants**
+- `source = Booked` exactly when `appointmentId` is set. A walk-in has none.
+- One person has at most one open visit. A partial unique index enforces it; a second visit
+  later the same day is allowed once the first is closed.
+- `Closed` and `LeftWithoutBeingSeen` require `closedAt` and `closedBy`, and no other status
+  may carry them.
+- `Closed` requires `leftChairAt`: a visit cannot close without having left the chair.
+- A visit with a new issue must have the doctor's assessment recorded before the patient is
+  seated or charged (rule 94).
+- The queue position is arrival order among open visits, not a stored number.
+
+### VisitWait
+Why a visit is waiting, who owns the fix and when it should clear. A visit may have several
+open waits; only the oldest blocking one appears in the queue.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| visitId | UUID | FK → Visit |
+| reason | enum | ChairNotReady, MissingSupplies, LabNotBack, PaymentPending, DoctorBusy, NewIssueAssessment, Other |
+| detail | text | nullable |
+| ownerId | UUID | FK → User — the named person who clears it |
+| startedAt | timestamp | |
+| expectedReadyAt | timestamp | nullable |
+| blocksChair | boolean | default true |
+| resolvedAt | timestamp | nullable |
+| resolvedBy | UUID | FK → User; nullable |
+| resolutionNote | text | nullable |
+
+**Invariants**
+- `resolvedAt` and `resolvedBy` are set together or not at all.
+- Resolving a wait requires a note saying what cleared it.
+- A resolved wait is history; a new problem is a new row.
+
+### ChairReadiness
+The assistant's preparation check for a booked appointment: room, instrument set, materials,
+equipment and lab product. One row per appointment.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| appointmentId | UUID | FK → Appointment; **unique** |
+| chairId | UUID | FK → Chair |
+| status | enum | Preparing, Ready, Blocked |
+| checkedBy | UUID | FK → User |
+| checkedAt | timestamp | |
+| blockerReason | text | nullable; required when Blocked |
+| blockerOwnerId | UUID | FK → User; nullable; required when Blocked |
+| expectedReadyAt | timestamp | nullable |
+| readyAt | timestamp | nullable; required when Ready |
+| note | text | nullable |
+
+**Invariants**
+- `Ready` exactly when `readyAt` is set.
+- `Blocked` requires a reason and a named owner; no other status may carry a blocker reason.
+- The readiness chair must be the appointment's chair (rule 97).
+- A cancelled or no-show appointment cannot be marked ready (rule 98).
+
+### VisitHandover
+The two handover tickets the flows name explicitly: `ToChair` (reception → assistant) and
+`ToDesk` (assistant → reception, carrying the end-of-visit summary).
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| visitId | UUID | FK → Visit |
+| kind | enum | ToChair, ToDesk |
+| fromUserId | UUID | FK → User |
+| toUserId | UUID | FK → User; nullable — exactly one of `toUserId` / `toRole` is set |
+| toRole | enum | Manager, Doctor, Receptionist, Accountant, Assistant, Patient; nullable |
+| status | enum | Pending, Accepted, Declined, Cancelled |
+| sentAt | timestamp | |
+| acceptedBy | UUID | FK → User; nullable |
+| acceptedAt | timestamp | nullable |
+| declinedReason | text | nullable |
+| actualWorkNote | text | ToDesk only — what was done |
+| deferredNote | text | ToDesk only — what was deferred |
+| extraWorkNote | text | ToDesk only — what was added |
+| nextVisitNote | text | ToDesk only — what happens next |
+| followUpNote | text | ToDesk only — what still needs a person |
+| openTaskOwnerId | UUID | FK → User; nullable |
+| openTaskDueAt | timestamp | nullable |
+
+**Invariants**
+- Exactly one recipient: a named user or a role, never both and never neither.
+- `Accepted` exactly when `acceptedAt` and `acceptedBy` are set; the accepting user cannot be
+  the sender.
+- A `Declined` ticket requires a reason. It is kept as history and a new ticket may be raised;
+  it is never re-opened (rule 101).
+- A `ToChair` ticket sent to a role may only go to `Assistant`; a `ToDesk` ticket to a role may
+  only go to `Receptionist`.
+- A `ToDesk` ticket requires `actualWorkNote`. A `ToChair` ticket carries none of the desk
+  content fields.
+- At most one pending ticket per visit and kind.
+
+### VisitStaffChange
+A mid-visit change of the doctor or assistant. The outgoing person stays responsible until
+the incoming person accepts.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| visitId | UUID | FK → Visit |
+| role | enum | Doctor, Assistant |
+| fromStaffId | UUID | FK → StaffProfile |
+| toStaffId | UUID | FK → StaffProfile |
+| reason | text | required |
+| workInProgressNote | text | nullable — what is already done |
+| pendingNote | text | nullable — what the incoming person must continue |
+| status | enum | Pending, Accepted, Declined, Cancelled |
+| requestedBy | UUID | FK → User |
+| requestedAt | timestamp | |
+| acceptedAt | timestamp | nullable |
+| declinedReason | text | nullable |
+
+**Invariants**
+- The outgoing and incoming staff members are different people.
+- `Accepted` exactly when `acceptedAt` is set.
+- A `Declined` change requires a reason.
+- At most one pending change per visit and role.
+- The incoming person must hold the role being handed over and be currently bookable
+  (rules 102–103).
+
+### FollowUpTask
+Work that must happen after the patient leaves, or after a "still considering" conversation.
+The owner and due time are not optional: a task without either is a note.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| patientId | UUID | FK → PatientProfile |
+| visitId | UUID | FK → Visit; nullable — required for a `StillConsidering` task |
+| source | enum | VisitClose, Handover, StillConsidering, Manual |
+| taskType | enum | AfterCareCall, LabFollowUp, PaymentFollowUp, UnconfirmedTransfer, NewTreatmentQuote, Other |
+| title | text | required |
+| instructions | text | nullable |
+| ownerId | UUID | FK → User |
+| dueAt | timestamp | |
+| status | enum | Open, InProgress, Done, Cancelled |
+| createdBy | UUID | FK → User |
+| createdAt | timestamp | |
+| completedAt | timestamp | nullable |
+| outcome | text | nullable; required when Done |
+| cancelledReason | text | nullable; required when Cancelled |
+
+**Invariants**
+- `Done` exactly when `completedAt` is set, and `Done` requires a written outcome.
+- `Cancelled` requires a reason.
+- A `StillConsidering` task must point at the visit where the patient said so.
+- The task's patient must match the visit's patient (rule 124).
+
+### ContactAttempt
+One attempt to reach the patient. Append-only: a failed call is evidence, and the next
+attempt time is how the queue knows when to try again.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| taskId | UUID | FK → FollowUpTask |
+| attemptedAt | timestamp | |
+| attemptedBy | UUID | FK → User |
+| channel | enum | Phone, SMS, Zalo, Email, InPerson, Other |
+| outcome | enum | Reached, NoAnswer, WrongNumber, CallbackRequested, Declined, Other |
+| note | text | nullable; required when Reached |
+| nextAttemptAt | timestamp | nullable; required for NoAnswer, WrongNumber and CallbackRequested |
+
+**Invariants**
+- `Reached` requires a note saying what was agreed.
+- A failed attempt must schedule the next attempt; `nextAttemptAt` must be after the attempt.
+- Attempts are never edited or deleted.
+
+### ChairChoice
+The patient's decision at the chair. Four alternatives, one entity: keep the plan, add work
+now, do it another day, or still considering.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| visitId | UUID | FK → Visit |
+| procedureId | UUID | FK → TreatmentProcedure; nullable |
+| choice | enum | KeepPlan, AddNow, AnotherDay, Considering |
+| decidedBy | UUID | FK → User |
+| decidedAt | timestamp | |
+| patientConsent | boolean | |
+| contactAgreed | boolean | the patient agreed to be contacted about this choice |
+| quotedAmountVnd | int | nullable; required for AddNow and AnotherDay |
+| followUpTaskId | UUID | FK → FollowUpTask; nullable |
+| note | text | nullable |
+
+**Invariants**
+- `KeepPlan` and `Considering` require a note; `AnotherDay` requires a note too, because the
+  reason belongs with the decision.
+- `AddNow` requires the procedure, consent and a quoted amount.
+- `AnotherDay` requires the procedure, consent, a quoted amount and a note.
+- Only `AddNow` and `AnotherDay` may carry a quoted amount.
+- Only `Considering` and `AnotherDay` may link a follow-up task; a `Considering` task requires
+  `contactAgreed`.
+- The procedure must belong to the visit's patient (rule 105).
+
+### Deposit
+Patient money held before it belongs to a particular invoice line. A deposit is not a payment;
+it is a balance the clinic owes the patient until it is allocated.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| patientId | UUID | FK → PatientProfile |
+| treatmentPlanId | UUID | FK → TreatmentPlan; nullable |
+| direction | enum | In, Out |
+| amountVnd | int | positive; `direction` carries the sign |
+| method | enum | Cash, BankTransfer, Card, Other |
+| receivedAt | timestamp | |
+| receivedBy | UUID | FK → User |
+| refundOfDepositId | UUID | FK → Deposit; nullable — set only on an Out row |
+| reason | text | nullable; required on an Out row |
+| referenceNumber | string | nullable |
+| notes | text | |
+
+**Invariants**
+- An `Out` row must point at the original `In` row and give a reason. A refund of a refund is
+  refused (rule 113).
+- An `In` row has no refund link.
+- The remaining balance is `amount − allocations − refunds`; it can never go negative
+  (rules 109–110).
+- A deposit and its allocations belong to one patient (rules 111–112).
+
+### DepositAllocation
+Which invoice line a deposit pays for. Append-only.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| depositId | UUID | FK → Deposit |
+| invoiceLineId | UUID | FK → InvoiceLine |
+| amountVnd | int | positive |
+| allocatedBy | UUID | FK → User |
+| allocatedAt | timestamp | |
+| note | text | nullable |
+
+**Invariants**
+- Allocations per deposit never exceed the deposit's remaining balance.
+- The line is never funded beyond what it is owed (rule 114).
+- The line must belong to the deposit's patient (rule 111).
+- A deposit allocation is never edited; a correction is a refund or a new allocation.
+
+### PaymentAllocation
+Which invoice line a payment settles. This is what makes "what did this item cost and what
+has been paid against it" answerable, and what separates pre-chair from post-chair money.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| paymentId | UUID | FK → Payment |
+| invoiceLineId | UUID | FK → InvoiceLine |
+| amountVnd | int | positive |
+| allocatedBy | UUID | FK → User |
+| allocatedAt | timestamp | |
+| note | text | nullable |
+
+**Invariants**
+- Allocations per payment never exceed the payment amount (rule 115).
+- The line is never funded beyond what it is owed (rule 116).
+- The line and the payment are on the same invoice (rule 117).
+- A refund is not allocatable; it reverses money already received (rule 118).
+- The payment and the lines it settles belong to the same visit (rule 119).
+- A payment's `timing` must agree with when the chair work happened (rule 120).
+
+### ClinicalEntryLog
+Who logged or changed clinical data, and what they said they changed. This is the trail that
+lets a receptionist enter a doctor's note without the record losing who typed it.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| patientId | UUID | FK → PatientProfile |
+| entityType | enum | HealthRecord, ToothCondition, ProcedureSession, PatientMedia |
+| entityId | UUID | the polymorphic target; no FK because the type varies |
+| action | enum | Created, Updated, EnteredInError, Corrected |
+| recordedBy | UUID | FK → User |
+| recordedAt | timestamp | |
+| summary | text | required — what changed |
+| beforeSummary | text | nullable |
+| afterSummary | text | nullable |
+| reason | text | nullable; required for Corrected |
+
+**Invariants**
+- The trail is append-only: no update or delete path (rule 129).
+- Every entry names the patient, so the trail is readable without resolving the target first.
+- The target must belong to that patient (rule 128).
+- The treating clinician on `ProcedureSession.performedBy` is a clinical fact, not a data-entry
+  field; a receptionist typing the note does not become the performer (rule 130).
+
+### AppointmentChange
+A booked appointment that moved, was cancelled, arrived late or changed chair. Append-only:
+rescheduling is history, not an edit to the slot.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| appointmentId | UUID | FK → Appointment |
+| changeType | enum | Rescheduled, Cancelled, LateArrival, ChairChanged, DurationChanged, NoShow |
+| previousScheduledAt | timestamp | nullable |
+| newScheduledAt | timestamp | nullable |
+| previousChairId | UUID | FK → Chair; nullable |
+| newChairId | UUID | FK → Chair; nullable |
+| reason | text | nullable; required for Cancelled |
+| chairReleased | boolean | the old chair was actually freed |
+| capacityChecked | boolean | nullable; LateArrival only |
+| capacityCheckedBy | UUID | FK → User; nullable |
+| changedBy | UUID | FK → User |
+| changedAt | timestamp | |
+| note | text | nullable |
+
+**Invariants**
+- `Rescheduled` requires both the old and the new time.
+- `Cancelled` requires a reason.
+- A reschedule or cancellation that had a chair must release it (rule 131).
+- `capacityChecked` and `capacityCheckedBy` are set together; only a `LateArrival` may carry
+  the check.
+- Changes are history: no edit path (rule 134). A stale change is refused rather than applied
+  over a newer one (rule 132).
+
+**Views.** `v_visit_queue` (arrival order and blocking wait), `v_visit_balance`
+(charged − paid − deposit applied), `v_deposit_balance` (held, allocated, refunded,
+remaining), `v_follow_up_queue` (owner, last attempt, next attempt, overdue),
+`v_chair_choice`, `v_chair_readiness`, `v_visit_handover`, `v_clinical_entry_trail`.
+`v_invoice_balance` is redefined so an allocated deposit counts as funding.
+
+> **Booking requests are not visits.** A public request is a waitlist entry until staff
+> confirm it. It holds no chair, takes no money and creates no `Visit`; the module 10
+> `booking_request` table is still planned. The shape is recorded in `plan/decisions.md`
+> (2026-12-05) and rules 135–139.

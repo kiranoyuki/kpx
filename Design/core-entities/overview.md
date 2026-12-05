@@ -2,12 +2,13 @@
 
 ## Entity Domains
 
-The system is organized into 8 domains, each grouping entities by concern.
+The system is organized into 9 domains, each grouping entities by concern.
 
 | Domain | Entities |
 |--------|----------|
 | Identity & Access | User, StaffProfile, PatientProfile |
 | Scheduling | DoctorSchedule, Appointment, **Chair**, **ChairType** |
+| Visit Operations | **Visit**, **VisitWait**, **ChairReadiness**, **VisitHandover**, **VisitStaffChange**, **FollowUpTask**, **ContactAttempt**, **ChairChoice**, **Deposit**, **DepositAllocation**, **PaymentAllocation**, **ClinicalEntryLog**, **AppointmentChange** |
 | Clinical | HealthRecord, TreatmentPlan, TreatmentProcedure, ProcedureDecision, ProcedureSession, ProcedureInstruction, **TreatmentFailure**, PatientMedia |
 | Dental Charting | Tooth, ToothCondition, ProcedureTooth |
 | Catalog & Pricing | ServiceCategory, **MaterialOption**, PriceList, Promotion, DiscountProposal, SpecialProcedureProposal |
@@ -34,8 +35,19 @@ User — PERSON RECORD (one row per human; credentials optional)
  │    ├── chairId → Chair ── ChairType   [capacity: no two visits share a chair]
  │    ├── bookingChannel: Online | FrontDesk | Phone
  │    ├── assistantId → StaffProfile
- │    └── followedUpBy → User (Receptionist)
- │         └─ Online + NoShow + still Provisional = the reschedule chase
+ │    ├── followedUpBy → User (Receptionist)
+ │    │    └─ Online + NoShow + still Provisional = the reschedule chase
+ │    ├── AppointmentChange  [append-only: moved / cancelled / late / chair changed]
+ │    └── ChairReadiness    [one per appointment: preparing / ready / blocked]
+ │
+ ├── Visit — ONE ATTENDANCE (booked or walk-in)
+ │    ├── appointmentId? → Appointment   [null for a walk-in]
+ │    ├── personId → User, chairId? → Chair
+ │    ├── VisitWait         [why waiting, owner, expected ready]
+ │    ├── VisitHandover     [ToChair reception→assistant; ToDesk assistant→reception]
+ │    ├── VisitStaffChange  [mid-visit doctor/assistant change]
+ │    ├── ChairChoice       [keep plan / add now / another day / considering]
+ │    └── FollowUpTask ── ContactAttempt [owner, due, attempts, next attempt]
  │
  ├── StaffProfile — EMPLOYMENT ONLY
  │    │   employmentStatus = Intern | Active | OnLeave | Departed  <- gates staff portal
@@ -71,9 +83,12 @@ User — PERSON RECORD (one row per human; credentials optional)
            │         └──[on complete]──► CommissionEntry (doctor + assistant)
            ├── DiscountProposal (doctor → manager approval)
            ├── SpecialProcedureProposal (doctor → manager approval)
-           └── Invoice  (no longer 1:1 with the plan — stage billing allowed)
-                ├── InvoiceLine  (frozen snapshot; negative = credit line)
-                └── Payment  (direction In | Out — Out is a refund)
+           ├── Invoice  (no longer 1:1 with the plan — stage billing allowed)
+           │    ├── InvoiceLine  (frozen snapshot; negative = credit line)
+           │    │    └──◄ DepositAllocation ── Deposit  [patient money held before a line]
+           │    └── Payment  (direction In | Out — Out is a refund)
+           │         └── PaymentAllocation  [which line this money settled]
+           └── ClinicalEntryLog  [who typed or corrected clinical data]
 
 TreatmentFailure  (work failed; who pays for it)
  ├── procedureId → TreatmentProcedure   [the work that failed; stays Completed]
