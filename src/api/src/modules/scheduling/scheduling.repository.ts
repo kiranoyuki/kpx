@@ -68,10 +68,14 @@ export function personExists(tx: Tx, id: string): boolean {
   )
 }
 
-export function staffUserExists(tx: Tx, userId: string): boolean {
+export function hasStaffPortalAccess(tx: Tx, userId: string): boolean {
   return (
     tx.get<{ id: string }>(
-      tx.qb.selectFrom('staff_profile').select('id').where('user_id', '=', userId),
+      tx.qb
+        .selectFrom('v_portal_access')
+        .select('id')
+        .where('id', '=', userId)
+        .where('staff_portal', '=', 'yes'),
     ) !== undefined
   )
 }
