@@ -59,7 +59,7 @@ describe('every catalogued code', () => {
   })
 
   it('carries a rule number only where a rule-catalogue rule exists', () => {
-    const outOfRange = entries.filter(([, e]) => e.rule !== null && (e.rule < 1 || e.rule > 89))
+    const outOfRange = entries.filter(([, e]) => e.rule !== null && (e.rule < 1 || e.rule > 139))
 
     expect(outOfRange.map(([code]) => code)).toEqual([])
   })
