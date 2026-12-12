@@ -38,7 +38,7 @@ import {
   listAppointmentChanges,
   occupyingForChairExcept,
   occupyingForDoctorExcept,
-  personExists,
+  staffUserExists,
   updateAppointment,
   type AppointmentRow,
 } from './scheduling.repository.js'
@@ -59,8 +59,8 @@ export interface ChangedAppointment {
 }
 
 interface ExpectedState {
-  expectedScheduledAt?: string | null
-  expectedChairId?: string | null
+  expectedScheduledAt: string
+  expectedChairId: string | null
 }
 
 const TERMINAL = new Set(['Cancelled', 'NoShow', 'Completed'])
@@ -69,10 +69,8 @@ function load(tx: Tx, id: string, expected: ExpectedState): AppointmentRow {
   const appt = getAppointment(tx, id)
   if (appt === undefined) throw notFound('NOT_FOUND')
   // Rule 132 — the appointment moved since this change was prepared.
-  const staleTime =
-    expected.expectedScheduledAt != null && expected.expectedScheduledAt !== appt.scheduled_at
-  const staleChair =
-    expected.expectedChairId !== undefined && expected.expectedChairId !== appt.chair_id
+  const staleTime = expected.expectedScheduledAt !== appt.scheduled_at
+  const staleChair = expected.expectedChairId !== appt.chair_id
   if (staleTime || staleChair || TERMINAL.has(appt.status)) {
     throw conflict('APPOINTMENT_CHANGE_STALE', undefined, staleChair && !staleTime ? 'chairId' : 'scheduledAt')
   }
@@ -202,7 +200,7 @@ export function recordLateArrival(deps: ChangeDeps, input: LateArrivalInput): Ch
     if ((promising || input.capacityChecked) && !(input.capacityChecked && checker !== null)) {
       throw conflict('APPOINTMENT_CAPACITY_NOT_CHECKED', undefined, 'capacityChecked')
     }
-    if (checker !== null && !personExists(tx, checker)) {
+    if (checker !== null && !staffUserExists(tx, checker)) {
       throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'capacityCheckedBy')
     }
     const newAt = promising ? `${input.date} ${input.time}:00` : null

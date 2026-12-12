@@ -50,7 +50,7 @@ export async function schedulingRoutes(app: FastifyInstance): Promise<void> {
     const b = parseRequest(rescheduleBody, request.body)
     return reply.send(rescheduleAppointment(deps(request), {
       appointmentId: id, date: b.date, time: b.time, chairId: b.chairId,
-      reason: b.reason ?? null, expectedScheduledAt: b.expectedScheduledAt ?? null,
+      reason: b.reason ?? null, expectedScheduledAt: b.expectedScheduledAt,
       expectedChairId: b.expectedChairId,
     }))
   })
@@ -60,7 +60,7 @@ export async function schedulingRoutes(app: FastifyInstance): Promise<void> {
     const b = parseRequest(cancelBody, request.body)
     return reply.send(cancelAppointment(deps(request), {
       appointmentId: id, reason: b.reason,
-      expectedScheduledAt: b.expectedScheduledAt ?? null, expectedChairId: b.expectedChairId,
+      expectedScheduledAt: b.expectedScheduledAt, expectedChairId: b.expectedChairId,
     }))
   })
 
@@ -69,7 +69,7 @@ export async function schedulingRoutes(app: FastifyInstance): Promise<void> {
     const b = parseRequest(noShowBody, request.body)
     return reply.send(markNoShow(deps(request), {
       appointmentId: id, reason: b.reason ?? null,
-      expectedScheduledAt: b.expectedScheduledAt ?? null, expectedChairId: b.expectedChairId,
+      expectedScheduledAt: b.expectedScheduledAt, expectedChairId: b.expectedChairId,
     }))
   })
 
@@ -80,7 +80,7 @@ export async function schedulingRoutes(app: FastifyInstance): Promise<void> {
       appointmentId: id, date: b.date ?? null, time: b.time ?? null,
       capacityChecked: b.capacityChecked, capacityCheckedBy: b.capacityCheckedBy ?? null,
       reason: b.reason ?? null,
-      expectedScheduledAt: b.expectedScheduledAt ?? null, expectedChairId: b.expectedChairId,
+      expectedScheduledAt: b.expectedScheduledAt, expectedChairId: b.expectedChairId,
     }))
   })
 
@@ -89,7 +89,7 @@ export async function schedulingRoutes(app: FastifyInstance): Promise<void> {
     const b = parseRequest(chairChangeBody, request.body)
     return reply.send(changeChair(deps(request), {
       appointmentId: id, newChairId: b.chairId, reason: b.reason ?? null,
-      expectedScheduledAt: b.expectedScheduledAt ?? null, expectedChairId: b.expectedChairId,
+      expectedScheduledAt: b.expectedScheduledAt, expectedChairId: b.expectedChairId,
     }))
   })
 

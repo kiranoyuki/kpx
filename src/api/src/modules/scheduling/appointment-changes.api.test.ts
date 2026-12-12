@@ -100,6 +100,19 @@ describe('appointment changes (S3)', () => {
     expect(r.json().error.code).toBe('APPOINTMENT_CHANGE_STALE')
   })
 
+  it('a change without the expected previous state is rejected, not applied (rule 132)', async () => {
+    const testApi = api()
+    const id = await bookedId(testApi)
+    const r = await post(testApi, `/api/clinic/appointments/${id}/reschedule`, {
+      date: '2026-09-10', time: '10:00',
+    })
+    expect(r.statusCode).toBe(400)
+    const changes = await testApi.inject({
+      method: 'GET', url: `/api/clinic/appointments/${id}/changes`, as: testApi.staffId,
+    })
+    expect(changes.json().changes).toHaveLength(0)
+  })
+
   it('cancel requires a reason, releases the chair, and frees the slot (rule 131)', async () => {
     const testApi = api()
     const id = await bookedId(testApi)
@@ -128,15 +141,23 @@ describe('appointment changes (S3)', () => {
     const id = await bookedId(testApi)
 
     const refused = await post(testApi, `/api/clinic/appointments/${id}/late-arrival`, {
-      date: '2026-09-10', time: '09:20', capacityChecked: false,
+      date: '2026-09-10', time: '09:20', capacityChecked: false, expectedScheduledAt: '2026-09-10 09:00:00', expectedChairId: 'ch-01',
     })
     expect(refused.statusCode).toBe(409)
     expect(refused.json().error).toMatchObject({
       code: 'APPOINTMENT_CAPACITY_NOT_CHECKED', field: 'capacityChecked',
     })
 
+    const patientChecker = await post(testApi, `/api/clinic/appointments/${id}/late-arrival`, {
+      date: '2026-09-10', time: '09:20', capacityChecked: true, capacityCheckedBy: 'u-pat01', expectedScheduledAt: '2026-09-10 09:00:00', expectedChairId: 'ch-01',
+    })
+    expect(patientChecker.statusCode).toBe(422)
+    expect(patientChecker.json().error).toMatchObject({
+      code: 'REFERENCED_ROW_MISSING', field: 'capacityCheckedBy',
+    })
+
     const ok = await post(testApi, `/api/clinic/appointments/${id}/late-arrival`, {
-      date: '2026-09-10', time: '09:20', capacityChecked: true, capacityCheckedBy: 'u-rec01',
+      date: '2026-09-10', time: '09:20', capacityChecked: true, capacityCheckedBy: 'u-rec01', expectedScheduledAt: '2026-09-10 09:00:00', expectedChairId: 'ch-01',
     })
     expect(ok.statusCode).toBe(200)
     expect(ok.json()).toMatchObject({ scheduledAt: '2026-09-10 09:20:00' })
@@ -154,7 +175,7 @@ describe('appointment changes (S3)', () => {
     const id = await bookedId(testApi)
 
     const moved = await post(testApi, `/api/clinic/appointments/${id}/chair-change`, {
-      chairId: 'ch-02', expectedChairId: 'ch-01',
+      chairId: 'ch-02', expectedScheduledAt: '2026-09-10 09:00:00', expectedChairId: 'ch-01',
     })
     expect(moved.statusCode).toBe(200)
     expect(moved.json()).toMatchObject({ chairId: 'ch-02' })
@@ -175,7 +196,7 @@ describe('appointment changes (S3)', () => {
   it('appointment_change is append-only: no PUT/PATCH/DELETE route (rule 134)', async () => {
     const testApi = api()
     const id = await bookedId(testApi)
-    expect((await post(testApi, `/api/clinic/appointments/${id}/cancel`, { reason: 'x' })).statusCode).toBe(200)
+    expect((await post(testApi, `/api/clinic/appointments/${id}/cancel`, { reason: 'x', expectedScheduledAt: '2026-09-10 09:00:00', expectedChairId: 'ch-01' })).statusCode).toBe(200)
 
     for (const method of ['PUT', 'PATCH', 'DELETE'] as const) {
       const r = await testApi.inject({
@@ -223,7 +244,10 @@ describe('rollback: change + appointment update are one write()', () => {
 
       expect(() => rescheduleAppointment(
         { tx: failingTx, clock: FixedClock(TEST_NOW), ids: SeqIds('chg'), staffId: 'u-rec01' },
-        { appointmentId: 'ap-04', date: '2026-09-06', time: '10:00', chairId: 'ch-01' },
+        {
+          appointmentId: 'ap-04', date: '2026-09-06', time: '10:00', chairId: 'ch-01',
+          expectedScheduledAt: before.scheduled_at, expectedChairId: 'ch-01',
+        },
       )).toThrow('forced mid-transaction failure')
 
       const after = db.sqlite.prepare(
