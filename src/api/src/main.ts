@@ -1,12 +1,17 @@
 import { buildApp } from './app.js'
 import { config } from './config.js'
 import { openDatabase } from '@kpx/db'
+import { peopleRoutes } from './modules/people/people.routes.js'
 
 // The one long-lived handle for this process. Opened before the app so a bad
 // DATABASE_PATH fails here, at startup, rather than on the first request.
 const sqlite = openDatabase(config.databasePath)
 
-const app = buildApp({ sqlite, allowStubAuth: config.allowStubAuth })
+const app = buildApp({
+  sqlite,
+  allowStubAuth: config.allowStubAuth,
+  routes: { clinic: [peopleRoutes] },
+})
 
 async function start(): Promise<void> {
   try {

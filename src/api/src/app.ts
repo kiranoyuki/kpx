@@ -1,6 +1,11 @@
 import Fastify, { type FastifyInstance } from 'fastify'
 
-import { readPragmas, type SqliteDatabase } from '@kpx/db'
+import {
+  createTransactor,
+  readPragmas,
+  type SqliteDatabase,
+  type Transactor,
+} from '@kpx/db'
 
 import { assertStubAuthAllowed } from './context/principal.js'
 import { SystemClock, type Clock } from './shared/clock.js'
@@ -41,6 +46,11 @@ declare module 'fastify' {
   interface FastifyInstance {
     clock: Clock
     ids: Ids
+    /**
+     * The transaction boundary (`conventions.md` §3). Routes hand this to use
+     * cases; they never open a transaction themselves.
+     */
+    tx: Transactor
   }
 }
 
@@ -56,6 +66,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
 
   app.decorate('clock', deps.clock ?? SystemClock)
   app.decorate('ids', deps.ids ?? UuidIds)
+  app.decorate('tx', createTransactor(deps.sqlite))
 
   // Registered first, so nothing added later can escape it.
   registerErrorHandler(app)

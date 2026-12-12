@@ -6,6 +6,7 @@ import { queryClient } from './queryClient'
 import { AppLayout } from './AppLayout'
 import { HealthPage } from '../pages/HealthPage'
 import { OverviewPage } from '../pages/OverviewPage'
+import { PatientsPage } from '../pages/PatientsPage'
 import { SettingsPage } from '../pages/SettingsPage'
 
 export function App() {
@@ -16,6 +17,7 @@ export function App() {
           <Routes>
             <Route element={<AppLayout />}>
               <Route index element={<OverviewPage />} />
+              <Route path="patients" element={<PatientsPage />} />
               <Route path="health" element={<HealthPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
