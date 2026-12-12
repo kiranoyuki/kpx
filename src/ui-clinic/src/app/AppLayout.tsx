@@ -6,6 +6,7 @@ const { Sider, Content } = Layout
 
 const NAV_ITEMS: MenuProps['items'] = [
   { key: '/', label: <Link to="/">Overview</Link> },
+  { key: '/patients', label: <Link to="/patients">Patients</Link> },
   { key: '/settings', label: <Link to="/settings">Settings</Link> },
 ]
 

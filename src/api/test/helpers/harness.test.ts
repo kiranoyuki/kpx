@@ -27,8 +27,8 @@ describe('createTestDatabase', () => {
       )
       .get() as { tables: number; views: number }
 
-    expect(counts.tables).toBe(43)
-    expect(counts.views).toBe(37)
+    expect(counts.tables).toBe(56)
+    expect(counts.views).toBe(46)
   })
 
   it('is seeded by default, including the awkward people', () => {
