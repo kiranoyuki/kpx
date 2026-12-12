@@ -6,7 +6,7 @@
  * `vi` is null throughout and filling it in is the whole of the Vietnamese
  * work in Phase J.
  *
- * `Design/rule-catalogue.md` stays the **design document**: its 89 rows and the
+ * `Design/rule-catalogue.md` stays the **design document**: its 139 rows and the
  * "needs to look at" column are the specification and the reason each rule
  * exists. It is not machine-synced and no test parses it. A test that scrapes
  * prose Markdown is worse than no test — it fails on formatting and passes on a
@@ -14,7 +14,7 @@
  *
  * ## Two kinds of entry
  *
- * - **`rule: n`** — one of the 89 numbered rules in `rule-catalogue.md`, ported
+ * - **`rule: n`** — one of the 139 numbered rules in `rule-catalogue.md`, ported
  *   into the API. These arrive as their slices land; scheduling's 1, 2, 3, 4, 5, 6
  *   and the appointment-change family 131, 132 and 134 landed with slices S2/S3.
  * - **`rule: null`** — a declarative constraint the schema still enforces. These
