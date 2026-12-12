@@ -1,0 +1,65 @@
+/// <reference types="node" />
+import { defineConfig, devices } from '@playwright/test'
+import { fileURLToPath } from 'node:url'
+
+const uiDir = fileURLToPath(new URL('.', import.meta.url))
+const apiDir = fileURLToPath(new URL('../api', import.meta.url))
+
+// Defaults match `npm run dev`. The overrides exist so two checkouts can run
+// their smoke tests at once without one binding the other's port.
+const uiPort = Number(process.env.KPX_UI_PORT ?? 5173)
+const apiPort = Number(process.env.KPX_API_PORT ?? 3000)
+const uiUrl = `http://localhost:${String(uiPort)}`
+const apiUrl = `http://localhost:${String(apiPort)}`
+
+/**
+ * Starts **both** dev servers (`checklist.md` step 12), because the smoke test
+ * asserts the health widget is green — a UI-only server would prove the page
+ * renders and nothing about the toolchain.
+ *
+ * Nothing is reused, even locally: a leftover `npm run dev` in another checkout
+ * serves *that* checkout's code, which turns a failing suite green.
+ */
+export default defineConfig({
+  testDir: './e2e',
+  outputDir: './test-results',
+  fullyParallel: false,
+  forbidOnly: Boolean(process.env.CI),
+  retries: process.env.CI ? 1 : 0,
+  // `list` locally; CI also writes the HTML report the workflow uploads when a
+  // run fails.
+  reporter: process.env.CI
+    ? [['list'], ['html', { open: 'never' }]]
+    : [['list']],
+  use: {
+    baseURL: uiUrl,
+    trace: 'retain-on-failure',
+  },
+  projects: [
+    {
+      name: 'chromium',
+      // The full Chromium build, not the headless shell: the shell is a second
+      // download and, on distros that ship the NSS libraries only as a runtime
+      // package, the one that is more likely to be missing a dependency.
+      use: { ...devices['Desktop Chrome'], channel: 'chromium' },
+    },
+  ],
+  webServer: [
+    {
+      command: 'npm run dev',
+      cwd: apiDir,
+      env: { PORT: String(apiPort) },
+      url: `${apiUrl}/api/health`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+    {
+      command: 'npm run dev',
+      cwd: uiDir,
+      env: { KPX_UI_PORT: String(uiPort), KPX_API_URL: apiUrl },
+      url: uiUrl,
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+  ],
+})

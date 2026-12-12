@@ -22,4 +22,15 @@ export default tseslint.config(
       ...reactRefresh.configs.vite.rules,
     },
   },
+  {
+    // Config files and Playwright run in Node, not the browser. `process` and
+    // `node:url` are legitimate there and undefined in a page.
+    files: ['vite.config.ts', 'playwright.config.ts', 'e2e/**/*.ts', 'test/**/*.ts'],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+        ...globals.node,
+      },
+    },
+  },
 )
