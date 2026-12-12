@@ -240,32 +240,32 @@ use case. Add a bare `new Date()` in a module → **lint fails**.
 
 ## Step 10 — The dependency boundary
 
-- [ ] ESLint `no-restricted-imports` on `shared/` and `modules/*/domain/`: no Kysely, Fastify, `better-sqlite3`, `node:*`, or cross-module imports
-- [ ] `shared/` additionally may not import `modules/`
+- [x] ESLint `no-restricted-imports` on `shared/` and `modules/*/domain/`: no Kysely, Fastify, `better-sqlite3`, `node:*`, or cross-module imports
+- [x] `shared/` additionally may not import `modules/`
 
 **Verify:** add `import Database from 'better-sqlite3'` to `shared/money.ts` → lint fails.
 Remove it.
 
 ## Step 11 — Clinic UI ↔ API
 
-- [ ] `src/ui-clinic/api/client.ts` — fetch wrapper unwrapping `{ error: { code, message } }`
-- [ ] Errors surfaced through AntD `message` / `Alert`, keyed on `code`
-- [ ] Health page displaying the backend status
+- [x] `src/ui-clinic/api/client.ts` — fetch wrapper unwrapping `{ error: { code, message } }`
+- [x] Errors surfaced through AntD `message` / `Alert`, keyed on `code`
+- [x] Health page displaying the backend status
 
 **Verify:** stop the API → the UI shows a readable error, not a blank screen or a raw stack.
 
 ## Step 12 — Playwright
 
-- [ ] Installed and configured to start both dev servers
-- [ ] One smoke test: load the app, see the nav
+- [x] Installed and configured to start both dev servers
+- [x] One smoke test: load the app, see the nav
 
 **Verify:** `npm run e2e` passes from a clean checkout.
 
 ## Step 13 — CI
 
-- [ ] GitHub Actions: `typecheck`, `lint`, `test`, `e2e` on push
-- [ ] `db/build.sh` runs in CI so tests use a freshly built database
-- [ ] Jobs run **per package** — once `src/ui-patient/` exists it joins as its own matrix
+- [x] GitHub Actions: `typecheck`, `lint`, `test`, `e2e` on push
+- [x] `db/build.sh` runs in CI so tests use a freshly built database
+- [x] Jobs run **per package** — once `src/ui-patient/` exists it joins as its own matrix
       entry, with its own `e2e` run. No job spans two packages
 
 **Verify:** push a branch, see all four jobs green.

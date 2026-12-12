@@ -3,9 +3,10 @@
  *
  * `conventions.md` §4, the same argument as the clock: a test asserting that a
  * created row exists cannot name it if the id is random.
+ *
+ * `globalThis.crypto` rather than `node:crypto`: the Web Crypto API is a global
+ * in Node, and `shared/` may not import `node:*` (conventions.md §2).
  */
-
-import { randomUUID } from 'node:crypto'
 
 export interface Ids {
   next: () => string
@@ -13,7 +14,7 @@ export interface Ids {
 
 /** Production. */
 export const UuidIds: Ids = {
-  next: () => randomUUID(),
+  next: () => globalThis.crypto.randomUUID(),
 }
 
 /**

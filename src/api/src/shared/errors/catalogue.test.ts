@@ -21,7 +21,11 @@ import {
   REFERENCED_ROW_MISSING,
   REQUIRED_FIELD_MISSING,
 } from './translate.js'
-import { INTERNAL_ERROR_CODE, NOT_FOUND_CODE, VALIDATION_FAILED_CODE } from './handler.js'
+import {
+  INTERNAL_ERROR_CODE,
+  NOT_FOUND_CODE,
+  VALIDATION_FAILED_CODE,
+} from '../../http/error-handler.js'
 
 const entries = Object.entries(CATALOGUE) as [string, CatalogueEntry][]
 

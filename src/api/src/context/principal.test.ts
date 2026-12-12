@@ -25,7 +25,7 @@ import { openDatabase, Sqlite, type SqliteDatabase } from '@kpx/db'
 import Fastify, { type FastifyInstance } from 'fastify'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { registerErrorHandler } from '../shared/errors/handler.js'
+import { registerErrorHandler } from '../http/error-handler.js'
 import {
   ACTING_USER_HEADER,
   assertStubAuthAllowed,

@@ -1,0 +1,24 @@
+# Host dependencies are installed for the host platform and are rebuilt in the
+# image; copying them would both bloat the context and hide a missing `npm ci`.
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+
+# Build artefacts — the compose db service builds this inside the container.
+db/*.db
+db/*.db-journal
+db/*.db-wal
+db/*.db-shm
+
+# Test output.
+**/test-results
+**/playwright-report
+**/blob-report
+
+# The old TypeScript sandbox is not part of the compose stack.
+app/
+
+.git
+.gitignore
+.vscode
+.idea

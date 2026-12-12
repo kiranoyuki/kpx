@@ -10,7 +10,11 @@
  */
 
 import { ESLint } from 'eslint'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+// The first lint in a worker also loads the whole ESLint config; on Node 26
+// that can take longer than the default 5s without meaning anything is wrong.
+vi.setConfig({ testTimeout: 20_000 })
 
 const eslint = new ESLint({ cwd: import.meta.dirname })
 
