@@ -1,11 +1,16 @@
-import { Layout, Menu } from 'antd'
+import { Layout, Menu, Space, Typography } from 'antd'
 import type { MenuProps } from 'antd'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 
-const { Sider, Content } = Layout
+import { HealthWidget } from '../components/HealthWidget'
+import { MockUserSwitcher } from '../components/MockUserSwitcher'
+
+const { Sider, Content, Header } = Layout
+const { Text } = Typography
 
 const NAV_ITEMS: MenuProps['items'] = [
   { key: '/', label: <Link to="/">Overview</Link> },
+  { key: '/health', label: <Link to="/health">Health</Link> },
   { key: '/settings', label: <Link to="/settings">Settings</Link> },
 ]
 
@@ -33,7 +38,23 @@ export function AppLayout() {
         />
       </Sider>
       <Layout>
-        <Content style={{ margin: '24px', padding: '24px' }}>
+        <Header
+          style={{
+            background: '#fff',
+            paddingInline: 24,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 16,
+          }}
+        >
+          <Text strong>Clinic workspace</Text>
+          <Space size="large" align="center">
+            <HealthWidget />
+            <MockUserSwitcher />
+          </Space>
+        </Header>
+        <Content style={{ margin: 24, padding: 24, background: '#fff', minWidth: 0 }}>
           <Outlet />
         </Content>
       </Layout>

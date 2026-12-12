@@ -19,7 +19,9 @@ set -euo pipefail
 export LC_ALL=C                      # deterministic glob order regardless of environment
 cd "$(dirname "$0")"
 DB="kpx.db"
-TMP="$(mktemp -t kpx_build).db"
+# The X's are required by GNU mktemp (Debian images): a template without them
+# is an error, not a random name.
+TMP="$(mktemp -t kpx_build.XXXXXXXX).db"
 trap 'rm -f "$TMP" "${TMP%.db}"' EXIT
 
 for f in modules/*.sql; do

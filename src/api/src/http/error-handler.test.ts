@@ -6,8 +6,8 @@ import { openDatabase, Sqlite, type SqliteDatabase } from '@kpx/db'
 import Fastify, { type FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { AppError, conflict, notFound, unprocessable } from './AppError.js'
-import { registerErrorHandler } from './handler.js'
+import { AppError, conflict, notFound, unprocessable } from '../shared/errors/AppError.js'
+import { registerErrorHandler } from './error-handler.js'
 
 let app: FastifyInstance
 

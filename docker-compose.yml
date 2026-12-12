@@ -1,0 +1,73 @@
+# The sandbox the plan's S0 demo gate runs in.
+#
+#   docker compose up      build the schema once, then API :3000 and UI :5173
+#   docker compose down    stop everything; the database file stays gitignored
+#
+# The repository is bind-mounted so edits are live and the database lands in
+# `db/kpx.db` where `npm run dev` on the host expects it. Named volumes cover
+# the three `node_modules` trees: without them the bind mount would hide the
+# image's dependencies and every service would try to install at startup.
+#
+# Host ports are overridable (`KPX_API_PORT`/`KPX_UI_PORT`) so a second
+# checkout can run the stack while the first one is up; the services always
+# talk to each other on the compose network's own ports.
+name: kpx
+
+x-app: &app
+  image: kpx-dev
+  build: .
+  volumes:
+    - .:/app
+    - db-node-modules:/app/db/node_modules
+    - api-node-modules:/app/src/api/node_modules
+    - ui-clinic-node-modules:/app/src/ui-clinic/node_modules
+
+services:
+  db:
+    <<: *app
+    working_dir: /app/db
+    command: ["bash", "build.sh"]
+
+  api:
+    <<: *app
+    working_dir: /app/src/api
+    command: ["npm", "run", "dev"]
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: "3000"
+      ALLOW_STUB_AUTH: "true"
+    ports:
+      - "${KPX_API_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+
+  ui-clinic:
+    <<: *app
+    working_dir: /app/src/ui-clinic
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+    environment:
+      # Vite proxies /api here. Inside the compose network that is the service
+      # name, not localhost.
+      KPX_API_URL: http://api:3000
+    ports:
+      - "${KPX_UI_PORT:-5173}:5173"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  db-node-modules:
+  api-node-modules:
+  ui-clinic-node-modules:

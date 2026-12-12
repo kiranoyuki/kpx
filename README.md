@@ -17,7 +17,8 @@ that is worst to merge. See `Design/plan/checklist.md`.
 
 ## Running it
 
-Each package installs and runs on its own. `@kpx/api` builds `@kpx/db` for you.
+Node 26 is required; every package declares it under `engines`. Each package
+installs and runs on its own. `@kpx/api` builds `@kpx/db` for you.
 
 ```sh
 cd src/api      && npm ci && npm run dev     # http://localhost:3000/api/health
@@ -32,6 +33,36 @@ npm run lint
 npm test
 npm run build
 ```
+
+`ui-clinic` also has `npm run e2e` — Playwright starts both dev servers itself.
+
+### Docker sandbox
+
+`docker compose up` runs the whole stack without installing anything on the
+host:
+
+```sh
+docker compose up --build     # UI on :5173, API on :3000
+```
+
+The `db` service is one-shot: it runs `db/build.sh`, writes `db/kpx.db` through
+the bind mount, and exits 0. The API waits for that to finish; the UI waits for
+the API healthcheck. Dependencies live in named volumes, so the bind mount does
+not hide them and the next `up` skips the install. `docker compose down` removes
+the containers but keeps the volumes and the gitignored database; add `-v` to
+throw both away. Two checkouts can run at once by overriding the host ports:
+`KPX_API_PORT=3200 KPX_UI_PORT=5373 docker compose up`.
+
+### Playwright
+
+```sh
+cd src/ui-clinic && npx playwright install chromium && npm run e2e
+```
+
+The smoke test loads the app, checks the nav, follows the health widget to the
+Health page, and proves the mock switcher sends `X-Acting-User` for the chosen
+seed staff member. It fails if the API, the database build or the Vite proxy is
+broken, which is the S0 demo gate in miniature.
 
 ## The database
 
