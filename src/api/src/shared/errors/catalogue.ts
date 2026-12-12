@@ -16,7 +16,8 @@
  *
  * - **`rule: n`** — one of the 139 numbered rules in `rule-catalogue.md`, ported
  *   into the API. These arrive as their slices land; scheduling's 1, 2, 3, 4, 5, 6
- *   and the appointment-change family 131, 132 and 134 landed with slices S2/S3.
+ *   and the appointment-change family 131, 132 and 134 landed with slices S2/S3;
+ *   planning's 8 to 14 (7 is derived) with slice S4.
  * - **`rule: null`** — a declarative constraint the schema still enforces. These
  *   were never triggers, so they have no rule number. The 65 named `ck_*`
  *   constraints reach here through `constraint-map.ts`.
@@ -63,6 +64,26 @@ export const CATALOGUE = {
   APPOINTMENT_CHANGE_APPEND_ONLY: { rule: 134, en: 'appointment changes are history; add a new change instead', vi: null },
   /** Late arrival promised a new time without the recorded capacity check (open question 14) */
   APPOINTMENT_CAPACITY_NOT_CHECKED: { rule: null, en: 'check reception capacity, and record who checked, before promising a new time', vi: null },
+
+  // ---- Treatment planning rules 7-14 (module 4; slice S4) --------------------
+  // Rule 7 (`trg_decision_applies`) derives treatment_procedure.status and
+  // refuses nothing. Rules 11/12 (append-only decision log) are kept by the
+  // API exposing no update or delete route; their codes name the rule, as
+  // rule 134's does for appointment changes.
+  /** Rule 8 — `trg_decision_chain` (1/3) */
+  DECISION_FROM_STATUS_MISMATCH: { rule: 8, en: "from_status does not match the procedure's current status", vi: null },
+  /** Rule 9 — `trg_decision_chain` (2/3) */
+  DECISION_BEFORE_PREVIOUS: { rule: 9, en: 'decided_at is earlier than the previous decision on this procedure', vi: null },
+  /** Rule 10 — `trg_decision_chain` (3/3) */
+  DECISION_ILLEGAL_TRANSITION: { rule: 10, en: 'illegal status transition', vi: null },
+  /** Rule 11 — `trg_decision_no_delete`: no delete route exists */
+  DECISION_APPEND_ONLY_NO_DELETE: { rule: 11, en: 'procedure_decision is append-only: it cannot be deleted', vi: null },
+  /** Rule 12 — `trg_decision_no_update`: no update route exists */
+  DECISION_APPEND_ONLY_NO_UPDATE: { rule: 12, en: 'procedure_decision is append-only: it cannot be updated', vi: null },
+  /** Rule 13 — `trg_proc_material_required` (1/2) */
+  PROC_MATERIAL_REQUIRED: { rule: 13, en: 'this service requires a material choice', vi: null },
+  /** Rule 14 — `trg_proc_material_required` (2/2) */
+  PROC_MATERIAL_WRONG_CATEGORY: { rule: 14, en: 'material does not belong to this service category', vi: null },
 
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */

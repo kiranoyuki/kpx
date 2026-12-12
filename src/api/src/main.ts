@@ -2,6 +2,7 @@ import { buildApp } from './app.js'
 import { config } from './config.js'
 import { openDatabase } from '@kpx/db'
 import { peopleRoutes } from './modules/people/people.routes.js'
+import { planningRoutes } from './modules/planning/planning.routes.js'
 import { schedulingRoutes } from './modules/scheduling/scheduling.routes.js'
 
 // The one long-lived handle for this process. Opened before the app so a bad
@@ -11,7 +12,7 @@ const sqlite = openDatabase(config.databasePath)
 const app = buildApp({
   sqlite,
   allowStubAuth: config.allowStubAuth,
-  routes: { clinic: [peopleRoutes, schedulingRoutes] },
+  routes: { clinic: [peopleRoutes, schedulingRoutes, planningRoutes] },
 })
 
 async function start(): Promise<void> {
