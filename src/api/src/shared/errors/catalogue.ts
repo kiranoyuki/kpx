@@ -15,8 +15,8 @@
  * ## Two kinds of entry
  *
  * - **`rule: n`** — one of the 89 numbered rules in `rule-catalogue.md`, ported
- *   into the API. These arrive as their phases land; scheduling's 1-6 come with
- *   Phase B1.
+ *   into the API. These arrive as their slices land; scheduling's 1, 2, 4, 5
+ *   and 6 landed with slice S2 (rule 3 is S3's reschedule path).
  * - **`rule: null`** — a declarative constraint the schema still enforces. These
  *   were never triggers, so they have no rule number. The 65 named `ck_*`
  *   constraints reach here through `constraint-map.ts`.
@@ -41,6 +41,18 @@ export const CATALOGUE = {
   NOT_FOUND: { rule: null, en: 'no such route', vi: null },
   INTERNAL: { rule: null, en: 'internal server error', vi: null },
   STAFF_AUTH_REQUIRED: { rule: null, en: 'this endpoint is for clinic staff', vi: null },
+
+  // ---- Scheduling rules 1-6 (module 3; slice S2) -----------------------------
+  /** Rule 1 — `trg_appt_chair_available` */
+  CHAIR_NOT_AVAILABLE: { rule: 1, en: 'chair is not Available', vi: null },
+  /** Rule 2 — `trg_appt_chair_overlap_ins` */
+  CHAIR_DOUBLE_BOOKED: { rule: 2, en: 'chair double-booked: another appointment overlaps this chair', vi: null },
+  /** Rule 4 — `trg_appt_doctor_bookable` (1/2) */
+  DOCTOR_NOT_BOOKABLE: { rule: 4, en: 'doctor is not currently bookable (OnLeave or Departed)', vi: null },
+  /** Rule 5 — `trg_appt_doctor_bookable` (2/2) */
+  ASSISTANT_NOT_BOOKABLE: { rule: 5, en: 'assistant is not currently bookable (OnLeave or Departed)', vi: null },
+  /** Rule 6 — `trg_appt_doctor_overlap_ins` */
+  DOCTOR_DOUBLE_BOOKED: { rule: 6, en: 'doctor double-booked: another appointment overlaps this doctor', vi: null },
 
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */
