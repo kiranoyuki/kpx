@@ -1,0 +1,209 @@
+/**
+ * SQL for the scheduling module. Kept in one file so the use cases read as
+ * orchestration and a shared query cannot drift between them.
+ *
+ * Everything here takes a `Tx` rather than the database handle: the caller
+ * decides whether it is inside a transaction (`conventions.md` §3).
+ */
+
+import { sql, type Tx } from '@kpx/db'
+
+export interface ChairRow {
+  id: string
+  code: string
+  status: string
+}
+
+export interface StaffRow {
+  id: string
+  user_id: string
+  employment_status: string
+}
+
+export interface OccupyingRow {
+  scheduled_at: string
+  duration_minutes: number
+}
+
+export interface NewAppointment {
+  id: string
+  personId: string
+  doctorId: string
+  chairId: string | null
+  assistantId: string | null
+  scheduledAt: string
+  durationMinutes: number
+  type: string
+  notes: string | null
+  createdBy: string
+  createdAt: string
+}
+
+/**
+ * Appointments that occupy time. Cancelled and NoShow release their slot
+ * (module-03 header; the old overlap triggers said the same), so they are
+ * excluded here, in the one place both overlap checks read.
+ */
+const OCCUPYING = sql<boolean>`status NOT IN ('Cancelled', 'NoShow')`
+
+export function getChair(tx: Tx, id: string): ChairRow | undefined {
+  return tx.get<ChairRow>(
+    tx.qb.selectFrom('chair').select(['id', 'code', 'status']).where('id', '=', id),
+  )
+}
+
+export function getStaffProfile(tx: Tx, id: string): StaffRow | undefined {
+  return tx.get<StaffRow>(
+    tx.qb
+      .selectFrom('staff_profile')
+      .select(['id', 'user_id', 'employment_status'])
+      .where('id', '=', id),
+  )
+}
+
+export function personExists(tx: Tx, id: string): boolean {
+  return (
+    tx.get<{ id: string }>(tx.qb.selectFrom('app_user').select('id').where('id', '=', id)) !==
+    undefined
+  )
+}
+
+export function occupyingForChair(tx: Tx, chairId: string): OccupyingRow[] {
+  return tx.all<OccupyingRow>(
+    tx.qb
+      .selectFrom('appointment')
+      .select(['scheduled_at', 'duration_minutes'])
+      .where('chair_id', '=', chairId)
+      .where(OCCUPYING),
+  )
+}
+
+export function occupyingForDoctor(tx: Tx, doctorId: string): OccupyingRow[] {
+  return tx.all<OccupyingRow>(
+    tx.qb
+      .selectFrom('appointment')
+      .select(['scheduled_at', 'duration_minutes'])
+      .where('doctor_id', '=', doctorId)
+      .where(OCCUPYING),
+  )
+}
+
+export function insertAppointment(tx: Tx, appointment: NewAppointment): void {
+  tx.run(
+    tx.qb.insertInto('appointment').values({
+      id: appointment.id,
+      person_id: appointment.personId,
+      doctor_id: appointment.doctorId,
+      chair_id: appointment.chairId,
+      scheduled_at: appointment.scheduledAt,
+      duration_minutes: appointment.durationMinutes,
+      type: appointment.type,
+      status: 'Scheduled',
+      booking_channel: 'FrontDesk',
+      assistant_id: appointment.assistantId,
+      notes: appointment.notes,
+      created_by: appointment.createdBy,
+      created_at: appointment.createdAt,
+    }),
+  )
+}
+
+/** The shape a day-sheet row comes back as, before the use case names it. */
+export interface DaySheetRow {
+  id: string
+  person_id: string
+  person_name: string
+  doctor_id: string
+  doctor_name: string
+  chair_id: string | null
+  chair_code: string | null
+  assistant_id: string | null
+  assistant_name: string | null
+  scheduled_at: string
+  duration_minutes: number
+  type: string
+  status: string
+  booking_channel: string
+  notes: string | null
+}
+
+/**
+ * One day's appointments, ids **and** labels together.
+ *
+ * `v_day_sheet` carries no id (`api-plan.md` §3 supersession), so a client
+ * cannot click a row from it. This query is the day-sheet read the UI uses:
+ * same day/order as the view, plus the ids the view omits. Every status is
+ * listed — the desk needs to see the cancelled row to know the chair was
+ * released, not wonder where it went.
+ */
+export function daySheet(tx: Tx, date: string): DaySheetRow[] {
+  return tx.all<DaySheetRow>(
+    tx.qb
+      .selectFrom('appointment as a')
+      .innerJoin('app_user as u', 'u.id', 'a.person_id')
+      .innerJoin('staff_profile as sd', 'sd.id', 'a.doctor_id')
+      .innerJoin('app_user as du', 'du.id', 'sd.user_id')
+      .leftJoin('chair as c', 'c.id', 'a.chair_id')
+      .leftJoin('staff_profile as sa', 'sa.id', 'a.assistant_id')
+      .leftJoin('app_user as au', 'au.id', 'sa.user_id')
+      .select([
+        'a.id as id',
+        'a.person_id as person_id',
+        'u.full_name as person_name',
+        'a.doctor_id as doctor_id',
+        'du.full_name as doctor_name',
+        'a.chair_id as chair_id',
+        'c.code as chair_code',
+        'a.assistant_id as assistant_id',
+        'au.full_name as assistant_name',
+        'a.scheduled_at as scheduled_at',
+        'a.duration_minutes as duration_minutes',
+        'a.type as type',
+        'a.status as status',
+        'a.booking_channel as booking_channel',
+        'a.notes as notes',
+      ])
+      .where(sql<boolean>`date(a.scheduled_at) = ${date}`)
+      .orderBy('a.scheduled_at', 'asc')
+      .orderBy('c.display_order', 'asc'),
+  )
+}
+
+export interface ChairOptionRow {
+  id: string
+  code: string
+  status: string
+}
+
+export function listChairs(tx: Tx): ChairOptionRow[] {
+  return tx.all<ChairOptionRow>(
+    tx.qb
+      .selectFrom('chair')
+      .select(['id', 'code', 'status'])
+      .orderBy('display_order', 'asc'),
+  )
+}
+
+export interface StaffOptionRow {
+  id: string
+  full_name: string
+  employment_status: string
+}
+
+/**
+ * Staff holding a given portal role (`Doctor`, `Assistant`), with their
+ * employment status. Everyone is listed, including OnLeave and Departed:
+ * the booking form shows them (labelled by the rule check) rather than the
+ * read silently deciding who is bookable — refusal is `book-appointment`'s
+ * job, asserted by code (rules 4–5).
+ */
+export function listStaffByRole(tx: Tx, role: string): StaffOptionRow[] {
+  return tx.all<StaffOptionRow>(
+    tx.qb
+      .selectFrom('staff_profile as sp')
+      .innerJoin('app_user as u', 'u.id', 'sp.user_id')
+      .select(['sp.id as id', 'u.full_name as full_name', 'sp.employment_status as employment_status'])
+      .where('u.role', '=', role)
+      .orderBy('u.full_name', 'asc'),
+  )
+}
