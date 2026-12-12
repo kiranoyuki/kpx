@@ -68,6 +68,14 @@ export function personExists(tx: Tx, id: string): boolean {
   )
 }
 
+export function staffUserExists(tx: Tx, userId: string): boolean {
+  return (
+    tx.get<{ id: string }>(
+      tx.qb.selectFrom('staff_profile').select('id').where('user_id', '=', userId),
+    ) !== undefined
+  )
+}
+
 export function occupyingForChair(tx: Tx, chairId: string): OccupyingRow[] {
   return tx.all<OccupyingRow>(
     tx.qb

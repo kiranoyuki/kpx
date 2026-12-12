@@ -15,8 +15,8 @@ const date = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-M
 const time = z.string().trim().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'time must be HH:MM')
 
 const expected = {
-  expectedScheduledAt: optionalText,
-  expectedChairId: z.preprocess((v) => (v === '' ? null : v), z.string().trim().max(100).nullable().optional()),
+  expectedScheduledAt: z.string().trim().min(1).max(100),
+  expectedChairId: z.preprocess((v) => (v === '' ? null : v), z.string().trim().max(100).nullable()),
 }
 
 export const rescheduleBody = z.object({

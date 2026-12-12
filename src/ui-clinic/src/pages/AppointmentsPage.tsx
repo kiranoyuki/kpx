@@ -87,6 +87,9 @@ interface AppointmentChange {
 
 type ChangeMode = 'reschedule' | 'cancel' | 'late-arrival' | 'chair-change' | 'no-show'
 
+const releasesChair = (mode: ChangeMode, row: DaySheetEntry): boolean =>
+  mode !== 'late-arrival' && row.chairId !== null
+
 interface ChangeValues {
   // Distinct names from the booking form's fields: AntD derives DOM ids
   // from field names, and two same-named fields on one page collide.
@@ -283,9 +286,11 @@ export function AppointmentsPage() {
       })
     },
     onSuccess: () => {
-      const row = (changeTarget as { row: DaySheetEntry }).row
+      const { mode, row } = changeTarget as { mode: ChangeMode; row: DaySheetEntry }
       setChangeNotice(
-        `Recorded ${changeTarget?.mode} for ${row.id} — old chair released; the day sheet shows the slot free.`,
+        releasesChair(mode, row)
+          ? `Recorded ${mode} for ${row.id} — old chair released; the day sheet shows the slot free.`
+          : `Recorded ${mode} for ${row.id}.`,
       )
       setChangeTarget(null)
       setChangeError(undefined)
@@ -584,8 +589,9 @@ export function AppointmentsPage() {
           <Alert type="error" showIcon message={changeError} />
         )}
         <Paragraph>
-          The change is recorded as history and the old chair is released; the
-          day sheet frees the old slot immediately.
+          {changeTarget !== null && releasesChair(changeTarget.mode, changeTarget.row)
+            ? 'The change is recorded as history and the old chair is released; the day sheet frees the old slot immediately.'
+            : 'The change is recorded as history; the appointment keeps its chair.'}
         </Paragraph>
       </Modal>
 
