@@ -156,6 +156,15 @@ describe('appointment changes (S3)', () => {
       code: 'REFERENCED_ROW_MISSING', field: 'capacityCheckedBy',
     })
 
+    const departedChecker = await post(testApi, `/api/clinic/appointments/${id}/late-arrival`, {
+      date: '2026-09-10', time: '09:20', capacityChecked: true, capacityCheckedBy: 'u-doc03',
+      expectedScheduledAt: '2026-09-10 09:00:00', expectedChairId: 'ch-01',
+    })
+    expect(departedChecker.statusCode).toBe(422)
+    expect(departedChecker.json().error).toMatchObject({
+      code: 'REFERENCED_ROW_MISSING', field: 'capacityCheckedBy',
+    })
+
     const ok = await post(testApi, `/api/clinic/appointments/${id}/late-arrival`, {
       date: '2026-09-10', time: '09:20', capacityChecked: true, capacityCheckedBy: 'u-rec01', expectedScheduledAt: '2026-09-10 09:00:00', expectedChairId: 'ch-01',
     })

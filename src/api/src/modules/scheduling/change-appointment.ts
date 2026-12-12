@@ -34,11 +34,11 @@ import { intervalFromScheduledAt, intervalsOverlap } from './domain/chair-overla
 import {
   getAppointment,
   getChair,
+  hasStaffPortalAccess,
   insertAppointmentChange,
   listAppointmentChanges,
   occupyingForChairExcept,
   occupyingForDoctorExcept,
-  staffUserExists,
   updateAppointment,
   type AppointmentRow,
 } from './scheduling.repository.js'
@@ -200,7 +200,7 @@ export function recordLateArrival(deps: ChangeDeps, input: LateArrivalInput): Ch
     if ((promising || input.capacityChecked) && !(input.capacityChecked && checker !== null)) {
       throw conflict('APPOINTMENT_CAPACITY_NOT_CHECKED', undefined, 'capacityChecked')
     }
-    if (checker !== null && !staffUserExists(tx, checker)) {
+    if (checker !== null && !hasStaffPortalAccess(tx, checker)) {
       throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'capacityCheckedBy')
     }
     const newAt = promising ? `${input.date} ${input.time}:00` : null
