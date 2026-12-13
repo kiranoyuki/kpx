@@ -1,0 +1,215 @@
+/**
+ * The clinical record page's reads: the 52-tooth chart for one patient — its
+ * findings, the work planned on each tooth, and every procedure with its
+ * sessions — plus the option lists the chart's forms need.
+ *
+ * Simple projections (`conventions.md` §2). The layer split is
+ * `v_tooth_chart`'s, taken from `domain/conditions.ts` so the chart and the
+ * view cannot drift; `canStartSession` is rule 20's own predicate, so the UI
+ * marks exactly the procedures the API will accept.
+ */
+
+import type { Transactor } from '@kpx/db'
+
+import { canonicalStamp } from '../planning/domain/decision-chain.js'
+import {
+  findingsOf,
+  listClinicalStaff,
+  listTeeth,
+  openVisitOf,
+  patientOfPerson,
+  proceduresOfPatient,
+  procedureTeethOf,
+  sessionsFor,
+} from './clinical.repository.js'
+import {
+  CHARTABLE_STATUSES,
+  CONDITION_TYPES,
+  SEVERITIES,
+  isWholeTooth,
+  layerOf,
+  type ChartLayer,
+  type ConditionType,
+} from './domain/conditions.js'
+import { isAtLeastAccepted } from './domain/session-progress.js'
+
+export interface ChartFinding {
+  id: string
+  toothCode: string
+  surfaces: string | null
+  conditionType: string
+  layer: ChartLayer
+  status: string
+  severity: string | null
+  note: string | null
+  observedByName: string
+  observedAt: string
+}
+
+export interface ChartProcedureTooth {
+  id: string
+  procedureId: string
+  toothCode: string
+  surfaces: string | null
+  addressesConditionId: string | null
+  role: string | null
+  service: string
+  procedureStatus: string
+  /** `v_tooth_chart`'s layer 3: drawn on the chart, never part of the record. */
+  planned: boolean
+}
+
+export interface ChartSession {
+  id: string
+  sessionNumber: number
+  status: string
+  performedByName: string
+  assistantName: string | null
+  visitId: string | null
+  completedAt: string | null
+  progressNote: string | null
+  nextStepNote: string | null
+}
+
+export interface ChartProcedure {
+  id: string
+  planId: string
+  planTitle: string
+  planStatus: string
+  sequence: number
+  service: string
+  material: string | null
+  status: string
+  plannedSessions: number
+  canStartSession: boolean
+  sessions: ChartSession[]
+}
+
+export interface PatientChart {
+  personId: string
+  patientId: string
+  patientName: string
+  openVisit: { id: string; status: string } | null
+  findings: ChartFinding[]
+  procedureTeeth: ChartProcedureTooth[]
+  procedures: ChartProcedure[]
+}
+
+const PLANNED = new Set(['Proposed', 'Accepted', 'Scheduled', 'InProgress'])
+
+export function getPatientChart(tx: Transactor, personId: string): PatientChart | undefined {
+  return tx.read((t) => {
+    const patient = patientOfPerson(t, personId)
+    if (patient === undefined) return undefined
+
+    const procedures = proceduresOfPatient(t, patient.id)
+    const sessions = sessionsFor(
+      t,
+      procedures.map((p) => p.id),
+    )
+
+    return {
+      personId: patient.person_id,
+      patientId: patient.id,
+      patientName: patient.full_name,
+      openVisit: openVisitOf(t, patient.person_id) ?? null,
+      findings: findingsOf(t, patient.id).map((row) => ({
+        id: row.id,
+        toothCode: row.tooth_code,
+        surfaces: row.surfaces,
+        conditionType: row.condition_type,
+        layer: layerOf(row.condition_type as ConditionType),
+        status: row.status,
+        severity: row.severity,
+        note: row.note,
+        observedByName: row.observed_by_name,
+        observedAt: canonicalStamp(row.observed_at),
+      })),
+      procedureTeeth: procedureTeethOf(t, patient.id).map((row) => ({
+        id: row.id,
+        procedureId: row.procedure_id,
+        toothCode: row.tooth_code,
+        surfaces: row.surfaces,
+        addressesConditionId: row.addresses_condition_id,
+        role: row.role,
+        service: row.service,
+        procedureStatus: row.procedure_status,
+        planned: PLANNED.has(row.procedure_status),
+      })),
+      procedures: procedures.map((row) => ({
+        id: row.id,
+        planId: row.plan_id,
+        planTitle: row.plan_title,
+        planStatus: row.plan_status,
+        sequence: row.sequence,
+        service: row.service,
+        material: row.material,
+        status: row.status,
+        plannedSessions: row.planned_sessions,
+        canStartSession: isAtLeastAccepted(row.status),
+        sessions: sessions
+          .filter((s) => s.procedure_id === row.id)
+          .map((s) => ({
+            id: s.id,
+            sessionNumber: s.session_number,
+            status: s.status,
+            performedByName: s.performed_by_name,
+            assistantName: s.assistant_name,
+            visitId: s.visit_id,
+            completedAt: s.completed_at === null ? null : canonicalStamp(s.completed_at),
+            progressNote: s.progress_note,
+            nextStepNote: s.next_step_note,
+          })),
+      })),
+    }
+  })
+}
+
+export interface ClinicalOptions {
+  teeth: Array<{
+    code: string
+    quadrant: number
+    position: number
+    dentition: string
+    arch: string
+    side: string
+    toothType: string
+    validSurfaces: string
+    name: string
+    nameVi: string
+  }>
+  conditionTypes: Array<{ value: string; layer: ChartLayer; wholeTooth: boolean }>
+  severities: readonly string[]
+  chartableStatuses: readonly string[]
+  staff: Array<{ id: string; fullName: string; role: string; employmentStatus: string }>
+}
+
+export function getClinicalOptions(tx: Transactor): ClinicalOptions {
+  return tx.read((t) => ({
+    teeth: listTeeth(t).map((row) => ({
+      code: row.code,
+      quadrant: row.quadrant,
+      position: row.position,
+      dentition: row.dentition,
+      arch: row.arch,
+      side: row.side,
+      toothType: row.tooth_type,
+      validSurfaces: row.valid_surfaces,
+      name: row.name,
+      nameVi: row.name_vi,
+    })),
+    conditionTypes: CONDITION_TYPES.map((value) => ({
+      value,
+      layer: layerOf(value),
+      wholeTooth: isWholeTooth(value),
+    })),
+    severities: SEVERITIES,
+    chartableStatuses: CHARTABLE_STATUSES,
+    staff: listClinicalStaff(t).map((row) => ({
+      id: row.id,
+      fullName: row.full_name,
+      role: row.role,
+      employmentStatus: row.employment_status,
+    })),
+  }))
+}

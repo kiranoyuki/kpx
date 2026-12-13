@@ -1,0 +1,94 @@
+/**
+ * Routes for the clinical record (slice S5), under `/api/clinic` and its
+ * staff guard. The principal check in each write is for the type system; the
+ * hook has already refused anyone who is not staff.
+ *
+ * `tooth_condition` is append-only (rule 15): findings have a POST and an
+ * "entered in error" verb and deliberately **no** PUT, PATCH or DELETE. A
+ * wrong finding stays on the record, marked as a mistake.
+ */
+
+import type { FastifyInstance } from 'fastify'
+
+import { notFound, unauthorized } from '../../shared/errors/AppError.js'
+import { parseRequest } from '../../shared/request.js'
+import { STAFF_AUTH_REQUIRED } from '../../context/principal.js'
+import { completeSession } from './complete-session.js'
+import { idParam } from './fields.http.js'
+import { getClinicalOptions, getPatientChart } from './get-chart.js'
+import { linkProcedureTooth } from './link-procedure-tooth.js'
+import { linkProcedureToothBody, toLinkProcedureToothInput } from './link-procedure-tooth.http.js'
+import { markFindingEnteredInError } from './mark-finding-entered-in-error.js'
+import { recordFindings } from './record-findings.js'
+import { recordFindingsBody, toRecordFindingsInput } from './record-findings.http.js'
+import { completeSessionBody, startSessionBody, toCompleteSessionInput, toStartSessionInput } from './session.http.js'
+import { startSession } from './start-session.js'
+
+export async function clinicalRoutes(app: FastifyInstance): Promise<void> {
+  app.get('/clinical-options', async () => getClinicalOptions(app.tx))
+
+  app.get('/patients/:id/chart', async (request) => {
+    const { id } = parseRequest(idParam, request.params)
+    const chart = getPatientChart(app.tx, id)
+    if (chart === undefined) throw notFound('NOT_FOUND')
+    return chart
+  })
+
+  app.post('/patients/:id/findings', async (request, reply) => {
+    const principal = request.principal
+    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    const body = parseRequest(recordFindingsBody, request.body)
+    const findings = recordFindings({
+      input: toRecordFindingsInput(id, body),
+      tx: app.tx,
+      clock: app.clock,
+      ids: app.ids,
+      actingUserId: principal.userId,
+    })
+    return reply.status(201).send({ findings })
+  })
+
+  app.post('/findings/:id/entered-in-error', async (request) => {
+    if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    return markFindingEnteredInError({ input: { findingId: id }, tx: app.tx })
+  })
+
+  app.post('/procedures/:id/teeth', async (request, reply) => {
+    if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    const body = parseRequest(linkProcedureToothBody, request.body)
+    const link = linkProcedureTooth({ input: toLinkProcedureToothInput(id, body), tx: app.tx, ids: app.ids })
+    return reply.status(201).send(link)
+  })
+
+  app.post('/procedures/:id/sessions', async (request, reply) => {
+    const principal = request.principal
+    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    const body = parseRequest(startSessionBody, request.body)
+    const session = startSession({
+      input: toStartSessionInput(id, body),
+      tx: app.tx,
+      clock: app.clock,
+      ids: app.ids,
+      actingUserId: principal.userId,
+    })
+    return reply.status(201).send(session)
+  })
+
+  app.post('/sessions/:id/complete', async (request) => {
+    const principal = request.principal
+    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    const body = parseRequest(completeSessionBody, request.body ?? {})
+    return completeSession({
+      input: toCompleteSessionInput(id, body),
+      tx: app.tx,
+      clock: app.clock,
+      ids: app.ids,
+      actingUserId: principal.userId,
+    })
+  })
+}

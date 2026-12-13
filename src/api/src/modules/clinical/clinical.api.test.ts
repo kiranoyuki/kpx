@@ -1,0 +1,224 @@
+/**
+ * S5's test gate through the real router, the staff guard and the error
+ * handler. Codes and fields are asserted at the HTTP edge exactly as the
+ * client reads them (`conventions.md` §8).
+ *
+ * The golden scenario is AT03 (flow capture §AT03): "Mở kế hoạch hiện hành;
+ * cùng bác sĩ đối chiếu hạng mục, răng/vị trí và phim liên quan" — open the
+ * current plan, chart the finding on the tooth, plan the filling against that
+ * same finding, and record the work at the chair until the doctor confirms it.
+ */
+
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { createTestApi, type TestApi } from '../../../test/helpers/api.js'
+import { planningRoutes } from '../planning/planning.routes.js'
+import { clinicalRoutes } from './clinical.routes.js'
+
+const open: TestApi[] = []
+
+function api(): TestApi {
+  const created = createTestApi({ routes: { clinic: [planningRoutes, clinicalRoutes] } })
+  open.push(created)
+  return created
+}
+
+afterEach(async () => {
+  for (const created of open.splice(0)) await created.close()
+})
+
+const post = (t: TestApi, url: string, payload: unknown) =>
+  t.inject({ method: 'POST', url, as: t.staffId, payload: payload as Record<string, unknown> })
+const get = (t: TestApi, url: string) => t.inject({ method: 'GET', url, as: t.staffId })
+
+interface Chart {
+  patientName: string
+  openVisit: { id: string } | null
+  findings: Array<{ id: string; toothCode: string; surfaces: string | null; status: string; layer: string }>
+  procedureTeeth: Array<{ procedureId: string; toothCode: string; addressesConditionId: string | null; planned: boolean }>
+  procedures: Array<{
+    id: string
+    status: string
+    canStartSession: boolean
+    sessions: Array<{ id: string; status: string; visitId: string | null }>
+  }>
+}
+
+describe('AT03 — chart, plan against the finding, work at the chair', () => {
+  it('caries on 37 → composite filling on that finding → accepted → session started and completed', async () => {
+    const t = api()
+
+    // Open the current plan: tp-03 is the approved (Active) plan for Phạm Thị Ngọc.
+    expect((await get(t, '/api/clinic/plans/tp-03')).json()).toMatchObject({ status: 'Active' })
+
+    // Chart the finding.
+    const charted = await post(t, '/api/clinic/patients/u-pat03/findings', {
+      findings: [{ toothCode: '37', surfaces: 'mo', conditionType: 'Caries', severity: 'Moderate' }],
+    })
+    expect(charted.statusCode).toBe(201)
+    const finding = charted.json<{ findings: Array<{ id: string; surfaces: string }> }>().findings[0]
+    expect(finding?.surfaces).toBe('MO')
+
+    // Plan the filling and link it to that same finding and tooth.
+    const proposed = await post(t, '/api/clinic/plans/tp-03/procedures', {
+      serviceCategoryId: 'sc-03',
+      materialOptionId: 'mo-fill-std',
+    })
+    const procedureId = proposed.json<{ id: string }>().id
+    const linked = await post(t, `/api/clinic/procedures/${procedureId}/teeth`, {
+      toothCode: '37',
+      surfaces: 'MO',
+      addressesConditionId: finding?.id,
+    })
+    expect(linked.statusCode).toBe(201)
+
+    // The patient agrees at the desk (S4).
+    expect(
+      (await post(t, `/api/clinic/procedures/${procedureId}/decisions`, { fromStatus: 'Proposed', toStatus: 'Accepted' }))
+        .statusCode,
+    ).toBe(201)
+
+    // At the chair: start, then the doctor confirms the work done.
+    const started = await post(t, `/api/clinic/procedures/${procedureId}/sessions`, {
+      performedBy: 'st-doc01',
+      assistantId: 'st-ast01',
+    })
+    expect(started.statusCode).toBe(201)
+    const session = started.json<{ id: string; sessionNumber: number; visitId: string; procedureStatus: string }>()
+    expect(session).toMatchObject({ sessionNumber: 1, visitId: 'v-06', procedureStatus: 'InProgress' })
+
+    const completed = await post(t, `/api/clinic/sessions/${session.id}/complete`, {
+      progressNote: 'MO composite on 37, shade A2.',
+    })
+    expect(completed.statusCode).toBe(200)
+    expect(completed.json()).toMatchObject({ status: 'Completed', procedureStatus: 'Completed' })
+
+    // The record: the finding, the work against it, the session on the visit.
+    const chart = (await get(t, '/api/clinic/patients/u-pat03/chart')).json<Chart>()
+    expect(chart.findings.find((f) => f.id === finding?.id)).toMatchObject({ toothCode: '37', layer: 'finding', status: 'Active' })
+    expect(chart.procedureTeeth.find((p) => p.procedureId === procedureId)).toMatchObject({
+      toothCode: '37',
+      addressesConditionId: finding?.id,
+      planned: false,
+    })
+    expect(chart.procedures.find((p) => p.id === procedureId)?.sessions).toEqual([
+      expect.objectContaining({ id: session.id, status: 'Completed', visitId: 'v-06' }),
+    ])
+
+    // And the trail shows every step the chair took.
+    const trail = (await get(t, `/api/clinic/procedures/${procedureId}/decisions`)).json<{
+      decisions: Array<{ fromStatus: string | null; toStatus: string }>
+    }>()
+    expect(trail.decisions.map((d) => `${d.fromStatus ?? '—'}→${d.toStatus}`)).toEqual([
+      '—→Proposed',
+      'Proposed→Accepted',
+      'Accepted→Scheduled',
+      'Scheduled→InProgress',
+      'InProgress→Completed',
+    ])
+  })
+})
+
+describe('the chart', () => {
+  it('draws the patient: 52 teeth on offer, findings with mistakes kept, planned work, sessions', async () => {
+    const t = api()
+
+    const options = (await get(t, '/api/clinic/clinical-options')).json<{ teeth: unknown[]; staff: Array<{ role: string }> }>()
+    expect(options.teeth).toHaveLength(52)
+    expect(new Set(options.staff.map((s) => s.role))).toEqual(new Set(['Doctor', 'Assistant']))
+
+    const chart = (await get(t, '/api/clinic/patients/u-pat03/chart')).json<Chart>()
+    expect(chart.patientName).toBe('Phạm Thị Ngọc')
+    expect(chart.openVisit).toMatchObject({ id: 'v-06' })
+    expect(chart.findings.map((f) => [f.id, f.status])).toContainEqual(['tc-10', 'EnteredInError'])
+    expect(chart.procedureTeeth.filter((p) => p.planned).map((p) => p.toothCode)).toEqual(['36', '36'])
+    expect(chart.procedures.find((p) => p.id === 'pr-07')?.sessions.map((s) => s.id)).toEqual(['ps-05'])
+  })
+
+  it('404 for a person who is not a patient', async () => {
+    const t = api()
+    expect((await get(t, '/api/clinic/patients/u-nobody/chart')).statusCode).toBe(404)
+  })
+})
+
+describe('refusals at the HTTP edge', () => {
+  it('16 — 422 FINDING_SURFACES_INVALID on findings.0.surfaces', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/patients/u-pat03/findings', {
+      findings: [{ toothCode: '37', surfaces: 'DOM', conditionType: 'Caries' }],
+    })
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({ error: { code: 'FINDING_SURFACES_INVALID', field: 'findings.0.surfaces' } })
+  })
+
+  it('400 VALIDATION_FAILED names an unknown condition type', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/patients/u-pat03/findings', {
+      findings: [{ toothCode: '37', conditionType: 'Cavity' }],
+    })
+    expect(response.statusCode).toBe(400)
+    expect(response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED', field: 'findings.0.conditionType' } })
+  })
+
+  it('17 — 422 FINDING_OTHER_PATIENT on addressesConditionId', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/procedures/pr-08/teeth', { toothCode: '46', addressesConditionId: 'tc-01' })
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({ error: { code: 'FINDING_OTHER_PATIENT', field: 'addressesConditionId' } })
+  })
+
+  it('18 — 422 FINDING_OTHER_TOOTH on addressesConditionId', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/procedures/pr-08/teeth', { toothCode: '47', addressesConditionId: 'tc-08' })
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({ error: { code: 'FINDING_OTHER_TOOTH', field: 'addressesConditionId' } })
+  })
+
+  it('19 — 422 PROC_TOOTH_SURFACES_INVALID on surfaces', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/procedures/pr-08/teeth', { toothCode: '37', surfaces: 'ODM' })
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({ error: { code: 'PROC_TOOTH_SURFACES_INVALID', field: 'surfaces' } })
+  })
+
+  it('20 — 422 SESSION_NEEDS_ACCEPTED on procedureId', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/procedures/pr-04/sessions', { performedBy: 'st-doc01' })
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({ error: { code: 'SESSION_NEEDS_ACCEPTED', field: 'procedureId' } })
+  })
+
+  it('409 SESSION_NOT_OPEN completing a session already completed', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/sessions/ps-01/complete', {})
+    expect(response.statusCode).toBe(409)
+    expect(response.json()).toMatchObject({ error: { code: 'SESSION_NOT_OPEN' } })
+  })
+
+  it('15 — a mistaken finding is marked, not removed', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/findings/tc-09/entered-in-error', {})
+    expect(response.statusCode).toBe(200)
+    expect(t.db.sqlite.prepare("SELECT status FROM tooth_condition WHERE id = 'tc-09'").get()).toEqual({
+      status: 'EnteredInError',
+    })
+  })
+
+  // Rule 15: tooth_condition is append-only. The API keeps it so by
+  // registering no route that could change or remove a finding.
+  it.each([
+    ['DELETE', '/api/clinic/findings/tc-07'],
+    ['PUT', '/api/clinic/findings/tc-07'],
+    ['PATCH', '/api/clinic/findings/tc-07'],
+    ['DELETE', '/api/clinic/patients/u-pat03/findings'],
+  ] as const)('15 — %s %s does not exist', async (method, url) => {
+    const t = api()
+
+    const response = await t.inject({ method, url, as: t.staffId, payload: { status: 'Resolved' } })
+
+    expect(response.statusCode).toBe(404)
+    expect(t.db.sqlite.prepare("SELECT status FROM tooth_condition WHERE id = 'tc-07'").get()).toEqual({
+      status: 'Active',
+    })
+  })
+})
