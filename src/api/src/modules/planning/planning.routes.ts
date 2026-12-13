@@ -12,9 +12,11 @@ import { STAFF_AUTH_REQUIRED } from '../../context/principal.js'
 import { createPlan } from './create-plan.js'
 import { createPlanBody, toCreatePlanInput } from './create-plan.http.js'
 import { idParam } from './fields.http.js'
-import { getPatientPlans, getPlanDetail, getPlanningOptions } from './get-plans.js'
+import { getPatientPlans, getPlanDetail, getPlanningOptions, getProcedureTrail } from './get-plans.js'
 import { proposeProcedure } from './propose-procedure.js'
 import { proposeProcedureBody, toProposeProcedureInput } from './propose-procedure.http.js'
+import { recordDecision } from './record-decision.js'
+import { recordDecisionBody, toRecordDecisionInput } from './record-decision.http.js'
 
 export async function planningRoutes(app: FastifyInstance): Promise<void> {
   app.get('/planning-options', async () => getPlanningOptions(app.tx))
@@ -51,5 +53,25 @@ export async function planningRoutes(app: FastifyInstance): Promise<void> {
       actingUserId: principal.userId,
     })
     return reply.status(201).send(procedure)
+  })
+
+  app.get('/procedures/:id/decisions', async (request) => {
+    const { id } = parseRequest(idParam, request.params)
+    return { decisions: getProcedureTrail(app.tx, id) }
+  })
+
+  app.post('/procedures/:id/decisions', async (request, reply) => {
+    const principal = request.principal
+    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    const body = parseRequest(recordDecisionBody, request.body)
+    const decision = recordDecision({
+      input: toRecordDecisionInput(id, body),
+      tx: app.tx,
+      clock: app.clock,
+      ids: app.ids,
+      actingUserId: principal.userId,
+    })
+    return reply.status(201).send(decision)
   })
 }
