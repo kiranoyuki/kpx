@@ -71,6 +71,25 @@ describe('plans', () => {
   })
 })
 
+describe('procedures', () => {
+  it('422 PROC_MATERIAL_REQUIRED on materialOptionId (rule 13)', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/plans/tp-03/procedures', { serviceCategoryId: 'sc-06' })
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({ error: { code: 'PROC_MATERIAL_REQUIRED', field: 'materialOptionId' } })
+  })
+
+  it('422 PROC_MATERIAL_WRONG_CATEGORY on materialOptionId (rule 14)', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/plans/tp-03/procedures', {
+      serviceCategoryId: 'sc-06',
+      materialOptionId: 'mo-impl-oss',
+    })
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({ error: { code: 'PROC_MATERIAL_WRONG_CATEGORY', field: 'materialOptionId' } })
+  })
+})
+
 describe('staff guard', () => {
   it('401 without an acting staff member', async () => {
     const t = api()

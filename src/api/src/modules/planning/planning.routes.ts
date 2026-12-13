@@ -12,9 +12,13 @@ import { STAFF_AUTH_REQUIRED } from '../../context/principal.js'
 import { createPlan } from './create-plan.js'
 import { createPlanBody, toCreatePlanInput } from './create-plan.http.js'
 import { idParam } from './fields.http.js'
-import { getPatientPlans, getPlanDetail } from './get-plans.js'
+import { getPatientPlans, getPlanDetail, getPlanningOptions } from './get-plans.js'
+import { proposeProcedure } from './propose-procedure.js'
+import { proposeProcedureBody, toProposeProcedureInput } from './propose-procedure.http.js'
 
 export async function planningRoutes(app: FastifyInstance): Promise<void> {
+  app.get('/planning-options', async () => getPlanningOptions(app.tx))
+
   app.post('/plans', async (request, reply) => {
     if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const body = parseRequest(createPlanBody, request.body)
@@ -32,5 +36,20 @@ export async function planningRoutes(app: FastifyInstance): Promise<void> {
     const plan = getPlanDetail(app.tx, id)
     if (plan === undefined) throw notFound('NOT_FOUND')
     return plan
+  })
+
+  app.post('/plans/:id/procedures', async (request, reply) => {
+    const principal = request.principal
+    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    const body = parseRequest(proposeProcedureBody, request.body)
+    const procedure = proposeProcedure({
+      input: toProposeProcedureInput(id, body),
+      tx: app.tx,
+      clock: app.clock,
+      ids: app.ids,
+      actingUserId: principal.userId,
+    })
+    return reply.status(201).send(procedure)
   })
 }
