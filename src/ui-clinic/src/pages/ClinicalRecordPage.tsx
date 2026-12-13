@@ -1,12 +1,14 @@
 /**
  * Clinical record (slice S5, AT03): a patient's 52-tooth chart, the findings
- * charted on it and the work planned against them.
+ * charted on it, the work planned against those findings, and the sessions
+ * worked at the chair.
  *
  * Nothing is edited in place. A finding is charted once and, if wrong, marked
- * "entered in error" (rule 15) — it stays in the record table and drops off
- * the chart. Surfaces are written in canonical order (rule 16). Planned work
- * is linked to a tooth and, where there is one, to the finding it treats
- * (rules 17–19). Refusals land on the field the API names.
+ * "entered in error" (rule 15) — it stays in the record table. Planned work is
+ * linked to a tooth and, where there is one, to the finding it treats (rules
+ * 17–19). A session starts only on agreed work (rule 20) and completing it
+ * moves the procedure along its trail. Refusals land on the field the API
+ * names.
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -19,6 +21,7 @@ import {
   Empty,
   Form,
   Input,
+  Modal,
   Row,
   Select,
   Space,
@@ -31,7 +34,13 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { ApiError, apiFetch } from '../api/client'
-import { clinicalApi, type ChartFinding, type ChartProcedure, type PatientChart } from '../api/clinical'
+import {
+  clinicalApi,
+  type ChartFinding,
+  type ChartProcedure,
+  type ChartSession,
+  type PatientChart,
+} from '../api/clinical'
 import { ChartLegend, ToothChart } from '../components/ToothChart'
 
 const { Title, Paragraph, Text } = Typography
@@ -72,6 +81,17 @@ interface LinkValues {
   addressesConditionId?: string
 }
 
+interface StartValues {
+  procedureId: string
+  performedBy: string
+  assistantId?: string
+}
+
+interface CompleteValues {
+  progressNote?: string
+  nextStepNote?: string
+}
+
 /** The API names nested fields (`findings.0.surfaces`); the form has one finding. */
 function applyFieldError<T>(
   form: ReturnType<typeof Form.useForm<T>>[0],
@@ -84,10 +104,10 @@ function applyFieldError<T>(
   return true
 }
 
-const blank = (value: string | undefined): string | null => (value?.trim() ? value.trim() : null)
-
 /** Seed ids are short (`tc-08`); API ids are UUIDs — show their first 8 characters. */
 const shortId = (id: string): string => (id.length > 12 ? id.slice(0, 8) : id)
+
+const blank = (value: string | undefined): string | null => (value?.trim() ? value.trim() : null)
 
 function procedureLabel(p: ChartProcedure): string {
   const name = p.material === null ? p.service : `${p.service} — ${p.material}`
@@ -106,8 +126,11 @@ export function ClinicalRecordPage() {
 
   const [notice, setNotice] = useState<string | undefined>()
   const [pageError, setPageError] = useState<string | undefined>()
+  const [completing, setCompleting] = useState<{ procedure: ChartProcedure; session: ChartSession } | undefined>()
   const [findingForm] = Form.useForm<FindingValues>()
   const [linkForm] = Form.useForm<LinkValues>()
+  const [startForm] = Form.useForm<StartValues>()
+  const [completeForm] = Form.useForm<CompleteValues>()
 
   const patients = useQuery({
     queryKey: ['patients', 'chart-options'],
@@ -133,10 +156,17 @@ export function ClinicalRecordPage() {
     linkForm.setFieldValue('toothCode', code)
   }
 
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['chart'] }),
+      queryClient.invalidateQueries({ queryKey: ['plan'] }),
+      queryClient.invalidateQueries({ queryKey: ['trail'] }),
+    ])
+
   const succeed = async (message: string) => {
     setNotice(message)
     setPageError(undefined)
-    await queryClient.invalidateQueries({ queryKey: ['chart'] })
+    await refresh()
   }
 
   const recordFinding = useMutation<{ findings: ChartFinding[] }, ApiError, FindingValues>({
@@ -161,6 +191,12 @@ export function ClinicalRecordPage() {
     },
   })
 
+  const markInError = useMutation<{ id: string }, ApiError, string>({
+    mutationFn: (findingId) => clinicalApi.markEnteredInError(findingId),
+    onSuccess: async (done) => succeed(`${shortId(done.id)} marked as entered in error — it stays on the record`),
+    onError: (error) => setPageError(`${error.code}: ${error.message}`),
+  })
+
   const linkTooth = useMutation<{ id: string }, ApiError, LinkValues>({
     mutationFn: (values) =>
       clinicalApi.linkTooth(values.procedureId, {
@@ -179,19 +215,54 @@ export function ClinicalRecordPage() {
     },
   })
 
-  const markInError = useMutation<{ id: string }, ApiError, string>({
-    mutationFn: (findingId) => clinicalApi.markEnteredInError(findingId),
-    onSuccess: async (done) => succeed(`${shortId(done.id)} marked as entered in error — it stays on the record`),
-    onError: (error) => setPageError(`${error.code}: ${error.message}`),
+  const startSession = useMutation<{ sessionNumber: number; visitId: string | null; procedureStatus: string }, ApiError, StartValues>({
+    mutationFn: (values) =>
+      clinicalApi.startSession(values.procedureId, {
+        performedBy: values.performedBy,
+        assistantId: values.assistantId ?? null,
+      }),
+    onSuccess: async (started) => {
+      startForm.resetFields(['procedureId'])
+      await succeed(
+        `Session ${String(started.sessionNumber)} started${started.visitId === null ? '' : ` on visit ${started.visitId}`} — procedure is ${started.procedureStatus}`,
+      )
+    },
+    onError: (error) => {
+      if (!applyFieldError(startForm, ['procedureId', 'performedBy', 'assistantId'], error)) {
+        setPageError(`${error.code}: ${error.message}`)
+      }
+    },
+  })
+
+  const completeSession = useMutation<
+    { sessionNumber: number; procedureStatus: string; completedSessions: number; plannedSessions: number },
+    ApiError,
+    CompleteValues
+  >({
+    mutationFn: (values) => {
+      if (completing === undefined) throw new Error('no session open')
+      return clinicalApi.completeSession(completing.session.id, {
+        progressNote: blank(values.progressNote),
+        nextStepNote: blank(values.nextStepNote),
+      })
+    },
+    onSuccess: async (done) => {
+      setCompleting(undefined)
+      await succeed(
+        `Session ${String(done.sessionNumber)} completed (${String(done.completedSessions)} of ${String(done.plannedSessions)}) — procedure is ${done.procedureStatus}`,
+      )
+    },
   })
 
   const data: PatientChart | undefined = chart.data
   const teeth = options.data?.teeth ?? []
+  const toothOptions = teeth.map((t) => ({ value: t.code, label: `${t.code} · ${t.name}` }))
+  const liveFindings = (data?.findings ?? []).filter((f) => f.status !== 'EnteredInError')
   const onTooth = (data?.findings ?? []).filter((f) => f.toothCode === selectedTooth)
   const workOnTooth = (data?.procedureTeeth ?? []).filter((p) => p.toothCode === selectedTooth)
   const toothInfo = teeth.find((t) => t.code === selectedTooth)
-  const toothOptions = teeth.map((t) => ({ value: t.code, label: `${t.code} · ${t.name}` }))
-  const liveFindings = (data?.findings ?? []).filter((f) => f.status !== 'EnteredInError')
+  const doctors = (options.data?.staff ?? []).filter((s) => s.role === 'Doctor' && s.employmentStatus !== 'Departed')
+  const assistants = (options.data?.staff ?? []).filter((s) => s.role === 'Assistant')
   const procedureOptions = (data?.procedures ?? []).map((p) => ({ value: p.id, label: procedureLabel(p) }))
 
   const recordColumns: TableProps<ChartFinding>['columns'] = [
@@ -214,13 +285,77 @@ export function ClinicalRecordPage() {
     { title: 'Note', dataIndex: 'note', key: 'note', ellipsis: true },
   ]
 
+  const sessionColumns: TableProps<ChartProcedure>['columns'] = [
+    { title: 'Plan', dataIndex: 'planTitle', key: 'plan', ellipsis: true },
+    { title: '#', dataIndex: 'sequence', key: 'sequence', width: 44 },
+    {
+      title: 'Procedure',
+      key: 'procedure',
+      render: (_, p) => (p.material === null ? p.service : `${p.service} — ${p.material}`),
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      render: (value: string) => <Tag color={STATUS_COLOR[value]}>{value}</Tag>,
+    },
+    {
+      title: 'Teeth',
+      key: 'teeth',
+      render: (_, p) =>
+        (data?.procedureTeeth ?? [])
+          .filter((t) => t.procedureId === p.id)
+          .map((t) => `${t.toothCode}${t.surfaces ? ` ${t.surfaces}` : ''}`)
+          .join(', ') || '—',
+    },
+    {
+      title: 'Sessions',
+      key: 'sessions',
+      render: (_, p) => (
+        <Space wrap size={4}>
+          <Text type="secondary">
+            {String(p.sessions.filter((s) => s.status === 'Completed').length)}/{String(p.plannedSessions)}
+          </Text>
+          {p.sessions.map((s) => (
+            <Tag key={s.id} color={s.status === 'Completed' ? 'green' : 'cyan'}>
+              S{String(s.sessionNumber)} {s.status === 'Completed' ? 'done' : 'open'}
+              {s.visitId === null ? '' : ` · ${s.visitId}`}
+            </Tag>
+          ))}
+        </Space>
+      ),
+    },
+    {
+      title: 'At the chair',
+      key: 'actions',
+      render: (_, p) => {
+        const open = p.sessions.find((s) => s.status === 'Scheduled')
+        return open === undefined ? null : (
+          <Button
+            size="small"
+            type="primary"
+            aria-label={`Complete session ${String(open.sessionNumber)} of ${p.service}`}
+            onClick={() => {
+              // the modal is destroyed on close, so its form starts empty
+              completeSession.reset()
+              setCompleting({ procedure: p, session: open })
+            }}
+          >
+            Complete session {open.sessionNumber}
+          </Button>
+        )
+      },
+    },
+  ]
+
   return (
     <Space orientation="vertical" size="large" style={{ width: '100%' }}>
       <div>
         <Title level={2}>Clinical record</Title>
         <Paragraph>
-          Open the patient&apos;s chart with the doctor: check each item against the tooth and its surfaces, chart
-          what you find, and plan the work against that finding.
+          Open the patient&apos;s chart with the doctor: check each item against the tooth and its surfaces, chart what
+          you find, plan the work against that finding, and record the session at the chair until the doctor confirms
+          the work done.
         </Paragraph>
       </div>
 
@@ -282,10 +417,7 @@ export function ClinicalRecordPage() {
               </Card>
             </Col>
             <Col xs={24} xl={8}>
-              <Card
-                title={toothInfo === undefined ? 'Tooth' : `Tooth ${toothInfo.code} — ${toothInfo.name}`}
-                style={{ height: '100%' }}
-              >
+              <Card title={toothInfo === undefined ? 'Tooth' : `Tooth ${toothInfo.code} — ${toothInfo.name}`} style={{ height: '100%' }}>
                 {toothInfo === undefined ? (
                   <Empty description="Click a tooth on the chart" />
                 ) : (
@@ -323,9 +455,7 @@ export function ClinicalRecordPage() {
                           {p.service} {p.surfaces ?? ''}
                         </span>
                         <Tag color={STATUS_COLOR[p.procedureStatus]}>{p.procedureStatus}</Tag>
-                        {p.addressesConditionId !== null && (
-                          <Text type="secondary">treats {shortId(p.addressesConditionId)}</Text>
-                        )}
+                        {p.addressesConditionId !== null && <Text type="secondary">treats {shortId(p.addressesConditionId)}</Text>}
                       </div>
                     ))}
                   </Space>
@@ -430,6 +560,54 @@ export function ClinicalRecordPage() {
             </Col>
           </Row>
 
+          <Card title="Sessions at the chair">
+            <Form<StartValues>
+              form={startForm}
+              layout="inline"
+              style={{ marginBottom: 16, rowGap: 8 }}
+              initialValues={{ performedBy: 'st-doc01' }}
+              onFinish={(values) => startSession.mutate(values)}
+            >
+              <Form.Item name="procedureId" rules={[{ required: true, message: 'Choose a procedure' }]}>
+                <Select
+                  aria-label="Session procedure"
+                  placeholder="Procedure"
+                  style={{ width: 380 }}
+                  showSearch
+                  optionFilterProp="label"
+                  options={procedureOptions}
+                />
+              </Form.Item>
+              <Form.Item name="performedBy" rules={[{ required: true, message: 'Choose the doctor' }]}>
+                <Select
+                  aria-label="Doctor"
+                  style={{ width: 180 }}
+                  options={doctors.map((d) => ({ value: d.id, label: d.fullName }))}
+                />
+              </Form.Item>
+              <Form.Item name="assistantId">
+                <Select
+                  aria-label="Assistant"
+                  placeholder="Assistant"
+                  allowClear
+                  style={{ width: 160 }}
+                  options={assistants.map((a) => ({ value: a.id, label: a.fullName }))}
+                />
+              </Form.Item>
+              <Button type="primary" htmlType="submit" loading={startSession.isPending}>
+                Start session
+              </Button>
+            </Form>
+            <Table<ChartProcedure>
+              rowKey="id"
+              size="small"
+              columns={sessionColumns}
+              dataSource={data.procedures}
+              pagination={false}
+              locale={{ emptyText: 'No procedures planned for this patient' }}
+            />
+          </Card>
+
           <Card title="Findings on record (append-only)">
             <Paragraph type="secondary">
               Every finding ever charted, including those entered in error — the record shows what was believed at the
@@ -441,13 +619,44 @@ export function ClinicalRecordPage() {
               columns={recordColumns}
               dataSource={data.findings}
               pagination={false}
-              onRow={(f) => ({
-                style: f.status === 'EnteredInError' ? { opacity: 0.55, textDecoration: 'line-through' } : {},
-              })}
+              onRow={(f) => ({ style: f.status === 'EnteredInError' ? { opacity: 0.55, textDecoration: 'line-through' } : {} })}
             />
           </Card>
         </>
       )}
+
+      <Modal
+        open={completing !== undefined}
+        title={
+          completing === undefined
+            ? ''
+            : `Complete session ${String(completing.session.sessionNumber)} of ${String(completing.procedure.plannedSessions)}: ${completing.procedure.service}`
+        }
+        okText="Confirm work done"
+        confirmLoading={completeSession.isPending}
+        onOk={() => completeForm.submit()}
+        onCancel={() => setCompleting(undefined)}
+        destroyOnHidden
+      >
+        <Paragraph type="secondary">
+          The doctor confirms what was actually done. Stamped with the server&apos;s time;
+          {completing !== undefined &&
+          completing.procedure.sessions.filter((s) => s.status === 'Completed').length + 1 >= completing.procedure.plannedSessions
+            ? ' this is the last planned session, so the procedure will be Completed.'
+            : ' the procedure stays In progress until its last planned session.'}
+        </Paragraph>
+        <Form<CompleteValues> form={completeForm} layout="vertical" onFinish={(values) => completeSession.mutate(values)}>
+          <Form.Item label="Progress note" name="progressNote">
+            <Input.TextArea rows={2} aria-label="Progress note" />
+          </Form.Item>
+          <Form.Item label="Next step" name="nextStepNote">
+            <Input.TextArea rows={2} aria-label="Next step" />
+          </Form.Item>
+        </Form>
+        {completeSession.isError && (
+          <Alert type="error" showIcon title={`${completeSession.error.code}: ${completeSession.error.message}`} />
+        )}
+      </Modal>
     </Space>
   )
 }

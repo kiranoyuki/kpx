@@ -135,3 +135,45 @@ test('plan the filling against the caries on 37; 18 — never on another tooth',
   await expect(page.getByRole('button', { name: 'Tooth 37' })).toHaveAttribute('data-planned', 'true')
   await expect(card(page, 'Tooth 37')).toContainText(`treats ${caries.slice(0, 8)}`)
 })
+
+test('20 — no session until the patient accepts; then start and complete it at the chair', async ({ page }) => {
+  const sequence = await proposeFilling(page)
+  const filling = `#${String(sequence)} Composite`
+
+  await page.goto(CHART_URL)
+  // the first visit to /chart in a run compiles the page in the dev server
+  await expect(page.getByRole('combobox', { name: 'Session procedure' })).toBeVisible({ timeout: 20_000 })
+  await choose(page, 'Session procedure', filling)
+  const refused = page.waitForResponse((r) => r.url().includes('/sessions') && r.status() === 422)
+  await page.getByRole('button', { name: 'Start session' }).click()
+  expect(((await (await refused).json()) as { error: { code: string } }).error.code).toBe('SESSION_NEEDS_ACCEPTED')
+  await expect(page.getByText('cannot open a session on a procedure that is not at least Accepted')).toBeVisible()
+
+  // The patient accepts at the desk (S4's page).
+  await page.goto(PLAN_URL)
+  const planRow = page.getByRole('row').filter({ has: page.getByRole('cell', { name: String(sequence), exact: true }) })
+  await planRow.getByRole('button', { name: 'Accept Composite Filling' }).click()
+  const accepted = page.waitForResponse((r) => r.url().includes('/decisions') && r.status() === 201)
+  await page.getByRole('button', { name: 'Record decision' }).click()
+  await accepted
+
+  // At the chair: start, then the doctor confirms the work done.
+  await page.goto(CHART_URL)
+  await choose(page, 'Session procedure', filling)
+  const started = page.waitForResponse((r) => r.url().includes('/sessions') && r.status() === 201)
+  await page.getByRole('button', { name: 'Start session' }).click()
+  await started
+  await expect(page.getByText('Session 1 started on visit v-06 — procedure is InProgress')).toBeVisible()
+
+  const sessions = card(page, 'Sessions at the chair')
+  const sessionRow = sessions.getByRole('row').filter({ has: page.getByRole('cell', { name: String(sequence), exact: true }) })
+  await sessionRow.getByRole('button', { name: 'Complete session 1 of Composite Filling' }).click()
+  await page.getByRole('textbox', { name: 'Progress note' }).fill('Buccal composite on 37, shade A2.')
+  const completed = page.waitForResponse((r) => r.url().includes('/complete') && r.status() === 200)
+  await page.getByRole('button', { name: 'Confirm work done' }).click()
+  await completed
+
+  await expect(sessionRow).toContainText('Completed')
+  await expect(sessionRow).toContainText('S1 done · v-06')
+  await expect(page.getByText('Session 1 completed (1 of 1) — procedure is Completed')).toBeVisible()
+})
