@@ -9,6 +9,7 @@ import { OverviewPage } from '../pages/OverviewPage'
 import { PatientsPage } from '../pages/PatientsPage'
 import { AppointmentsPage } from '../pages/AppointmentsPage'
 import { PlansPage } from '../pages/PlansPage'
+import { ClinicalRecordPage } from '../pages/ClinicalRecordPage'
 import { SettingsPage } from '../pages/SettingsPage'
 
 export function App() {
@@ -22,6 +23,7 @@ export function App() {
               <Route path="patients" element={<PatientsPage />} />
               <Route path="appointments" element={<AppointmentsPage />} />
               <Route path="plans" element={<PlansPage />} />
+              <Route path="chart" element={<ClinicalRecordPage />} />
               <Route path="health" element={<HealthPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
