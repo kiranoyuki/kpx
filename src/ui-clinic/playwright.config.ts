@@ -24,6 +24,9 @@ export default defineConfig({
   testDir: './e2e',
   outputDir: './test-results',
   fullyParallel: false,
+  // One browser at a time: the appointment spec's AntD selects are slow enough
+  // that two workers push the 30s test timeout over the edge on CI.
+  workers: 1,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   // `list` locally; CI also writes the HTML report the workflow uploads when a
