@@ -10,6 +10,7 @@ const blankToUndefined = (value: unknown): unknown =>
   value === null || (typeof value === 'string' && value.trim() === '') ? undefined : value
 
 export const id = z.string().trim().min(1).max(100)
+export const optionalId = z.preprocess(blankToUndefined, id.optional())
 export const optionalText = (max: number) =>
   z.preprocess(blankToUndefined, z.string().trim().max(max).optional())
 

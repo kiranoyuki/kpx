@@ -54,6 +54,44 @@ export function getFinding(tx: Tx, id: string): FindingHeadRow | undefined {
   )
 }
 
+export interface ProcedureContextRow {
+  id: string
+  status: string
+  planned_sessions: number
+  patient_id: string
+  person_id: string
+}
+
+/** A procedure with the patient it belongs to, through its plan. */
+export function procedureContext(tx: Tx, procedureId: string): ProcedureContextRow | undefined {
+  return tx.get<ProcedureContextRow>(
+    tx.qb
+      .selectFrom('treatment_procedure as pr')
+      .innerJoin('treatment_plan as tp', 'tp.id', 'pr.treatment_plan_id')
+      .innerJoin('patient_profile as pp', 'pp.id', 'tp.patient_id')
+      .select([
+        'pr.id as id',
+        'pr.status as status',
+        'pr.planned_sessions as planned_sessions',
+        'tp.patient_id as patient_id',
+        'pp.user_id as person_id',
+      ])
+      .where('pr.id', '=', procedureId),
+  )
+}
+
+export function procedureToothExists(tx: Tx, procedureId: string, toothCode: string): boolean {
+  return (
+    tx.get<{ id: string }>(
+      tx.qb
+        .selectFrom('procedure_tooth')
+        .select('id')
+        .where('procedure_id', '=', procedureId)
+        .where('tooth_code', '=', toothCode),
+    ) !== undefined
+  )
+}
+
 /** The person's one open visit, if any (`uq_visit_open_person`). */
 export function openVisitOf(tx: Tx, personId: string): { id: string; status: string } | undefined {
   return tx.get<{ id: string; status: string }>(
@@ -104,6 +142,30 @@ export function markFindingEnteredInError(tx: Tx, id: string): void {
       .updateTable('tooth_condition')
       .set({ status: 'EnteredInError', resolved_at: null })
       .where('id', '=', id),
+  )
+}
+
+export interface NewProcedureTooth {
+  id: string
+  procedureId: string
+  toothCode: string
+  surfaces: string | null
+  addressesConditionId: string | null
+  role: string | null
+  note: string | null
+}
+
+export function insertProcedureTooth(tx: Tx, link: NewProcedureTooth): void {
+  tx.run(
+    tx.qb.insertInto('procedure_tooth').values({
+      id: link.id,
+      procedure_id: link.procedureId,
+      tooth_code: link.toothCode,
+      surfaces: link.surfaces,
+      addresses_condition_id: link.addressesConditionId,
+      role: link.role,
+      note: link.note,
+    }),
   )
 }
 
@@ -210,5 +272,41 @@ export function procedureTeethOf(tx: Tx, patientId: string): ProcedureToothRow[]
       ])
       .where('tp.patient_id', '=', patientId)
       .orderBy('pt.tooth_code'),
+  )
+}
+
+export interface PatientProcedureRow {
+  id: string
+  plan_id: string
+  plan_title: string
+  plan_status: string
+  sequence: number
+  service: string
+  material: string | null
+  status: string
+  planned_sessions: number
+}
+
+export function proceduresOfPatient(tx: Tx, patientId: string): PatientProcedureRow[] {
+  return tx.all<PatientProcedureRow>(
+    tx.qb
+      .selectFrom('treatment_procedure as pr')
+      .innerJoin('treatment_plan as tp', 'tp.id', 'pr.treatment_plan_id')
+      .innerJoin('service_category as sc', 'sc.id', 'pr.service_category_id')
+      .leftJoin('material_option as mo', 'mo.id', 'pr.material_option_id')
+      .select([
+        'pr.id as id',
+        'tp.id as plan_id',
+        'tp.title as plan_title',
+        'tp.status as plan_status',
+        'pr.sequence as sequence',
+        'sc.name as service',
+        'mo.name as material',
+        'pr.status as status',
+        'pr.planned_sessions as planned_sessions',
+      ])
+      .where('tp.patient_id', '=', patientId)
+      .orderBy('tp.created_at', 'desc')
+      .orderBy('pr.sequence'),
   )
 }

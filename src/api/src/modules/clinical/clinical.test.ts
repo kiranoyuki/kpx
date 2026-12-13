@@ -4,8 +4,10 @@
  * One test per rule asserting its **code** only, and a rollback test for each
  * multi-write command (`conventions.md` §11).
  *
- * Seed facts relied on (`0509`): `u-pat03`/`pp-03` has four findings, among
- * them `tc-08` (caries on 37) and `tc-10` (already marked EnteredInError).
+ * Seed facts relied on (`0409`, `0509`): `u-pat03`/`pp-03` has four findings,
+ * among them `tc-08` (caries on 37) and `tc-10` (already marked
+ * EnteredInError); `pr-08` is `pp-03`'s crown, linked to 36 by `pt-05`.
+ * `tc-01` is `pp-01`'s finding on 46.
  */
 
 import { afterEach, describe, expect, it } from 'vitest'
@@ -16,6 +18,7 @@ import { SeqIds, type Ids } from '../../shared/ids.js'
 import { TEST_NOW } from '../../../test/helpers/api.js'
 import { createTestDatabase, type TestDatabase } from '../../../test/helpers/db.js'
 import { getPatientChart } from './get-chart.js'
+import { linkProcedureTooth, type LinkProcedureToothInput } from './link-procedure-tooth.js'
 import { markFindingEnteredInError } from './mark-finding-entered-in-error.js'
 import { recordFindings, type FindingInput } from './record-findings.js'
 
@@ -62,6 +65,14 @@ function chart(db: TestDatabase, findings: Partial<FindingInput>[], deps: { ids?
     clock: FixedClock(TEST_NOW),
     ids: deps.ids ?? SeqIds('tc-new'),
     actingUserId: 'u-doc01',
+  })
+}
+
+function link(db: TestDatabase, input: Partial<LinkProcedureToothInput> & Pick<LinkProcedureToothInput, 'procedureId' | 'toothCode'>) {
+  return linkProcedureTooth({
+    input: { surfaces: null, addressesConditionId: null, role: null, note: null, ...input },
+    tx: db.tx,
+    ids: SeqIds('pt-new'),
   })
 }
 
@@ -146,5 +157,48 @@ describe('15 — findings are append-only', () => {
     const db = database()
     const error = refusal(() => markFindingEnteredInError({ input: { findingId: 'tc-10' }, tx: db.tx }))
     expect(error.code).toBe('FINDING_ENTERED_IN_ERROR')
+  })
+})
+
+describe('linkProcedureTooth', () => {
+  it('plans the work against the finding on the same tooth', () => {
+    const db = database()
+    const [caries] = chart(db, [{}])
+
+    const linked = link(db, { procedureId: 'pr-08', toothCode: '37', surfaces: 'MO', addressesConditionId: caries?.id ?? null })
+
+    expect(linked).toMatchObject({ id: 'pt-new-1', toothCode: '37', addressesConditionId: 'tc-new-1' })
+    const planned = getPatientChart(db.tx, 'u-pat03')?.procedureTeeth.find((p) => p.id === 'pt-new-1')
+    expect(planned).toMatchObject({ procedureId: 'pr-08', planned: true, procedureStatus: 'Accepted' })
+  })
+
+  it("17 — FINDING_OTHER_PATIENT: pp-03's crown cannot treat pp-01's fracture", () => {
+    const db = database()
+    const error = refusal(() => link(db, { procedureId: 'pr-08', toothCode: '46', addressesConditionId: 'tc-01' }))
+    expect(error).toMatchObject({ code: 'FINDING_OTHER_PATIENT', field: 'addressesConditionId' })
+  })
+
+  it('18 — FINDING_OTHER_TOOTH: the caries on 37 cannot be treated on 47', () => {
+    const db = database()
+    const error = refusal(() => link(db, { procedureId: 'pr-08', toothCode: '47', addressesConditionId: 'tc-08' }))
+    expect(error).toMatchObject({ code: 'FINDING_OTHER_TOOTH', field: 'addressesConditionId' })
+  })
+
+  it('19 — PROC_TOOTH_SURFACES_INVALID: surfaces in the wrong order', () => {
+    const db = database()
+    const error = refusal(() => link(db, { procedureId: 'pr-08', toothCode: '37', surfaces: 'DOM' }))
+    expect(error).toMatchObject({ code: 'PROC_TOOTH_SURFACES_INVALID', field: 'surfaces' })
+  })
+
+  it('refuses treating a finding entered in error', () => {
+    const db = database()
+    const error = refusal(() => link(db, { procedureId: 'pr-08', toothCode: '34', addressesConditionId: 'tc-10' }))
+    expect(error).toMatchObject({ code: 'FINDING_ENTERED_IN_ERROR', field: 'addressesConditionId' })
+  })
+
+  it('refuses a second row for the same procedure and tooth, on the tooth', () => {
+    const db = database()
+    const error = refusal(() => link(db, { procedureId: 'pr-08', toothCode: '36' }))
+    expect(error).toMatchObject({ code: 'DUPLICATE_VALUE', field: 'toothCode' })
   })
 })

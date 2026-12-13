@@ -15,6 +15,8 @@ import { parseRequest } from '../../shared/request.js'
 import { STAFF_AUTH_REQUIRED } from '../../context/principal.js'
 import { idParam } from './fields.http.js'
 import { getClinicalOptions, getPatientChart } from './get-chart.js'
+import { linkProcedureTooth } from './link-procedure-tooth.js'
+import { linkProcedureToothBody, toLinkProcedureToothInput } from './link-procedure-tooth.http.js'
 import { markFindingEnteredInError } from './mark-finding-entered-in-error.js'
 import { recordFindings } from './record-findings.js'
 import { recordFindingsBody, toRecordFindingsInput } from './record-findings.http.js'
@@ -48,5 +50,13 @@ export async function clinicalRoutes(app: FastifyInstance): Promise<void> {
     if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const { id } = parseRequest(idParam, request.params)
     return markFindingEnteredInError({ input: { findingId: id }, tx: app.tx })
+  })
+
+  app.post('/procedures/:id/teeth', async (request, reply) => {
+    if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    const body = parseRequest(linkProcedureToothBody, request.body)
+    const link = linkProcedureTooth({ input: toLinkProcedureToothInput(id, body), tx: app.tx, ids: app.ids })
+    return reply.status(201).send(link)
   })
 }

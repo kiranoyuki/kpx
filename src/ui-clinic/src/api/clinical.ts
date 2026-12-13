@@ -50,6 +50,18 @@ export interface ChartProcedureTooth {
   planned: boolean
 }
 
+export interface ChartProcedure {
+  id: string
+  planId: string
+  planTitle: string
+  planStatus: string
+  sequence: number
+  service: string
+  material: string | null
+  status: string
+  plannedSessions: number
+}
+
 export interface PatientChart {
   personId: string
   patientId: string
@@ -57,6 +69,7 @@ export interface PatientChart {
   openVisit: { id: string; status: string } | null
   findings: ChartFinding[]
   procedureTeeth: ChartProcedureTooth[]
+  procedures: ChartProcedure[]
 }
 
 const json = (body: unknown): RequestInit => ({
@@ -87,4 +100,8 @@ export const clinicalApi = {
     ),
   markEnteredInError: (findingId: string) =>
     apiFetch<{ id: string; status: string }>(`/api/clinic/findings/${enc(findingId)}/entered-in-error`, json({})),
+  linkTooth: (
+    procedureId: string,
+    body: { toothCode: string; surfaces: string | null; addressesConditionId: string | null },
+  ) => apiFetch<{ id: string }>(`/api/clinic/procedures/${enc(procedureId)}/teeth`, json(body)),
 }

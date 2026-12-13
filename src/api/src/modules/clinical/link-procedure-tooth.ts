@@ -1,0 +1,93 @@
+/**
+ * Plan work against a tooth — and, where there is one, against the finding it
+ * treats. The junction is many-to-many both ways: a root canal and a crown can
+ * address the same caries; one scaling can address six teeth.
+ *
+ * The ported `trg_ptooth_condition_same_patient` and `trg_ptooth_surfaces_valid`:
+ *
+ * | Rule | Code                          | Field                  | Status |
+ * |------|-------------------------------|------------------------|--------|
+ * | 17   | `FINDING_OTHER_PATIENT`       | `addressesConditionId` | 422    |
+ * | 18   | `FINDING_OTHER_TOOTH`         | `addressesConditionId` | 422    |
+ * | 19   | `PROC_TOOTH_SURFACES_INVALID` | `surfaces`             | 422    |
+ *
+ * Also refused, with no rule number: a finding marked `EnteredInError`
+ * (`FINDING_ENTERED_IN_ERROR`) — it is no longer on the record, so nothing
+ * can treat it — and a second row for the same procedure and tooth
+ * (`DUPLICATE_VALUE`, the schema's UNIQUE, named on `toothCode`).
+ *
+ * One insert, so no rollback test.
+ */
+
+import type { Transactor } from '@kpx/db'
+
+import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
+import type { Ids } from '../../shared/ids.js'
+import {
+  getFinding,
+  getTooth,
+  insertProcedureTooth,
+  procedureContext,
+  procedureToothExists,
+} from './clinical.repository.js'
+import { isCanonicalSurfaceSet, type ValidSurfaces } from './domain/surfaces.js'
+
+export interface LinkProcedureToothInput {
+  procedureId: string
+  toothCode: string
+  surfaces: string | null
+  addressesConditionId: string | null
+  role: 'Primary' | 'Abutment' | 'Pontic' | null
+  note: string | null
+}
+
+export interface LinkProcedureToothDeps {
+  input: LinkProcedureToothInput
+  tx: Transactor
+  ids: Ids
+}
+
+export interface ProcedureToothLink extends LinkProcedureToothInput {
+  id: string
+}
+
+export function linkProcedureTooth({ input, tx, ids }: LinkProcedureToothDeps): ProcedureToothLink {
+  return tx.write((t) => {
+    const procedure = procedureContext(t, input.procedureId)
+    if (procedure === undefined) throw notFound('NOT_FOUND')
+
+    const tooth = getTooth(t, input.toothCode)
+    if (tooth === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'toothCode')
+
+    if (input.addressesConditionId !== null) {
+      const finding = getFinding(t, input.addressesConditionId)
+      if (finding === undefined) {
+        throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'addressesConditionId')
+      }
+      // Rule 17 — work treats this patient's findings, never another's.
+      if (finding.patient_id !== procedure.patient_id) {
+        throw unprocessable('FINDING_OTHER_PATIENT', undefined, 'addressesConditionId')
+      }
+      // Rule 18 — and on the tooth the finding is on.
+      if (finding.tooth_code !== input.toothCode) {
+        throw unprocessable('FINDING_OTHER_TOOTH', undefined, 'addressesConditionId')
+      }
+      if (finding.status === 'EnteredInError') {
+        throw unprocessable('FINDING_ENTERED_IN_ERROR', undefined, 'addressesConditionId')
+      }
+    }
+
+    // Rule 19 — canonical, and on this tooth's own surfaces.
+    if (input.surfaces !== null && !isCanonicalSurfaceSet(tooth.valid_surfaces as ValidSurfaces, input.surfaces)) {
+      throw unprocessable('PROC_TOOTH_SURFACES_INVALID', undefined, 'surfaces')
+    }
+
+    if (procedureToothExists(t, procedure.id, input.toothCode)) {
+      throw conflict('DUPLICATE_VALUE', undefined, 'toothCode')
+    }
+
+    const id = ids.next()
+    insertProcedureTooth(t, { id, ...input })
+    return { id, ...input }
+  })
+}
