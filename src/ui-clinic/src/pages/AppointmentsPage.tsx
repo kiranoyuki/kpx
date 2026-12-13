@@ -13,10 +13,13 @@ import {
   Alert,
   Button,
   Card,
+  Checkbox,
   DatePicker,
+  Drawer,
   Form,
   Input,
   InputNumber,
+  Modal,
   Select,
   Space,
   Table,
@@ -30,6 +33,7 @@ import type { Dayjs } from 'dayjs'
 import { useState } from 'react'
 
 import { ApiError, apiFetch } from '../api/client'
+import { SEED_STAFF } from '../api/actingUser'
 
 const { Title, Paragraph } = Typography
 
@@ -64,6 +68,47 @@ interface BookedAppointment {
   scheduledAt: string
   date: string
   time: string
+}
+
+interface AppointmentChange {
+  id: string
+  changeType: string
+  previousScheduledAt: string | null
+  newScheduledAt: string | null
+  previousChairCode: string | null
+  newChairCode: string | null
+  reason: string | null
+  chairReleased: boolean
+  capacityChecked: boolean | null
+  capacityCheckedByName: string | null
+  changedByName: string
+  changedAt: string
+}
+
+type ChangeMode = 'reschedule' | 'cancel' | 'late-arrival' | 'chair-change' | 'no-show'
+
+const releasesChair = (mode: ChangeMode, row: DaySheetEntry): boolean =>
+  mode !== 'late-arrival' && row.chairId !== null
+
+interface ChangeValues {
+  // Distinct names from the booking form's fields: AntD derives DOM ids
+  // from field names, and two same-named fields on one page collide.
+  chDate?: Dayjs
+  chTime?: Dayjs
+  chChairId?: string
+  chReason?: string
+  chCapacityChecked?: boolean
+  chCapacityCheckedBy?: string
+}
+
+/** API error `field` → modal field name. */
+const CHANGE_FIELD_FOR: Record<string, keyof ChangeValues> = {
+  date: 'chDate',
+  time: 'chTime',
+  chairId: 'chChairId',
+  reason: 'chReason',
+  capacityChecked: 'chCapacityChecked',
+  capacityCheckedBy: 'chCapacityCheckedBy',
 }
 
 interface BookValues {
@@ -182,6 +227,89 @@ export function AppointmentsPage() {
     },
   })
 
+  // ---- S3: appointment changes -------------------------------------------
+  const [changeForm] = Form.useForm<ChangeValues>()
+  const [changeTarget, setChangeTarget] = useState<{ mode: ChangeMode; row: DaySheetEntry } | null>(null)
+  const [changeError, setChangeError] = useState<string | undefined>(undefined)
+  const [changeNotice, setChangeNotice] = useState<string | undefined>(undefined)
+  const [historyId, setHistoryId] = useState<string | null>(null)
+
+  const history = useQuery({
+    queryKey: ['appointment-changes', historyId],
+    queryFn: () =>
+      apiFetch<{ changes: AppointmentChange[] }>(
+        `/api/clinic/appointments/${historyId as string}/changes`,
+      ),
+    enabled: historyId !== null,
+  })
+
+  const openChange = (mode: ChangeMode, row: DaySheetEntry) => {
+    setChangeError(undefined)
+    setChangeTarget({ mode, row })
+    changeForm.resetFields()
+    changeForm.setFieldsValue({
+      chDate: dayjs(row.scheduledAt.slice(0, 10)),
+      chTime: dayjs(`2026-01-01T${row.time}`),
+      chChairId: row.chairId ?? undefined,
+      chCapacityChecked: false,
+    })
+  }
+
+  const applyChange = useMutation<unknown, ApiError, ChangeValues>({
+    mutationFn: (values) => {
+      const row = (changeTarget as { row: DaySheetEntry }).row
+      const expected = {
+        expectedScheduledAt: row.scheduledAt,
+        expectedChairId: row.chairId,
+      }
+      const reason = values.chReason?.trim() ? values.chReason.trim() : null
+      const mode = (changeTarget as { mode: ChangeMode }).mode
+      const base = `/api/clinic/appointments/${row.id}`
+      const body =
+        mode === 'reschedule'
+          ? { date: values.chDate?.format('YYYY-MM-DD'), time: values.chTime?.format('HH:mm'), chairId: values.chChairId ?? row.chairId, reason, ...expected }
+          : mode === 'cancel'
+            ? { reason: values.chReason, ...expected }
+            : mode === 'late-arrival'
+              ? {
+                  date: values.chDate?.format('YYYY-MM-DD'), time: values.chTime?.format('HH:mm'),
+                  capacityChecked: values.chCapacityChecked ?? false,
+                  capacityCheckedBy: values.chCapacityCheckedBy ?? null, reason, ...expected,
+                }
+              : mode === 'chair-change'
+                ? { chairId: values.chChairId, reason, ...expected }
+                : { reason, ...expected }
+      return apiFetch(`${base}/${mode}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+    },
+    onSuccess: () => {
+      const { mode, row } = changeTarget as { mode: ChangeMode; row: DaySheetEntry }
+      setChangeNotice(
+        releasesChair(mode, row)
+          ? `Recorded ${mode} for ${row.id} — old chair released; the day sheet shows the slot free.`
+          : `Recorded ${mode} for ${row.id}.`,
+      )
+      setChangeTarget(null)
+      setChangeError(undefined)
+      void queryClient.invalidateQueries({ queryKey: ['day-sheet'] })
+      void queryClient.invalidateQueries({ queryKey: ['appointment-changes'] })
+    },
+    onError: (error) => {
+      const field = error.field === undefined ? undefined : CHANGE_FIELD_FOR[error.field]
+      if (field !== undefined) {
+        setChangeError(undefined)
+        changeForm.setFields([{ name: field, errors: [`${error.code}: ${error.message}`] }])
+        return
+      }
+      // Refusals without a modal field (e.g. APPOINTMENT_CHANGE_STALE) stay
+      // visible in the open dialog with their code.
+      setChangeError(`${error.code}: ${error.message}`)
+    },
+  })
+
   const columns: TableProps<DaySheetEntry>['columns'] = [
     { title: 'ID', dataIndex: 'id', key: 'id' },
     { title: 'Time', dataIndex: 'time', key: 'time' },
@@ -203,6 +331,20 @@ export function AppointmentsPage() {
         <Tag color={value === 'Scheduled' || value === 'Confirmed' ? 'green' : 'default'}>
           {value}
         </Tag>
+      ),
+    },
+    {
+      title: 'Actions',
+      key: 'actions',
+      render: (_value: unknown, row: DaySheetEntry) => (
+        <Space size="small" wrap>
+          <Button size="small" onClick={() => openChange('reschedule', row)}>Reschedule</Button>
+          <Button size="small" onClick={() => openChange('cancel', row)}>Cancel</Button>
+          <Button size="small" onClick={() => openChange('late-arrival', row)}>Late arrival</Button>
+          <Button size="small" onClick={() => openChange('chair-change', row)}>Change chair</Button>
+          <Button size="small" onClick={() => openChange('no-show', row)}>No-show</Button>
+          <Button size="small" onClick={() => setHistoryId(row.id)}>History</Button>
+        </Space>
       ),
     },
   ]
@@ -370,6 +512,136 @@ export function AppointmentsPage() {
           />
         </Space>
       </Card>
+
+      {changeNotice !== undefined && (
+        <Alert type="success" showIcon message={changeNotice} />
+      )}
+
+      <Modal
+        title={
+          changeTarget === null ? '' : `${changeTarget.mode} — ${changeTarget.row.id}`
+        }
+        open={changeTarget !== null}
+        onCancel={() => setChangeTarget(null)}
+        onOk={() => changeForm.submit()}
+        confirmLoading={applyChange.isPending}
+        okText="Record change"
+      >
+        <Form<ChangeValues>
+          form={changeForm}
+          layout="vertical"
+          onFinish={(values) => applyChange.mutate(values)}
+        >
+          {(changeTarget?.mode === 'reschedule' || changeTarget?.mode === 'late-arrival') && (
+            <Space size="middle" align="start" wrap>
+              <Form.Item label="New date" name="chDate" rules={[{ required: true, message: 'Choose the new date' }]}>
+                <DatePicker format="YYYY-MM-DD" style={{ width: '100%' }} />
+              </Form.Item>
+              <Form.Item label="New time" name="chTime" rules={[{ required: true, message: 'Choose the new time' }]}>
+                <TimePicker format="HH:mm" style={{ width: '100%' }} />
+              </Form.Item>
+            </Space>
+          )}
+          {(changeTarget?.mode === 'reschedule' || changeTarget?.mode === 'chair-change') && (
+            <Form.Item label="Chair" name="chChairId" rules={[{ required: true, message: 'Choose the chair' }]}>
+              <Select
+                placeholder="Choose a chair"
+                showSearch
+                optionFilterProp="label"
+                loading={options.isFetching}
+                options={(options.data?.chairs ?? []).map((chair) => ({
+                  value: chair.id,
+                  label: chair.bookable ? chair.code : `${chair.code} (${chair.status})`,
+                }))}
+              />
+            </Form.Item>
+          )}
+          {changeTarget?.mode === 'late-arrival' && (
+            <>
+              <Form.Item label="Capacity checked" name="chCapacityChecked" valuePropName="checked">
+                <Checkbox>
+                  Reception capacity checked before promising the new time
+                </Checkbox>
+              </Form.Item>
+              <Form.Item label="Checked by" name="chCapacityCheckedBy">
+                <Select
+                  placeholder="Who checked capacity"
+                  showSearch
+                  optionFilterProp="label"
+                  options={SEED_STAFF.map((user) => ({ value: user.id, label: user.name }))}
+                />
+              </Form.Item>
+            </>
+          )}
+          <Form.Item
+            label="Reason"
+            name="chReason"
+            rules={
+              changeTarget?.mode === 'cancel'
+                ? [{ required: true, message: 'A reason is required to cancel' }]
+                : []
+            }
+          >
+            <Input placeholder="Reason" autoComplete="off" />
+          </Form.Item>
+        </Form>
+        {changeError !== undefined && (
+          <Alert type="error" showIcon message={changeError} />
+        )}
+        <Paragraph>
+          {changeTarget !== null && releasesChair(changeTarget.mode, changeTarget.row)
+            ? 'The change is recorded as history and the old chair is released; the day sheet frees the old slot immediately.'
+            : 'The change is recorded as history; the appointment keeps its chair.'}
+        </Paragraph>
+      </Modal>
+
+      <Drawer
+        title={`Change history${historyId === null ? '' : ` — ${historyId}`}`}
+        open={historyId !== null}
+        onClose={() => setHistoryId(null)}
+        size="large"
+      >
+        {history.isError && (
+          <Alert type="error" showIcon message={history.error.message} />
+        )}
+        <Table<AppointmentChange>
+          rowKey="id"
+          pagination={false}
+          loading={history.isFetching}
+          dataSource={history.data?.changes ?? []}
+          locale={{ emptyText: 'No changes recorded yet' }}
+          columns={[
+            { title: 'Type', dataIndex: 'changeType', key: 'changeType' },
+            {
+              title: 'From → to',
+              key: 'fromTo',
+              render: (_v: unknown, c: AppointmentChange) => (
+                <span>
+                  {c.previousScheduledAt ?? '—'}
+                  {c.previousChairCode ? ` / ${c.previousChairCode}` : ''}
+                  {' → '}
+                  {c.newScheduledAt ?? '—'}
+                  {c.newChairCode ? ` / ${c.newChairCode}` : ''}
+                  {c.chairReleased ? ' (chair released)' : ''}
+                </span>
+              ),
+            },
+            { title: 'Reason', dataIndex: 'reason', key: 'reason', render: (v: string | null) => v ?? '—' },
+            {
+              title: 'Who / when',
+              key: 'who',
+              render: (_v: unknown, c: AppointmentChange) => (
+                <span>
+                  {c.changedByName} · {c.changedAt}
+                  {c.capacityCheckedByName
+                    ? ` · capacity checked by ${c.capacityCheckedByName}`
+                    : ''}
+                </span>
+              ),
+            },
+          ]}
+        />
+      </Drawer>
     </Space>
   )
 }

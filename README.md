@@ -107,5 +107,5 @@ curl -H "X-Acting-User: $(sqlite3 db/kpx.db \
 | `Design/plan/conventions.md` | standing rules that apply to every step |
 | `Design/plan/decisions.md` | what changed since, and why |
 | `Design/plan/open-questions.md` | what cannot be guessed and is blocking |
-| `Design/rule-catalogue.md` | the 89 rules the API owns, and why each exists |
+| `Design/rule-catalogue.md` | the 139 rules the API owns, and why each exists |
 | `Design/core-entities/` | the 41 entities and how they relate |

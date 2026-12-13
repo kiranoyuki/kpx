@@ -68,6 +68,18 @@ export function personExists(tx: Tx, id: string): boolean {
   )
 }
 
+export function hasStaffPortalAccess(tx: Tx, userId: string): boolean {
+  return (
+    tx.get<{ id: string }>(
+      tx.qb
+        .selectFrom('v_portal_access')
+        .select('id')
+        .where('id', '=', userId)
+        .where('staff_portal', '=', 'yes'),
+    ) !== undefined
+  )
+}
+
 export function occupyingForChair(tx: Tx, chairId: string): OccupyingRow[] {
   return tx.all<OccupyingRow>(
     tx.qb
@@ -205,5 +217,119 @@ export function listStaffByRole(tx: Tx, role: string): StaffOptionRow[] {
       .select(['sp.id as id', 'u.full_name as full_name', 'sp.employment_status as employment_status'])
       .where('u.role', '=', role)
       .orderBy('u.full_name', 'asc'),
+  )
+}
+
+/* ---- S3: appointment changes (rules 3, 131, 132, 134) -------------------- */
+
+export interface AppointmentRow {
+  id: string
+  doctor_id: string
+  chair_id: string | null
+  scheduled_at: string
+  duration_minutes: number
+  status: string
+}
+
+export function getAppointment(tx: Tx, id: string): AppointmentRow | undefined {
+  return tx.get<AppointmentRow>(
+    tx.qb
+      .selectFrom('appointment')
+      .select(['id', 'doctor_id', 'chair_id', 'scheduled_at', 'duration_minutes', 'status'])
+      .where('id', '=', id),
+  )
+}
+
+/** Occupying rows for a chair/doctor excluding one appointment (the mover itself). */
+export function occupyingForChairExcept(tx: Tx, chairId: string, exceptId: string): OccupyingRow[] {
+  return tx.all<OccupyingRow>(
+    tx.qb.selectFrom('appointment').select(['scheduled_at', 'duration_minutes'])
+      .where('chair_id', '=', chairId).where(OCCUPYING).where('id', '!=', exceptId),
+  )
+}
+
+export function occupyingForDoctorExcept(tx: Tx, doctorId: string, exceptId: string): OccupyingRow[] {
+  return tx.all<OccupyingRow>(
+    tx.qb.selectFrom('appointment').select(['scheduled_at', 'duration_minutes'])
+      .where('doctor_id', '=', doctorId).where(OCCUPYING).where('id', '!=', exceptId),
+  )
+}
+
+export interface NewAppointmentChange {
+  id: string
+  appointmentId: string
+  changeType: string
+  previousScheduledAt: string | null
+  newScheduledAt: string | null
+  previousChairId: string | null
+  newChairId: string | null
+  reason: string | null
+  chairReleased: number
+  capacityChecked: number | null
+  capacityCheckedBy: string | null
+  changedBy: string
+  changedAt: string
+  note: string | null
+}
+
+export function insertAppointmentChange(tx: Tx, change: NewAppointmentChange): void {
+  tx.run(tx.qb.insertInto('appointment_change').values({
+    id: change.id, appointment_id: change.appointmentId, change_type: change.changeType,
+    previous_scheduled_at: change.previousScheduledAt, new_scheduled_at: change.newScheduledAt,
+    previous_chair_id: change.previousChairId, new_chair_id: change.newChairId,
+    reason: change.reason, chair_released: change.chairReleased,
+    capacity_checked: change.capacityChecked, capacity_checked_by: change.capacityCheckedBy,
+    changed_by: change.changedBy, changed_at: change.changedAt, note: change.note,
+  }))
+}
+
+export interface AppointmentPatch {
+  scheduledAt?: string
+  chairId?: string | null
+  status?: string
+}
+
+export function updateAppointment(tx: Tx, id: string, patch: AppointmentPatch): void {
+  const values: Record<string, string | null> = {}
+  if (patch.scheduledAt !== undefined) values.scheduled_at = patch.scheduledAt
+  if (patch.chairId !== undefined) values.chair_id = patch.chairId
+  if (patch.status !== undefined) values.status = patch.status
+  tx.run(tx.qb.updateTable('appointment').set(values).where('id', '=', id))
+}
+
+export interface AppointmentChangeRow {
+  id: string
+  change_type: string
+  previous_scheduled_at: string | null
+  new_scheduled_at: string | null
+  previous_chair_code: string | null
+  new_chair_code: string | null
+  reason: string | null
+  chair_released: number
+  capacity_checked: number | null
+  capacity_checked_by_name: string | null
+  changed_by_name: string
+  changed_at: string
+  note: string | null
+}
+
+/** Change history newest-first. Append-only (rule 134): no update/delete exists for this table. */
+export function listAppointmentChanges(tx: Tx, appointmentId: string): AppointmentChangeRow[] {
+  return tx.all<AppointmentChangeRow>(
+    tx.qb.selectFrom('appointment_change as ac')
+      .innerJoin('app_user as u', 'u.id', 'ac.changed_by')
+      .leftJoin('chair as pc', 'pc.id', 'ac.previous_chair_id')
+      .leftJoin('chair as nc', 'nc.id', 'ac.new_chair_id')
+      .leftJoin('app_user as cu', 'cu.id', 'ac.capacity_checked_by')
+      .select([
+        'ac.id as id', 'ac.change_type as change_type',
+        'ac.previous_scheduled_at as previous_scheduled_at', 'ac.new_scheduled_at as new_scheduled_at',
+        'pc.code as previous_chair_code', 'nc.code as new_chair_code',
+        'ac.reason as reason', 'ac.chair_released as chair_released',
+        'ac.capacity_checked as capacity_checked', 'cu.full_name as capacity_checked_by_name',
+        'u.full_name as changed_by_name', 'ac.changed_at as changed_at', 'ac.note as note',
+      ])
+      .where('ac.appointment_id', '=', appointmentId)
+      .orderBy('ac.changed_at', 'desc').orderBy('ac.id', 'desc'),
   )
 }

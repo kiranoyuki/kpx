@@ -6,7 +6,7 @@
  * `vi` is null throughout and filling it in is the whole of the Vietnamese
  * work in Phase J.
  *
- * `Design/rule-catalogue.md` stays the **design document**: its 89 rows and the
+ * `Design/rule-catalogue.md` stays the **design document**: its 139 rows and the
  * "needs to look at" column are the specification and the reason each rule
  * exists. It is not machine-synced and no test parses it. A test that scrapes
  * prose Markdown is worse than no test — it fails on formatting and passes on a
@@ -14,9 +14,9 @@
  *
  * ## Two kinds of entry
  *
- * - **`rule: n`** — one of the 89 numbered rules in `rule-catalogue.md`, ported
- *   into the API. These arrive as their slices land; scheduling's 1, 2, 4, 5
- *   and 6 landed with slice S2 (rule 3 is S3's reschedule path).
+ * - **`rule: n`** — one of the 139 numbered rules in `rule-catalogue.md`, ported
+ *   into the API. These arrive as their slices land; scheduling's 1, 2, 3, 4, 5, 6
+ *   and the appointment-change family 131, 132 and 134 landed with slices S2/S3.
  * - **`rule: null`** — a declarative constraint the schema still enforces. These
  *   were never triggers, so they have no rule number. The 65 named `ck_*`
  *   constraints reach here through `constraint-map.ts`.
@@ -53,6 +53,16 @@ export const CATALOGUE = {
   ASSISTANT_NOT_BOOKABLE: { rule: 5, en: 'assistant is not currently bookable (OnLeave or Departed)', vi: null },
   /** Rule 6 — `trg_appt_doctor_overlap_ins` */
   DOCTOR_DOUBLE_BOOKED: { rule: 6, en: 'doctor double-booked: another appointment overlaps this doctor', vi: null },
+  /** Rule 3 — `trg_appt_chair_overlap_upd` */
+  CHAIR_DOUBLE_BOOKED_ON_RESCHEDULE: { rule: 3, en: 'chair double-booked on reschedule: another appointment overlaps this chair', vi: null },
+  /** Rule 131 — appointment change must release the old chair */
+  APPOINTMENT_CHAIR_NOT_RELEASED: { rule: 131, en: 'the old chair was not released', vi: null },
+  /** Rule 132 — the appointment moved since this change was prepared */
+  APPOINTMENT_CHANGE_STALE: { rule: 132, en: 'the appointment has moved since this change was prepared', vi: null },
+  /** Rule 134 — appointment changes are history; there is no edit path */
+  APPOINTMENT_CHANGE_APPEND_ONLY: { rule: 134, en: 'appointment changes are history; add a new change instead', vi: null },
+  /** Late arrival promised a new time without the recorded capacity check (open question 14) */
+  APPOINTMENT_CAPACITY_NOT_CHECKED: { rule: null, en: 'check reception capacity, and record who checked, before promising a new time', vi: null },
 
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */

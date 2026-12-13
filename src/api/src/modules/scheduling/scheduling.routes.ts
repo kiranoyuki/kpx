@@ -17,6 +17,13 @@ import { bookAppointmentBody, toBookAppointmentInput } from './book-appointment.
 import { getDaySheet } from './get-day-sheet.js'
 import { getDaySheetQuery, toGetDaySheetDeps } from './get-day-sheet.http.js'
 import { getSchedulingOptions } from './get-scheduling-options.js'
+import {
+  cancelAppointment, changeChair, getAppointmentChanges, markNoShow,
+  recordLateArrival, rescheduleAppointment,
+} from './change-appointment.js'
+import {
+  cancelBody, chairChangeBody, lateArrivalBody, noShowBody, rescheduleBody,
+} from './change-appointment.http.js'
 
 export async function schedulingRoutes(app: FastifyInstance): Promise<void> {
   app.get('/day-sheet', async (request) => {
@@ -25,6 +32,66 @@ export async function schedulingRoutes(app: FastifyInstance): Promise<void> {
   })
 
   app.get('/scheduling-options', async () => getSchedulingOptions(app.tx))
+
+  // S3 appointment changes. Rule 134: appointment_change is append-only —
+  // these POSTs create history; there is deliberately no PUT/PATCH/DELETE
+  // route for it (asserted in appointment-changes.api.test.ts).
+  const deps = (request: { principal: { kind: string; userId?: string } }) => {
+    if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    return { tx: app.tx, clock: app.clock, ids: app.ids, staffId: (request.principal as { userId: string }).userId }
+  }
+
+  app.get('/appointments/:id/changes', async (request) => ({
+    changes: getAppointmentChanges(app.tx, (request.params as { id: string }).id),
+  }))
+
+  app.post('/appointments/:id/reschedule', async (request, reply) => {
+    const id = (request.params as { id: string }).id
+    const b = parseRequest(rescheduleBody, request.body)
+    return reply.send(rescheduleAppointment(deps(request), {
+      appointmentId: id, date: b.date, time: b.time, chairId: b.chairId,
+      reason: b.reason ?? null, expectedScheduledAt: b.expectedScheduledAt,
+      expectedChairId: b.expectedChairId,
+    }))
+  })
+
+  app.post('/appointments/:id/cancel', async (request, reply) => {
+    const id = (request.params as { id: string }).id
+    const b = parseRequest(cancelBody, request.body)
+    return reply.send(cancelAppointment(deps(request), {
+      appointmentId: id, reason: b.reason,
+      expectedScheduledAt: b.expectedScheduledAt, expectedChairId: b.expectedChairId,
+    }))
+  })
+
+  app.post('/appointments/:id/no-show', async (request, reply) => {
+    const id = (request.params as { id: string }).id
+    const b = parseRequest(noShowBody, request.body)
+    return reply.send(markNoShow(deps(request), {
+      appointmentId: id, reason: b.reason ?? null,
+      expectedScheduledAt: b.expectedScheduledAt, expectedChairId: b.expectedChairId,
+    }))
+  })
+
+  app.post('/appointments/:id/late-arrival', async (request, reply) => {
+    const id = (request.params as { id: string }).id
+    const b = parseRequest(lateArrivalBody, request.body)
+    return reply.send(recordLateArrival(deps(request), {
+      appointmentId: id, date: b.date ?? null, time: b.time ?? null,
+      capacityChecked: b.capacityChecked, capacityCheckedBy: b.capacityCheckedBy ?? null,
+      reason: b.reason ?? null,
+      expectedScheduledAt: b.expectedScheduledAt, expectedChairId: b.expectedChairId,
+    }))
+  })
+
+  app.post('/appointments/:id/chair-change', async (request, reply) => {
+    const id = (request.params as { id: string }).id
+    const b = parseRequest(chairChangeBody, request.body)
+    return reply.send(changeChair(deps(request), {
+      appointmentId: id, newChairId: b.chairId, reason: b.reason ?? null,
+      expectedScheduledAt: b.expectedScheduledAt, expectedChairId: b.expectedChairId,
+    }))
+  })
 
   app.post('/appointments', async (request, reply) => {
     const principal = request.principal
