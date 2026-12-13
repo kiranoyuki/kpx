@@ -22,6 +22,8 @@ afterEach(async () => {
   for (const created of open.splice(0)) await created.close()
 })
 
+const post = (t: TestApi, url: string, payload: unknown) =>
+  t.inject({ method: 'POST', url, as: t.staffId, payload: payload as Record<string, unknown> })
 const get = (t: TestApi, url: string) => t.inject({ method: 'GET', url, as: t.staffId })
 
 interface Chart {
@@ -77,5 +79,73 @@ describe('the chart', () => {
   it('404 for a person who is not a patient', async () => {
     const t = api()
     expect((await get(t, '/api/clinic/patients/u-nobody/chart')).statusCode).toBe(404)
+  })
+})
+
+describe('charting findings', () => {
+  it('201 charts the finding, upper-casing the surfaces as typed, and it is on the chart', async () => {
+    const t = api()
+
+    const charted = await post(t, '/api/clinic/patients/u-pat03/findings', {
+      findings: [{ toothCode: '37', surfaces: 'b', conditionType: 'Caries', severity: 'Moderate' }],
+    })
+
+    expect(charted.statusCode).toBe(201)
+    const finding = charted.json<{ findings: Array<{ id: string; surfaces: string; layer: string }> }>().findings[0]
+    expect(finding).toMatchObject({ surfaces: 'B', layer: 'finding' })
+    const chart = (await get(t, '/api/clinic/patients/u-pat03/chart')).json<Chart>()
+    expect(chart.findings.find((f) => f.id === finding?.id)).toMatchObject({ toothCode: '37', status: 'Active' })
+  })
+
+  it('16 — 422 FINDING_SURFACES_INVALID on findings.0.surfaces', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/patients/u-pat03/findings', {
+      findings: [{ toothCode: '37', surfaces: 'DOM', conditionType: 'Caries' }],
+    })
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({ error: { code: 'FINDING_SURFACES_INVALID', field: 'findings.0.surfaces' } })
+  })
+
+  it('400 VALIDATION_FAILED names an unknown condition type', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/patients/u-pat03/findings', {
+      findings: [{ toothCode: '37', conditionType: 'Cavity' }],
+    })
+    expect(response.statusCode).toBe(400)
+    expect(response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED', field: 'findings.0.conditionType' } })
+  })
+
+  it('15 — a mistaken finding is marked, not removed', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/findings/tc-09/entered-in-error', {})
+    expect(response.statusCode).toBe(200)
+    expect(t.db.sqlite.prepare("SELECT status FROM tooth_condition WHERE id = 'tc-09'").get()).toEqual({
+      status: 'EnteredInError',
+    })
+  })
+
+  it('409 FINDING_ENTERED_IN_ERROR marking it twice', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/findings/tc-10/entered-in-error', {})
+    expect(response.statusCode).toBe(409)
+    expect(response.json()).toMatchObject({ error: { code: 'FINDING_ENTERED_IN_ERROR' } })
+  })
+
+  // Rule 15: tooth_condition is append-only. The API keeps it so by
+  // registering no route that could change or remove a finding.
+  it.each([
+    ['DELETE', '/api/clinic/findings/tc-07'],
+    ['PUT', '/api/clinic/findings/tc-07'],
+    ['PATCH', '/api/clinic/findings/tc-07'],
+    ['DELETE', '/api/clinic/patients/u-pat03/findings'],
+  ] as const)('15 — %s %s does not exist', async (method, url) => {
+    const t = api()
+
+    const response = await t.inject({ method, url, as: t.staffId, payload: { status: 'Resolved' } })
+
+    expect(response.statusCode).toBe(404)
+    expect(t.db.sqlite.prepare("SELECT status FROM tooth_condition WHERE id = 'tc-07'").get()).toEqual({
+      status: 'Active',
+    })
   })
 })

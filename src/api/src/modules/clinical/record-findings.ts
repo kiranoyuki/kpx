@@ -1,0 +1,107 @@
+/**
+ * Chart findings on a patient's teeth — one exam's worth at once, all or
+ * nothing (AT03: "đối chiếu hạng mục, răng/vị trí và phim liên quan").
+ *
+ * | Rule | Code                                 | Field                  | Status |
+ * |------|--------------------------------------|------------------------|--------|
+ * | 15   | — append-only: this only ever inserts; see `mark-finding-entered-in-error` |
+ * | 16   | `FINDING_SURFACES_INVALID`           | `findings.<i>.surfaces`| 422    |
+ * | —    | `WHOLE_TOOTH_CONDITION_HAS_SURFACES` | `findings.<i>.surfaces`| 422    |
+ *
+ * Rule 16 is the ported `trg_cond_surfaces_valid`: surfaces must be a
+ * canonical subset of that tooth's own valid surfaces (`domain/surfaces.ts`,
+ * proved equal to `surface_combination`). The whole-tooth check is
+ * `ck_cond_wholetooth_no_surfaces`, made here so the refusal names its field.
+ *
+ * Every finding is validated before any is written, and the inserts share one
+ * `write()`: an exam is never half-charted. `observed_at` is the server's
+ * clock and `observed_by` the acting user (`conventions.md` §4).
+ */
+
+import type { Transactor } from '@kpx/db'
+
+import type { Clock } from '../../shared/clock.js'
+import { notFound, unprocessable } from '../../shared/errors/AppError.js'
+import type { Ids } from '../../shared/ids.js'
+import { getTooth, insertFinding, patientOfPerson } from './clinical.repository.js'
+import { isWholeTooth, layerOf, type ChartLayer, type ConditionType, type Severity } from './domain/conditions.js'
+import { isCanonicalSurfaceSet, type ValidSurfaces } from './domain/surfaces.js'
+
+export interface FindingInput {
+  toothCode: string
+  /** Canonical-ordered surfaces, or null for a whole-tooth finding. */
+  surfaces: string | null
+  conditionType: ConditionType
+  status: 'Active' | 'Monitoring'
+  severity: Severity | null
+  note: string | null
+}
+
+export interface RecordFindingsInput {
+  personId: string
+  findings: readonly FindingInput[]
+}
+
+export interface RecordFindingsDeps {
+  input: RecordFindingsInput
+  tx: Transactor
+  clock: Clock
+  ids: Ids
+  /** `app_user.id` of the staff member charting — `observed_by`. */
+  actingUserId: string
+}
+
+export interface RecordedFinding extends FindingInput {
+  id: string
+  patientId: string
+  layer: ChartLayer
+  observedBy: string
+  observedAt: string
+}
+
+export function recordFindings({ input, tx, clock, ids, actingUserId }: RecordFindingsDeps): RecordedFinding[] {
+  return tx.write((t) => {
+    const patient = patientOfPerson(t, input.personId)
+    if (patient === undefined) throw notFound('NOT_FOUND')
+
+    input.findings.forEach((finding, i) => {
+      const tooth = getTooth(t, finding.toothCode)
+      if (tooth === undefined) {
+        throw unprocessable('REFERENCED_ROW_MISSING', undefined, `findings.${String(i)}.toothCode`)
+      }
+      if (finding.surfaces === null) return
+      if (isWholeTooth(finding.conditionType)) {
+        throw unprocessable('WHOLE_TOOTH_CONDITION_HAS_SURFACES', undefined, `findings.${String(i)}.surfaces`)
+      }
+      // Rule 16 — canonical, and on this tooth's own surfaces.
+      if (!isCanonicalSurfaceSet(tooth.valid_surfaces as ValidSurfaces, finding.surfaces)) {
+        throw unprocessable('FINDING_SURFACES_INVALID', undefined, `findings.${String(i)}.surfaces`)
+      }
+    })
+
+    const observedAt = clock.now()
+    return input.findings.map((finding) => {
+      const id = ids.next()
+      insertFinding(t, {
+        id,
+        patientId: patient.id,
+        toothCode: finding.toothCode,
+        surfaces: finding.surfaces,
+        conditionType: finding.conditionType,
+        status: finding.status,
+        severity: finding.severity,
+        note: finding.note,
+        observedBy: actingUserId,
+        observedAt,
+      })
+      return {
+        ...finding,
+        id,
+        patientId: patient.id,
+        layer: layerOf(finding.conditionType),
+        observedBy: actingUserId,
+        observedAt,
+      }
+    })
+  })
+}
