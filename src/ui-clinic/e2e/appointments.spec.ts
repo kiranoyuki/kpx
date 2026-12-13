@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import type { Page } from '@playwright/test'
+import type { Page, Request } from '@playwright/test'
 
 /**
  * S2's demo gate in the browser: book a consult into a free chair and see it
@@ -41,24 +41,42 @@ async function fillBookingForm(
   await page.keyboard.press('Enter')
 }
 
+/**
+ * Fills the form and books. AntD submits on Enter in the time picker when its
+ * panel has already closed, depending on timing — so the click only happens
+ * if that Enter did not already send the booking.
+ */
+async function fillAndBook(page: Page, values: Parameters<typeof fillBookingForm>[1]): Promise<void> {
+  let sent = false
+  const onRequest = (request: Request) => {
+    if (request.method() === 'POST' && request.url().includes('/api/clinic/appointments')) sent = true
+  }
+  page.on('request', onRequest)
+  await fillBookingForm(page, values)
+  // the form validates asynchronously before an Enter submission goes out
+  await page.waitForTimeout(1_000)
+  page.off('request', onRequest)
+  if (!sent) await page.getByRole('button', { name: 'Book appointment' }).click()
+}
+
 test('book into a free chair appears on the day sheet; an overlap is refused on the time field', async ({
   page,
 }) => {
   await page.goto('/appointments')
 
-  await fillBookingForm(page, {
+  // Arm the wait before filling: Enter in the time picker can submit the form
+  // itself, and a response that lands before the wait is armed is missed.
+  const booked = page.waitForResponse(
+    (response) =>
+      response.url().includes('/api/clinic/appointments') && response.status() === 201,
+  )
+  await fillAndBook(page, {
     patient: 'Hoàng Văn Tuấn',
     doctor: 'Trần Văn Minh',
     chair: 'Ghế 1',
     date: slotDate,
     time: '09:00',
   })
-
-  const booked = page.waitForResponse(
-    (response) =>
-      response.url().includes('/api/clinic/appointments') && response.status() === 201,
-  )
-  await page.getByRole('button', { name: 'Book appointment' }).click()
   await booked
 
   await expect(page.getByText(/Booked .*09:00 with Trần Văn Minh in Ghế 1/)).toBeVisible()
@@ -71,19 +89,17 @@ test('book into a free chair appears on the day sheet; an overlap is refused on 
 
   // Same chair, overlapping time, different doctor (so the refusal is the
   // chair's, not the doctor's).
-  await fillBookingForm(page, {
+  const refused = page.waitForResponse(
+    (response) =>
+      response.url().includes('/api/clinic/appointments') && response.status() === 409,
+  )
+  await fillAndBook(page, {
     patient: 'Nguyễn Thị Lan Anh',
     doctor: 'Lâm Thị Quỳnh',
     chair: 'Ghế 1',
     date: slotDate,
     time: '09:15',
   })
-
-  const refused = page.waitForResponse(
-    (response) =>
-      response.url().includes('/api/clinic/appointments') && response.status() === 409,
-  )
-  await page.getByRole('button', { name: 'Book appointment' }).click()
   const response = await refused
   const body = (await response.json()) as { error: { code: string; field?: string } }
   expect(body.error).toMatchObject({ code: 'CHAIR_DOUBLE_BOOKED', field: 'time' })
