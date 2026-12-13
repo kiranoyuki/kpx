@@ -8,6 +8,7 @@ import { HealthPage } from '../pages/HealthPage'
 import { OverviewPage } from '../pages/OverviewPage'
 import { PatientsPage } from '../pages/PatientsPage'
 import { AppointmentsPage } from '../pages/AppointmentsPage'
+import { PlansPage } from '../pages/PlansPage'
 import { SettingsPage } from '../pages/SettingsPage'
 
 export function App() {
@@ -20,6 +21,7 @@ export function App() {
               <Route index element={<OverviewPage />} />
               <Route path="patients" element={<PatientsPage />} />
               <Route path="appointments" element={<AppointmentsPage />} />
+              <Route path="plans" element={<PlansPage />} />
               <Route path="health" element={<HealthPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
