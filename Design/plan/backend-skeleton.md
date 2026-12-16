@@ -4,7 +4,7 @@
 
 The database is finished and clean: 9 modules, 43 tables, 37 views, all seeded and
 committed (`f0ff49d`). The 56 triggers were deliberately removed — **business logic now
-belongs to the API** (`Design/api-plan.md`), and every rule they enforced is captured in
+belongs to the API** (`Design/plan/api-plan.md`), and every rule they enforced is captured in
 `Design/rule-catalogue.md` (87 rules, each with the message the user should see).
 
 That means the database currently **accepts bad data**: double-booked chairs, commission
@@ -167,7 +167,7 @@ Raw SQL stays available (`sql` template tag) for the views and anything awkward.
 
 ## Reads: a finding that changes the earlier plan
 
-`Design/api-plan.md` claims "the 37 views are already the read model." **That is wrong,
+`Design/plan/api-plan.md` claims "the 37 views are already the read model." **That is wrong,
 and worth correcting before building on it.** The views were written to be read by a human
 in DBeaver: **16 of 37 carry no id column at all.**
 

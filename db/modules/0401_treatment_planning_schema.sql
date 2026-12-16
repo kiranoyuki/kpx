@@ -4,7 +4,7 @@
 -- procedure_decision · discount_proposal · special_procedure_proposal
 --
 -- Source of truth: Design/core-entities/entities.md
--- Build order:     Design/build-plan.md  (module 4 of 9; depends on 1 and 2)
+-- Build order:     Design/plan/build-plan.md  (module 4 of 9; depends on 1 and 2)
 --
 -- NOTE ON THE ONE CIRCULAR DEPENDENCY
 -- treatment_procedure.remedy_for_failure_id points at treatment_failure, which

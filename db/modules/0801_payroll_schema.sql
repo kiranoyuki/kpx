@@ -4,7 +4,7 @@
 -- commission_entry · payroll_adjustment · payroll_record
 --
 -- Source of truth: Design/core-entities/entities.md
--- Build order:     Design/build-plan.md  (module 8 of 9; reads from 1,2,3,5,6)
+-- Build order:     Design/plan/build-plan.md  (module 8 of 9; reads from 1,2,3,5,6)
 --
 --   net_pay = base_pay + commission_total + credits - debits
 --

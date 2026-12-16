@@ -15,9 +15,6 @@ db/*.db-shm
 **/playwright-report
 **/blob-report
 
-# The old TypeScript sandbox is not part of the compose stack.
-app/
-
 .git
 .gitignore
 .vscode

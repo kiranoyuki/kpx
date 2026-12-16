@@ -578,7 +578,7 @@ Sizes: **S** small (1–2 dispatches) · **M** medium (2–4) · **L** large (4�
 - **Rule traceability:** 43, 44, 45, 46, 47, 66, 67, 68, 69, 70, 71, 72.
 - **Test gate:** per-rule codes; approve recomputation tests; settlement-lock tests.
   Golden scenario: none in the flows; golden case is the accountant's run
-  (`Design/user_requirements/accountant.md` context). E2E: gather → approve → totals
+  (`Design/user-requirements/accountant.md` context). E2E: gather → approve → totals
   match; post-approve edit refused → offset accepted.
 - **Dependencies:** S18, S19. **Blocked figures:** open questions 4–5 (§8 A9).
 

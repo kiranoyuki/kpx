@@ -4,7 +4,7 @@
 -- procedure_tooth · patient_media · procedure_session
 --
 -- Source of truth: Design/core-entities/entities.md
--- Build order:     Design/build-plan.md  (module 5 of 9; depends on 1–4)
+-- Build order:     Design/plan/build-plan.md  (module 5 of 9; depends on 1–4)
 --
 -- The odontogram and the record of work actually done.
 -- =============================================================================

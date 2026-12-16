@@ -4,7 +4,7 @@
 -- plus the ALTER that closes the one circular dependency
 --
 -- Source of truth: Design/core-entities/entities.md
--- Build order:     Design/build-plan.md  (module 6 of 9; depends on 1,2,4,5)
+-- Build order:     Design/plan/build-plan.md  (module 6 of 9; depends on 1,2,4,5)
 -- =============================================================================
 
 PRAGMA foreign_keys = ON;

@@ -3,7 +3,7 @@
 -- notification
 --
 -- Source of truth: Design/core-entities/entities.md
--- Build order:     Design/build-plan.md  (module 9 of 9; reads from 1,3,4,6,7,8)
+-- Build order:     Design/plan/build-plan.md  (module 9 of 9; reads from 1,3,4,6,7,8)
 --
 -- WHAT THIS RECORDS is what should be sent, to whom, and about what.
 -- DELIVERY IS OUT OF SCOPE by decision: getting a message onto a phone is a

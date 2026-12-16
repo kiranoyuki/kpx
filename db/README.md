@@ -1,6 +1,6 @@
 # KPX Database
 
-Built one module at a time, following `Design/build-plan.md`.
+Built one module at a time, following `Design/plan/build-plan.md`.
 `Design/core-entities/entities.md` is the source of truth for the model.
 
 **Status: all 9 modules complete. Triggers removed — see the banner below.**
@@ -21,7 +21,7 @@ Built one module at a time, following `Design/build-plan.md`.
 
 ## ⚠️ The 56 triggers were removed — read this before the module notes
 
-**Business logic now lives in the API, by decision** (`Design/api-plan.md`). The
+**Business logic now lives in the API, by decision** (`Design/plan/api-plan.md`). The
 database keeps only its **declarative** enforcement:
 
 | | count | |
@@ -377,7 +377,7 @@ ALTER TABLE treatment_procedure
 
 SQLite permits a `REFERENCES` clause on `ADD COLUMN`, and it enforces normally
 afterwards — verified: a valid value is accepted, an invalid one rejected, and
-`foreign_key_check` stays clean. `Design/build-plan.md` has been corrected.
+`foreign_key_check` stays clean. `Design/plan/build-plan.md` has been corrected.
 
 ### The decision log is the source of truth
 

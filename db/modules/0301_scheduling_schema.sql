@@ -3,7 +3,7 @@
 -- doctor_schedule · appointment
 --
 -- Source of truth: Design/core-entities/entities.md
--- Build order:     Design/build-plan.md  (module 3 of 9; depends on 1 and 2)
+-- Build order:     Design/plan/build-plan.md  (module 3 of 9; depends on 1 and 2)
 --
 -- appointment.person_id points at APP_USER, not patient_profile. An online
 -- booking is made before the person has arrived and become a patient, so the
