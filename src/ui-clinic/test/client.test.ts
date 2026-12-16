@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError, apiFetch, getHealth } from '../src/api/client'
-import { getActingUser, setActingUser } from '../src/api/actingUser'
+import { ApiError, apiFetch, getHealth } from '../src/shared/api/client'
+import { getActingUser, setActingUser } from '../src/shared/api/actingUser'
 
 function stubFetch(body: unknown, status = 200): ReturnType<typeof vi.fn> {
   const fetchMock = vi.fn(async () => new Response(JSON.stringify(body), {

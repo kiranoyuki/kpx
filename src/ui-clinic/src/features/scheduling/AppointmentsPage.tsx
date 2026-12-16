@@ -32,60 +32,19 @@ import dayjs from 'dayjs'
 import type { Dayjs } from 'dayjs'
 import { useState } from 'react'
 
-import { ApiError, apiFetch } from '../api/client'
-import { SEED_STAFF } from '../api/actingUser'
+import type { ApiError } from '../../shared/api/client'
+import { SEED_STAFF } from '../../shared/api/actingUser'
+import { applyFieldError, fieldIn } from '../../shared/forms/fieldErrors'
+import { peopleApi } from '../people/api'
+import {
+  schedulingApi,
+  type AppointmentChange,
+  type BookedAppointment,
+  type ChangeMode,
+  type DaySheetEntry,
+} from './api'
 
 const { Title, Paragraph } = Typography
-
-interface Patient {
-  id: string
-  fullName: string
-}
-
-interface DaySheetEntry {
-  id: string
-  personId: string
-  personName: string
-  doctorId: string
-  doctorName: string
-  chairId: string | null
-  chairCode: string | null
-  scheduledAt: string
-  time: string
-  durationMinutes: number
-  type: string
-  status: string
-}
-
-interface SchedulingOptions {
-  chairs: Array<{ id: string; code: string; status: string; bookable: boolean }>
-  doctors: Array<{ id: string; fullName: string; employmentStatus: string; bookable: boolean }>
-  assistants: Array<{ id: string; fullName: string; employmentStatus: string; bookable: boolean }>
-}
-
-interface BookedAppointment {
-  id: string
-  scheduledAt: string
-  date: string
-  time: string
-}
-
-interface AppointmentChange {
-  id: string
-  changeType: string
-  previousScheduledAt: string | null
-  newScheduledAt: string | null
-  previousChairCode: string | null
-  newChairCode: string | null
-  reason: string | null
-  chairReleased: boolean
-  capacityChecked: boolean | null
-  capacityCheckedByName: string | null
-  changedByName: string
-  changedAt: string
-}
-
-type ChangeMode = 'reschedule' | 'cancel' | 'late-arrival' | 'chair-change' | 'no-show'
 
 const releasesChair = (mode: ChangeMode, row: DaySheetEntry): boolean =>
   mode !== 'late-arrival' && row.chairId !== null
@@ -123,18 +82,7 @@ interface BookValues {
   notes?: string
 }
 
-type FormField =
-  | 'personId'
-  | 'doctorId'
-  | 'chairId'
-  | 'assistantId'
-  | 'date'
-  | 'time'
-  | 'durationMinutes'
-  | 'type'
-  | 'notes'
-
-const FORM_FIELDS: readonly FormField[] = [
+const BOOK_FIELDS: ReadonlyArray<keyof BookValues> = [
   'personId',
   'doctorId',
   'chairId',
@@ -145,12 +93,6 @@ const FORM_FIELDS: readonly FormField[] = [
   'type',
   'notes',
 ]
-
-function formField(field: string | undefined): FormField | undefined {
-  return field !== undefined && (FORM_FIELDS as readonly string[]).includes(field)
-    ? (field as FormField)
-    : undefined
-}
 
 function staffLabel(person: { fullName: string; employmentStatus: string; bookable: boolean }): string {
   return person.bookable ? person.fullName : `${person.fullName} (${person.employmentStatus})`
@@ -165,39 +107,32 @@ export function AppointmentsPage() {
 
   const patients = useQuery({
     queryKey: ['patients', 'booking-options'],
-    queryFn: () => apiFetch<{ patients: Patient[] }>('/api/clinic/patients?q='),
+    queryFn: () => peopleApi.patients(''),
   })
 
   const options = useQuery({
     queryKey: ['scheduling-options'],
-    queryFn: () => apiFetch<SchedulingOptions>('/api/clinic/scheduling-options'),
+    queryFn: () => schedulingApi.options(),
   })
 
   const daySheet = useQuery({
     queryKey: ['day-sheet', sheetDate],
-    queryFn: () =>
-      apiFetch<{ appointments: DaySheetEntry[] }>(
-        `/api/clinic/day-sheet?date=${encodeURIComponent(sheetDate)}`,
-      ),
+    queryFn: () => schedulingApi.daySheet(sheetDate),
   })
 
   const book = useMutation<BookedAppointment, ApiError, BookValues>({
     mutationFn: (values) =>
-      apiFetch<BookedAppointment>('/api/clinic/appointments', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          personId: values.personId,
-          doctorId: values.doctorId,
-          chairId: values.chairId ?? null,
-          assistantId: values.assistantId ?? null,
-          // Clinic-local wall time as picked; the API stores it as written.
-          date: values.date.format('YYYY-MM-DD'),
-          time: values.time.format('HH:mm'),
-          durationMinutes: values.durationMinutes,
-          type: values.type,
-          notes: values.notes?.trim() ? values.notes.trim() : null,
-        }),
+      schedulingApi.book({
+        personId: values.personId,
+        doctorId: values.doctorId,
+        chairId: values.chairId ?? null,
+        assistantId: values.assistantId ?? null,
+        // Clinic-local wall time as picked; the API stores it as written.
+        date: values.date.format('YYYY-MM-DD'),
+        time: values.time.format('HH:mm'),
+        durationMinutes: values.durationMinutes,
+        type: values.type,
+        notes: values.notes?.trim() ? values.notes.trim() : null,
       }),
     onSuccess: (appointment, values) => {
       setFormError(undefined)
@@ -215,15 +150,8 @@ export function AppointmentsPage() {
       void queryClient.invalidateQueries({ queryKey: ['day-sheet'] })
     },
     onError: (error) => {
-      const field = formField(error.field)
-      if (field !== undefined) {
-        // The contract's `field` is what makes the message land on the input
-        // that caused it: chair clash → time → the time picker.
-        setFormError(undefined)
-        form.setFields([{ name: field, errors: [error.message] }])
-        return
-      }
-      setFormError(`${error.code}: ${error.message}`)
+      // Chair clash → `time` → the time picker; anything else is form-level.
+      setFormError(applyFieldError(form, error, fieldIn(BOOK_FIELDS)) ? undefined : `${error.code}: ${error.message}`)
     },
   })
 
@@ -236,10 +164,7 @@ export function AppointmentsPage() {
 
   const history = useQuery({
     queryKey: ['appointment-changes', historyId],
-    queryFn: () =>
-      apiFetch<{ changes: AppointmentChange[] }>(
-        `/api/clinic/appointments/${historyId as string}/changes`,
-      ),
+    queryFn: () => schedulingApi.changes(historyId as string),
     enabled: historyId !== null,
   })
 
@@ -264,7 +189,6 @@ export function AppointmentsPage() {
       }
       const reason = values.chReason?.trim() ? values.chReason.trim() : null
       const mode = (changeTarget as { mode: ChangeMode }).mode
-      const base = `/api/clinic/appointments/${row.id}`
       const body =
         mode === 'reschedule'
           ? { date: values.chDate?.format('YYYY-MM-DD'), time: values.chTime?.format('HH:mm'), chairId: values.chChairId ?? row.chairId, reason, ...expected }
@@ -279,11 +203,7 @@ export function AppointmentsPage() {
               : mode === 'chair-change'
                 ? { chairId: values.chChairId, reason, ...expected }
                 : { reason, ...expected }
-      return apiFetch(`${base}/${mode}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      })
+      return schedulingApi.change(row.id, mode, body)
     },
     onSuccess: () => {
       const { mode, row } = changeTarget as { mode: ChangeMode; row: DaySheetEntry }
@@ -298,15 +218,10 @@ export function AppointmentsPage() {
       void queryClient.invalidateQueries({ queryKey: ['appointment-changes'] })
     },
     onError: (error) => {
-      const field = error.field === undefined ? undefined : CHANGE_FIELD_FOR[error.field]
-      if (field !== undefined) {
-        setChangeError(undefined)
-        changeForm.setFields([{ name: field, errors: [`${error.code}: ${error.message}`] }])
-        return
-      }
+      const text = `${error.code}: ${error.message}`
       // Refusals without a modal field (e.g. APPOINTMENT_CHANGE_STALE) stay
       // visible in the open dialog with their code.
-      setChangeError(`${error.code}: ${error.message}`)
+      setChangeError(applyFieldError(changeForm, error, (f) => CHANGE_FIELD_FOR[f], text) ? undefined : text)
     },
   })
 

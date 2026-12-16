@@ -1,15 +1,8 @@
 /**
  * The patient list and the walk-in registration form (slice S1).
  *
- * `TODO(s0-reconcile)`: S0 adds a shared fetch wrapper that unwraps the
- * `{ error: { code, message, field } }` shape. Until it lands this page carries
- * its own so a duplicate `national_id` can be shown against the right input.
- * When the wrapper arrives, delete `request`/`ApiError` here and call it.
- *
- * `TODO(auth)`: `X-Acting-User` is the backend's stub principal. S0's
- * mock-user switcher replaces the constant below; the page reads it from Vite
- * env so the dev server and the E2E run can choose the staff member without a
- * code change.
+ * Calls go through the shared `apiFetch`, so the acting user is whoever the
+ * mock-user switcher has chosen, as on every other page.
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -27,84 +20,15 @@ import {
 import type { TableProps } from 'antd'
 import { useDeferredValue, useState } from 'react'
 
+import type { ApiError } from '../../shared/api/client'
+import { applyFieldError, errorText, fieldIn } from '../../shared/forms/fieldErrors'
+import { peopleApi, type Patient, type RegisterPatientBody } from './api'
+
 const { Title, Paragraph } = Typography
 
-const ACTING_USER: string = import.meta.env.VITE_ACTING_USER ?? 'u-rec01'
+type RegisterValues = RegisterPatientBody
 
-interface Patient {
-  id: string
-  fullName: string
-  phone: string
-  nationalId: string | null
-  status: string
-  createdAt: string
-}
-
-interface ApiErrorBody {
-  code: string
-  message: string
-  field?: string
-}
-
-class ApiError extends Error {
-  readonly status: number
-  readonly code: string
-  readonly field: string | undefined
-
-  constructor(status: number, body: ApiErrorBody) {
-    super(body.message)
-    this.name = 'ApiError'
-    this.status = status
-    this.code = body.code
-    this.field = body.field
-  }
-}
-
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Acting-User': ACTING_USER,
-      ...init?.headers,
-    },
-  })
-
-  const body: unknown = await response.json().catch(() => undefined)
-  if (!response.ok) {
-    const error = (body as { error?: ApiErrorBody } | undefined)?.error
-    throw new ApiError(
-      response.status,
-      error ?? { code: 'INTERNAL', message: `Request failed (${String(response.status)})` },
-    )
-  }
-
-  return body as T
-}
-
-interface RegisterValues {
-  fullName: string
-  phone: string
-  nationalId?: string
-}
-
-function isApiError(error: unknown): error is ApiError {
-  return error instanceof ApiError
-}
-
-type FormField = keyof RegisterValues
-
-/** The server's field names are the form names; anything else is a form-level error. */
-function formField(field: string | undefined): FormField | undefined {
-  return field === 'fullName' || field === 'phone' || field === 'nationalId' ? field : undefined
-}
-
-function errorText(error: unknown): string {
-  if (isApiError(error)) {
-    return error.field === undefined ? error.message : `${error.field}: ${error.message}`
-  }
-  return error instanceof Error ? error.message : 'Request failed'
-}
+const REGISTER_FIELDS: ReadonlyArray<keyof RegisterValues> = ['fullName', 'phone', 'nationalId']
 
 export function PatientsPage() {
   const queryClient = useQueryClient()
@@ -116,18 +40,11 @@ export function PatientsPage() {
 
   const patients = useQuery({
     queryKey: ['patients', deferredSearch],
-    queryFn: () =>
-      request<{ patients: Patient[] }>(
-        `/api/clinic/patients?q=${encodeURIComponent(deferredSearch)}`,
-      ),
+    queryFn: () => peopleApi.patients(deferredSearch),
   })
 
   const register = useMutation<Patient, ApiError, RegisterValues>({
-    mutationFn: (values) =>
-      request<Patient>('/api/clinic/patients', {
-        method: 'POST',
-        body: JSON.stringify(values),
-      }),
+    mutationFn: (values) => peopleApi.register(values),
     onSuccess: (patient) => {
       setRegistered(`${patient.fullName} — ${patient.phone}`)
       setFormError(undefined)
@@ -137,15 +54,8 @@ export function PatientsPage() {
       void queryClient.invalidateQueries({ queryKey: ['patients'] })
     },
     onError: (error) => {
-      const field = formField(error.field)
-      if (field !== undefined) {
-        // The contract's `field` is what makes the message land on the input
-        // that caused it: duplicate national_id → nationalId → the CCCD box.
-        setFormError(undefined)
-        form.setFields([{ name: field, errors: [error.message] }])
-        return
-      }
-      setFormError(errorText(error))
+      // Duplicate national_id → `nationalId` → the CCCD box.
+      setFormError(applyFieldError(form, error, fieldIn(REGISTER_FIELDS)) ? undefined : errorText(error))
     },
   })
 

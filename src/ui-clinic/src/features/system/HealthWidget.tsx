@@ -2,7 +2,7 @@ import { Badge, Tooltip } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 
-import { ApiError, getHealth } from '../api/client'
+import { ApiError, getHealth } from '../../shared/api/client'
 
 /**
  * The always-visible health surface (`checklist.md` step 11).

@@ -26,8 +26,10 @@ import type { TableProps } from 'antd'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
-import { ApiError, apiFetch } from '../api/client'
-import { planningApi, type PlanProcedure } from '../api/planning'
+import type { ApiError } from '../../shared/api/client'
+import { applyFieldError, fieldIn } from '../../shared/forms/fieldErrors'
+import { peopleApi } from '../people/api'
+import { planningApi, type PlanProcedure } from './api'
 
 const { Title, Paragraph, Text } = Typography
 
@@ -54,16 +56,6 @@ interface PlanValues {
   paymentMode: 'PerSession' | 'Upfront'
 }
 
-function applyFieldError<T>(
-  form: ReturnType<typeof Form.useForm<T>>[0],
-  fields: readonly string[],
-  error: ApiError,
-): boolean {
-  if (error.field === undefined || !fields.includes(error.field)) return false
-  form.setFields([{ name: error.field as never, errors: [error.message] }])
-  return true
-}
-
 export function PlansPage() {
   const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
@@ -78,7 +70,7 @@ export function PlansPage() {
 
   const patients = useQuery({
     queryKey: ['patients', 'plan-options'],
-    queryFn: () => apiFetch<{ patients: Array<{ id: string; fullName: string }> }>('/api/clinic/patients?q='),
+    queryFn: () => peopleApi.patients(''),
   })
   const options = useQuery({ queryKey: ['planning-options'], queryFn: planningApi.options })
   const plans = useQuery({
@@ -110,7 +102,7 @@ export function PlansPage() {
       select({ person: personId, plan: created.id })
     },
     onError: (error) => {
-      if (!applyFieldError(planForm, ['title', 'doctorId', 'paymentMode'], error)) {
+      if (!applyFieldError(planForm, error, fieldIn(['title', 'doctorId', 'paymentMode']))) {
         setPageError(`${error.code}: ${error.message}`)
       }
     },
@@ -131,7 +123,7 @@ export function PlansPage() {
       await refreshPlan()
     },
     onError: (error) => {
-      if (!applyFieldError(proposeForm, ['serviceCategoryId', 'materialOptionId', 'plannedSessions'], error)) {
+      if (!applyFieldError(proposeForm, error, fieldIn(['serviceCategoryId', 'materialOptionId', 'plannedSessions']))) {
         setPageError(`${error.code}: ${error.message}`)
       }
     },
