@@ -17,6 +17,8 @@ import { proposeProcedure } from './propose-procedure.js'
 import { proposeProcedureBody, toProposeProcedureInput } from './propose-procedure.http.js'
 import { recordDecision } from './record-decision.js'
 import { recordDecisionBody, toRecordDecisionInput } from './record-decision.http.js'
+import { quoteProposal } from './quote-proposal.js'
+import { quoteProposalQuery } from './quote-proposal.http.js'
 
 export async function planningRoutes(app: FastifyInstance): Promise<void> {
   app.get('/planning-options', async () => getPlanningOptions(app.tx))
@@ -38,6 +40,12 @@ export async function planningRoutes(app: FastifyInstance): Promise<void> {
     const plan = getPlanDetail(app.tx, id)
     if (plan === undefined) throw notFound('NOT_FOUND')
     return plan
+  })
+
+  app.get('/plans/:id/quote', async (request) => {
+    const { id } = parseRequest(idParam, request.params)
+    const { today } = parseRequest(quoteProposalQuery, request.query)
+    return quoteProposal({ input: { planId: id, today }, tx: app.tx, clock: app.clock })
   })
 
   app.post('/plans/:id/procedures', async (request, reply) => {

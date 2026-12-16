@@ -158,6 +158,73 @@ describe('procedures', () => {
   })
 })
 
+describe('TT04 — the desk quote', () => {
+  interface QuoteBody {
+    approved: boolean
+    pricedOn: string
+    items: Array<{ procedureId: string; status: string; amountVnd: number; dueTodayVnd: number; today: boolean }>
+    totalVnd: number
+    dueTodayVnd: number
+    futureVnd: number
+    futureInstallments: Array<{ procedureId: string; index: number; of: number; amountVnd: number }>
+  }
+
+  it('propose → accept → the quote shows the item, today’s amount and the future installment', async () => {
+    const t = api()
+
+    // The doctor proposes a 2-session zirconia crown on the approved plan…
+    const proposed = await post(t, '/api/clinic/plans/tp-03/procedures', {
+      serviceCategoryId: 'sc-06',
+      materialOptionId: 'mo-crown-zir',
+      plannedSessions: 2,
+    })
+    expect(proposed.statusCode).toBe(201)
+    const crownId = proposed.json<{ id: string }>().id
+
+    // …the patient accepts it at the desk…
+    const accepted = await post(t, `/api/clinic/procedures/${crownId}/decisions`, {
+      fromStatus: 'Proposed',
+      toStatus: 'Accepted',
+    })
+    expect(accepted.statusCode).toBe(201)
+    expect(accepted.json()).toMatchObject({ procedureStatus: 'Accepted' })
+
+    // …and starts it today. pr-08 (PFM crown, Accepted) stays for later.
+    const response = await get(t, `/api/clinic/plans/tp-03/quote?today=${crownId}`)
+
+    expect(response.statusCode).toBe(200)
+    const quote = response.json<QuoteBody>()
+    expect(quote.approved).toBe(true)
+    expect(quote.pricedOn).toBe('2026-09-04')
+    expect(quote.items.map((i) => [i.procedureId, i.status, i.amountVnd, i.dueTodayVnd])).toEqual([
+      ['pr-08', 'Accepted', 5_000_000, 0],
+      [crownId, 'Accepted', 8_500_000, 4_250_000],
+    ])
+    expect(quote.totalVnd).toBe(13_500_000)
+    expect(quote.dueTodayVnd).toBe(4_250_000)
+    expect(quote.futureVnd).toBe(9_250_000)
+    expect(quote.futureInstallments).toEqual([
+      { procedureId: 'pr-08', index: 1, of: 2, amountVnd: 2_500_000 },
+      { procedureId: 'pr-08', index: 2, of: 2, amountVnd: 2_500_000 },
+      { procedureId: crownId, index: 2, of: 2, amountVnd: 4_250_000 },
+    ])
+  })
+
+  it('flags a plan that is not the approved version', async () => {
+    const t = api()
+    const quote = (await get(t, '/api/clinic/plans/tp-02/quote')).json<QuoteBody & { planStatus: string }>()
+    expect(quote).toMatchObject({ approved: false, planStatus: 'PendingApproval' })
+  })
+
+  it('422 REFERENCED_ROW_MISSING on today when a today item is not on the quote', async () => {
+    const t = api()
+    // pr-09 is Completed: nothing left to quote.
+    const response = await get(t, '/api/clinic/plans/tp-03/quote?today=pr-09')
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({ error: { code: 'REFERENCED_ROW_MISSING', field: 'today' } })
+  })
+})
+
 describe('staff guard', () => {
   it('401 without an acting staff member', async () => {
     const t = api()
