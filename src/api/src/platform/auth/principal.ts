@@ -37,7 +37,7 @@
 import { type SqliteDatabase } from '@kpx/db'
 import type { FastifyRequest, onRequestHookHandler } from 'fastify'
 
-import { unauthorized } from '../shared/errors/AppError.js'
+import { unauthorized } from '../../shared/errors/AppError.js'
 
 export const ACTING_USER_HEADER = 'x-acting-user'
 

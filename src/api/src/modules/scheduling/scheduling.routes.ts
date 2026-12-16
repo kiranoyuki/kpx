@@ -10,8 +10,8 @@
 import type { FastifyInstance } from 'fastify'
 
 import { unauthorized } from '../../shared/errors/AppError.js'
-import { parseRequest } from '../../shared/request.js'
-import { STAFF_AUTH_REQUIRED } from '../../context/principal.js'
+import { parseRequest } from '../../platform/http/request.js'
+import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { bookAppointment } from './book-appointment.js'
 import { bookAppointmentBody, toBookAppointmentInput } from './book-appointment.http.js'
 import { getDaySheet } from './get-day-sheet.js'

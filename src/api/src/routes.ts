@@ -16,7 +16,7 @@
 import type { SqliteDatabase } from '@kpx/db'
 import type { FastifyInstance } from 'fastify'
 
-import { allowAnonymous, requireStaff } from './context/principal.js'
+import { allowAnonymous, requireStaff } from './platform/auth/principal.js'
 
 /** A module's routes. Modules start supplying these at step 16. */
 export type RoutePlugin = (app: FastifyInstance) => void | Promise<void>

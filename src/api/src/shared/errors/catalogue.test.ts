@@ -25,7 +25,7 @@ import {
   INTERNAL_ERROR_CODE,
   NOT_FOUND_CODE,
   VALIDATION_FAILED_CODE,
-} from '../../http/error-handler.js'
+} from '../../platform/http/error-handler.js'
 
 const entries = Object.entries(CATALOGUE) as [string, CatalogueEntry][]
 

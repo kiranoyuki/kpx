@@ -21,10 +21,10 @@
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 
-import { AppError, type ErrorResponse } from '../shared/errors/AppError.js'
-import { messageFor } from '../shared/errors/catalogue.js'
-import { CONSTRAINT_TO_CODE } from '../shared/errors/constraint-map.js'
-import { translateSqliteError } from '../shared/errors/translate.js'
+import { AppError, type ErrorResponse } from '../../shared/errors/AppError.js'
+import { messageFor } from '../../shared/errors/catalogue.js'
+import { CONSTRAINT_TO_CODE } from '../../shared/errors/constraint-map.js'
+import { translateSqliteError } from '../../shared/errors/translate.js'
 
 /** Reported when an unexpected throw reaches the handler. */
 export const INTERNAL_ERROR_CODE = 'INTERNAL'

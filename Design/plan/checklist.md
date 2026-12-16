@@ -191,7 +191,7 @@ violation → 422, not a 500. Unknown SQLite error → 500 with no internals lea
 Not "the acting user" — a **principal**, because three kinds of caller now exist and the
 route group decides which one is required (`conventions.md` §15).
 
-- [x] `context/principal.ts` resolves `{ kind: 'staff' | 'patient' | 'anonymous', userId? }`
+- [x] `platform/auth/principal.ts` (was `context/`) resolves `{ kind: 'staff' | 'patient' | 'anonymous', userId? }`
 - [x] `/api/clinic/*` requires `kind === 'staff'`, else 401
 - [x] `/api/public/*` reads no auth header at all — anonymous is the expected principal there
 - [x] `/api/patient/*` is **not registered**; it arrives with real auth in Phase J

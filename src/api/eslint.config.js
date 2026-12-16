@@ -22,11 +22,19 @@ const BOUNDARY_MESSAGE =
   'This layer may not import that (conventions.md §2). shared/ and domain/ get ' +
   'plain values passed in; persistence and transport stay outside the boundary.'
 
-const FORBIDDEN_PACKAGES = ['kysely', 'fastify', 'better-sqlite3', 'node:*']
+// Zod is here because it is HTTP validation: it lives in `.http.ts` and
+// `platform/http/`, never in a pure layer (conventions.md §2, "Zod stops at
+// the boundary").
+const FORBIDDEN_PACKAGES = ['kysely', 'fastify', 'better-sqlite3', 'node:*', 'zod']
 
 const NO_MODULES_MESSAGE =
   'shared/ may not import modules/ (conventions.md §2). The dependency arrow ' +
   'points the other way: modules import shared, never shared importing modules.'
+
+const NO_PLATFORM_MESSAGE =
+  'shared/ may not import platform/ (conventions.md §2). platform/ is the ' +
+  'Fastify-facing plumbing (auth, error handler, request parsing); it imports ' +
+  'shared, never the other way round.'
 
 const NO_CROSS_MODULE_MESSAGE =
   'A domain/ file may not import another module (conventions.md §2). Move the ' +
@@ -82,6 +90,30 @@ export default tseslint.config(
             {
               group: ['../modules/*', '../../modules/*', '**/modules/**'],
               message: NO_MODULES_MESSAGE,
+            },
+            {
+              group: ['../platform/*', '../../platform/*', '**/platform/**'],
+              message: NO_PLATFORM_MESSAGE,
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // platform/ serves every module, so it may not depend on any one of them.
+    files: ['src/platform/**/*.ts'],
+    ignores: ['src/platform/**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['../modules/*', '../../modules/*', '../../../modules/*', '**/modules/**'],
+              message:
+                'platform/ may not import modules/ (conventions.md §2). Modules ' +
+                'import platform, never the other way round.',
             },
           ],
         },

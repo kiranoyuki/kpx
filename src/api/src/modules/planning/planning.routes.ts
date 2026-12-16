@@ -7,8 +7,8 @@
 import type { FastifyInstance } from 'fastify'
 
 import { notFound, unauthorized } from '../../shared/errors/AppError.js'
-import { parseRequest } from '../../shared/request.js'
-import { STAFF_AUTH_REQUIRED } from '../../context/principal.js'
+import { parseRequest } from '../../platform/http/request.js'
+import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { createPlan } from './create-plan.js'
 import { createPlanBody, toCreatePlanInput } from './create-plan.http.js'
 import { idParam } from './fields.http.js'
