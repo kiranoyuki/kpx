@@ -9,7 +9,7 @@
 
 import type { Transactor } from '@kpx/db'
 
-import { nextStatuses, type ProcedureStatus } from './domain/decision-chain.js'
+import { canonicalStamp, nextStatuses, type ProcedureStatus } from './domain/decision-chain.js'
 import {
   getPlan,
   listDoctors,
@@ -17,6 +17,7 @@ import {
   listServices,
   plansForPerson,
   proceduresOf,
+  trailOf,
   type PlanRow,
 } from './planning.repository.js'
 
@@ -136,4 +137,36 @@ export function getPlanningOptions(tx: Transactor): PlanningOptions {
       employmentStatus: row.employment_status,
     })),
   }))
+}
+
+export interface TrailEntry {
+  id: string
+  fromStatus: string | null
+  toStatus: string
+  decidedBy: string
+  decidedByName: string
+  /** Canonical UTC instant, whichever spelling the row was stored in. */
+  decidedAt: string
+  reason: string | null
+  riskExplained: boolean | null
+  note: string | null
+}
+
+/** Oldest first. Sorted on the canonical stamp: the seed and API spell it differently. */
+export function getProcedureTrail(tx: Transactor, procedureId: string): TrailEntry[] {
+  return tx.read((t) =>
+    trailOf(t, procedureId)
+      .map((row) => ({
+        id: row.id,
+        fromStatus: row.from_status,
+        toStatus: row.to_status,
+        decidedBy: row.decided_by,
+        decidedByName: row.decided_by_name,
+        decidedAt: canonicalStamp(row.decided_at),
+        reason: row.reason,
+        riskExplained: row.risk_explained === null ? null : row.risk_explained === 1,
+        note: row.note,
+      }))
+      .sort((a, b) => (a.decidedAt < b.decidedAt ? -1 : a.decidedAt > b.decidedAt ? 1 : 0)),
+  )
 }

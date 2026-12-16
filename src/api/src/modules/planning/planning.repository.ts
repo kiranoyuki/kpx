@@ -276,3 +276,78 @@ export function listDoctors(
       .orderBy('u.full_name'),
   )
 }
+
+export interface ProcedureHeadRow {
+  id: string
+  status: string
+  treatment_plan_id: string
+}
+
+export function getProcedure(tx: Tx, id: string): ProcedureHeadRow | undefined {
+  return tx.get<ProcedureHeadRow>(
+    tx.qb
+      .selectFrom('treatment_procedure')
+      .select(['id', 'status', 'treatment_plan_id'])
+      .where('id', '=', id),
+  )
+}
+
+/** Every `decided_at` on a procedure. Mixed spellings — see `canonicalStamp`. */
+export function decisionStamps(tx: Tx, procedureId: string): string[] {
+  return tx
+    .all<{ decided_at: string }>(
+      tx.qb
+        .selectFrom('procedure_decision')
+        .select('decided_at')
+        .where('procedure_id', '=', procedureId),
+    )
+    .map((row) => row.decided_at)
+}
+
+/** Rule 7's cache write. `completed_date` travels with `Completed` (ck_proc_completed_has_date). */
+export function setProcedureStatus(
+  tx: Tx,
+  id: string,
+  status: string,
+  completedDate: string | null,
+): void {
+  tx.run(
+    tx.qb
+      .updateTable('treatment_procedure')
+      .set({ status, completed_date: completedDate })
+      .where('id', '=', id),
+  )
+}
+
+export interface TrailRow {
+  id: string
+  from_status: string | null
+  to_status: string
+  decided_by: string
+  decided_by_name: string
+  decided_at: string
+  reason: string | null
+  risk_explained: number | null
+  note: string | null
+}
+
+/** `v_procedure_trail` for one procedure, with ids. Ordered by insertion-safe time. */
+export function trailOf(tx: Tx, procedureId: string): TrailRow[] {
+  return tx.all<TrailRow>(
+    tx.qb
+      .selectFrom('procedure_decision as d')
+      .innerJoin('app_user as u', 'u.id', 'd.decided_by')
+      .select([
+        'd.id as id',
+        'd.from_status as from_status',
+        'd.to_status as to_status',
+        'd.decided_by as decided_by',
+        'u.full_name as decided_by_name',
+        'd.decided_at as decided_at',
+        'd.reason as reason',
+        'd.risk_explained as risk_explained',
+        'd.note as note',
+      ])
+      .where('d.procedure_id', '=', procedureId),
+  )
+}
