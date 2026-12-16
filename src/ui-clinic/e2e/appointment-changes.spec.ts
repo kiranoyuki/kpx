@@ -40,12 +40,14 @@ test('reschedule frees the old chair, cancel frees the slot, late arrival needs 
   page,
 }) => {
   await page.goto('/appointments')
-  await page.waitForLoadState('networkidle')
+  // Wait for the day sheet to be on the page, not for the network to go idle:
+  // Vite's HMR websocket keeps `networkidle` from being a reliable signal.
+  await expect(page.getByRole('heading', { name: 'Day sheet' })).toBeVisible()
 
   // Setup booking via the API (S2's spec owns the booking-form gate); every
   // S3 action below is driven through the day-sheet UI.
   expect(await bookViaApi(page, 'u-pat01', '09:00')).toBe(201)
-  await page.locator('[aria-label="Day sheet date"]').fill(slotDate)
+  await page.getByLabel('Day sheet date').fill(slotDate)
   await page.keyboard.press('Enter')
 
   const row = page.getByRole('row', { name: /Hoàng Văn Tuấn/ })
@@ -68,7 +70,8 @@ test('reschedule frees the old chair, cancel frees the slot, late arrival needs 
   // The old 09:00 slot in Ghế 1 is free again.
   expect(await bookViaApi(page, 'u-pat02', '09:00')).toBe(201)
   await page.reload() // the API booking happened outside the UI's cache
-  await page.locator('[aria-label="Day sheet date"]').fill(slotDate)
+  await expect(page.getByRole('heading', { name: 'Day sheet' })).toBeVisible()
+  await page.getByLabel('Day sheet date').fill(slotDate)
   await page.keyboard.press('Enter')
   await expect(page.getByRole('row', { name: /Nguyễn Thị Lan Anh/ })).toContainText('09:00')
 
