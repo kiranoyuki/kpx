@@ -141,3 +141,138 @@ export function proceduresOf(tx: Tx, planId: string): ProcedureRow[] {
       .orderBy('pr.sequence', 'asc'),
   )
 }
+
+export interface ServiceRow {
+  id: string
+  name: string
+  requires_material_choice: number
+  pricing_basis: string
+  vat_rate: number
+}
+
+export function getService(tx: Tx, id: string): ServiceRow | undefined {
+  return tx.get<ServiceRow>(
+    tx.qb
+      .selectFrom('service_category')
+      .select(['id', 'name', 'requires_material_choice', 'pricing_basis', 'vat_rate'])
+      .where('id', '=', id),
+  )
+}
+
+export function getMaterial(
+  tx: Tx,
+  id: string,
+): { id: string; service_category_id: string } | undefined {
+  return tx.get<{ id: string; service_category_id: string }>(
+    tx.qb.selectFrom('material_option').select(['id', 'service_category_id']).where('id', '=', id),
+  )
+}
+
+export function nextSequence(tx: Tx, planId: string): number {
+  const row = tx.get<{ top: number | null }>(
+    tx.qb
+      .selectFrom('treatment_procedure')
+      .select((eb) => eb.fn.max('sequence').as('top'))
+      .where('treatment_plan_id', '=', planId),
+  )
+  return (row?.top ?? 0) + 1
+}
+
+export interface NewProcedure {
+  id: string
+  planId: string
+  serviceCategoryId: string
+  materialOptionId: string | null
+  sequence: number
+  plannedSessions: number
+  doctorNote: string | null
+}
+
+export function insertProcedure(tx: Tx, procedure: NewProcedure): void {
+  tx.run(
+    tx.qb.insertInto('treatment_procedure').values({
+      id: procedure.id,
+      treatment_plan_id: procedure.planId,
+      service_category_id: procedure.serviceCategoryId,
+      material_option_id: procedure.materialOptionId,
+      sequence: procedure.sequence,
+      status: 'Proposed',
+      planned_sessions: procedure.plannedSessions,
+      doctor_note: procedure.doctorNote,
+    }),
+  )
+}
+
+export interface NewDecision {
+  id: string
+  procedureId: string
+  fromStatus: string | null
+  toStatus: string
+  decidedBy: string
+  decidedAt: string
+  reason: string | null
+  riskExplained: boolean | null
+  note: string | null
+}
+
+export function insertDecision(tx: Tx, decision: NewDecision): void {
+  tx.run(
+    tx.qb.insertInto('procedure_decision').values({
+      id: decision.id,
+      procedure_id: decision.procedureId,
+      from_status: decision.fromStatus,
+      to_status: decision.toStatus,
+      decided_by: decision.decidedBy,
+      decided_at: decision.decidedAt,
+      reason: decision.reason,
+      risk_explained: decision.riskExplained === null ? null : decision.riskExplained ? 1 : 0,
+      note: decision.note,
+    }),
+  )
+}
+
+// ---- option lists ---------------------------------------------------------
+
+export interface ServiceOptionRow {
+  id: string
+  name: string
+  requires_material_choice: number
+  pricing_basis: string
+  is_special: number
+}
+
+export function listServices(tx: Tx): ServiceOptionRow[] {
+  return tx.all<ServiceOptionRow>(
+    tx.qb
+      .selectFrom('service_category')
+      .select(['id', 'name', 'requires_material_choice', 'pricing_basis', 'is_special'])
+      .where('is_active', '=', 1)
+      .orderBy('display_order', 'asc'),
+  )
+}
+
+export function listMaterials(
+  tx: Tx,
+): Array<{ id: string; service_category_id: string; name: string }> {
+  return tx.all<{ id: string; service_category_id: string; name: string }>(
+    tx.qb
+      .selectFrom('material_option')
+      .select(['id', 'service_category_id', 'name'])
+      .where('is_active', '=', 1)
+      .orderBy('service_category_id')
+      .orderBy('display_order'),
+  )
+}
+
+export function listDoctors(
+  tx: Tx,
+): Array<{ id: string; full_name: string; employment_status: string }> {
+  return tx.all<{ id: string; full_name: string; employment_status: string }>(
+    tx.qb
+      .selectFrom('staff_profile as sp')
+      .innerJoin('app_user as u', 'u.id', 'sp.user_id')
+      .select(['sp.id as id', 'u.full_name as full_name', 'sp.employment_status as employment_status'])
+      .where('u.role', '=', 'Doctor')
+      .orderBy('u.full_name'),
+  )
+}

@@ -10,7 +10,15 @@
 import type { Transactor } from '@kpx/db'
 
 import { nextStatuses, type ProcedureStatus } from './domain/decision-chain.js'
-import { getPlan, plansForPerson, proceduresOf, type PlanRow } from './planning.repository.js'
+import {
+  getPlan,
+  listDoctors,
+  listMaterials,
+  listServices,
+  plansForPerson,
+  proceduresOf,
+  type PlanRow,
+} from './planning.repository.js'
 
 export interface PlanSummary {
   id: string
@@ -89,4 +97,43 @@ export function getPlanDetail(tx: Transactor, planId: string): PlanDetail | unde
       })),
     }
   })
+}
+
+export interface PlanningOptions {
+  services: Array<{
+    id: string
+    name: string
+    requiresMaterialChoice: boolean
+    pricingBasis: string
+    isSpecial: boolean
+  }>
+  materials: Array<{ id: string; serviceCategoryId: string; name: string }>
+  doctors: Array<{ id: string; fullName: string; employmentStatus: string }>
+}
+
+/**
+ * Every active material is listed, not only the chosen service's: the form
+ * filters for convenience, and a mismatch is still the command's to refuse
+ * (rule 14).
+ */
+export function getPlanningOptions(tx: Transactor): PlanningOptions {
+  return tx.read((t) => ({
+    services: listServices(t).map((row) => ({
+      id: row.id,
+      name: row.name,
+      requiresMaterialChoice: row.requires_material_choice === 1,
+      pricingBasis: row.pricing_basis,
+      isSpecial: row.is_special === 1,
+    })),
+    materials: listMaterials(t).map((row) => ({
+      id: row.id,
+      serviceCategoryId: row.service_category_id,
+      name: row.name,
+    })),
+    doctors: listDoctors(t).map((row) => ({
+      id: row.id,
+      fullName: row.full_name,
+      employmentStatus: row.employment_status,
+    })),
+  }))
 }
