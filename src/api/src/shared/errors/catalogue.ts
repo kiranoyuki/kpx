@@ -19,7 +19,7 @@
  *   and the appointment-change family 131, 132 and 134 landed with slices S2/S3;
  *   planning's 8 to 14 (7 is derived) with slice S4; the clinical record's
  *   15 to 20 with slices S5.2 to S5.4; billing's 26 to 28 and 30 with slices
- *   S6.2 and S6.3; visit operations' 90 and 91 with slice S7.
+ *   S6.2 and S6.3; visit operations' 90 and 91, and 133 on the cancel path, with slice S7.
  * - **`rule: null`** — a declarative constraint the schema still enforces. These
  *   were never triggers, so they have no rule number. The 65 named `ck_*`
  *   constraints reach here through `constraint-map.ts`.
@@ -62,6 +62,8 @@ export const CATALOGUE = {
   APPOINTMENT_CHAIR_NOT_RELEASED: { rule: 131, en: 'the old chair was not released', vi: 'ghế cũ chưa được giải phóng' },
   /** Rule 132 — the appointment moved since this change was prepared */
   APPOINTMENT_CHANGE_STALE: { rule: 132, en: 'the appointment has moved since this change was prepared', vi: 'lịch hẹn đã thay đổi kể từ khi thao tác này được chuẩn bị' },
+  /** Rule 133 — an appointment cannot close while its visit is still open (slice S7) */
+  APPOINTMENT_CLOSED_VISIT_OPEN: { rule: 133, en: 'the patient is in the clinic on this appointment; close their visit before cancelling it or marking a no-show', vi: 'bệnh nhân đang có mặt tại phòng khám theo lịch hẹn này; hãy đóng lượt khám trước khi huỷ lịch hoặc đánh dấu không đến' },
   /** Rule 134 — appointment changes are history; there is no edit path */
   APPOINTMENT_CHANGE_APPEND_ONLY: { rule: 134, en: 'appointment changes are history; add a new change instead', vi: 'các thay đổi lịch hẹn là lịch sử; hãy thêm một thay đổi mới thay vì sửa' },
   /** Late arrival promised a new time without the recorded capacity check (open question 14) */

@@ -86,3 +86,43 @@ test('a lab wait with an owner shows on the queue row, then clears', async ({ pa
   await expect(page.getByText(`“LabNotBack” cleared for ${person.name}.`)).toBeVisible()
   await expect(row).not.toContainText('LabNotBack')
 })
+
+/**
+ * S7.4, rule 133: a patient who has arrived on their appointment is in the
+ * clinic; cancelling that appointment from the day sheet is refused with its
+ * code. The booking, the patient and the visit are set up through the API on
+ * a far-future day picked per run (the dev DB persists).
+ */
+test('133 — cancelling an appointment whose visit is still open is refused on the day sheet', async ({ page }) => {
+  const day = new Date('2028-01-01T00:00:00Z')
+  day.setUTCDate(day.getUTCDate() + (Math.floor(Date.now() / 1000) % 200000))
+  const date = day.toISOString().slice(0, 10)
+  const person = { name: `Đã Đến ${stamp}`, phone: `07${stamp}3` }
+
+  await page.goto('/appointments')
+  await expect(page.getByRole('heading', { name: 'Day sheet' })).toBeVisible()
+  const statuses = await page.evaluate(async ({ fullName, phone, date }) => {
+    const headers = { 'Content-Type': 'application/json', 'X-Acting-User': 'u-rec01' }
+    const post = (url: string, body: object) => fetch(url, { method: 'POST', headers, body: JSON.stringify(body) })
+    const patient = (await (await post('/api/clinic/patients', { fullName, phone })).json()) as { id: string }
+    const booked = await post('/api/clinic/appointments', {
+      personId: patient.id, doctorId: 'st-doc01', chairId: null, date, time: '09:00', durationMinutes: 30, type: 'Consultation',
+    })
+    const { id } = (await booked.json()) as { id: string }
+    const visit = await post('/api/clinic/visits', { personId: patient.id, appointmentId: id, reason: 'Consult' })
+    return [booked.status, visit.status]
+  }, { fullName: person.name, phone: person.phone, date })
+  expect(statuses).toEqual([201, 201])
+
+  await page.getByLabel('Day sheet date').fill(date)
+  await page.keyboard.press('Enter')
+  const row = page.getByRole('row', { name: new RegExp(person.name) })
+  await row.getByRole('button', { name: 'Cancel' }).click()
+  const modal = page.getByRole('dialog')
+  await modal.getByPlaceholder('Reason').fill('Patient asked to cancel')
+  await modal.getByRole('button', { name: 'Record change' }).click()
+
+  await expect(modal.getByText(/APPOINTMENT_CLOSED_VISIT_OPEN/)).toBeVisible()
+  await modal.getByRole('button', { name: 'Cancel' }).click()
+  await expect(row).toContainText('Scheduled')
+})

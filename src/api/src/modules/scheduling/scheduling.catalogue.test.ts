@@ -1,6 +1,6 @@
 /**
  * The coverage gate for scheduling's codes (`conventions.md` §8): every code
- * rules 1, 2, 3, 4, 5, 6, 131, 132 and 134 can emit exists in `CATALOGUE` with non-empty English
+ * rules 1, 2, 3, 4, 5, 6, 131, 132, 133 and 134 can emit exists in `CATALOGUE` with non-empty English
  * and its rule number. It counts entries; it never asserts wording.
  */
 
@@ -17,6 +17,7 @@ const SCHEDULING_CODES = {
   DOCTOR_DOUBLE_BOOKED: 6,
   APPOINTMENT_CHAIR_NOT_RELEASED: 131,
   APPOINTMENT_CHANGE_STALE: 132,
+  APPOINTMENT_CLOSED_VISIT_OPEN: 133,
   APPOINTMENT_CHANGE_APPEND_ONLY: 134,
 } as const
 
@@ -36,12 +37,12 @@ describe('scheduling catalogue coverage', () => {
     expect(inRange).toEqual([1, 2, 3, 4, 5, 6])
   })
 
-  it('carries exactly rules 131, 132 and 134 in the appointment-change range', () => {
+  it('carries exactly rules 131, 132, 133 and 134 in the appointment-change range', () => {
     const inRange = Object.values(CATALOGUE)
       .flatMap((entry) => (entry.rule !== null && entry.rule >= 131 && entry.rule <= 134 ? [entry.rule] : []))
       .sort((a, b) => a - b)
 
-    expect(inRange).toEqual([131, 132, 134])
+    expect(inRange).toEqual([131, 132, 133, 134])
     expect(isCatalogued('APPOINTMENT_CAPACITY_NOT_CHECKED')).toBe(true)
   })
 })
