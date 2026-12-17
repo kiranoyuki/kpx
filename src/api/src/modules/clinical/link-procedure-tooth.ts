@@ -14,7 +14,11 @@
  * Before any of those, the work must still be planned (`domain/tooth-links.ts`):
  * a procedure that is Completed, Declined or Skipped is
  * `PROC_TOOTH_PROCEDURE_CLOSED`, and one on a Completed or Cancelled plan is
- * `PROC_TOOTH_PLAN_CLOSED`. Both are 409 on `procedureId`.
+ * `PROC_TOOTH_PLAN_CLOSED`. Both are 422 on `procedureId`, like rule 20's
+ * `SESSION_NEEDS_ACCEPTED`.
+ *
+ * A Resolved finding can still be treated: resolving it does not take it off
+ * the record, and later work may address it again.
  *
  * Also refused, with no rule number: a finding marked `EnteredInError`
  * (`FINDING_ENTERED_IN_ERROR`) — it is no longer on the record, so nothing
@@ -63,7 +67,7 @@ export function linkProcedureTooth({ input, tx, ids }: LinkProcedureToothDeps): 
     if (procedure === undefined) throw notFound('NOT_FOUND')
 
     const closed = toothLinkRefusal(procedure.status, procedure.plan_status)
-    if (closed !== null) throw conflict(closed, undefined, 'procedureId')
+    if (closed !== null) throw unprocessable(closed, undefined, 'procedureId')
 
     const tooth = getTooth(t, input.toothCode)
     if (tooth === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'toothCode')

@@ -131,9 +131,12 @@ test('plan the filling against the caries on 37; 18 — never on another tooth; 
   await expect(page.getByRole('button', { name: 'Tooth 38' })).toHaveAttribute('data-planned', 'false')
   await expect(card(page, 'Tooth 38')).toContainText('No work linked to this tooth')
 
+  // Treats finding offers only the chosen tooth's findings; switching the tooth
+  // afterwards leaves rule 18 to catch it.
   await choose(page, 'Link procedure', `#${String(sequence)} Composite`)
-  await choose(page, 'Link tooth', '47')
+  await page.getByRole('button', { name: 'Tooth 37' }).click()
   await choose(page, 'Treats finding', caries.slice(0, 8))
+  await choose(page, 'Link tooth', '47')
   const refused = page.waitForResponse((r) => r.url().includes('/teeth') && r.status() === 422)
   await linkCard.getByRole('button', { name: 'Link to tooth' }).click()
   expect(((await (await refused).json()) as { error: { code: string } }).error.code).toBe('FINDING_OTHER_TOOTH')

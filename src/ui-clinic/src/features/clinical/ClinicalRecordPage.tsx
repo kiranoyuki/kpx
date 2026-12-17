@@ -33,7 +33,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import type { ApiError } from '../../shared/api/client'
 import { applyFieldError, errorText, type FieldFor } from '../../shared/forms/fieldErrors'
 import { peopleApi } from '../people/api'
-import { clinicalApi, type ChartFinding, type ChartProcedure, type PatientChart } from './api'
+import { clinicalApi, type ChartFinding, type ChartProcedure, type ChartProcedureTooth, type PatientChart } from './api'
 import { ChartLegend, ToothChart } from './ToothChart'
 
 const { Title, Paragraph, Text } = Typography
@@ -109,6 +109,7 @@ export function ClinicalRecordPage() {
   const [pageError, setPageError] = useState<string | undefined>()
   const [findingForm] = Form.useForm<FindingValues>()
   const [linkForm] = Form.useForm<LinkValues>()
+  const linkToothCode = Form.useWatch('toothCode', linkForm)
 
   const patients = useQuery({
     queryKey: ['patients', 'chart-options'],
@@ -180,8 +181,8 @@ export function ClinicalRecordPage() {
     },
   })
 
-  const unlinkTooth = useMutation<{ id: string; toothCode: string }, ApiError, string>({
-    mutationFn: (linkId) => clinicalApi.unlinkTooth(linkId),
+  const unlinkTooth = useMutation<{ id: string; toothCode: string }, ApiError, ChartProcedureTooth>({
+    mutationFn: (link) => clinicalApi.unlinkTooth(link.procedureId, link.id),
     onSuccess: async (done) => succeed(`Work taken off tooth ${done.toothCode} (${shortId(done.id)})`),
     onError: (error) => setPageError(errorText(error)),
   })
@@ -200,7 +201,7 @@ export function ClinicalRecordPage() {
   const toothOptions = teeth.map((t) => ({ value: t.code, label: `${t.code} · ${t.name}` }))
   const liveFindings = (data?.findings ?? []).filter((f) => f.status !== 'EnteredInError')
   // Only planned work on an open plan can take a tooth (the API refuses the rest).
-  const linkable = new Set((data?.procedures ?? []).filter((p) => p.linkable).map((p) => p.id))
+  const unlinkable = new Set((data?.procedures ?? []).filter((p) => p.unlinkable).map((p) => p.id))
   const procedureOptions = (data?.procedures ?? [])
     .filter((p) => p.linkable)
     .map((p) => ({ value: p.id, label: procedureLabel(p) }))
@@ -337,14 +338,14 @@ export function ClinicalRecordPage() {
                         {p.addressesConditionId !== null && (
                           <Text type="secondary">treats {shortId(p.addressesConditionId)}</Text>
                         )}
-                        {linkable.has(p.procedureId) && (
+                        {unlinkable.has(p.procedureId) && (
                           <Button
                             size="small"
                             type="link"
                             danger
                             aria-label={`Unlink ${p.id}`}
-                            loading={unlinkTooth.isPending && unlinkTooth.variables === p.id}
-                            onClick={() => unlinkTooth.mutate(p.id)}
+                            loading={unlinkTooth.isPending && unlinkTooth.variables.id === p.id}
+                            onClick={() => unlinkTooth.mutate(p)}
                           >
                             Unlink
                           </Button>
@@ -440,7 +441,9 @@ export function ClinicalRecordPage() {
                           allowClear
                           showSearch
                           optionFilterProp="label"
-                          options={liveFindings.map((f) => ({ value: f.id, label: findingLabel(f) }))}
+                          options={liveFindings
+                            .filter((f) => f.toothCode === linkToothCode)
+                            .map((f) => ({ value: f.id, label: findingLabel(f) }))}
                         />
                       </Form.Item>
                     </Col>

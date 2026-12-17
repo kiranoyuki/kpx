@@ -6,6 +6,11 @@
  * `tooth_condition` is append-only (rule 15): findings have a POST and an
  * "entered in error" verb and deliberately **no** PUT, PATCH or DELETE. A
  * wrong finding stays on the record, marked as a mistake.
+ *
+ * `procedure_tooth` is the opposite: planning data that says where work will
+ * happen. A wrong link is removed with DELETE, but only while the work has
+ * not started (`domain/tooth-links.ts`); after that the teeth are part of the
+ * record of work done.
  */
 
 import type { FastifyInstance } from 'fastify'
@@ -15,6 +20,7 @@ import { parseRequest } from '../../platform/http/request.js'
 import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { idParam } from '../../platform/http/fields.js'
 import { getClinicalOptions, getPatientChart } from './get-chart.js'
+import { procedureToothParams } from './fields.http.js'
 import { linkProcedureTooth } from './link-procedure-tooth.js'
 import { linkProcedureToothBody, toLinkProcedureToothInput } from './link-procedure-tooth.http.js'
 import { markFindingEnteredInError } from './mark-finding-entered-in-error.js'
@@ -61,10 +67,10 @@ export async function clinicalRoutes(app: FastifyInstance): Promise<void> {
     return reply.status(201).send(link)
   })
 
-  // Not a DELETE: removing a link is a verb with its own refusals (`conventions.md` §9).
-  app.post('/procedure-teeth/:id/unlink', async (request) => {
+  // procedure_tooth is planning data, not history: a wrong link is removed (domain/tooth-links.ts).
+  app.delete('/procedures/:id/teeth/:linkId', async (request) => {
     if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
-    const { id } = parseRequest(idParam, request.params)
-    return unlinkProcedureTooth({ input: { procedureToothId: id }, tx: app.tx })
+    const { id, linkId } = parseRequest(procedureToothParams, request.params)
+    return unlinkProcedureTooth({ input: { procedureId: id, linkId }, tx: app.tx })
   })
 }

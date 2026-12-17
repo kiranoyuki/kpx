@@ -1,36 +1,39 @@
 /**
  * Take a tooth off planned work: the way to correct a link made on the wrong
- * tooth, or against the wrong finding.
+ * tooth, or against the wrong finding. `procedure_tooth` is planning data, not
+ * history, so the row is removed (`domain/tooth-links.ts` says when):
  *
- * `procedure_tooth` is not history, since it says where planned work will
- * happen. So a wrong link is removed, unlike a finding, which is marked
- * EnteredInError and kept. Once the links are part of the record, they stay:
+ * | Refusal                       | When                                               | Status |
+ * |-------------------------------|----------------------------------------------------|--------|
+ * | `PROC_TOOTH_PROCEDURE_CLOSED` | the procedure is Completed, Declined or Skipped    | 422    |
+ * | `PROC_TOOTH_PLAN_CLOSED`      | its plan is Completed or Cancelled                 | 422    |
+ * | `PROC_TOOTH_WORK_STARTED`     | it is InProgress, or a session on it was completed | 422    |
  *
- * | Refusal                       | When                                          | Status |
- * |-------------------------------|-----------------------------------------------|--------|
- * | `PROC_TOOTH_PROCEDURE_CLOSED` | the procedure is Completed, Declined, Skipped | 409    |
- * | `PROC_TOOTH_PLAN_CLOSED`      | its plan is Completed or Cancelled            | 409    |
- * | `PROC_TOOTH_WORK_RECORDED`    | a session on it has been completed            | 409    |
- *
- * The last one covers InProgress work: once the chair has recorded work done,
- * the teeth it was done on are part of that record.
+ * The link is addressed under its procedure; a link of another procedure is
+ * 404, as if it did not exist.
  *
  * One delete, so no rollback test.
  */
 
 import type { Transactor } from '@kpx/db'
 
-import { conflict, notFound } from '../../shared/errors/AppError.js'
+import { notFound, unprocessable } from '../../shared/errors/AppError.js'
 import {
   completedSessionCount,
   deleteProcedureTooth,
   getProcedureTooth,
   procedureContext,
 } from './clinical.repository.js'
-import { toothLinkRefusal } from './domain/tooth-links.js'
+import { toothUnlinkRefusal } from './domain/tooth-links.js'
 
 export interface UnlinkProcedureToothInput {
-  procedureToothId: string
+  procedureId: string
+  linkId: string
+}
+
+export interface UnlinkProcedureToothDeps {
+  input: UnlinkProcedureToothInput
+  tx: Transactor
 }
 
 export interface UnlinkedProcedureTooth {
@@ -39,23 +42,16 @@ export interface UnlinkedProcedureTooth {
   toothCode: string
 }
 
-export interface UnlinkProcedureToothDeps {
-  input: UnlinkProcedureToothInput
-  tx: Transactor
-}
-
 export function unlinkProcedureTooth({ input, tx }: UnlinkProcedureToothDeps): UnlinkedProcedureTooth {
   return tx.write((t) => {
-    const link = getProcedureTooth(t, input.procedureToothId)
-    if (link === undefined) throw notFound('NOT_FOUND')
-
-    const procedure = procedureContext(t, link.procedure_id)
+    const procedure = procedureContext(t, input.procedureId)
     if (procedure === undefined) throw notFound('NOT_FOUND')
 
-    const closed = toothLinkRefusal(procedure.status, procedure.plan_status)
-    if (closed !== null) throw conflict(closed)
+    const link = getProcedureTooth(t, input.linkId)
+    if (link === undefined || link.procedure_id !== procedure.id) throw notFound('NOT_FOUND')
 
-    if (completedSessionCount(t, procedure.id) > 0) throw conflict('PROC_TOOTH_WORK_RECORDED')
+    const refused = toothUnlinkRefusal(procedure.status, procedure.plan_status, completedSessionCount(t, procedure.id))
+    if (refused !== null) throw unprocessable(refused, undefined, 'procedureId')
 
     deleteProcedureTooth(t, link.id)
     return { id: link.id, procedureId: link.procedure_id, toothCode: link.tooth_code }

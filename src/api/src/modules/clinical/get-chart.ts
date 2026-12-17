@@ -16,6 +16,7 @@ import {
   listTeeth,
   openVisitOf,
   patientOfPerson,
+  completedSessionCount,
   proceduresOfPatient,
   procedureTeethOf,
 } from './clinical.repository.js'
@@ -28,7 +29,7 @@ import {
   type ChartLayer,
   type ConditionType,
 } from './domain/conditions.js'
-import { isOpenProcedure, toothLinkRefusal } from './domain/tooth-links.js'
+import { isOpenProcedure, toothLinkRefusal, toothUnlinkRefusal } from './domain/tooth-links.js'
 
 export interface ChartFinding {
   id: string
@@ -66,8 +67,10 @@ export interface ChartProcedure {
   material: string | null
   status: string
   plannedSessions: number
-  /** Whether its teeth can still be linked or unlinked (`domain/tooth-links.ts`). */
+  /** A tooth can still be linked to it (`domain/tooth-links.ts`). */
   linkable: boolean
+  /** Its links can still be removed: linkable, and work has not started. */
+  unlinkable: boolean
 }
 
 export interface PatientChart {
@@ -125,6 +128,7 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
         status: row.status,
         plannedSessions: row.planned_sessions,
         linkable: toothLinkRefusal(row.status, row.plan_status) === null,
+        unlinkable: toothUnlinkRefusal(row.status, row.plan_status, completedSessionCount(t, row.id)) === null,
       })),
     }
   })
