@@ -1,0 +1,67 @@
+import { expect, test } from '@playwright/test'
+
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
+
+/**
+ * S6's demo gate in the browser: completed work becomes an invoice.
+ *
+ * The dev API serves the persistent seeded `db/kpx.db`, so each run makes its
+ * own plan for Phạm Thị Ngọc and its own consultation, through the planning
+ * and clinical APIs that S4 and S5 built. Earlier runs' rows never get in the
+ * way.
+ */
+
+const DESK = { 'X-Acting-User': 'u-rec01' }
+
+function card(page: Page, title: string | RegExp): Locator {
+  return page.locator('.ant-card').filter({ has: page.locator('.ant-card-head-title', { hasText: title }) })
+}
+
+async function call<T>(request: APIRequestContext, url: string, data: unknown): Promise<T> {
+  const response = await request.post(url, { headers: DESK, data })
+  expect(response.ok(), `${url} → ${String(response.status())} ${await response.text()}`).toBe(true)
+  return (await response.json()) as T
+}
+
+/** A new plan with one consultation, accepted and done at the chair. Returns the plan id and title. */
+async function consultationDone(request: APIRequestContext, tag: string): Promise<{ planId: string; title: string }> {
+  const title = `Billing check ${tag}`
+  const plan = await call<{ id: string }>(request, '/api/clinic/plans', {
+    personId: 'u-pat03',
+    doctorId: 'st-doc01',
+    title,
+    paymentMode: 'PerSession',
+  })
+  const procedure = await call<{ id: string }>(request, `/api/clinic/plans/${plan.id}/procedures`, { serviceCategoryId: 'sc-01' })
+  await call(request, `/api/clinic/procedures/${procedure.id}/decisions`, { fromStatus: 'Proposed', toStatus: 'Accepted' })
+  const session = await call<{ id: string }>(request, `/api/clinic/procedures/${procedure.id}/sessions`, { performedBy: 'st-doc01' })
+  await call(request, `/api/clinic/sessions/${session.id}/complete`, { progressNote: 'Examined and advised.' })
+  return { planId: plan.id, title }
+}
+
+test('a completed consultation goes onto a draft invoice, priced with VAT, and comes off again', async ({ page, request }) => {
+  const { planId } = await consultationDone(request, String(Date.now()))
+
+  await page.goto(`/billing?person=u-pat03&plan=${planId}`)
+  const ready = card(page, 'Completed work to bill')
+  // the first visit to /billing in a run compiles the page in the dev server
+  await expect(ready).toBeVisible({ timeout: 20_000 })
+  const consultation = ready.getByRole('row', { name: /Consultation/ })
+  await expect(consultation).toContainText('200.000 ₫')
+  await expect(consultation).toContainText('220.000 ₫')
+
+  await page.getByRole('button', { name: 'Open draft invoice' }).click()
+  await expect(page.getByText('Draft invoice opened')).toBeVisible()
+
+  await consultation.getByRole('button', { name: 'Add Consultation' }).click()
+  const draft = card(page, 'Draft invoice')
+  await expect(draft.getByRole('row', { name: /Consultation/ })).toContainText('10% · 20.000 ₫')
+  await expect(draft.getByLabel('Invoice totals')).toContainText('Total220.000 ₫')
+  await expect(ready).toContainText('Nothing waiting to be billed')
+
+  // A wrong line comes off a draft, and the work is offered again.
+  await draft.getByRole('button', { name: 'Remove Consultation' }).click()
+  await expect(draft).toContainText('No lines yet')
+  await expect(draft.getByLabel('Invoice totals')).toContainText('Total0 ₫')
+  await expect(ready.getByRole('row', { name: /Consultation/ })).toBeVisible()
+})

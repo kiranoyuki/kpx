@@ -14,6 +14,7 @@ const NAV_ITEMS: MenuProps['items'] = [
   { key: '/appointments', label: <Link to="/appointments">Appointments</Link> },
   { key: '/plans', label: <Link to="/plans">Treatment plans</Link> },
   { key: '/chart', label: <Link to="/chart">Clinical record</Link> },
+  { key: '/billing', label: <Link to="/billing">Billing</Link> },
   { key: '/health', label: <Link to="/health">Health</Link> },
   { key: '/settings', label: <Link to="/settings">Settings</Link> },
 ]
