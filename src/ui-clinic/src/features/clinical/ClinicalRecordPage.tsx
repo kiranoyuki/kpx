@@ -180,6 +180,12 @@ export function ClinicalRecordPage() {
     },
   })
 
+  const unlinkTooth = useMutation<{ id: string; toothCode: string }, ApiError, string>({
+    mutationFn: (linkId) => clinicalApi.unlinkTooth(linkId),
+    onSuccess: async (done) => succeed(`Work taken off tooth ${done.toothCode} (${shortId(done.id)})`),
+    onError: (error) => setPageError(errorText(error)),
+  })
+
   const markInError = useMutation<{ id: string }, ApiError, string>({
     mutationFn: (findingId) => clinicalApi.markEnteredInError(findingId),
     onSuccess: async (done) => succeed(`${shortId(done.id)} marked as entered in error — it stays on the record`),
@@ -193,7 +199,11 @@ export function ClinicalRecordPage() {
   const toothInfo = teeth.find((t) => t.code === selectedTooth)
   const toothOptions = teeth.map((t) => ({ value: t.code, label: `${t.code} · ${t.name}` }))
   const liveFindings = (data?.findings ?? []).filter((f) => f.status !== 'EnteredInError')
-  const procedureOptions = (data?.procedures ?? []).map((p) => ({ value: p.id, label: procedureLabel(p) }))
+  // Only planned work on an open plan can take a tooth (the API refuses the rest).
+  const linkable = new Set((data?.procedures ?? []).filter((p) => p.linkable).map((p) => p.id))
+  const procedureOptions = (data?.procedures ?? [])
+    .filter((p) => p.linkable)
+    .map((p) => ({ value: p.id, label: procedureLabel(p) }))
 
   const recordColumns: TableProps<ChartFinding>['columns'] = [
     { title: 'Id', key: 'id', width: 100, render: (_, f) => shortId(f.id) },
@@ -326,6 +336,18 @@ export function ClinicalRecordPage() {
                         <Tag color={STATUS_COLOR[p.procedureStatus]}>{p.procedureStatus}</Tag>
                         {p.addressesConditionId !== null && (
                           <Text type="secondary">treats {shortId(p.addressesConditionId)}</Text>
+                        )}
+                        {linkable.has(p.procedureId) && (
+                          <Button
+                            size="small"
+                            type="link"
+                            danger
+                            aria-label={`Unlink ${p.id}`}
+                            loading={unlinkTooth.isPending && unlinkTooth.variables === p.id}
+                            onClick={() => unlinkTooth.mutate(p.id)}
+                          >
+                            Unlink
+                          </Button>
                         )}
                       </div>
                     ))}

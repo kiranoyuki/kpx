@@ -58,11 +58,12 @@ export interface ProcedureContextRow {
   id: string
   status: string
   planned_sessions: number
+  plan_status: string
   patient_id: string
   person_id: string
 }
 
-/** A procedure with the patient it belongs to, through its plan. */
+/** A procedure with its plan's status and the patient it belongs to. */
 export function procedureContext(tx: Tx, procedureId: string): ProcedureContextRow | undefined {
   return tx.get<ProcedureContextRow>(
     tx.qb
@@ -73,6 +74,7 @@ export function procedureContext(tx: Tx, procedureId: string): ProcedureContextR
         'pr.id as id',
         'pr.status as status',
         'pr.planned_sessions as planned_sessions',
+        'tp.status as plan_status',
         'tp.patient_id as patient_id',
         'pp.user_id as person_id',
       ])
@@ -90,6 +92,29 @@ export function procedureToothExists(tx: Tx, procedureId: string, toothCode: str
         .where('tooth_code', '=', toothCode),
     ) !== undefined
   )
+}
+
+export interface ProcedureToothHeadRow {
+  id: string
+  procedure_id: string
+  tooth_code: string
+}
+
+export function getProcedureTooth(tx: Tx, id: string): ProcedureToothHeadRow | undefined {
+  return tx.get<ProcedureToothHeadRow>(
+    tx.qb.selectFrom('procedure_tooth').select(['id', 'procedure_id', 'tooth_code']).where('id', '=', id),
+  )
+}
+
+export function completedSessionCount(tx: Tx, procedureId: string): number {
+  const row = tx.get<{ n: number }>(
+    tx.qb
+      .selectFrom('procedure_session')
+      .select((eb) => eb.fn.countAll<number>().as('n'))
+      .where('procedure_id', '=', procedureId)
+      .where('status', '=', 'Completed'),
+  )
+  return row?.n ?? 0
 }
 
 /** The person's one open visit, if any (`uq_visit_open_person`). */
@@ -167,6 +192,10 @@ export function insertProcedureTooth(tx: Tx, link: NewProcedureTooth): void {
       note: link.note,
     }),
   )
+}
+
+export function deleteProcedureTooth(tx: Tx, id: string): void {
+  tx.run(tx.qb.deleteFrom('procedure_tooth').where('id', '=', id))
 }
 
 // ---- projections -------------------------------------------------------

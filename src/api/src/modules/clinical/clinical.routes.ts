@@ -19,6 +19,7 @@ import { linkProcedureTooth } from './link-procedure-tooth.js'
 import { linkProcedureToothBody, toLinkProcedureToothInput } from './link-procedure-tooth.http.js'
 import { markFindingEnteredInError } from './mark-finding-entered-in-error.js'
 import { recordFindings } from './record-findings.js'
+import { unlinkProcedureTooth } from './unlink-procedure-tooth.js'
 import { recordFindingsBody, toRecordFindingsInput } from './record-findings.http.js'
 
 export async function clinicalRoutes(app: FastifyInstance): Promise<void> {
@@ -58,5 +59,12 @@ export async function clinicalRoutes(app: FastifyInstance): Promise<void> {
     const body = parseRequest(linkProcedureToothBody, request.body)
     const link = linkProcedureTooth({ input: toLinkProcedureToothInput(id, body), tx: app.tx, ids: app.ids })
     return reply.status(201).send(link)
+  })
+
+  // Not a DELETE: removing a link is a verb with its own refusals (`conventions.md` §9).
+  app.post('/procedure-teeth/:id/unlink', async (request) => {
+    if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    return unlinkProcedureTooth({ input: { procedureToothId: id }, tx: app.tx })
   })
 }

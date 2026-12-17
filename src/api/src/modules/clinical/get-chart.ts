@@ -28,6 +28,7 @@ import {
   type ChartLayer,
   type ConditionType,
 } from './domain/conditions.js'
+import { isOpenProcedure, toothLinkRefusal } from './domain/tooth-links.js'
 
 export interface ChartFinding {
   id: string
@@ -65,6 +66,8 @@ export interface ChartProcedure {
   material: string | null
   status: string
   plannedSessions: number
+  /** Whether its teeth can still be linked or unlinked (`domain/tooth-links.ts`). */
+  linkable: boolean
 }
 
 export interface PatientChart {
@@ -77,7 +80,6 @@ export interface PatientChart {
   procedures: ChartProcedure[]
 }
 
-const PLANNED = new Set(['Proposed', 'Accepted', 'Scheduled', 'InProgress'])
 
 export function getPatientChart(tx: Transactor, personId: string): PatientChart | undefined {
   return tx.read((t) => {
@@ -110,7 +112,7 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
         role: row.role,
         service: row.service,
         procedureStatus: row.procedure_status,
-        planned: PLANNED.has(row.procedure_status),
+        planned: isOpenProcedure(row.procedure_status),
       })),
       procedures: proceduresOfPatient(t, patient.id).map((row) => ({
         id: row.id,
@@ -122,6 +124,7 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
         material: row.material,
         status: row.status,
         plannedSessions: row.planned_sessions,
+        linkable: toothLinkRefusal(row.status, row.plan_status) === null,
       })),
     }
   })

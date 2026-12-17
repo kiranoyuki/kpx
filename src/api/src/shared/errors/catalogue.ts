@@ -99,6 +99,12 @@ export const CATALOGUE = {
   FINDING_OTHER_TOOTH: { rule: 18, en: 'that finding is on a different tooth', vi: null },
   /** Rule 19 — `trg_ptooth_surfaces_valid` */
   PROC_TOOTH_SURFACES_INVALID: { rule: 19, en: "surfaces are not a canonical subset of this tooth's valid surfaces", vi: null },
+  /** A procedure's teeth change only while it is planned work (clinical/domain/tooth-links.ts) */
+  PROC_TOOTH_PROCEDURE_CLOSED: { rule: null, en: 'that procedure is no longer planned work (Completed, Declined or Skipped)', vi: null },
+  /** ...and only while its plan is open */
+  PROC_TOOTH_PLAN_CLOSED: { rule: null, en: "that procedure's plan is Completed or Cancelled", vi: null },
+  /** Work done at the chair fixes the teeth it was done on */
+  PROC_TOOTH_WORK_RECORDED: { rule: null, en: 'work on this procedure is already recorded; its teeth are part of that record', vi: null },
   /** A finding already marked EnteredInError cannot be marked again, or treated */
   FINDING_ENTERED_IN_ERROR: { rule: null, en: 'that finding was entered in error and is no longer on the record', vi: null },
 

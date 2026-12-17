@@ -19,7 +19,13 @@ const CLINICAL_CODES: Record<string, number> = {
   PROC_TOOTH_SURFACES_INVALID: 19,
 }
 
-const NON_RULE_CODES = ['FINDING_ENTERED_IN_ERROR', 'WHOLE_TOOTH_CONDITION_HAS_SURFACES']
+const NON_RULE_CODES = [
+  'FINDING_ENTERED_IN_ERROR',
+  'WHOLE_TOOTH_CONDITION_HAS_SURFACES',
+  'PROC_TOOTH_PROCEDURE_CLOSED',
+  'PROC_TOOTH_PLAN_CLOSED',
+  'PROC_TOOTH_WORK_RECORDED',
+]
 
 describe('clinical catalogue coverage', () => {
   it.each(Object.entries(CLINICAL_CODES))('%s is catalogued under rule %i', (code, rule) => {

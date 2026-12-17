@@ -195,4 +195,30 @@ describe('planning work against a tooth', () => {
     expect(response.statusCode).toBe(409)
     expect(response.json()).toMatchObject({ error: { code: 'DUPLICATE_VALUE', field: 'toothCode' } })
   })
+
+  it('409 PROC_TOOTH_PROCEDURE_CLOSED on procedureId: the Completed filling takes no new tooth', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/procedures/pr-09/teeth', { toothCode: '38' })
+    expect(response.statusCode).toBe(409)
+    expect(response.json()).toMatchObject({ error: { code: 'PROC_TOOTH_PROCEDURE_CLOSED', field: 'procedureId' } })
+  })
+
+  it('unlink takes the tooth off the chart; a closed procedure keeps its link', async () => {
+    const t = api()
+    const linked = (await post(t, '/api/clinic/procedures/pr-08/teeth', { toothCode: '47' })).json<{ id: string }>()
+
+    const unlinked = await post(t, `/api/clinic/procedure-teeth/${linked.id}/unlink`, {})
+    expect(unlinked.statusCode).toBe(200)
+    const chart = (await get(t, '/api/clinic/patients/u-pat03/chart')).json<Chart>()
+    expect(chart.procedureTeeth.some((p) => p.toothCode === '47')).toBe(false)
+
+    const refused = await post(t, '/api/clinic/procedure-teeth/pt-06/unlink', {})
+    expect(refused.statusCode).toBe(409)
+    expect(refused.json()).toMatchObject({ error: { code: 'PROC_TOOTH_PROCEDURE_CLOSED' } })
+  })
+
+  it('404 unlinking a link that does not exist', async () => {
+    const t = api()
+    expect((await post(t, '/api/clinic/procedure-teeth/pt-nope/unlink', {})).statusCode).toBe(404)
+  })
 })

@@ -11,6 +11,11 @@
  * | 18   | `FINDING_OTHER_TOOTH`         | `addressesConditionId` | 422    |
  * | 19   | `PROC_TOOTH_SURFACES_INVALID` | `surfaces`             | 422    |
  *
+ * Before any of those, the work must still be planned (`domain/tooth-links.ts`):
+ * a procedure that is Completed, Declined or Skipped is
+ * `PROC_TOOTH_PROCEDURE_CLOSED`, and one on a Completed or Cancelled plan is
+ * `PROC_TOOTH_PLAN_CLOSED`. Both are 409 on `procedureId`.
+ *
  * Also refused, with no rule number: a finding marked `EnteredInError`
  * (`FINDING_ENTERED_IN_ERROR`) — it is no longer on the record, so nothing
  * can treat it — and a second row for the same procedure and tooth
@@ -31,6 +36,7 @@ import {
   procedureToothExists,
 } from './clinical.repository.js'
 import { isCanonicalSurfaceSet, type ValidSurfaces } from './domain/surfaces.js'
+import { toothLinkRefusal } from './domain/tooth-links.js'
 
 export interface LinkProcedureToothInput {
   procedureId: string
@@ -55,6 +61,9 @@ export function linkProcedureTooth({ input, tx, ids }: LinkProcedureToothDeps): 
   return tx.write((t) => {
     const procedure = procedureContext(t, input.procedureId)
     if (procedure === undefined) throw notFound('NOT_FOUND')
+
+    const closed = toothLinkRefusal(procedure.status, procedure.plan_status)
+    if (closed !== null) throw conflict(closed, undefined, 'procedureId')
 
     const tooth = getTooth(t, input.toothCode)
     if (tooth === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'toothCode')

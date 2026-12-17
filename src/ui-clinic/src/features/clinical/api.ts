@@ -60,6 +60,8 @@ export interface ChartProcedure {
   material: string | null
   status: string
   plannedSessions: number
+  /** Teeth can still be linked or unlinked: planned work on an open plan. */
+  linkable: boolean
 }
 
 export interface PatientChart {
@@ -98,4 +100,9 @@ export const clinicalApi = {
     procedureId: string,
     body: { toothCode: string; surfaces: string | null; addressesConditionId: string | null },
   ) => apiFetch<{ id: string }>(`/api/clinic/procedures/${enc(procedureId)}/teeth`, jsonBody(body)),
+  unlinkTooth: (procedureToothId: string) =>
+    apiFetch<{ id: string; toothCode: string }>(
+      `/api/clinic/procedure-teeth/${enc(procedureToothId)}/unlink`,
+      jsonBody({}),
+    ),
 }
