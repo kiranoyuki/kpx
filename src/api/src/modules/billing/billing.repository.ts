@@ -53,6 +53,17 @@ export function getInvoice(tx: Tx, id: string): InvoiceRow | undefined {
   return tx.get<InvoiceRow>(tx.qb.selectFrom('invoice').select(INVOICE_COLUMNS).where('id', '=', id))
 }
 
+export function invoicesOfPlan(tx: Tx, planId: string): InvoiceRow[] {
+  return tx.all<InvoiceRow>(
+    tx.qb
+      .selectFrom('invoice')
+      .select(INVOICE_COLUMNS)
+      .where('treatment_plan_id', '=', planId)
+      .orderBy('issued_at', 'desc')
+      .orderBy('id'),
+  )
+}
+
 export function draftOfPlan(tx: Tx, planId: string): { id: string } | undefined {
   return tx.get<{ id: string }>(
     tx.qb.selectFrom('invoice').select('id').where('treatment_plan_id', '=', planId).where('status', '=', 'Draft'),
@@ -122,6 +133,10 @@ export function procedureWork(tx: Tx, procedureId: string): WorkRow | undefined 
   return tx.get<WorkRow>(workQuery(tx).where('pr.id', '=', procedureId))
 }
 
+export function proceduresOfPlan(tx: Tx, planId: string): WorkRow[] {
+  return tx.all<WorkRow>(workQuery(tx).where('pr.treatment_plan_id', '=', planId).orderBy('pr.sequence'))
+}
+
 export interface SessionRow {
   id: string
   procedure_id: string
@@ -135,6 +150,16 @@ const SESSION_COLUMNS = ['id', 'procedure_id', 'session_number', 'status', 'visi
 
 export function getSession(tx: Tx, id: string): SessionRow | undefined {
   return tx.get<SessionRow>(tx.qb.selectFrom('procedure_session').select(SESSION_COLUMNS).where('id', '=', id))
+}
+
+export function sessionsOfPlan(tx: Tx, planId: string): SessionRow[] {
+  return tx.all<SessionRow>(
+    tx.qb
+      .selectFrom('procedure_session')
+      .select(SESSION_COLUMNS)
+      .where('procedure_id', 'in', tx.qb.selectFrom('treatment_procedure').select('id').where('treatment_plan_id', '=', planId))
+      .orderBy('session_number'),
+  )
 }
 
 /** The charge lines (not credits) already billing this procedure, whole or by session. */
@@ -155,6 +180,17 @@ export function chargesFor(tx: Tx, procedureId: string): Array<{ id: string; ses
         ]),
       ),
   )
+}
+
+/** The person's one open visit, if any (`uq_visit_open_person`). */
+export function openVisitOf(tx: Tx, personId: string): string | undefined {
+  return tx.get<{ id: string }>(
+    tx.qb
+      .selectFrom('visit')
+      .select('id')
+      .where('person_id', '=', personId)
+      .where('status', 'not in', ['Closed', 'LeftWithoutBeingSeen']),
+  )?.id
 }
 
 // ---- writes ---------------------------------------------------------------
@@ -204,6 +240,10 @@ export function insertLine(tx: Tx, line: NewLine): void {
   )
 }
 
+export function deleteLine(tx: Tx, lineId: string): void {
+  tx.run(tx.qb.deleteFrom('invoice_line').where('id', '=', lineId))
+}
+
 export function writeTotals(
   tx: Tx,
   invoiceId: string,
@@ -229,7 +269,22 @@ export function bindProcedurePrice(tx: Tx, procedureId: string, unitPriceVnd: nu
   )
 }
 
+/** A draft line taken off before issue: nothing charges the procedure any more. */
+export function releaseProcedurePrice(tx: Tx, procedureId: string): void {
+  tx.run(tx.qb.updateTable('treatment_procedure').set({ unit_price: null }).where('id', '=', procedureId))
+}
+
 /** Rules 29 and 32 — what a session's work was worth. Commission follows this. */
 export function setSessionWorth(tx: Tx, sessionId: string, amountVnd: number | null): void {
   tx.run(tx.qb.updateTable('procedure_session').set({ billable_amount: amountVnd }).where('id', '=', sessionId))
+}
+
+export function sessionIdsOf(tx: Tx, procedureId: string): Array<{ id: string; session_number: number }> {
+  return tx.all<{ id: string; session_number: number }>(
+    tx.qb
+      .selectFrom('procedure_session')
+      .select(['id', 'session_number'])
+      .where('procedure_id', '=', procedureId)
+      .orderBy('session_number'),
+  )
 }

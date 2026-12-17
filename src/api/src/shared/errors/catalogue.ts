@@ -18,7 +18,8 @@
  *   into the API. These arrive as their slices land; scheduling's 1, 2, 3, 4, 5, 6
  *   and the appointment-change family 131, 132 and 134 landed with slices S2/S3;
  *   planning's 8 to 14 (7 is derived) with slice S4; the clinical record's
- *   15 to 20 with slices S5.2 to S5.4; billing's 26 and 28 with slice S6.2.
+ *   15 to 20 with slices S5.2 to S5.4; billing's 26 to 28 and 30 with slices
+ *   S6.2 and S6.3.
  * - **`rule: null`** — a declarative constraint the schema still enforces. These
  *   were never triggers, so they have no rule number. The 65 named `ck_*`
  *   constraints reach here through `constraint-map.ts`.
@@ -112,8 +113,12 @@ export const CATALOGUE = {
   // 25, 29, 31, 32 and 33 are derived values: no refusal, so no code.
   /** Rule 26 — `trg_line_billable_source` (1/3) */
   LINE_SESSION_NOT_COMPLETED: { rule: 26, en: 'only a Completed session may be billed', vi: null },
+  /** Rule 27 — `trg_line_billable_source` (2/3) */
+  LINE_PROCEDURE_NOT_BILLABLE: { rule: 27, en: 'a Declined or Proposed procedure can never be billed', vi: null },
   /** Rule 28 — `trg_line_billable_source` (3/3) */
   LINE_FREE_REWORK: { rule: 28, en: 'free rework is non-billable: it exists because the clinic was at fault', vi: null },
+  /** Rule 30 — `trg_line_immutable_once_issued` */
+  LINE_IMMUTABLE_ONCE_ISSUED: { rule: 30, en: 'invoice lines are immutable once the invoice leaves Draft', vi: null },
   /** One draft per plan at a time (billing/open-invoice.ts) */
   INVOICE_DRAFT_EXISTS: { rule: null, en: 'this plan already has a draft invoice; add to it or issue it first', vi: null },
   /** Lines are added only to a draft */

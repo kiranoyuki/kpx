@@ -1,8 +1,9 @@
 /**
  * Routes for billing (slice S6), under `/api/clinic` and its staff guard.
  *
- * Lines are added only while the invoice is a draft. There is deliberately no
- * PUT or PATCH on a line: a line's figures are derived, never typed.
+ * An invoice's lines can be added and removed only while it is a draft. There
+ * is deliberately no PUT or PATCH on a line: a line's figures are derived, never
+ * typed, and an issued line is a legal record (rule 30).
  */
 
 import type { FastifyInstance } from 'fastify'
@@ -12,11 +13,20 @@ import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { idParam } from '../../platform/http/fields.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { addLine } from './add-line.js'
-import { addLineBody, toAddLineInput } from './add-line.http.js'
+import { addLineBody, invoiceLineParams, toAddLineInput } from './add-line.http.js'
 import { getInvoiceDetail } from './get-invoice.js'
+import { getPlanBilling } from './get-plan-billing.js'
 import { openInvoice } from './open-invoice.js'
+import { removeLine } from './remove-line.js'
 
 export async function billingRoutes(app: FastifyInstance): Promise<void> {
+  app.get('/plans/:id/billing', async (request) => {
+    const { id } = parseRequest(idParam, request.params)
+    const billing = getPlanBilling(app.tx, id, app.clock)
+    if (billing === undefined) throw notFound('NOT_FOUND')
+    return billing
+  })
+
   app.post('/plans/:id/invoices', async (request, reply) => {
     if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const { id } = parseRequest(idParam, request.params)
@@ -36,5 +46,12 @@ export async function billingRoutes(app: FastifyInstance): Promise<void> {
     const body = parseRequest(addLineBody, request.body)
     const invoice = addLine({ input: toAddLineInput(id, body), tx: app.tx, clock: app.clock, ids: app.ids })
     return reply.status(201).send(invoice)
+  })
+
+  // Draft only: rule 30 refuses it once the invoice is issued.
+  app.delete('/invoices/:id/lines/:lineId', async (request) => {
+    if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id, lineId } = parseRequest(invoiceLineParams, request.params)
+    return removeLine({ input: { invoiceId: id, lineId }, tx: app.tx })
   })
 }
