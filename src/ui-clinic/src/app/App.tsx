@@ -9,6 +9,7 @@ import { OverviewPage } from '../features/system/OverviewPage'
 import { PatientsPage } from '../features/people/PatientsPage'
 import { AppointmentsPage } from '../features/scheduling/AppointmentsPage'
 import { PlansPage } from '../features/planning/PlansPage'
+import { ClinicalRecordPage } from '../features/clinical/ClinicalRecordPage'
 import { SettingsPage } from '../features/system/SettingsPage'
 
 export function App() {
@@ -22,6 +23,7 @@ export function App() {
               <Route path="patients" element={<PatientsPage />} />
               <Route path="appointments" element={<AppointmentsPage />} />
               <Route path="plans" element={<PlansPage />} />
+              <Route path="chart" element={<ClinicalRecordPage />} />
               <Route path="health" element={<HealthPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
