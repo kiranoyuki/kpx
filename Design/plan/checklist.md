@@ -424,7 +424,7 @@ planned. Order follows `rule-catalogue.md`, which is also foreign-key order.
 - [ ] **Phase G — Inventory** · rules 35–42 · FEFO and expiry; `quantity_on_hand` becomes a view
 - [ ] **Phase H — Payroll & commission** · rules 43–72 · the largest by far. Splits into attendance (48–52) · entries (53–61) · settlement (44–47, 62–65) · approval and locking (43, 66–71)
 - [ ] **Phase I — Notifications** · rules 73–87 · needs the outbox from `conventions.md` §3: rows written inside the causing transaction, dispatched after commit
-- [ ] **Phase J — Hardening** · **Phase P2, the authenticated patient portal** · Vietnamese by filling `vi` in `catalogue.ts` · the golden-ledger regression test · the parallel run against the clinic's current process
+- [ ] **Phase J — Hardening** · **Phase P2, the authenticated patient portal** · ~~Vietnamese by filling `vi` in `catalogue.ts`~~ (done early, `decisions.md` 2026-12-17) · the golden-ledger regression test · the parallel run against the clinic's current process
 
 ---
 
