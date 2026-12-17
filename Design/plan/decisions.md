@@ -5,6 +5,31 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-17 — Vietnamese is brought forward from Phase J; the clinic app toggles languages
+
+**Was.** `checklist.md` parked Vietnamese in Phase J: `vi` null throughout `catalogue.ts`, and
+the clinic app fixed to English with `viVN` wired but unused (`app/locale.ts`).
+
+**Now.** The owner asked for it now. The clinic app has an English / Tiếng Việt toggle in the
+header, remembered across reloads (`shared/i18n/language.ts`). Each feature keeps its display
+text in a `messages.ts` with both languages side by side (`defineMessages`: `vi` must carry
+exactly `en`'s keys). AntD's own text and dayjs follow the toggle. Every catalogue entry carries
+`vi`, now required. The API words a refusal from the column `Accept-Language` asks for, and the
+app sends the toggle's language on every request.
+
+**Unchanged.** Codes and fields are the same in both languages (`conventions.md` §8). Tests
+still assert codes, never wording. English stays the default and reads as before, schema values
+included (`InProgress`, `NoShow`). Vietnamese shows labels for them (*Đang điều trị*,
+*Không đến*). Seed data (plan titles, service names, notes) is clinic data and is not
+translated.
+
+**Follow-ups.** A slice that adds a catalogue code now writes its `vi` too: the open S6
+billing branches carry `vi: null` entries and need them filled when they rebase. The tooth
+chart hides its jaw labels when the card is narrower than about 1600px, in both languages. This
+predates the toggle; the fix is a layout change to the chart and doesn't belong in an i18n PR.
+
+---
+
 ## 2026-12-05 — The three published flows become the operating layer (module 12)
 
 **Was.** The design went from a booked `Appointment` to `ProcedureSession` to `Invoice` and

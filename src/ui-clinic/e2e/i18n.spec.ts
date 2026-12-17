@@ -102,3 +102,31 @@ test('clinical record: the tooth chart, a tooth and the record in Vietnamese', a
   await page.getByRole('button', { name: 'Ghi nhận', exact: true }).click()
   await expect(page.getByText('Chọn tình trạng')).toBeVisible()
 })
+
+test('16 — a refusal from the API arrives in Vietnamese, its code and field unchanged', async ({
+  page,
+}) => {
+  await inVietnamese(page, '/chart?person=u-pat03&tooth=37')
+  const findingCard = page
+    .locator('.ant-card')
+    .filter({ has: page.locator('.ant-card-head-title', { hasText: 'Ghi nhận tình trạng' }) })
+  // the first visit to /chart in a run compiles the page in the dev server
+  await expect(findingCard.getByRole('combobox', { name: 'Răng có tình trạng' })).toBeVisible({
+    timeout: 20_000,
+  })
+  await findingCard.getByRole('combobox', { name: 'Tình trạng', exact: true }).click()
+  await page.keyboard.type('Sâu răng')
+  await page.keyboard.press('Enter')
+  await findingCard.getByRole('textbox', { name: 'Mặt răng của tình trạng' }).fill('DOM')
+
+  const refused = page.waitForResponse((r) => r.url().endsWith('/findings') && r.status() === 422)
+  await findingCard.getByRole('button', { name: 'Ghi nhận', exact: true }).click()
+  const response = await refused
+  expect(response.request().headers()['accept-language']).toBe('vi')
+  const body = (await response.json()) as { error: { code: string; field?: string } }
+  expect(body.error).toMatchObject({ code: 'FINDING_SURFACES_INVALID', field: 'findings.0.surfaces' })
+
+  await expect(
+    findingCard.getByText('các mặt răng không phải là tập con theo thứ tự chuẩn của các mặt hợp lệ của răng này'),
+  ).toBeVisible()
+})
