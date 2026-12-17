@@ -62,3 +62,17 @@ test('appointments: the day sheet, the change dialog and history in Vietnamese',
   await expect(page.getByText('Lịch sử thay đổi — ap-05')).toBeVisible()
   await expect(page.getByRole('columnheader', { name: 'Người thực hiện / thời điểm' })).toBeVisible()
 })
+
+test('treatment plans: a seeded plan, its procedures and the propose form in Vietnamese', async ({
+  page,
+}) => {
+  await inVietnamese(page, '/plans?person=u-pat03&plan=tp-03')
+
+  await expect(page.getByRole('heading', { name: 'Kế hoạch điều trị', level: 2 })).toBeVisible()
+  await expect(page.getByText('Đã duyệt · Đang thực hiện')).toBeVisible()
+  await expect(page.getByText('Theo từng buổi')).toBeVisible()
+  await expect(page.getByRole('row', { name: /Root Canal Therapy/ })).toContainText('Đã lên lịch')
+
+  await page.getByRole('button', { name: 'Đề xuất thủ thuật' }).click()
+  await expect(page.getByText('Chọn dịch vụ')).toBeVisible()
+})
