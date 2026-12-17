@@ -1,15 +1,17 @@
 import { Typography } from 'antd'
 
+import { useT } from '../../shared/i18n/messages'
+import { systemMessages } from './messages'
+
 const { Title, Paragraph } = Typography
 
 export function SettingsPage() {
+  const t = useT(systemMessages)
+
   return (
     <>
-      <Title level={2}>Settings</Title>
-      <Paragraph>
-        Second placeholder page — confirms navigation switches routes rather
-        than re-rendering the same screen.
-      </Paragraph>
+      <Title level={2}>{t('settings.title')}</Title>
+      <Paragraph>{t('settings.body')}</Paragraph>
     </>
   )
 }
