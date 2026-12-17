@@ -44,6 +44,15 @@ export interface Translate<E extends Record<string, string>> {
   value: (prefix: string, value: string) => string
 }
 
+/**
+ * Text worded when it is shown, not when it is stored. A notice kept in state
+ * as a finished string stays in the language it was written in; keep one of
+ * these instead and call `text(t)` while rendering, so it follows the toggle.
+ */
+export interface Worded<E extends Record<string, string>> {
+  text: (t: Translate<E>) => string
+}
+
 function translator<E extends Record<string, string>>(
   messages: Messages<E>,
   language: () => Language,

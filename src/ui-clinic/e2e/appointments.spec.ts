@@ -60,6 +60,11 @@ test('book into a free chair appears on the day sheet; an overlap is refused on 
   // flaky on CI for this spec — the POST returns 201 but the promise never
   // resolves. The alert and the day sheet row are the user-visible contract.
   await expect(page.getByText(/Booked .*09:00 with Trần Văn Minh in Ghế 1/)).toBeVisible()
+  // The notice is worded when shown, so it follows the language toggle.
+  await page.getByTestId('language-switcher').getByText('Tiếng Việt').click()
+  await expect(page.getByText(/Đã đặt .*09:00 với Trần Văn Minh tại Ghế 1/)).toBeVisible()
+  await page.getByTestId('language-switcher').getByText('English').click()
+  await expect(page.getByText(/Booked .*09:00 with Trần Văn Minh in Ghế 1/)).toBeVisible()
 
   const sheetRow = page.getByRole('row', { name: /Hoàng Văn Tuấn/ })
   await expect(sheetRow).toBeVisible()

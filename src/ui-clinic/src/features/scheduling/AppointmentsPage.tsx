@@ -35,7 +35,7 @@ import { useState } from 'react'
 import type { ApiError } from '../../shared/api/client'
 import { SEED_STAFF } from '../../shared/api/actingUser'
 import { applyFieldError, fieldIn } from '../../shared/forms/fieldErrors'
-import { useT, type Translate } from '../../shared/i18n/messages'
+import { useT, type Translate, type Worded } from '../../shared/i18n/messages'
 import { peopleApi } from '../people/api'
 import {
   schedulingApi,
@@ -46,7 +46,8 @@ import {
 } from './api'
 import { schedulingMessages } from './messages'
 
-type T = Translate<typeof schedulingMessages.en>
+type SchedulingText = typeof schedulingMessages.en
+type T = Translate<SchedulingText>
 
 const { Title, Paragraph } = Typography
 
@@ -116,7 +117,7 @@ export function AppointmentsPage() {
   const t = useT(schedulingMessages)
   const [form] = Form.useForm<BookValues>()
   const [sheetDate, setSheetDate] = useState<string>(() => dayjs().format('YYYY-MM-DD'))
-  const [bookedNotice, setBookedNotice] = useState<string | undefined>(undefined)
+  const [bookedNotice, setBookedNotice] = useState<Worded<SchedulingText> | undefined>(undefined)
   const [formError, setFormError] = useState<string | undefined>(undefined)
 
   const patients = useQuery({
@@ -159,11 +160,12 @@ export function AppointmentsPage() {
         time: appointment.time,
         doctor: doctor?.fullName ?? values.doctorId,
       }
-      setBookedNotice(
-        chair === undefined
-          ? t('book.done', booked)
-          : t('book.doneInChair', { ...booked, chair: chair.code }),
-      )
+      setBookedNotice({
+        text: (tr) =>
+          chair === undefined
+            ? tr('book.done', booked)
+            : tr('book.doneInChair', { ...booked, chair: chair.code }),
+      })
       form.resetFields()
       // Show the booked day, so the new row is on the sheet in front of us.
       setSheetDate(appointment.scheduledAt.slice(0, 10))
@@ -179,7 +181,7 @@ export function AppointmentsPage() {
   const [changeForm] = Form.useForm<ChangeValues>()
   const [changeTarget, setChangeTarget] = useState<{ mode: ChangeMode; row: DaySheetEntry } | null>(null)
   const [changeError, setChangeError] = useState<string | undefined>(undefined)
-  const [changeNotice, setChangeNotice] = useState<string | undefined>(undefined)
+  const [changeNotice, setChangeNotice] = useState<Worded<SchedulingText> | undefined>(undefined)
   const [historyId, setHistoryId] = useState<string | null>(null)
 
   const history = useQuery({
@@ -227,10 +229,13 @@ export function AppointmentsPage() {
     },
     onSuccess: () => {
       const { mode, row } = changeTarget as { mode: ChangeMode; row: DaySheetEntry }
-      const done = { change: t(`mode.${mode}`), id: row.id }
-      setChangeNotice(
-        releasesChair(mode, row) ? t('change.doneReleased', done) : t('change.done', done),
-      )
+      const released = releasesChair(mode, row)
+      setChangeNotice({
+        text: (tr) => {
+          const done = { change: tr(`mode.${mode}`), id: row.id }
+          return released ? tr('change.doneReleased', done) : tr('change.done', done)
+        },
+      })
       setChangeTarget(null)
       setChangeError(undefined)
       void queryClient.invalidateQueries({ queryKey: ['day-sheet'] })
@@ -414,7 +419,7 @@ export function AppointmentsPage() {
           </Space>
         </Form>
         {bookedNotice !== undefined && (
-          <Alert type="success" showIcon message={bookedNotice} />
+          <Alert type="success" showIcon message={bookedNotice.text(t)} />
         )}
         {formError !== undefined && <Alert type="error" showIcon message={formError} />}
       </Card>
@@ -449,7 +454,7 @@ export function AppointmentsPage() {
       </Card>
 
       {changeNotice !== undefined && (
-        <Alert type="success" showIcon message={changeNotice} />
+        <Alert type="success" showIcon message={changeNotice.text(t)} />
       )}
 
       <Modal
