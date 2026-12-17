@@ -19,7 +19,7 @@
  *   and the appointment-change family 131, 132 and 134 landed with slices S2/S3;
  *   planning's 8 to 14 (7 is derived) with slice S4; the clinical record's
  *   15 to 20 with slices S5.2 to S5.4; billing's 26 to 28 and 30 with slices
- *   S6.2 and S6.3.
+ *   S6.2 and S6.3; visit operations' 90 and 91 with slice S7.
  * - **`rule: null`** — a declarative constraint the schema still enforces. These
  *   were never triggers, so they have no rule number. The 65 named `ck_*`
  *   constraints reach here through `constraint-map.ts`.
@@ -139,6 +139,16 @@ export const CATALOGUE = {
   SESSION_NOT_OPEN: { rule: null, en: 'that session is already closed', vi: 'buổi điều trị đó đã đóng' },
   /** One open session per procedure: complete the open one before starting another */
   SESSION_ALREADY_OPEN: { rule: null, en: 'this procedure already has an open session; complete it first', vi: 'thủ thuật này đang có một buổi điều trị mở; hãy hoàn tất buổi đó trước' },
+
+  // ---- Visit operations rules 90-96 (module 12; slice S7) -------------------
+  /** Rule 90 — a booked visit must be for the person the appointment is for */
+  VISIT_APPOINTMENT_OTHER_PERSON: { rule: 90, en: 'that appointment belongs to a different person', vi: 'lịch hẹn này thuộc về một người khác' },
+  /** Rule 91 — a cancelled or no-show appointment cannot be attended */
+  VISIT_APPOINTMENT_NOT_ATTENDABLE: { rule: 91, en: 'that appointment was cancelled or marked no-show', vi: 'lịch hẹn này đã bị huỷ hoặc được đánh dấu là không đến' },
+  /** A person is on one open queue at a time (`uq_visit_open_person`) */
+  VISIT_ALREADY_OPEN: { rule: null, en: 'this person already has an open visit; they are on the queue', vi: 'người này đang có một lượt khám chưa đóng; họ đã có trên hàng chờ' },
+  /** An appointment is attended by one visit (`visit.appointment_id` is unique) */
+  VISIT_APPOINTMENT_ALREADY_USED: { rule: null, en: 'a visit has already been opened for that appointment', vi: 'lịch hẹn này đã được mở lượt khám' },
 
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */
