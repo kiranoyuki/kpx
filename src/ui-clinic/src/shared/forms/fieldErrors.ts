@@ -9,6 +9,14 @@
 import type { FormInstance } from 'antd'
 
 import { ApiError } from '../api/client'
+import { defineMessages, translate } from '../i18n/messages'
+
+const t = translate(
+  defineMessages({
+    en: { requestFailed: 'Request failed' },
+    vi: { requestFailed: 'Yêu cầu thất bại' },
+  }),
+)
 
 /** Maps an API field name to this form's field name, or `undefined` if it has none. */
 export type FieldFor = (apiField: string) => string | undefined
@@ -37,5 +45,5 @@ export function applyFieldError<T>(
 
 export function errorText(error: unknown): string {
   if (error instanceof ApiError) return `${error.code}: ${error.message}`
-  return error instanceof Error ? error.message : 'Request failed'
+  return error instanceof Error ? error.message : t('requestFailed')
 }

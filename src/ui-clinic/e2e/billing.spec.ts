@@ -82,6 +82,13 @@ test('issue a draft: an ended voucher is explained, then issuing stamps a legal 
   await expect(issuing.getByLabel('Totals if issued now')).toContainText('None')
   await expect(issuing.getByLabel('Totals if issued now')).toContainText('Total to pay220.000 ₫')
 
+  // The same preview in Vietnamese, then back.
+  await page.getByTestId('language-switcher').getByText('Tiếng Việt').click()
+  const phatHanh = page.getByRole('region', { name: 'Phát hành hoá đơn' })
+  await expect(phatHanh.getByLabel('Tổng tiền nếu phát hành ngay')).toContainText('Tổng phải trả220.000 ₫')
+  await expect(phatHanh.getByRole('button', { name: 'Phát hành hoá đơn' })).toBeVisible()
+  await page.getByTestId('language-switcher').getByText('English').click()
+
   // TET2026 ended in February 2026: the voucher is explained, and Issue waits.
   await issuing.getByLabel('Voucher code').fill('TET2026')
   await issuing.getByRole('button', { name: 'Apply' }).click()
@@ -98,4 +105,22 @@ test('issue a draft: an ended voucher is explained, then issuing stamps a legal 
   await expect(issued).toContainText('Issued')
   await expect(issued.getByRole('button', { name: /Remove/ })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Issue invoice' })).toHaveCount(0)
+})
+
+test('the Billing page in Vietnamese: labels, invoice status and totals; English again on switching back', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('language-switcher').getByText('Tiếng Việt').click()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'vi')
+  await page.getByRole('link', { name: 'Hoá đơn' }).click()
+  await expect(page.getByRole('heading', { name: 'Hoá đơn', level: 3 })).toBeVisible()
+
+  // Read-only against the seed: inv-05, part paid.
+  await page.goto('/billing?person=u-pat03&plan=tp-03&invoice=inv-05')
+  await expect(page.getByRole('row', { name: /1C26TAA-0000005/ }).first()).toContainText('Đã trả một phần', { timeout: 20_000 })
+  await expect(page.getByRole('columnheader', { name: 'Đơn giá' })).toBeVisible()
+  await expect(page.getByLabel('Tổng hoá đơn')).toContainText('Tạm tính')
+
+  await page.getByTestId('language-switcher').getByText('English').click()
+  await expect(page.getByRole('row', { name: /1C26TAA-0000005/ }).first()).toContainText('PartiallyPaid')
+  await expect(page.getByLabel('Invoice totals')).toContainText('Subtotal')
 })

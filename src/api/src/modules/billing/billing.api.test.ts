@@ -7,6 +7,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createTestApi, type TestApi } from '../../../test/helpers/api.js'
+import { CATALOGUE } from '../../shared/errors/catalogue.js'
 import { clinicalRoutes } from '../clinical/clinical.routes.js'
 import { planningRoutes } from '../planning/planning.routes.js'
 import { billingRoutes } from './billing.routes.js'
@@ -156,6 +157,22 @@ describe('refusals at the HTTP edge', () => {
     const again = await post(t, '/api/clinic/plans/tp-03/invoices')
     expect(again.statusCode).toBe(409)
     expect(again.json()).toMatchObject({ error: { code: 'INVOICE_DRAFT_EXISTS', field: 'planId' } })
+  })
+
+  it('the same refusal, worded in Vietnamese when the request asks: same code, same field', async () => {
+    const t = api()
+    await post(t, '/api/clinic/plans/tp-03/invoices')
+    const again = await t.inject({
+      method: 'POST',
+      url: '/api/clinic/plans/tp-03/invoices',
+      as: t.staffId,
+      payload: {},
+      headers: { 'accept-language': 'vi' },
+    })
+    expect(again.statusCode).toBe(409)
+    expect(again.json()).toMatchObject({
+      error: { code: 'INVOICE_DRAFT_EXISTS', field: 'planId', message: CATALOGUE.INVOICE_DRAFT_EXISTS.vi },
+    })
   })
 
   it('30 — 422 LINE_IMMUTABLE_ONCE_ISSUED, and no route edits a line at all', async () => {

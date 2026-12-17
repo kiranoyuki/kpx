@@ -7,6 +7,8 @@ import {
   setActingUser,
   useActingUser,
 } from '../api/actingUser'
+import { useT } from '../i18n/messages'
+import { switcherMessages } from './messages'
 
 /**
  * Dev-only mock sign-in (`decisions.md`, 2026-09-05).
@@ -21,20 +23,21 @@ import {
 export function MockUserSwitcher() {
   const actingUser = useActingUser()
   const queryClient = useQueryClient()
+  const t = useT(switcherMessages)
 
   if (!MOCK_USER_SWITCHER_ENABLED) return null
 
   return (
     <Space size={4} data-testid="mock-user-switcher" data-acting-user={actingUser.id}>
-      <Tag color="gold">mock auth</Tag>
+      <Tag color="gold">{t('mockAuth.tag')}</Tag>
       <Select
-        aria-label="Acting user"
+        aria-label={t('mockAuth.label')}
         size="small"
         value={actingUser.id}
         style={{ minWidth: 240 }}
         options={SEED_STAFF.map((user) => ({
           value: user.id,
-          label: `${user.name} — ${user.role}`,
+          label: `${user.name} — ${t(`role.${user.role}`)}`,
         }))}
         onChange={(id: string) => {
           setActingUser(id)

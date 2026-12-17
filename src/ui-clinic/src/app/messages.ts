@@ -1,0 +1,27 @@
+import { defineMessages } from '../shared/i18n/messages'
+
+/** The shell: navigation and header. */
+export const shellMessages = defineMessages({
+  en: {
+    'nav.overview': 'Overview',
+    'nav.patients': 'Patients',
+    'nav.appointments': 'Appointments',
+    'nav.plans': 'Treatment plans',
+    'nav.chart': 'Clinical record',
+    'nav.billing': 'Billing',
+    'nav.health': 'Health',
+    'nav.settings': 'Settings',
+    'header.title': 'Clinic workspace',
+  },
+  vi: {
+    'nav.overview': 'Tổng quan',
+    'nav.patients': 'Bệnh nhân',
+    'nav.appointments': 'Lịch hẹn',
+    'nav.plans': 'Kế hoạch điều trị',
+    'nav.chart': 'Hồ sơ lâm sàng',
+    'nav.billing': 'Hoá đơn',
+    'nav.health': 'Tình trạng hệ thống',
+    'nav.settings': 'Cài đặt',
+    'header.title': 'Khu làm việc phòng khám',
+  },
+})

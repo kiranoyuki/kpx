@@ -14,18 +14,17 @@ import { Alert, Button, Descriptions, Divider, Input, Popconfirm, Space, Typogra
 import { useRef, useState } from 'react'
 
 import type { ApiError } from '../../shared/api/client'
+import { useT, type Translate } from '../../shared/i18n/messages'
 import { billingApi, describeTerms, type DiscountSource, type Invoice } from './api'
+import { billingMessages, type BillingText } from './messages'
 import { Vnd } from './Vnd'
 
 const { Text } = Typography
 
-const VOUCHER_PROBLEM: Record<string, string> = {
-  PROMOTION_NOT_FOUND: 'No voucher has this code.',
-  PROMOTION_NOT_REDEEMABLE: 'This voucher cannot be used today: it is switched off, outside its dates, or used up.',
-}
-
-const sourceText = (s: DiscountSource): string =>
-  s.kind === 'voucher' ? `Voucher ${s.code ?? ''} (${describeTerms(s.terms)})` : `Approved discount (${describeTerms(s.terms)})`
+const sourceText = (s: DiscountSource, t: Translate<BillingText>): string =>
+  s.kind === 'voucher'
+    ? t('issue.sourceVoucher', { code: s.code ?? '', terms: describeTerms(s.terms) })
+    : t('issue.sourceApproved', { terms: describeTerms(s.terms) })
 
 interface Props {
   invoice: Invoice
@@ -34,6 +33,7 @@ interface Props {
 }
 
 export function IssuePanel({ invoice, onIssued, onError }: Props) {
+  const t = useT(billingMessages)
   const [voucherCode, setVoucherCode] = useState('')
   const key = useRef<string | undefined>(undefined)
 
@@ -65,46 +65,46 @@ export function IssuePanel({ invoice, onIssued, onError }: Props) {
   const others = p?.options.filter((o) => o.id !== p.chosen?.id) ?? []
   const problem = p?.voucher?.problem ?? null
   return (
-    <section aria-label="Issue invoice">
-      <Divider titlePlacement="start">Issue</Divider>
+    <section aria-label={t('issue.region')}>
+      <Divider titlePlacement="start">{t('issue.divider')}</Divider>
       <Space orientation="vertical" style={{ width: '100%' }}>
         <Input.Search
-          aria-label="Voucher code"
-          placeholder="Voucher code, if the patient has one"
+          aria-label={t('issue.voucher')}
+          placeholder={t('issue.voucherPlaceholder')}
           allowClear
-          enterButton="Apply"
+          enterButton={t('issue.apply')}
           style={{ maxWidth: 420 }}
           onSearch={(value) => setVoucherCode(value.trim())}
         />
         {problem !== null && (
-          <Alert type="warning" showIcon title={`${p?.voucher?.code ?? ''}: ${VOUCHER_PROBLEM[problem] ?? problem}`} />
+          <Alert type="warning" showIcon title={`${p?.voucher?.code ?? ''}: ${t.value('issue.problem', problem)}`} />
         )}
         {p !== undefined && (
-          <Descriptions size="small" column={4} aria-label="Totals if issued now">
-            <Descriptions.Item label="Discount applied" span={4}>
-              {p.chosen === null ? <Text type="secondary">None</Text> : sourceText(p.chosen)}
+          <Descriptions size="small" column={4} aria-label={t('issue.previewLabel')}>
+            <Descriptions.Item label={t('issue.applied')} span={4}>
+              {p.chosen === null ? <Text type="secondary">{t('issue.none')}</Text> : sourceText(p.chosen, t)}
               {others.length > 0 && (
-                <Text type="secondary">{` — also valid, not used: ${others.map(sourceText).join(', ')}`}</Text>
+                <Text type="secondary">{t('issue.alsoValid', { sources: others.map((o) => sourceText(o, t)).join(', ') })}</Text>
               )}
             </Descriptions.Item>
-            <Descriptions.Item label="Subtotal"><Vnd amount={p.subtotalVnd} /></Descriptions.Item>
-            <Descriptions.Item label="Discount"><Vnd amount={p.discountVnd} /></Descriptions.Item>
-            <Descriptions.Item label="VAT"><Vnd amount={p.vatVnd} /></Descriptions.Item>
-            <Descriptions.Item label="Total to pay"><Vnd amount={p.totalVnd} strong /></Descriptions.Item>
+            <Descriptions.Item label={t('totals.subtotal')}><Vnd amount={p.subtotalVnd} /></Descriptions.Item>
+            <Descriptions.Item label={t('totals.discount')}><Vnd amount={p.discountVnd} /></Descriptions.Item>
+            <Descriptions.Item label={t('totals.vat')}><Vnd amount={p.vatVnd} /></Descriptions.Item>
+            <Descriptions.Item label={t('issue.totalToPay')}><Vnd amount={p.totalVnd} strong /></Descriptions.Item>
           </Descriptions>
         )}
         <Popconfirm
-          title="Issue this invoice?"
-          description="It takes the next legal number, and its lines can no longer change."
-          okText="Issue"
+          title={t('issue.confirmTitle')}
+          description={t('issue.confirmText')}
+          okText={t('issue.ok')}
           onConfirm={() => issue.mutate()}
           disabled={p === undefined || invoice.lines.length === 0 || problem !== null}
         >
           <Button type="primary" loading={issue.isPending} disabled={p === undefined || invoice.lines.length === 0 || problem !== null}>
-            Issue invoice
+            {t('issue.button')}
           </Button>
         </Popconfirm>
-        {problem !== null && <Text type="secondary">Clear the voucher code to issue without it.</Text>}
+        {problem !== null && <Text type="secondary">{t('issue.clearVoucher')}</Text>}
       </Space>
     </section>
   )
