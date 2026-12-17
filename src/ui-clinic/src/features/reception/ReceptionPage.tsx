@@ -19,6 +19,7 @@ import { peopleApi, type Patient, type RegisterPatientBody } from '../people/api
 import { schedulingApi } from '../scheduling/api'
 import { receptionApi, VISIT_PATHS, type OpenedVisit, type QueueEntry } from './api'
 import { receptionMessages } from './messages'
+import { WaitDialogs, type WaitTarget } from './WaitDialogs'
 
 type ReceptionText = typeof receptionMessages.en
 type T = Translate<ReceptionText>
@@ -45,7 +46,11 @@ const OPEN_FIELDS: ReadonlyArray<keyof OpenValues> = [
 const blankToNull = (value: string | undefined): string | null =>
   value === undefined || value.trim() === '' ? null : value.trim()
 
-function queueColumns(t: T, today: string | undefined): TableProps<QueueEntry>['columns'] {
+function queueColumns(
+  t: T,
+  today: string | undefined,
+  onWait: (target: WaitTarget) => void,
+): TableProps<QueueEntry>['columns'] {
   return [
     { title: t('queue.position'), dataIndex: 'position', key: 'position', width: 56 },
     {
@@ -90,20 +95,43 @@ function queueColumns(t: T, today: string | undefined): TableProps<QueueEntry>['
     {
       title: t('queue.blocking'),
       key: 'blocking',
+      // Every open wait, the blocker first-in-line; each can be cleared here.
       render: (_v: unknown, e: QueueEntry) =>
-        e.blocking === null ? (
+        e.waits.length === 0 ? (
           t('queue.notBlocked')
         ) : (
-          <Space direction="vertical" size={0}>
-            <Tag color="orange">{t.value('wait', e.blocking.reason)}</Tag>
-            <Text type="secondary">
-              {t('queue.blockingOwner', { owner: e.blocking.owner })}
-              {e.blocking.expectedReady === null
-                ? ''
-                : ` · ${t('queue.blockingUntil', { time: e.blocking.expectedReady.time })}`}
-            </Text>
+          <Space direction="vertical" size={4}>
+            {e.waits.map((w) => (
+              <div key={w.id}>
+                <Tag color={w.blocksChair ? 'orange' : 'default'}>{t.value('wait', w.reason)}</Tag>
+                <Button size="small" type="link" onClick={() => onWait({ kind: 'resolve', entry: e, wait: w })}>
+                  {t('wait.resolve')}
+                </Button>
+                <br />
+                <Text type="secondary">
+                  {t('queue.blockingOwner', { owner: w.owner })}
+                  {w.expectedReady === null ? '' : ` · ${t('queue.blockingUntil', { time: w.expectedReady.time })}`}
+                  {w.blocksChair ? '' : ` · ${t('wait.notBlocking')}`}
+                </Text>
+                {w.detail !== null && (
+                  <>
+                    <br />
+                    <Text type="secondary" italic>{w.detail}</Text>
+                  </>
+                )}
+              </div>
+            ))}
           </Space>
         ),
+    },
+    {
+      title: t('queue.actions'),
+      key: 'actions',
+      render: (_v: unknown, e: QueueEntry) => (
+        <Button size="small" onClick={() => onWait({ kind: 'add', entry: e })}>
+          {t('wait.add')}
+        </Button>
+      ),
     },
   ]
 }
@@ -116,6 +144,8 @@ export function ReceptionPage() {
   const [notice, setNotice] = useState<Worded<ReceptionText> | undefined>(undefined)
   const [formError, setFormError] = useState<string | undefined>(undefined)
   const [registerError, setRegisterError] = useState<string | undefined>(undefined)
+  const [waitTarget, setWaitTarget] = useState<WaitTarget | null>(null)
+  const [boardNotice, setBoardNotice] = useState<Worded<ReceptionText> | undefined>(undefined)
   const arrival = Form.useWatch('arrival', form)
   const personId = Form.useWatch('personId', form)
 
@@ -301,15 +331,29 @@ export function ReceptionPage() {
           {t('queue.title')}
         </Title>
         {board.isError && <Alert type="error" showIcon message={board.error.message} />}
+        {boardNotice !== undefined && (
+          <Alert type="success" showIcon message={boardNotice.text(t)} style={{ marginBottom: 16 }} />
+        )}
         <Table<QueueEntry>
           rowKey="visitId"
-          columns={queueColumns(t, today)}
+          columns={queueColumns(t, today, setWaitTarget)}
           dataSource={board.data?.queue ?? []}
           loading={board.isLoading}
           pagination={false}
           locale={{ emptyText: t('queue.empty') }}
         />
       </Card>
+
+      <WaitDialogs
+        t={t}
+        target={waitTarget}
+        onClose={() => setWaitTarget(null)}
+        onDone={(notice) => {
+          setWaitTarget(null)
+          setBoardNotice(notice)
+          void queryClient.invalidateQueries({ queryKey: ['visit-queue'] })
+        }}
+      />
     </Space>
   )
 }
