@@ -190,6 +190,8 @@ describe('TT04 — the desk quote', () => {
     expect(accepted.json()).toMatchObject({ procedureStatus: 'Accepted' })
 
     // …and starts it today. pr-08 (PFM crown, Accepted) stays for later.
+    // Every service carries 10% VAT (ruling 2026-12-17), so each amount is
+    // the list price plus a tenth.
     const response = await get(t, `/api/clinic/plans/tp-03/quote?today=${crownId}`)
 
     expect(response.statusCode).toBe(200)
@@ -197,16 +199,16 @@ describe('TT04 — the desk quote', () => {
     expect(quote.approved).toBe(true)
     expect(quote.pricedOn).toBe('2026-09-04')
     expect(quote.items.map((i) => [i.procedureId, i.status, i.amountVnd, i.dueTodayVnd])).toEqual([
-      ['pr-08', 'Accepted', 5_000_000, 0],
-      [crownId, 'Accepted', 8_500_000, 4_250_000],
+      ['pr-08', 'Accepted', 5_500_000, 0],
+      [crownId, 'Accepted', 9_350_000, 4_675_000],
     ])
-    expect(quote.totalVnd).toBe(13_500_000)
-    expect(quote.dueTodayVnd).toBe(4_250_000)
-    expect(quote.futureVnd).toBe(9_250_000)
+    expect(quote.totalVnd).toBe(14_850_000)
+    expect(quote.dueTodayVnd).toBe(4_675_000)
+    expect(quote.futureVnd).toBe(10_175_000)
     expect(quote.futureInstallments).toEqual([
-      { procedureId: 'pr-08', index: 1, of: 2, amountVnd: 2_500_000 },
-      { procedureId: 'pr-08', index: 2, of: 2, amountVnd: 2_500_000 },
-      { procedureId: crownId, index: 2, of: 2, amountVnd: 4_250_000 },
+      { procedureId: 'pr-08', index: 1, of: 2, amountVnd: 2_750_000 },
+      { procedureId: 'pr-08', index: 2, of: 2, amountVnd: 2_750_000 },
+      { procedureId: crownId, index: 2, of: 2, amountVnd: 4_675_000 },
     ])
   })
 

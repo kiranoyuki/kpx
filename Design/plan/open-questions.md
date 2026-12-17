@@ -9,6 +9,11 @@ Each answer becomes a worked example in the relevant `Design/workflows/*.md` fil
 
 ## Blocking Phase F — Billing
 
+> **Answered 2026-12-17** (`decisions.md`): 1 — 10% on every service; 3 — never both, the
+> larger valid discount wins, and approved discounts expire. 2 — the rounding of the amount
+> due is decided (up to the next 1,000đ) but deferred until the accountant says how it is
+> printed; S6 bills exact totals until then.
+
 **1. VAT rate per service type.**
 §19 records a rate per `service_category` and leaves the figures open. Vietnamese VAT does
 not treat medical treatment and cosmetic work alike. Which services carry which rate?
