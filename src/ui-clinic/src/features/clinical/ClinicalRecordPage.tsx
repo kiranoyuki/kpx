@@ -540,6 +540,8 @@ export function ClinicalRecordPage() {
                         <Select
                           aria-label={t('finding.condition')}
                           showSearch
+                          // search what is shown: the Vietnamese name, not the schema value
+                          optionFilterProp="label"
                           options={(options.data?.conditionTypes ?? []).map((c) => ({
                             value: c.value,
                             label: c.wholeTooth
@@ -560,6 +562,7 @@ export function ClinicalRecordPage() {
                           aria-label={t('finding.severity')}
                           allowClear
                           showSearch
+                          optionFilterProp="label"
                           options={(options.data?.severities ?? []).map((s) => ({ value: s, label: t.value('severity', s) }))}
                         />
                       </Form.Item>
