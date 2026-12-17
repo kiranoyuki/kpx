@@ -1,0 +1,93 @@
+/**
+ * Billing through the real router, the staff guard and the error handler:
+ * codes and fields asserted at the HTTP edge exactly as the clinic app reads
+ * them (`conventions.md` §8).
+ */
+
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { createTestApi, type TestApi } from '../../../test/helpers/api.js'
+import { clinicalRoutes } from '../clinical/clinical.routes.js'
+import { planningRoutes } from '../planning/planning.routes.js'
+import { billingRoutes } from './billing.routes.js'
+
+const open: TestApi[] = []
+
+function api(): TestApi {
+  const created = createTestApi({ routes: { clinic: [planningRoutes, clinicalRoutes, billingRoutes] } })
+  open.push(created)
+  return created
+}
+
+afterEach(async () => {
+  for (const created of open.splice(0)) await created.close()
+})
+
+const post = (t: TestApi, url: string, payload: unknown = {}) =>
+  t.inject({ method: 'POST', url, as: t.staffId, payload: payload as Record<string, unknown> })
+const get = (t: TestApi, url: string) => t.inject({ method: 'GET', url, as: t.staffId })
+
+interface Invoice {
+  id: string
+  status: string
+  legalNumber: string | null
+  totalVnd: number
+  lines: Array<{ id: string; sessionId: string | null; amountVnd: number }>
+}
+
+describe('a completed session goes onto a draft invoice', () => {
+  it('complete ps-05 → open a draft → add it → the invoice shows it, priced with VAT', async () => {
+    const t = api()
+    expect((await post(t, '/api/clinic/sessions/ps-05/complete')).statusCode).toBe(200)
+
+    const opened = await post(t, '/api/clinic/plans/tp-03/invoices')
+    expect(opened.statusCode).toBe(201)
+    const { id } = opened.json<Invoice>()
+
+    const added = await post(t, `/api/clinic/invoices/${id}/lines`, { sessionId: 'ps-05' })
+    expect(added.statusCode).toBe(201)
+    expect(added.json<Invoice>()).toMatchObject({ status: 'Draft', legalNumber: null, totalVnd: 3_850_000 })
+
+    const invoice = (await get(t, `/api/clinic/invoices/${id}`)).json<Invoice>()
+    expect(invoice.lines).toEqual([expect.objectContaining({ sessionId: 'ps-05', amountVnd: 3_850_000 })])
+  })
+})
+
+describe('refusals at the HTTP edge', () => {
+  it('400 VALIDATION_FAILED on sessionId: name the session to bill', async () => {
+    const t = api()
+    const { id } = (await post(t, '/api/clinic/plans/tp-03/invoices')).json<Invoice>()
+    const response = await post(t, `/api/clinic/invoices/${id}/lines`, {})
+    expect(response.statusCode).toBe(400)
+    expect(response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED', field: 'sessionId' } })
+  })
+
+  it('26 — 422 LINE_SESSION_NOT_COMPLETED on sessionId', async () => {
+    const t = api()
+    const { id } = (await post(t, '/api/clinic/plans/tp-03/invoices')).json<Invoice>()
+    const response = await post(t, `/api/clinic/invoices/${id}/lines`, { sessionId: 'ps-05' })
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({ error: { code: 'LINE_SESSION_NOT_COMPLETED', field: 'sessionId' } })
+  })
+
+  it('409 INVOICE_DRAFT_EXISTS on planId', async () => {
+    const t = api()
+    await post(t, '/api/clinic/plans/tp-03/invoices')
+    const again = await post(t, '/api/clinic/plans/tp-03/invoices')
+    expect(again.statusCode).toBe(409)
+    expect(again.json()).toMatchObject({ error: { code: 'INVOICE_DRAFT_EXISTS', field: 'planId' } })
+  })
+
+  it('no route edits a line: its figures are derived, never typed', async () => {
+    const t = api()
+    for (const method of ['PUT', 'PATCH'] as const) {
+      const edit = await t.inject({ method, url: '/api/clinic/invoices/inv-05/lines/il-08', as: t.staffId, payload: {} })
+      expect(edit.statusCode).toBe(404)
+    }
+  })
+
+  it('404 for an invoice that does not exist', async () => {
+    const t = api()
+    expect((await get(t, '/api/clinic/invoices/inv-nope')).statusCode).toBe(404)
+  })
+})
