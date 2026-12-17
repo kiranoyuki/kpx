@@ -3,7 +3,8 @@
 import { z } from 'zod'
 
 import type { CreatePlanInput } from './create-plan.js'
-import { id, optionalDate, optionalText } from './fields.http.js'
+import { id, optionalText } from '../../platform/http/fields.js'
+import { optionalDate } from './fields.http.js'
 
 export const createPlanBody = z.object({
   personId: id,

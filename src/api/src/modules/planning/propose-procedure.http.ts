@@ -2,7 +2,7 @@
 
 import { z } from 'zod'
 
-import { id, optionalId, optionalText } from './fields.http.js'
+import { id, optionalId, optionalText } from '../../platform/http/fields.js'
 import type { ProposeProcedureInput } from './propose-procedure.js'
 
 export const proposeProcedureBody = z.object({

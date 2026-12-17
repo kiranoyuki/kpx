@@ -6,13 +6,12 @@
 
 import { z } from 'zod'
 
-const blankToUndefined = (value: unknown): unknown =>
-  value === null || (typeof value === 'string' && value.trim() === '') ? undefined : value
+import { blankToUndefined, clockTime as time, id, optionalId, optionalText } from '../../platform/http/fields.js'
 
-const optionalId = z.preprocess(blankToUndefined, z.string().trim().min(1).max(100).optional())
-const optionalText = z.preprocess(blankToUndefined, z.string().trim().max(1000).optional())
+const reason = optionalText(1000)
+// Checks the format only; booking also checks the day exists (isCalendarDate).
+// Left as it was: this change only shares the helpers.
 const date = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD')
-const time = z.string().trim().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'time must be HH:MM')
 
 const expected = {
   expectedScheduledAt: z.string().trim().min(1).max(100),
@@ -20,22 +19,22 @@ const expected = {
 }
 
 export const rescheduleBody = z.object({
-  date, time, chairId: optionalId, reason: optionalText, ...expected,
+  date, time, chairId: optionalId, reason, ...expected,
 })
 export const cancelBody = z.object({
   reason: z.string().trim().min(1).max(1000), ...expected,
 })
-export const noShowBody = z.object({ reason: optionalText, ...expected })
+export const noShowBody = z.object({ reason, ...expected })
 export const lateArrivalBody = z.object({
   date: z.preprocess(blankToUndefined, date.optional()),
   time: z.preprocess(blankToUndefined, time.optional()),
   capacityChecked: z.boolean().default(false),
   capacityCheckedBy: optionalId,
-  reason: optionalText,
+  reason,
   ...expected,
 })
 export const chairChangeBody = z.object({
-  chairId: z.string().trim().min(1).max(100), reason: optionalText, ...expected,
+  chairId: id, reason, ...expected,
 })
 
 export type RescheduleBody = z.infer<typeof rescheduleBody>

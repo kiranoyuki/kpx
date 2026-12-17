@@ -4,15 +4,8 @@
 
 import { z } from 'zod'
 
+import { isCalendarDate } from '../../platform/http/fields.js'
 import type { GetDaySheetDeps } from './get-day-sheet.js'
-
-function isCalendarDate(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  if (match === null) return false
-  const [, y, m, d] = match.map(Number) as [string, number, number, number]
-  if (m < 1 || m > 12 || d < 1) return false
-  return d <= new Date(Date.UTC(y, m, 0)).getUTCDate()
-}
 
 export const getDaySheetQuery = z.object({
   date: z

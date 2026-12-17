@@ -6,7 +6,8 @@
 
 import { z } from 'zod'
 
-import { optionalText, status } from './fields.http.js'
+import { optionalText } from '../../platform/http/fields.js'
+import { status } from './fields.http.js'
 import type { RecordDecisionInput } from './record-decision.js'
 
 export const recordDecisionBody = z.object({

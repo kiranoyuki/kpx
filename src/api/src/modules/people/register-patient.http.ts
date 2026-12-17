@@ -9,7 +9,11 @@ import { z } from 'zod'
 
 import type { RegisterPatientInput } from './register-patient.js'
 
-/** An empty string in a text field means "not supplied", not a value. */
+/**
+ * An empty string in a text field means "not supplied", not a value. Unlike
+ * `platform/http/fields.ts`, an explicit null is *not* blank here: it is still
+ * refused, as it always has been.
+ */
 const blankToUndefined = (value: unknown): unknown =>
   typeof value === 'string' && value.trim() === '' ? undefined : value
 
