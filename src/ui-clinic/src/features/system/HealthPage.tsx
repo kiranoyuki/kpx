@@ -1,7 +1,7 @@
 import { Alert, Button, Descriptions, Space, Typography } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 
-import { ApiError, getHealth } from '../api/client'
+import { ApiError, getHealth } from '../../shared/api/client'
 
 const { Paragraph, Title } = Typography
 

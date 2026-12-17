@@ -2,8 +2,8 @@ import { Layout, Menu, Space, Typography } from 'antd'
 import type { MenuProps } from 'antd'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 
-import { HealthWidget } from '../components/HealthWidget'
-import { MockUserSwitcher } from '../components/MockUserSwitcher'
+import { HealthWidget } from '../features/system/HealthWidget'
+import { MockUserSwitcher } from '../shared/components/MockUserSwitcher'
 
 const { Sider, Content, Header } = Layout
 const { Text } = Typography

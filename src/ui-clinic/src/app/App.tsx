@@ -4,12 +4,12 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { activeLocale } from './locale'
 import { queryClient } from './queryClient'
 import { AppLayout } from './AppLayout'
-import { HealthPage } from '../pages/HealthPage'
-import { OverviewPage } from '../pages/OverviewPage'
-import { PatientsPage } from '../pages/PatientsPage'
-import { AppointmentsPage } from '../pages/AppointmentsPage'
-import { PlansPage } from '../pages/PlansPage'
-import { SettingsPage } from '../pages/SettingsPage'
+import { HealthPage } from '../features/system/HealthPage'
+import { OverviewPage } from '../features/system/OverviewPage'
+import { PatientsPage } from '../features/people/PatientsPage'
+import { AppointmentsPage } from '../features/scheduling/AppointmentsPage'
+import { PlansPage } from '../features/planning/PlansPage'
+import { SettingsPage } from '../features/system/SettingsPage'
 
 export function App() {
   return (

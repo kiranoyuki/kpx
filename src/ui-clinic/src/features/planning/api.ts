@@ -3,7 +3,7 @@
  * API owns every rule, so nothing here decides one.
  */
 
-import { apiFetch } from './client'
+import { apiFetch, jsonBody } from '../../shared/api/client'
 
 export type ProcedureStatus =
   | 'Proposed'
@@ -46,21 +46,15 @@ export interface PlanningOptions {
   doctors: Array<{ id: string; fullName: string; employmentStatus: string }>
 }
 
-const json = (body: unknown): RequestInit => ({
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify(body),
-})
-
 export const planningApi = {
   options: () => apiFetch<PlanningOptions>('/api/clinic/planning-options'),
   plans: (personId: string) =>
     apiFetch<{ plans: PlanSummary[] }>(`/api/clinic/patients/${encodeURIComponent(personId)}/plans`),
   plan: (planId: string) => apiFetch<PlanDetail>(`/api/clinic/plans/${encodeURIComponent(planId)}`),
   createPlan: (body: { personId: string; doctorId: string; title: string; paymentMode: string }) =>
-    apiFetch<{ id: string }>('/api/clinic/plans', json(body)),
+    apiFetch<{ id: string }>('/api/clinic/plans', jsonBody(body)),
   propose: (
     planId: string,
     body: { serviceCategoryId: string; materialOptionId: string | null; plannedSessions: number; doctorNote: string | null },
-  ) => apiFetch<{ id: string }>(`/api/clinic/plans/${encodeURIComponent(planId)}/procedures`, json(body)),
+  ) => apiFetch<{ id: string }>(`/api/clinic/plans/${encodeURIComponent(planId)}/procedures`, jsonBody(body)),
 }
