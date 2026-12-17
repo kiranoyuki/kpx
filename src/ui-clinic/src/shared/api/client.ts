@@ -14,9 +14,21 @@
  *
  * The mock acting-user header is attached here and nowhere else: one request
  * path means one place to remove it when real auth arrives.
+ *
+ * So is `Accept-Language`: the API words its refusals in the language the
+ * toggle has chosen, while the code stays the same in both.
  */
 
+import { getLanguage } from '../i18n/language'
+import { defineMessages, translate } from '../i18n/messages'
 import { actingUserHeaders } from './actingUser'
+
+const t = translate(
+  defineMessages({
+    en: { unreachable: 'the API could not be reached' },
+    vi: { unreachable: 'không kết nối được tới API' },
+  }),
+)
 
 export interface HealthResponse {
   status: string
@@ -62,6 +74,7 @@ interface ErrorEnvelope {
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
+  headers.set('Accept-Language', getLanguage())
   for (const [name, value] of Object.entries(actingUserHeaders())) {
     if (!headers.has(name)) headers.set(name, value)
   }
@@ -70,7 +83,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   try {
     response = await fetch(path, { ...init, headers })
   } catch (cause) {
-    throw new ApiError('NETWORK_ERROR', 'the API could not be reached', undefined, undefined, {
+    throw new ApiError('NETWORK_ERROR', t('unreachable'), undefined, undefined, {
       cause,
     })
   }

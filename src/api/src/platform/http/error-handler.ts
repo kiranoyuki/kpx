@@ -22,9 +22,10 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 
 import { AppError, type ErrorResponse } from '../../shared/errors/AppError.js'
-import { messageFor } from '../../shared/errors/catalogue.js'
+import { messageFor, type Language } from '../../shared/errors/catalogue.js'
 import { CONSTRAINT_TO_CODE } from '../../shared/errors/constraint-map.js'
 import { translateSqliteError } from '../../shared/errors/translate.js'
+import { languageFrom } from './language.js'
 
 /** Reported when an unexpected throw reaches the handler. */
 export const INTERNAL_ERROR_CODE = 'INTERNAL'
@@ -33,17 +34,18 @@ export const NOT_FOUND_CODE = 'NOT_FOUND'
 /** Reported when Fastify's own schema validation rejects the request. */
 export const VALIDATION_FAILED_CODE = 'VALIDATION_FAILED'
 
-const internalResponse: ErrorResponse = {
-  error: { code: INTERNAL_ERROR_CODE, message: messageFor(INTERNAL_ERROR_CODE) ?? 'internal server error' },
-}
+const internalResponse = (language: Language): ErrorResponse => ({
+  error: { code: INTERNAL_ERROR_CODE, message: messageFor(INTERNAL_ERROR_CODE, language) ?? 'internal server error' },
+})
 
 /**
  * The catalogue is authoritative for wording (`conventions.md` §8). An error's
  * own `message` is only a fallback, for a code not yet catalogued — which the
- * per-module coverage test is there to stop happening.
+ * per-module coverage test is there to stop happening. The language is the
+ * request's (`language.ts`); the code is the same in every language.
  */
-function wordingFor(error: AppError): string {
-  return messageFor(error.code) ?? error.message
+function wordingFor(error: AppError, language: Language): string {
+  return messageFor(error.code, language) ?? error.message
 }
 
 /** Fastify tags its own schema failures; they are the client's fault, not ours. */
@@ -58,11 +60,15 @@ function isValidationError(error: unknown): boolean {
 
 export function registerErrorHandler(app: FastifyInstance): void {
   app.setErrorHandler((error: unknown, request: FastifyRequest, reply: FastifyReply) => {
+    const language = languageFrom(request.headers['accept-language'])
+    // The message varies with the header, so a cache must key on it too.
+    void reply.header('Vary', 'Accept-Language')
+
     if (AppError.is(error)) {
       // Deliberate: the code and status are the contract. Logged at warn —
       // it is a refused request, not a fault.
       request.log.warn({ err: error, code: error.code }, 'request refused')
-      void reply.status(error.status).send(error.toResponse(wordingFor(error)))
+      void reply.status(error.status).send(error.toResponse(wordingFor(error, language)))
       return
     }
 
@@ -78,14 +84,14 @@ export function registerErrorHandler(app: FastifyInstance): void {
     const translated = translateSqliteError(error, CONSTRAINT_TO_CODE)
     if (translated !== undefined) {
       request.log.warn({ err: error, code: translated.code }, 'constraint refused the write')
-      void reply.status(translated.status).send(translated.toResponse(wordingFor(translated)))
+      void reply.status(translated.status).send(translated.toResponse(wordingFor(translated, language)))
       return
     }
 
     // Unexpected. Log everything, send nothing: the message could carry a file
     // path, a SQL fragment, or the contents of a row.
     request.log.error({ err: error }, 'unhandled error')
-    void reply.status(500).send(internalResponse)
+    void reply.status(500).send(internalResponse(language))
   })
 
   app.setNotFoundHandler((request: FastifyRequest, reply: FastifyReply) => {
