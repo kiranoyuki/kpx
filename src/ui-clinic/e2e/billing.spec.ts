@@ -99,3 +99,37 @@ test('issue a draft: an ended voucher is explained, then issuing stamps a legal 
   await expect(issued.getByRole('button', { name: /Remove/ })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Issue invoice' })).toHaveCount(0)
 })
+
+test('pay an issued invoice in two parts: PartiallyPaid, then Paid in full', async ({ page, request }) => {
+  const { planId } = await consultationDone(request, `pay ${String(Date.now())}`)
+  // The bill so far, through the API: a draft with the consultation, issued with no discount.
+  const draft = await call<{ id: string }>(request, `/api/clinic/plans/${planId}/invoices`, {})
+  const billing = await (await request.get(`/api/clinic/plans/${planId}/billing`, { headers: DESK })).json() as {
+    billable: Array<{ sessionId: string }>
+  }
+  await call(request, `/api/clinic/invoices/${draft.id}/lines`, { sessionId: billing.billable[0]?.sessionId })
+  const issued = await request.post(`/api/clinic/invoices/${draft.id}/issue`, {
+    headers: { ...DESK, 'Idempotency-Key': `e2e-${planId}` },
+    data: { discountVnd: 0 },
+  })
+  expect(issued.ok()).toBe(true)
+
+  await page.goto(`/billing?person=u-pat03&plan=${planId}&invoice=${draft.id}`)
+  const payments = page.getByRole('region', { name: 'Payments' })
+  await expect(payments.getByLabel('Balance')).toContainText('Balance due220.000 ₫', { timeout: 20_000 })
+
+  await payments.getByLabel('Amount').fill('100000')
+  await payments.getByRole('button', { name: 'Record payment' }).click()
+  await expect(page.getByText('Recorded 100.000 ₫ by cash — invoice PartiallyPaid')).toBeVisible()
+  await expect(payments.getByLabel('Balance')).toContainText('Balance due120.000 ₫')
+
+  // The amount now starts at what is left.
+  await payments.getByLabel('Method').click()
+  await page.getByTitle('Bank transfer').click()
+  await payments.getByLabel('Reference').fill('VCB-E2E')
+  await payments.getByRole('button', { name: 'Record payment' }).click()
+  await expect(page.getByText('Recorded 120.000 ₫ by bank transfer — invoice Paid')).toBeVisible()
+  await expect(payments).toContainText('Paid in full')
+  await expect(payments.getByRole('row', { name: /VCB-E2E/ })).toContainText('120.000 ₫')
+  await expect(payments.getByRole('button', { name: 'Record payment' })).toHaveCount(0)
+})

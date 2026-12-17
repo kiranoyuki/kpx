@@ -259,6 +259,53 @@ export function lastNumberIn(tx: Tx, serial: string): number {
   return row?.n == null ? 0 : Number(row.n)
 }
 
+// ---- payments --------------------------------------------------------------
+
+/** Money in, money out, and deposits applied to the invoice's lines. */
+export function settlementOf(tx: Tx, invoiceId: string): { received: number; refunded: number; deposit_applied: number } {
+  const money = tx.get<{ received: number | null; refunded: number | null }>(
+    tx.qb
+      .selectFrom('payment')
+      .select((eb) => [
+        eb.fn.sum<number>(eb.case().when('direction', '=', 'In').then(eb.ref('amount')).end()).as('received'),
+        eb.fn.sum<number>(eb.case().when('direction', '=', 'Out').then(eb.ref('amount')).end()).as('refunded'),
+      ])
+      .where('invoice_id', '=', invoiceId),
+  )
+  const deposits = tx.get<{ applied: number | null }>(
+    tx.qb
+      .selectFrom('deposit_allocation as da')
+      .innerJoin('invoice_line as l', 'l.id', 'da.invoice_line_id')
+      .select((eb) => eb.fn.sum<number>('da.amount_vnd').as('applied'))
+      .where('l.invoice_id', '=', invoiceId),
+  )
+  return { received: money?.received ?? 0, refunded: money?.refunded ?? 0, deposit_applied: deposits?.applied ?? 0 }
+}
+
+export interface PaymentRow {
+  id: string
+  direction: 'In' | 'Out'
+  amount: number
+  method: string
+  paid_at: string
+  reference_number: string | null
+  notes: string | null
+  received_by_name: string
+}
+
+export function paymentsOf(tx: Tx, invoiceId: string): PaymentRow[] {
+  return tx.all<PaymentRow>(
+    tx.qb
+      .selectFrom('payment as p')
+      .innerJoin('app_user as u', 'u.id', 'p.received_by')
+      .select(['p.id as id', 'p.direction as direction', 'p.amount as amount', 'p.method as method', 'p.paid_at as paid_at'])
+      .select(['p.reference_number as reference_number', 'p.notes as notes', 'u.full_name as received_by_name'])
+      .where('p.invoice_id', '=', invoiceId)
+      .orderBy('p.paid_at')
+      .orderBy('p.id'),
+  )
+}
+
 // ---- writes ---------------------------------------------------------------
 
 export function insertInvoice(tx: Tx, row: { id: string; planId: string; patientId: string }): void {
@@ -368,6 +415,38 @@ export function stampIssued(tx: Tx, invoiceId: string, stamp: IssueStamp): void 
       })
       .where('id', '=', invoiceId),
   )
+}
+
+export interface NewPayment {
+  id: string
+  invoiceId: string
+  amountVnd: number
+  method: string
+  at: string
+  receivedBy: string
+  referenceNumber: string | null
+  notes: string | null
+}
+
+export function insertPayment(tx: Tx, p: NewPayment): void {
+  tx.run(
+    tx.qb.insertInto('payment').values({
+      id: p.id,
+      invoice_id: p.invoiceId,
+      direction: 'In',
+      amount: p.amountVnd,
+      method: p.method,
+      paid_at: p.at,
+      received_by: p.receivedBy,
+      reference_number: p.referenceNumber,
+      notes: p.notes,
+    }),
+  )
+}
+
+/** Rule 33 — the status the payments add up to. */
+export function setInvoiceStatus(tx: Tx, invoiceId: string, status: string): void {
+  tx.run(tx.qb.updateTable('invoice').set({ status }).where('id', '=', invoiceId))
 }
 
 /** Rules 29 and 32 — what a session's work was worth. Commission follows this. */

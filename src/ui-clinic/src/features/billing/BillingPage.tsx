@@ -4,8 +4,9 @@
  * Pick the patient and plan; the page lists the plan's invoices and the work
  * ready to bill, each piece already priced by the API. A draft invoice takes
  * lines and gives them back, then is issued with its discount and legal
- * number; every figure on it — price, quantity, discount, VAT, totals — comes
- * from the API, which owns the arithmetic (rules 22, 25 and 29).
+ * number, then paid; every figure on it — price, quantity, discount, VAT,
+ * totals, balance — comes from the API, which owns the arithmetic (rules 22,
+ * 25, 29 and 33).
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -18,14 +19,13 @@ import type { ApiError } from '../../shared/api/client'
 import { errorText } from '../../shared/forms/fieldErrors'
 import { peopleApi } from '../people/api'
 import { planningApi } from '../planning/api'
-import { billingApi, formatVnd, INVOICE_STATUS_COLOR, type BillableItem, type Invoice, type InvoiceLine, type PlanBilling } from './api'
+import { billingApi, formatClinicTime, formatVnd, INVOICE_STATUS_COLOR, PAYMENT_METHOD_LABEL, type BillableItem, type Invoice, type InvoiceLine, type PlanBilling } from './api'
 import { InvoiceCard } from './InvoiceCard'
 import { IssuePanel } from './IssuePanel'
+import { PaymentPanel } from './PaymentPanel'
 import { Vnd } from './Vnd'
 
 const { Title, Paragraph, Text } = Typography
-
-const clinicTime = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' })
 
 type InvoiceRow = PlanBilling['invoices'][number]
 
@@ -99,7 +99,7 @@ export function BillingPage() {
   const invoiceColumns: TableProps<InvoiceRow>['columns'] = [
     { title: 'Number', key: 'number', render: (_, i) => i.legalNumber ?? <Text type="secondary">(draft)</Text> },
     { title: 'Status', key: 'status', render: (_, i) => <Tag color={INVOICE_STATUS_COLOR[i.status]}>{i.status}</Tag> },
-    { title: 'Issued', key: 'issued', render: (_, i) => (i.issuedAt === null ? '—' : clinicTime.format(new Date(i.issuedAt))) },
+    { title: 'Issued', key: 'issued', render: (_, i) => (i.issuedAt === null ? '—' : formatClinicTime(i.issuedAt)) },
     { title: 'Total', key: 'total', align: 'right', render: (_, i) => <Vnd amount={i.totalVnd} /> },
   ]
 
@@ -219,6 +219,17 @@ export function BillingPage() {
                   onIssued={async (issued) => {
                     select({ person: personId, plan: planId, invoice: issued.id })
                     await succeed(`Issued ${issued.legalNumber ?? ''} — total ${formatVnd(issued.totalVnd)}`, issued)
+                  }}
+                  onError={fail}
+                />
+              )}
+              {invoice.data.status !== 'Draft' && invoice.data.status !== 'Voided' && (
+                <PaymentPanel
+                  key={invoice.data.id}
+                  invoice={invoice.data}
+                  onRecorded={async (next, payment) => {
+                    const how = PAYMENT_METHOD_LABEL[payment.method].toLowerCase()
+                    await succeed(`Recorded ${formatVnd(payment.amountVnd)} by ${how} — invoice ${next.status}`, next)
                   }}
                   onError={fail}
                 />

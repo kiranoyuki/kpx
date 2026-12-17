@@ -84,7 +84,10 @@ export function IssuePanel({ invoice, onIssued, onError }: Props) {
             <Descriptions.Item label="Discount applied" span={4}>
               {p.chosen === null ? <Text type="secondary">None</Text> : sourceText(p.chosen)}
               {others.length > 0 && (
-                <Text type="secondary">{` — also valid, not used: ${others.map(sourceText).join(', ')}`}</Text>
+                // A leading space is dropped inside the flex cell, so the gap is a margin.
+                <Text type="secondary" style={{ marginLeft: 6 }}>
+                  — also valid, not used: {others.map(sourceText).join(', ')}
+                </Text>
               )}
             </Descriptions.Item>
             <Descriptions.Item label="Subtotal"><Vnd amount={p.subtotalVnd} /></Descriptions.Item>
