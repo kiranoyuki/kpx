@@ -1,15 +1,17 @@
 import { Typography } from 'antd'
 
+import { useT } from '../../shared/i18n/messages'
+import { systemMessages } from './messages'
+
 const { Title, Paragraph } = Typography
 
 export function OverviewPage() {
+  const t = useT(systemMessages)
+
   return (
     <>
-      <Title level={2}>Overview</Title>
-      <Paragraph>
-        Placeholder page — exercises the router and the AntD layout. No data
-        fetching happens here yet.
-      </Paragraph>
+      <Title level={2}>{t('overview.title')}</Title>
+      <Paragraph>{t('overview.body')}</Paragraph>
     </>
   )
 }

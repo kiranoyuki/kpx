@@ -2,6 +2,8 @@ import { Alert, Button, Descriptions, Space, Typography } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 
 import { ApiError, getHealth } from '../../shared/api/client'
+import { useT } from '../../shared/i18n/messages'
+import { systemMessages } from './messages'
 
 const { Paragraph, Title } = Typography
 
@@ -13,6 +15,7 @@ const { Paragraph, Title } = Typography
  * contract, so it is shown verbatim; the wording beside it is presentation.
  */
 export function HealthPage() {
+  const t = useT(systemMessages)
   const { data, error, isPending, isFetching, refetch } = useQuery({
     queryKey: ['health'],
     queryFn: getHealth,
@@ -24,29 +27,29 @@ export function HealthPage() {
 
   return (
     <>
-      <Title level={2}>Health</Title>
+      <Title level={2}>{t('health.title')}</Title>
       <Paragraph>
-        Live answer from <Typography.Text code>GET /api/health</Typography.Text>. Foreign keys
-        off is not a warning: it means a third of the schema&apos;s enforcement is silently
-        off.
+        {t('health.introBefore')}
+        <Typography.Text code>GET /api/health</Typography.Text>
+        {t('health.introAfter')}
       </Paragraph>
 
       {/* `orientation`, not the deprecated `direction`, per AntD 6. */}
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
         <Space>
           <Button onClick={() => void refetch()} loading={isFetching}>
-            Refresh
+            {t('health.refresh')}
           </Button>
         </Space>
 
         {isPending ? (
-          <Alert type="info" showIcon message="Checking the API…" />
+          <Alert type="info" showIcon message={t('health.checking')} />
         ) : error ? (
           <div data-testid="health-error">
             <Alert
               type="error"
               showIcon
-              message={`API unavailable — ${code ?? 'ERROR'}`}
+              message={t('health.unavailable', { code: code ?? 'ERROR' })}
               description={error.message}
             />
           </div>

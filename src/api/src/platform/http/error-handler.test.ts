@@ -7,6 +7,7 @@ import Fastify, { type FastifyInstance } from 'fastify'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { AppError, conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
+import { CATALOGUE } from '../../shared/errors/catalogue.js'
 import { registerErrorHandler } from './error-handler.js'
 
 let app: FastifyInstance
@@ -228,5 +229,81 @@ describe('a SQLite constraint reaching HTTP', () => {
     expect(response.statusCode).toBe(422)
     expect(response.json().error.code).toBe('CONSTRAINT_VIOLATED')
     expect(response.payload).not.toContain('Draft')
+  })
+})
+
+describe('the language of the message', () => {
+  const refusal = () => appThatThrows(unprocessable('CHAIR_DOUBLE_BOOKED', undefined, 'time'))
+
+  it('is English with no Accept-Language, and the response varies on it', async () => {
+    const response = await refusal().inject({ method: 'GET', url: '/boom' })
+
+    expect(response.json().error.message).toBe(CATALOGUE.CHAIR_DOUBLE_BOOKED.en)
+    expect(response.headers.vary).toContain('Accept-Language')
+  })
+
+  it('is Vietnamese when the request asks for it; code and field do not change', async () => {
+    const response = await refusal().inject({
+      method: 'GET',
+      url: '/boom',
+      headers: { 'accept-language': 'vi-VN,vi;q=0.9,en;q=0.8' },
+    })
+
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toEqual({
+      error: { code: 'CHAIR_DOUBLE_BOOKED', message: CATALOGUE.CHAIR_DOUBLE_BOOKED.vi, field: 'time' },
+    })
+  })
+
+  it('reaches the 500 too, which still says nothing else', async () => {
+    const response = await appThatThrows(new Error('kaboom')).inject({
+      method: 'GET',
+      url: '/boom',
+      headers: { 'accept-language': 'vi' },
+    })
+
+    expect(response.json()).toEqual({ error: { code: 'INTERNAL', message: CATALOGUE.INTERNAL.vi } })
+  })
+
+  it('reaches a request that fails Fastify\'s own schema validation', async () => {
+    app = Fastify({ logger: false })
+    registerErrorHandler(app)
+    app.post('/typed', { schema: { body: { type: 'object', properties: { foo: { type: 'string' } } } } }, () => ({}))
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/typed',
+      headers: { 'accept-language': 'vi' },
+      payload: { foo: { not: 'a string' } },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json()).toEqual({
+      error: { code: 'VALIDATION_FAILED', message: CATALOGUE.VALIDATION_FAILED.vi },
+    })
+    expect(response.headers.vary).toContain('Accept-Language')
+  })
+
+  it('reaches an unknown route, which still names the route it could not find', async () => {
+    app = Fastify({ logger: false })
+    registerErrorHandler(app)
+
+    const response = await app.inject({ method: 'GET', url: '/api/nope', headers: { 'accept-language': 'vi' } })
+
+    expect(response.statusCode).toBe(404)
+    expect(response.json()).toEqual({
+      error: { code: 'NOT_FOUND', message: `${CATALOGUE.NOT_FOUND.vi}: GET /api/nope` },
+    })
+    expect(response.headers.vary).toContain('Accept-Language')
+  })
+
+  it('falls back to the error\'s own wording for an uncatalogued code, in any language', async () => {
+    const response = await appThatThrows(unprocessable('SOME_RULE')).inject({
+      method: 'GET',
+      url: '/boom',
+      headers: { 'accept-language': 'vi' },
+    })
+
+    expect(response.json().error.message).toBe('SOME_RULE')
   })
 })
