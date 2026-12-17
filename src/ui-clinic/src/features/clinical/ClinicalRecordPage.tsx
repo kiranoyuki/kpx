@@ -4,8 +4,9 @@
  *
  * Nothing is edited in place. A finding is charted once and, if wrong, marked
  * "entered in error" (rule 15) — it stays in the record table and drops off
- * the chart. Surfaces are written in canonical order (rule 16). Refusals land
- * on the field the API names.
+ * the chart. Surfaces are written in canonical order (rule 16). Planned work
+ * is linked to a tooth and, where there is one, to the finding it treats
+ * (rules 17–19). Refusals land on the field the API names.
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -32,7 +33,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import type { ApiError } from '../../shared/api/client'
 import { applyFieldError, errorText, type FieldFor } from '../../shared/forms/fieldErrors'
 import { peopleApi } from '../people/api'
-import { clinicalApi, type ChartFinding, type PatientChart } from './api'
+import { clinicalApi, type ChartFinding, type ChartProcedure, type ChartProcedureTooth, type PatientChart } from './api'
 import { ChartLegend, ToothChart } from './ToothChart'
 
 const { Title, Paragraph, Text } = Typography
@@ -66,6 +67,13 @@ interface FindingValues {
   note?: string
 }
 
+interface LinkValues {
+  procedureId: string
+  toothCode: string
+  surfaces?: string
+  addressesConditionId?: string
+}
+
 /**
  * The API names a finding's fields by position (`findings.0.surfaces`); this
  * form charts one finding, so `findings.<i>.` is dropped before matching.
@@ -82,6 +90,15 @@ const blank = (value: string | undefined): string | null => (value?.trim() ? val
 /** Seed ids are short (`tc-08`); API ids are UUIDs — show their first 8 characters. */
 const shortId = (id: string): string => (id.length > 12 ? id.slice(0, 8) : id)
 
+function procedureLabel(p: ChartProcedure): string {
+  const name = p.material === null ? p.service : `${p.service} — ${p.material}`
+  return `#${String(p.sequence)} ${name} · ${p.status} · ${p.planTitle}`
+}
+
+function findingLabel(f: ChartFinding): string {
+  return `${f.toothCode} ${f.surfaces ?? 'whole tooth'} ${f.conditionType} (${shortId(f.id)})`
+}
+
 export function ClinicalRecordPage() {
   const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
@@ -91,6 +108,8 @@ export function ClinicalRecordPage() {
   const [notice, setNotice] = useState<string | undefined>()
   const [pageError, setPageError] = useState<string | undefined>()
   const [findingForm] = Form.useForm<FindingValues>()
+  const [linkForm] = Form.useForm<LinkValues>()
+  const linkToothCode = Form.useWatch('toothCode', linkForm)
 
   const patients = useQuery({
     queryKey: ['patients', 'chart-options'],
@@ -113,6 +132,7 @@ export function ClinicalRecordPage() {
   const chooseTooth = (code: string) => {
     select({ person: personId, tooth: code })
     findingForm.setFieldValue('toothCode', code)
+    linkForm.setFieldValue('toothCode', code)
   }
 
   const succeed = async (message: string) => {
@@ -143,6 +163,30 @@ export function ClinicalRecordPage() {
     },
   })
 
+  const linkTooth = useMutation<{ id: string }, ApiError, LinkValues>({
+    mutationFn: (values) =>
+      clinicalApi.linkTooth(values.procedureId, {
+        toothCode: values.toothCode,
+        surfaces: blank(values.surfaces),
+        addressesConditionId: values.addressesConditionId ?? null,
+      }),
+    onSuccess: async (link) => {
+      linkForm.resetFields(['procedureId', 'surfaces', 'addressesConditionId'])
+      await succeed(`Planned work linked to the tooth (${shortId(link.id)})`)
+    },
+    onError: (error) => {
+      if (!applyFieldError(linkForm, error, inForm(['procedureId', 'toothCode', 'surfaces', 'addressesConditionId']))) {
+        setPageError(errorText(error))
+      }
+    },
+  })
+
+  const unlinkTooth = useMutation<{ id: string; toothCode: string }, ApiError, ChartProcedureTooth>({
+    mutationFn: (link) => clinicalApi.unlinkTooth(link.procedureId, link.id),
+    onSuccess: async (done) => succeed(`Work taken off tooth ${done.toothCode} (${shortId(done.id)})`),
+    onError: (error) => setPageError(errorText(error)),
+  })
+
   const markInError = useMutation<{ id: string }, ApiError, string>({
     mutationFn: (findingId) => clinicalApi.markEnteredInError(findingId),
     onSuccess: async (done) => succeed(`${shortId(done.id)} marked as entered in error — it stays on the record`),
@@ -155,6 +199,12 @@ export function ClinicalRecordPage() {
   const workOnTooth = (data?.procedureTeeth ?? []).filter((p) => p.toothCode === selectedTooth)
   const toothInfo = teeth.find((t) => t.code === selectedTooth)
   const toothOptions = teeth.map((t) => ({ value: t.code, label: `${t.code} · ${t.name}` }))
+  const liveFindings = (data?.findings ?? []).filter((f) => f.status !== 'EnteredInError')
+  // Only planned work on an open plan can take a tooth (the API refuses the rest).
+  const unlinkable = new Set((data?.procedures ?? []).filter((p) => p.unlinkable).map((p) => p.id))
+  const procedureOptions = (data?.procedures ?? [])
+    .filter((p) => p.linkable)
+    .map((p) => ({ value: p.id, label: procedureLabel(p) }))
 
   const recordColumns: TableProps<ChartFinding>['columns'] = [
     { title: 'Id', key: 'id', width: 100, render: (_, f) => shortId(f.id) },
@@ -181,8 +231,8 @@ export function ClinicalRecordPage() {
       <div>
         <Title level={2}>Clinical record</Title>
         <Paragraph>
-          Open the patient&apos;s chart with the doctor: check each item against the tooth and its surfaces, and chart
-          what you find.
+          Open the patient&apos;s chart with the doctor: check each item against the tooth and its surfaces, chart
+          what you find, and plan the work against that finding.
         </Paragraph>
       </div>
 
@@ -288,6 +338,18 @@ export function ClinicalRecordPage() {
                         {p.addressesConditionId !== null && (
                           <Text type="secondary">treats {shortId(p.addressesConditionId)}</Text>
                         )}
+                        {unlinkable.has(p.procedureId) && (
+                          <Button
+                            size="small"
+                            type="link"
+                            danger
+                            aria-label={`Unlink ${p.id}`}
+                            loading={unlinkTooth.isPending && unlinkTooth.variables.id === p.id}
+                            onClick={() => unlinkTooth.mutate(p)}
+                          >
+                            Unlink
+                          </Button>
+                        )}
                       </div>
                     ))}
                   </Space>
@@ -346,6 +408,48 @@ export function ClinicalRecordPage() {
                   </Row>
                   <Button type="primary" htmlType="submit" loading={recordFinding.isPending}>
                     Chart finding
+                  </Button>
+                </Form>
+              </Card>
+            </Col>
+            <Col xs={24} xl={12}>
+              <Card title="Plan work against a tooth">
+                <Form<LinkValues>
+                  form={linkForm}
+                  layout="vertical"
+                  initialValues={{ toothCode: selectedTooth }}
+                  onFinish={(values) => linkTooth.mutate(values)}
+                >
+                  <Form.Item label="Procedure" name="procedureId" rules={[{ required: true, message: 'Choose a procedure' }]}>
+                    <Select aria-label="Link procedure" showSearch optionFilterProp="label" options={procedureOptions} />
+                  </Form.Item>
+                  <Row gutter={8}>
+                    <Col span={8}>
+                      <Form.Item label="Tooth" name="toothCode" rules={[{ required: true, message: 'Choose a tooth' }]}>
+                        <Select aria-label="Link tooth" showSearch optionFilterProp="label" options={toothOptions} />
+                      </Form.Item>
+                    </Col>
+                    <Col span={6}>
+                      <Form.Item label="Surfaces" name="surfaces">
+                        <Input aria-label="Link surfaces" placeholder="e.g. MO" maxLength={5} />
+                      </Form.Item>
+                    </Col>
+                    <Col span={10}>
+                      <Form.Item label="Treats finding" name="addressesConditionId">
+                        <Select
+                          aria-label="Treats finding"
+                          allowClear
+                          showSearch
+                          optionFilterProp="label"
+                          options={liveFindings
+                            .filter((f) => f.toothCode === linkToothCode)
+                            .map((f) => ({ value: f.id, label: findingLabel(f) }))}
+                        />
+                      </Form.Item>
+                    </Col>
+                  </Row>
+                  <Button type="primary" htmlType="submit" loading={linkTooth.isPending}>
+                    Link to tooth
                   </Button>
                 </Form>
               </Card>

@@ -18,7 +18,7 @@
  *   into the API. These arrive as their slices land; scheduling's 1, 2, 3, 4, 5, 6
  *   and the appointment-change family 131, 132 and 134 landed with slices S2/S3;
  *   planning's 8 to 14 (7 is derived) with slice S4; the clinical record's
- *   15 and 16 with slice S5.2.
+ *   15 to 19 with slices S5.2 and S5.3.
  * - **`rule: null`** — a declarative constraint the schema still enforces. These
  *   were never triggers, so they have no rule number. The 65 named `ck_*`
  *   constraints reach here through `constraint-map.ts`.
@@ -93,6 +93,18 @@ export const CATALOGUE = {
   FINDING_APPEND_ONLY_NO_DELETE: { rule: 15, en: 'tooth_condition is append-only: mark it EnteredInError instead', vi: null },
   /** Rule 16 — `trg_cond_surfaces_valid` */
   FINDING_SURFACES_INVALID: { rule: 16, en: "surfaces are not a canonical subset of this tooth's valid surfaces", vi: null },
+  /** Rule 17 — `trg_ptooth_condition_same_patient` (1/2) */
+  FINDING_OTHER_PATIENT: { rule: 17, en: 'that finding belongs to a different patient', vi: null },
+  /** Rule 18 — `trg_ptooth_condition_same_patient` (2/2) */
+  FINDING_OTHER_TOOTH: { rule: 18, en: 'that finding is on a different tooth', vi: null },
+  /** Rule 19 — `trg_ptooth_surfaces_valid` */
+  PROC_TOOTH_SURFACES_INVALID: { rule: 19, en: "surfaces are not a canonical subset of this tooth's valid surfaces", vi: null },
+  /** A procedure's teeth change only while it is planned work (clinical/domain/tooth-links.ts) */
+  PROC_TOOTH_PROCEDURE_CLOSED: { rule: null, en: 'that procedure is no longer planned work (Completed, Declined or Skipped)', vi: null },
+  /** ...and only while its plan is open */
+  PROC_TOOTH_PLAN_CLOSED: { rule: null, en: "that procedure's plan is Completed or Cancelled", vi: null },
+  /** Once work has started at the chair, the teeth it is done on are part of the record */
+  PROC_TOOTH_WORK_STARTED: { rule: null, en: 'work on this procedure has started; its teeth are part of the record', vi: null },
   /** A finding already marked EnteredInError cannot be marked again, or treated */
   FINDING_ENTERED_IN_ERROR: { rule: null, en: 'that finding was entered in error and is no longer on the record', vi: null },
 

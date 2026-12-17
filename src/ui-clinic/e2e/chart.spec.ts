@@ -12,6 +12,7 @@ import type { Locator, Page } from '@playwright/test'
  */
 
 const CHART_URL = '/chart?person=u-pat03&tooth=37'
+const PLAN_URL = '/plans?person=u-pat03&plan=tp-03'
 
 async function choose(page: Page, label: string, option: string): Promise<void> {
   await page.getByRole('combobox', { name: label }).click()
@@ -87,4 +88,66 @@ test('16 — surfaces in the wrong order are refused on the surfaces field', asy
   expect(body.error).toMatchObject({ code: 'FINDING_SURFACES_INVALID', field: 'findings.0.surfaces' })
 
   await expect(findingCard.getByText("surfaces are not a canonical subset of this tooth's valid surfaces")).toBeVisible()
+})
+
+/** Proposes a composite filling on the approved plan (S4's page); returns its sequence. */
+async function proposeFilling(page: Page): Promise<number> {
+  await page.goto(PLAN_URL)
+  await choose(page, 'Service', 'Composite Filling')
+  await choose(page, 'Material', 'Standard composite')
+  const proposed = page.waitForResponse((r) => r.url().endsWith('/api/clinic/plans/tp-03/procedures') && r.status() === 201)
+  await page.getByRole('button', { name: 'Propose procedure' }).click()
+  return ((await (await proposed).json()) as { sequence: number }).sequence
+}
+
+/** Charts caries on 37 B from the chart page; returns the finding id. */
+async function chartCaries37(page: Page): Promise<string> {
+  await page.goto(CHART_URL)
+  const findingCard = card(page, 'Chart a finding')
+  // the first visit to /chart in a run compiles the page in the dev server
+  await expect(findingCard.getByRole('combobox', { name: 'Finding tooth' })).toBeVisible({ timeout: 20_000 })
+  await choose(page, 'Condition', 'Caries')
+  await findingCard.getByRole('textbox', { name: 'Finding surfaces' }).fill('B')
+  const charted = page.waitForResponse((r) => r.url().endsWith('/api/clinic/patients/u-pat03/findings') && r.status() === 201)
+  await findingCard.getByRole('button', { name: 'Chart finding' }).click()
+  return ((await (await charted).json()) as { findings: Array<{ id: string }> }).findings[0]?.id ?? ''
+}
+
+test('plan the filling against the caries on 37; 18 — never on another tooth; a wrong tooth is unlinked', async ({ page }) => {
+  const sequence = await proposeFilling(page)
+  const caries = await chartCaries37(page)
+  const linkCard = card(page, 'Plan work against a tooth')
+
+  // A link on the wrong tooth can be undone while the work is still planned.
+  await choose(page, 'Link procedure', `#${String(sequence)} Composite`)
+  await page.getByRole('button', { name: 'Tooth 38' }).click()
+  const mistake = page.waitForResponse((r) => r.url().includes('/teeth') && r.status() === 201)
+  await linkCard.getByRole('button', { name: 'Link to tooth' }).click()
+  const wrong = ((await (await mistake).json()) as { id: string }).id
+  await expect(page.getByRole('button', { name: 'Tooth 38' })).toHaveAttribute('data-planned', 'true')
+  const unlinked = page.waitForResponse((r) => r.request().method() === 'DELETE' && r.status() === 200)
+  await card(page, 'Tooth 38').getByRole('button', { name: `Unlink ${wrong}` }).click()
+  await unlinked
+  await expect(page.getByRole('button', { name: 'Tooth 38' })).toHaveAttribute('data-planned', 'false')
+  await expect(card(page, 'Tooth 38')).toContainText('No work linked to this tooth')
+
+  // Treats finding offers only the chosen tooth's findings; switching the tooth
+  // afterwards leaves rule 18 to catch it.
+  await choose(page, 'Link procedure', `#${String(sequence)} Composite`)
+  await page.getByRole('button', { name: 'Tooth 37' }).click()
+  await choose(page, 'Treats finding', caries.slice(0, 8))
+  await choose(page, 'Link tooth', '47')
+  const refused = page.waitForResponse((r) => r.url().includes('/teeth') && r.status() === 422)
+  await linkCard.getByRole('button', { name: 'Link to tooth' }).click()
+  expect(((await (await refused).json()) as { error: { code: string } }).error.code).toBe('FINDING_OTHER_TOOTH')
+  await expect(linkCard.getByText('that finding is on a different tooth')).toBeVisible()
+
+  // Clicking 37 on the chart puts it in the form.
+  await page.getByRole('button', { name: 'Tooth 37' }).click()
+  await linkCard.getByRole('textbox', { name: 'Link surfaces' }).fill('B')
+  const linked = page.waitForResponse((r) => r.url().includes('/teeth') && r.status() === 201)
+  await linkCard.getByRole('button', { name: 'Link to tooth' }).click()
+  await linked
+  await expect(page.getByRole('button', { name: 'Tooth 37' })).toHaveAttribute('data-planned', 'true')
+  await expect(card(page, 'Tooth 37')).toContainText(`treats ${caries.slice(0, 8)}`)
 })

@@ -1,7 +1,7 @@
 /**
  * The clinical record page's reads: the 52-tooth chart for one patient — its
- * findings and the work planned on each tooth — plus the option lists the
- * page needs.
+ * findings, the work planned on each tooth, and every procedure it could be
+ * planned against — plus the option lists the page needs.
  *
  * Simple projections (`conventions.md` §2). The layer split is
  * `v_tooth_chart`'s, taken from `domain/conditions.ts` so the chart and the
@@ -11,7 +11,15 @@
 import type { Transactor } from '@kpx/db'
 
 import { canonicalStamp } from '../planning/domain/decision-chain.js'
-import { findingsOf, listTeeth, openVisitOf, patientOfPerson, procedureTeethOf } from './clinical.repository.js'
+import {
+  findingsOf,
+  listTeeth,
+  openVisitOf,
+  patientOfPerson,
+  completedSessionCount,
+  proceduresOfPatient,
+  procedureTeethOf,
+} from './clinical.repository.js'
 import {
   CHARTABLE_STATUSES,
   CONDITION_TYPES,
@@ -21,6 +29,7 @@ import {
   type ChartLayer,
   type ConditionType,
 } from './domain/conditions.js'
+import { isOpenProcedure, toothLinkRefusal, toothUnlinkRefusal } from './domain/tooth-links.js'
 
 export interface ChartFinding {
   id: string
@@ -48,6 +57,22 @@ export interface ChartProcedureTooth {
   planned: boolean
 }
 
+export interface ChartProcedure {
+  id: string
+  planId: string
+  planTitle: string
+  planStatus: string
+  sequence: number
+  service: string
+  material: string | null
+  status: string
+  plannedSessions: number
+  /** A tooth can still be linked to it (`domain/tooth-links.ts`). */
+  linkable: boolean
+  /** Its links can still be removed: linkable, and work has not started. */
+  unlinkable: boolean
+}
+
 export interface PatientChart {
   personId: string
   patientId: string
@@ -55,9 +80,9 @@ export interface PatientChart {
   openVisit: { id: string; status: string } | null
   findings: ChartFinding[]
   procedureTeeth: ChartProcedureTooth[]
+  procedures: ChartProcedure[]
 }
 
-const PLANNED = new Set(['Proposed', 'Accepted', 'Scheduled', 'InProgress'])
 
 export function getPatientChart(tx: Transactor, personId: string): PatientChart | undefined {
   return tx.read((t) => {
@@ -90,7 +115,20 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
         role: row.role,
         service: row.service,
         procedureStatus: row.procedure_status,
-        planned: PLANNED.has(row.procedure_status),
+        planned: isOpenProcedure(row.procedure_status),
+      })),
+      procedures: proceduresOfPatient(t, patient.id).map((row) => ({
+        id: row.id,
+        planId: row.plan_id,
+        planTitle: row.plan_title,
+        planStatus: row.plan_status,
+        sequence: row.sequence,
+        service: row.service,
+        material: row.material,
+        status: row.status,
+        plannedSessions: row.planned_sessions,
+        linkable: toothLinkRefusal(row.status, row.plan_status) === null,
+        unlinkable: toothUnlinkRefusal(row.status, row.plan_status, completedSessionCount(t, row.id)) === null,
       })),
     }
   })

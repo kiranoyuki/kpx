@@ -50,6 +50,22 @@ export interface ChartProcedureTooth {
   planned: boolean
 }
 
+export interface ChartProcedure {
+  id: string
+  planId: string
+  planTitle: string
+  planStatus: string
+  sequence: number
+  service: string
+  material: string | null
+  status: string
+  plannedSessions: number
+  /** A tooth can still be linked: planned work on an open plan. */
+  linkable: boolean
+  /** Its links can still be removed: linkable, and work has not started. */
+  unlinkable: boolean
+}
+
 export interface PatientChart {
   personId: string
   patientId: string
@@ -57,6 +73,7 @@ export interface PatientChart {
   openVisit: { id: string; status: string } | null
   findings: ChartFinding[]
   procedureTeeth: ChartProcedureTooth[]
+  procedures: ChartProcedure[]
 }
 
 const enc = encodeURIComponent
@@ -81,4 +98,12 @@ export const clinicalApi = {
     ),
   markEnteredInError: (findingId: string) =>
     apiFetch<{ id: string; status: string }>(`/api/clinic/findings/${enc(findingId)}/entered-in-error`, jsonBody({})),
+  linkTooth: (
+    procedureId: string,
+    body: { toothCode: string; surfaces: string | null; addressesConditionId: string | null },
+  ) => apiFetch<{ id: string }>(`/api/clinic/procedures/${enc(procedureId)}/teeth`, jsonBody(body)),
+  unlinkTooth: (procedureId: string, linkId: string) =>
+    apiFetch<{ id: string; toothCode: string }>(`/api/clinic/procedures/${enc(procedureId)}/teeth/${enc(linkId)}`, {
+      method: 'DELETE',
+    }),
 }
