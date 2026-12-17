@@ -30,6 +30,31 @@ predates the toggle; the fix is a layout change to the chart and doesn't belong 
 
 ---
 
+## 2026-12-17 — Billing rulings: VAT, rounding, and which discount applies
+
+Answers to `open-questions.md` 1–3, given by the owner before S6 was built.
+
+1. **VAT is 10% on every service.** Was: 0% on everything except whitening, pending the
+   accountant. Now: `service_category.vat_rate` is 10 for all nine services
+   (`0209_clinic_setup_seed.sql`). Invoices issued before the ruling keep the rate their
+   lines were issued at, since an issued line is a snapshot. The desk quote's figures moved
+   with it (`planning.api.test.ts`, TT04).
+2. **Rounding the amount due — deferred.** The owner wants the final amount the patient pays
+   rounded **up** to the next 1,000đ, with lines, discounts and VAT left exact. How that
+   rounding shows on the e-invoice is waiting on the accountant, so S6 ships exact totals.
+   Adding it later is one invoice column and one rounding step. Which line takes the leftover
+   đồng when a discount is split stays as `conventions.md` §5 says (the last line).
+3. **A voucher and an approved discount are never used together.** When both could apply,
+   the one that takes more đồng off this invoice wins, provided it is still valid and has not
+   expired. If they take off the same amount, either is acceptable; the approved discount is
+   used, so the voucher is not spent. **Approved discounts expire:** the manager sets the
+   expiry date when approving one.
+
+**Tests and docs that moved:** the TT04 quote figures (VAT now added); billing's tests are
+new in S6.
+
+---
+
 ## 2026-12-05 — The three published flows become the operating layer (module 12)
 
 **Was.** The design went from a booked `Appointment` to `ProcedureSession` to `Invoice` and

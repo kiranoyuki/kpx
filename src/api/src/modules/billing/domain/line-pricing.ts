@@ -1,0 +1,96 @@
+/**
+ * What a line on an invoice charges, and what the invoice adds up to. Pure:
+ * the caller reads the procedure, its price and its teeth; this file does the
+ * arithmetic (`conventions.md` §5 — no money formula inline in a use case).
+ *
+ * | Rule | What it decides                                                    |
+ * |------|--------------------------------------------------------------------|
+ * | 25   | invoice totals are derived from the lines, never asserted          |
+ * | 26   | only a Completed session may be billed                             |
+ * | 27   | a Proposed or Declined procedure can never be billed               |
+ * | 28   | free rework (a remedy for the clinic's own failure) bills nothing  |
+ * | 29   | billing binds the procedure's price, and Upfront billing spreads   |
+ * |      | the charge across the planned sessions                             |
+ * | 32   | a billed session learns what its work was worth                    |
+ *
+ * A procedure's charge is unit price × quantity. Billed **per session**, a
+ * multi-session procedure charges each session its share, split with
+ * `allocate` so the shares add up to exactly the procedure's charge.
+ */
+
+import { allocate, applyBasisPoints, multiply, subtract, sum, type BasisPoints, type Vnd } from '../../../shared/money.js'
+
+/** Rule 26. */
+export const isBillableSession = (status: string): boolean => status === 'Completed'
+
+/** Rule 27 — the statuses `trg_line_billable_source` let through, verbatim. */
+const BILLABLE_PROCEDURE = new Set(['Accepted', 'Scheduled', 'InProgress', 'Completed'])
+export const isBillableProcedure = (status: string): boolean => BILLABLE_PROCEDURE.has(status)
+
+/** Rule 28 — work that exists because the clinic was at fault is never charged. */
+export const isFreeRework = (remedyForFailureId: string | null): boolean => remedyForFailureId !== null
+
+export interface Charge {
+  unitPriceVnd: Vnd
+  quantity: number
+}
+
+/** The whole procedure, as an Upfront line bills it. */
+export function procedureCharge(unitPriceVnd: Vnd, quantity: number): Charge {
+  return { unitPriceVnd, quantity }
+}
+
+/**
+ * What session `sessionNumber` of `plannedSessions` charges. A one-session
+ * procedure keeps its unit price and quantity (3 surfaces at 800,000). A longer
+ * one charges each session its share of the whole, as one unit, so the line's
+ * own arithmetic still holds (`ck_line_total_is_price_times_qty`).
+ *
+ * Undefined past the planned sessions: an extra session was never priced.
+ */
+export function sessionCharge(
+  unitPriceVnd: Vnd,
+  quantity: number,
+  plannedSessions: number,
+  sessionNumber: number,
+): Charge | undefined {
+  if (sessionNumber < 1 || sessionNumber > plannedSessions) return undefined
+  if (plannedSessions === 1) return { unitPriceVnd, quantity }
+  const shares = allocate(multiply(unitPriceVnd, quantity), Array.from({ length: plannedSessions }, () => 1))
+  return { unitPriceVnd: shares[sessionNumber - 1] ?? 0, quantity: 1 }
+}
+
+/**
+ * Rule 29, Upfront: the procedure is billed whole, so its sessions would never
+ * learn what their work was worth. Each gets an equal share, remainder on the
+ * last.
+ */
+export function spreadOverSessions(lineTotalVnd: Vnd, plannedSessions: number): Vnd[] {
+  return allocate(lineTotalVnd, Array.from({ length: plannedSessions }, () => 1))
+}
+
+/** VAT falls on the line after its discount, never on the gross (`ck_line_vat_after_discount`). */
+export function lineVat(lineTotalVnd: Vnd, discountVnd: Vnd, vat: BasisPoints): Vnd {
+  return applyBasisPoints(subtract(lineTotalVnd, discountVnd), vat)
+}
+
+export interface LineFigures {
+  lineTotalVnd: Vnd
+  discountVnd: Vnd
+  vatVnd: Vnd
+}
+
+export interface InvoiceTotals {
+  subtotalVnd: Vnd
+  discountVnd: Vnd
+  vatVnd: Vnd
+  totalVnd: Vnd
+}
+
+/** Rule 25 — `total = subtotal − discount + VAT`, each a sum over the lines. */
+export function invoiceTotals(lines: readonly LineFigures[]): InvoiceTotals {
+  const subtotalVnd = sum(lines.map((l) => l.lineTotalVnd))
+  const discountVnd = sum(lines.map((l) => l.discountVnd))
+  const vatVnd = sum(lines.map((l) => l.vatVnd))
+  return { subtotalVnd, discountVnd, vatVnd, totalVnd: sum([subtotalVnd, -discountVnd, vatVnd]) }
+}
