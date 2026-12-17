@@ -94,3 +94,14 @@ export function invoiceTotals(lines: readonly LineFigures[]): InvoiceTotals {
   const vatVnd = sum(lines.map((l) => l.vatVnd))
   return { subtotalVnd, discountVnd, vatVnd, totalVnd: sum([subtotalVnd, -discountVnd, vatVnd]) }
 }
+
+/**
+ * A credit reverses exactly what a charged line cost the patient: its net
+ * (total less its discount) at quantity 1, negated, with the same VAT rate, so
+ * the credit's amount is the line's amount with the sign turned. VAT rounds
+ * half away from zero, so the credit's VAT is the line's VAT, negated.
+ */
+export function creditOf(lineTotalVnd: Vnd, discountVnd: Vnd, vat: BasisPoints): { unitPriceVnd: Vnd; lineTotalVnd: Vnd; vatVnd: Vnd } {
+  const net = subtract(lineTotalVnd, discountVnd)
+  return { unitPriceVnd: net, lineTotalVnd: -net, vatVnd: lineVat(-net, 0, vat) }
+}

@@ -68,6 +68,7 @@ export function recordPayment({ input, tx, clock, ids, actingUserId }: RecordPay
       insertPayment(t, {
         id: ids.next(),
         invoiceId: invoice.id,
+        direction: 'In',
         amountVnd: input.amountVnd,
         method: input.method,
         at,

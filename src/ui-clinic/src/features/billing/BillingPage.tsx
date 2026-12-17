@@ -96,6 +96,15 @@ export function BillingPage() {
     onError: fail,
   })
 
+  const creditLine = useMutation<Invoice, ApiError, { line: InvoiceLine; reason: string }>({
+    mutationFn: ({ line, reason }) => billingApi.creditLine(invoiceId ?? '', line.id, reason),
+    onSuccess: async (next, { line }) => {
+      const owed = next.owedToPatientVnd > 0 ? ` — ${formatVnd(next.owedToPatientVnd)} now owed to the patient` : ''
+      await succeed(`Credited ${line.description}${owed}`, next)
+    },
+    onError: fail,
+  })
+
   const invoiceColumns: TableProps<InvoiceRow>['columns'] = [
     { title: 'Number', key: 'number', render: (_, i) => i.legalNumber ?? <Text type="secondary">(draft)</Text> },
     { title: 'Status', key: 'status', render: (_, i) => <Tag color={INVOICE_STATUS_COLOR[i.status]}>{i.status}</Tag> },
@@ -212,6 +221,8 @@ export function BillingPage() {
               invoice={invoice.data}
               onRemove={(line) => removeLine.mutate(line)}
               removing={removeLine.isPending ? removeLine.variables.id : undefined}
+              onCredit={(line, reason) => creditLine.mutateAsync({ line, reason })}
+              crediting={creditLine.isPending}
             >
               {invoice.data.status === 'Draft' && (
                 <IssuePanel
@@ -227,9 +238,10 @@ export function BillingPage() {
                 <PaymentPanel
                   key={invoice.data.id}
                   invoice={invoice.data}
-                  onRecorded={async (next, payment) => {
+                  onRecorded={async (next, payment, kind) => {
                     const how = PAYMENT_METHOD_LABEL[payment.method].toLowerCase()
-                    await succeed(`Recorded ${formatVnd(payment.amountVnd)} by ${how} — invoice ${next.status}`, next)
+                    const what = kind === 'refund' ? 'Refunded' : 'Recorded'
+                    await succeed(`${what} ${formatVnd(payment.amountVnd)} by ${how} — invoice ${next.status}`, next)
                   }}
                   onError={fail}
                 />

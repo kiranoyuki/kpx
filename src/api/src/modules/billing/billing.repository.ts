@@ -329,6 +329,8 @@ export interface NewLine {
   lineTotalVnd: number
   visitId: string | null
   at: string
+  /** Set on a credit: the charged line it reverses. */
+  creditsLineId?: string
 }
 
 export function insertLine(tx: Tx, line: NewLine): void {
@@ -349,6 +351,7 @@ export function insertLine(tx: Tx, line: NewLine): void {
       line_total: line.lineTotalVnd,
       visit_id: line.visitId,
       issued_at: line.at,
+      credits_line_id: line.creditsLineId ?? null,
     }),
   )
 }
@@ -420,6 +423,8 @@ export function stampIssued(tx: Tx, invoiceId: string, stamp: IssueStamp): void 
 export interface NewPayment {
   id: string
   invoiceId: string
+  /** In: money received. Out: a refund. */
+  direction: 'In' | 'Out'
   amountVnd: number
   method: string
   at: string
@@ -433,7 +438,7 @@ export function insertPayment(tx: Tx, p: NewPayment): void {
     tx.qb.insertInto('payment').values({
       id: p.id,
       invoice_id: p.invoiceId,
-      direction: 'In',
+      direction: p.direction,
       amount: p.amountVnd,
       method: p.method,
       paid_at: p.at,

@@ -8,6 +8,8 @@ import { apiFetch, jsonBody } from '../../shared/api/client'
 export interface InvoiceLine {
   id: string
   kind: 'charge' | 'credit'
+  /** On a credit: the charged line it reverses. */
+  creditsLineId: string | null
   sessionId: string | null
   procedureId: string | null
   description: string
@@ -43,6 +45,8 @@ export interface Invoice {
   depositAppliedVnd: number
   refundedVnd: number
   balanceDueVnd: number
+  /** Paid beyond the total once a credit lowered it: what may be refunded. */
+  owedToPatientVnd: number
   lines: InvoiceLine[]
   payments: Payment[]
 }
@@ -135,13 +139,17 @@ export const billingApi = {
     })
   },
   /** Money-changing, like issuing: one key per press of "Record payment". */
-  recordPayment: (invoiceId: string, payment: NewPayment, key: string) => {
-    const init = jsonBody(payment)
-    return apiFetch<Invoice>(`/api/clinic/invoices/${enc(invoiceId)}/payments`, {
-      ...init,
-      headers: { ...(init.headers as Record<string, string>), 'Idempotency-Key': key },
-    })
-  },
+  recordPayment: (invoiceId: string, payment: NewPayment, key: string) => withKey(`/api/clinic/invoices/${enc(invoiceId)}/payments`, payment, key),
+  /** Money back to the patient; one key per press of "Refund". */
+  refund: (invoiceId: string, payment: NewPayment, key: string) => withKey(`/api/clinic/invoices/${enc(invoiceId)}/refunds`, payment, key),
+  /** Correct an issued invoice: a credit line reverses what the line charged. */
+  creditLine: (invoiceId: string, lineId: string, reason: string) =>
+    apiFetch<Invoice>(`/api/clinic/invoices/${enc(invoiceId)}/credits`, jsonBody({ lineId, reason })),
+}
+
+function withKey(path: string, body: unknown, key: string): Promise<Invoice> {
+  const init = jsonBody(body)
+  return apiFetch<Invoice>(path, { ...init, headers: { ...(init.headers as Record<string, string>), 'Idempotency-Key': key } })
 }
 
 /** `{ Percentage, 1000 }` → `10%`; a fixed amount in đồng. */

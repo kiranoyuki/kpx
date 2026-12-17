@@ -169,6 +169,46 @@ describe('payments: recorded once, and the status follows', () => {
   })
 })
 
+describe('credits and refunds: an issued invoice is corrected, then the patient paid back', () => {
+  const refund = (t: TestApi, id: string, payload: Record<string, unknown>, key?: string) =>
+    t.inject({
+      method: 'POST',
+      url: `/api/clinic/invoices/${id}/refunds`,
+      as: t.staffId,
+      payload,
+      headers: key === undefined ? {} : { 'idempotency-key': key },
+    })
+
+  it('credit the filling on inv-05: the total drops to 0 and the 1,500,000 paid is owed back; refund it once', async () => {
+    const t = api()
+    const credited = await post(t, '/api/clinic/invoices/inv-05/credits', { lineId: 'il-08', reason: 'Filling replaced under warranty' })
+    expect(credited.statusCode).toBe(201)
+    expect(credited.json()).toMatchObject({ totalVnd: 0, owedToPatientVnd: 1_500_000, status: 'Paid' })
+
+    const paidBack = await refund(t, 'inv-05', { amountVnd: 1_500_000, method: 'BankTransfer' }, 'r-1')
+    expect(paidBack.statusCode).toBe(201)
+    expect(paidBack.json()).toMatchObject({ refundedVnd: 1_500_000, owedToPatientVnd: 0 })
+    expect((await refund(t, 'inv-05', { amountVnd: 1_500_000, method: 'BankTransfer' }, 'r-1')).json()).toEqual(paidBack.json())
+  })
+
+  it('400 on a missing key or a too-short reason; 422 REFUND_NEEDS_CREDIT; 409 LINE_ALREADY_CREDITED', async () => {
+    const t = api()
+    expect((await refund(t, 'inv-04', { amountVnd: 1, method: 'Cash' })).json()).toMatchObject({ error: { code: 'IDEMPOTENCY_KEY_REQUIRED' } })
+
+    const noCredit = await refund(t, 'inv-04', { amountVnd: 1, method: 'Cash' }, 'r-2')
+    expect(noCredit.statusCode).toBe(422)
+    expect(noCredit.json()).toMatchObject({ error: { code: 'REFUND_NEEDS_CREDIT' } })
+
+    const terse = await post(t, '/api/clinic/invoices/inv-05/credits', { lineId: 'il-08', reason: 'x' })
+    expect(terse.statusCode).toBe(400)
+    expect(terse.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED', field: 'reason' } })
+
+    const twice = await post(t, '/api/clinic/invoices/inv-01/credits', { lineId: 'il-02', reason: 'Already refunded' })
+    expect(twice.statusCode).toBe(409)
+    expect(twice.json()).toMatchObject({ error: { code: 'LINE_ALREADY_CREDITED', field: 'lineId' } })
+  })
+})
+
 describe('refusals at the HTTP edge', () => {
   it('400 VALIDATION_FAILED on sessionId: name exactly one piece of work', async () => {
     const t = api()

@@ -26,6 +26,14 @@ export function balanceDue(totalVnd: Vnd, s: Settlement): Vnd {
   return subtract(totalVnd, paidSoFar(s))
 }
 
+/**
+ * What the clinic owes the patient back: what they paid beyond the total,
+ * which happens once a credit lowers the total below what was paid.
+ */
+export function owedToPatient(totalVnd: Vnd, s: Settlement): Vnd {
+  return Math.max(0, subtract(paidSoFar(s), totalVnd))
+}
+
 /** Rule 33. */
 export function settledStatus(totalVnd: Vnd, s: Settlement): 'Issued' | 'PartiallyPaid' | 'Paid' {
   const paid = paidSoFar(s)

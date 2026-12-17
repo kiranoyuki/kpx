@@ -8,11 +8,13 @@ import type { Tx } from '@kpx/db'
 import { add, subtract } from '../../shared/money.js'
 import { getInvoice, linesOf, paymentsOf, planForBilling, settlementOf, writeTotals, type LineRow } from './billing.repository.js'
 import { invoiceTotals } from './domain/line-pricing.js'
-import { balanceDue, paidSoFar, type Settlement } from './domain/settlement.js'
+import { balanceDue, owedToPatient, paidSoFar, type Settlement } from './domain/settlement.js'
 
 export interface InvoiceLineDto {
   id: string
   kind: 'charge' | 'credit'
+  /** On a credit: the charged line it reverses. */
+  creditsLineId: string | null
   sessionId: string | null
   procedureId: string | null
   description: string
@@ -51,6 +53,8 @@ export interface InvoiceDetail {
   depositAppliedVnd: number
   refundedVnd: number
   balanceDueVnd: number
+  /** Paid beyond the total, once a credit lowered it: what may be refunded. */
+  owedToPatientVnd: number
   lines: InvoiceLineDto[]
   payments: PaymentDto[]
 }
@@ -107,6 +111,7 @@ export function getInvoiceDetail(tx: Tx, invoiceId: string): InvoiceDetail | und
     depositAppliedVnd: settlement.depositAppliedVnd,
     refundedVnd: settlement.refundedVnd,
     balanceDueVnd: balanceDue(invoice.total, settlement),
+    owedToPatientVnd: owedToPatient(invoice.total, settlement),
     payments: paymentsOf(tx, invoice.id).map((p) => ({
       id: p.id,
       direction: p.direction,
@@ -120,6 +125,7 @@ export function getInvoiceDetail(tx: Tx, invoiceId: string): InvoiceDetail | und
     lines: linesOf(tx, invoice.id).map((l) => ({
       id: l.id,
       kind: l.credits_line_id === null ? 'charge' : 'credit',
+      creditsLineId: l.credits_line_id,
       sessionId: l.session_id,
       procedureId: l.procedure_id,
       description: l.description,
