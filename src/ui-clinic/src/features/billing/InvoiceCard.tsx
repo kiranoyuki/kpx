@@ -8,17 +8,19 @@ import { Button, Card, Descriptions, Table, Tag } from 'antd'
 import type { TableProps } from 'antd'
 import type { ReactNode } from 'react'
 
+import { useT, type Translate } from '../../shared/i18n/messages'
 import { INVOICE_STATUS_COLOR, type Invoice, type InvoiceLine } from './api'
 import { CreditButton } from './CreditButton'
+import { billingMessages, type BillingText } from './messages'
 import { Vnd } from './Vnd'
 
 /** Once issued, the totals say where the discount came from. */
-const discountLabel = (invoice: Invoice): string =>
+const discountLabel = (invoice: Invoice, t: Translate<BillingText>): string =>
   invoice.voucherCode !== null
-    ? `Discount (voucher ${invoice.voucherCode})`
+    ? t('totals.discountVoucher', { code: invoice.voucherCode })
     : invoice.approvedDiscountId !== null
-      ? 'Discount (approved)'
-      : 'Discount'
+      ? t('totals.discountApproved')
+      : t('totals.discount')
 
 interface Props {
   invoice: Invoice
@@ -32,29 +34,30 @@ interface Props {
 }
 
 export function InvoiceCard({ invoice, onRemove, removing, onCredit, crediting = false, children }: Props) {
+  const t = useT(billingMessages)
   const draft = invoice.status === 'Draft'
   const columns: TableProps<InvoiceLine>['columns'] = [
     {
-      title: 'Item',
+      title: t('column.item'),
       key: 'item',
       render: (_, l) => (
         <>
-          {l.kind === 'credit' && <Tag color="volcano">credit</Tag>}
+          {l.kind === 'credit' && <Tag color="volcano">{t('line.credit')}</Tag>}
           {l.description}
         </>
       ),
     },
-    { title: 'Unit price', key: 'unit', align: 'right', render: (_, l) => <Vnd amount={l.unitPriceVnd} /> },
-    { title: 'Qty', dataIndex: 'quantity', key: 'qty', align: 'right', width: 56 },
-    { title: 'Line total', key: 'total', align: 'right', render: (_, l) => <Vnd amount={l.lineTotalVnd} /> },
-    { title: 'Discount', key: 'discount', align: 'right', render: (_, l) => (l.discountVnd === 0 ? '—' : <Vnd amount={l.discountVnd} />) },
-    { title: 'VAT', key: 'vat', align: 'right', render: (_, l) => (
+    { title: t('column.unitPrice'), key: 'unit', align: 'right', render: (_, l) => <Vnd amount={l.unitPriceVnd} /> },
+    { title: t('column.qty'), dataIndex: 'quantity', key: 'qty', align: 'right', width: 56 },
+    { title: t('column.lineTotal'), key: 'total', align: 'right', render: (_, l) => <Vnd amount={l.lineTotalVnd} /> },
+    { title: t('column.discount'), key: 'discount', align: 'right', render: (_, l) => (l.discountVnd === 0 ? '—' : <Vnd amount={l.discountVnd} />) },
+    { title: t('column.vat'), key: 'vat', align: 'right', render: (_, l) => (
         <span style={{ whiteSpace: 'nowrap' }}>
           {String(l.vatRate)}% · <Vnd amount={l.vatVnd} />
         </span>
       ),
     },
-    { title: 'Amount', key: 'amount', align: 'right', render: (_, l) => <Vnd amount={l.amountVnd} strong /> },
+    { title: t('column.amount'), key: 'amount', align: 'right', render: (_, l) => <Vnd amount={l.amountVnd} strong /> },
   ]
   if (draft && onRemove !== undefined) {
     columns.push({
@@ -62,8 +65,8 @@ export function InvoiceCard({ invoice, onRemove, removing, onCredit, crediting =
       key: 'remove',
       width: 90,
       render: (_, l) => (
-        <Button size="small" type="link" danger aria-label={`Remove ${l.description}`} loading={removing === l.id} onClick={() => onRemove(l)}>
-          Remove
+        <Button size="small" type="link" danger aria-label={t('line.removeLabel', { item: l.description })} loading={removing === l.id} onClick={() => onRemove(l)}>
+          {t('line.remove')}
         </Button>
       ),
     })
@@ -77,7 +80,7 @@ export function InvoiceCard({ invoice, onRemove, removing, onCredit, crediting =
       width: 90,
       render: (_, l) =>
         l.kind === 'credit' ? null : credited.has(l.id) ? (
-          <Tag>credited</Tag>
+          <Tag>{t('line.credited')}</Tag>
         ) : (
           <CreditButton line={l} pending={crediting} onCredit={onCredit} />
         ),
@@ -88,8 +91,8 @@ export function InvoiceCard({ invoice, onRemove, removing, onCredit, crediting =
     <Card
       title={
         <>
-          {draft ? 'Draft invoice' : `Invoice ${invoice.legalNumber ?? ''}`}{' '}
-          <Tag color={INVOICE_STATUS_COLOR[invoice.status]}>{invoice.status}</Tag>
+          {draft ? t('invoice.draft') : t('invoice.issued', { number: invoice.legalNumber ?? '' })}{' '}
+          <Tag color={INVOICE_STATUS_COLOR[invoice.status]}>{t.value('status', invoice.status)}</Tag>
         </>
       }
     >
@@ -99,13 +102,13 @@ export function InvoiceCard({ invoice, onRemove, removing, onCredit, crediting =
         columns={columns}
         dataSource={invoice.lines}
         pagination={false}
-        locale={{ emptyText: 'No lines yet — add completed work from the list above' }}
+        locale={{ emptyText: t('lines.empty') }}
       />
-      <Descriptions size="small" column={4} style={{ marginTop: 16 }} aria-label="Invoice totals">
-        <Descriptions.Item label="Subtotal"><Vnd amount={invoice.subtotalVnd} /></Descriptions.Item>
-        <Descriptions.Item label={discountLabel(invoice)}><Vnd amount={invoice.discountVnd} /></Descriptions.Item>
-        <Descriptions.Item label="VAT"><Vnd amount={invoice.vatVnd} /></Descriptions.Item>
-        <Descriptions.Item label="Total">
+      <Descriptions size="small" column={4} style={{ marginTop: 16 }} aria-label={t('totals.label')}>
+        <Descriptions.Item label={t('totals.subtotal')}><Vnd amount={invoice.subtotalVnd} /></Descriptions.Item>
+        <Descriptions.Item label={discountLabel(invoice, t)}><Vnd amount={invoice.discountVnd} /></Descriptions.Item>
+        <Descriptions.Item label={t('totals.vat')}><Vnd amount={invoice.vatVnd} /></Descriptions.Item>
+        <Descriptions.Item label={t('totals.total')}>
           <Vnd amount={invoice.totalVnd} strong />
         </Descriptions.Item>
       </Descriptions>

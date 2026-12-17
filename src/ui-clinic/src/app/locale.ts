@@ -1,8 +1,7 @@
 import enUS from 'antd/locale/en_US'
 import viVN from 'antd/locale/vi_VN'
 
-const LOCALES = { en: enUS, vi: viVN } as const
+import type { Language } from '../shared/i18n/language'
 
-// English for now. Switching the whole app to Vietnamese later is this one
-// line: change `en` to `vi`.
-export const activeLocale = LOCALES.en
+/** AntD's own text (empty states, pickers, pagination) for each app language. */
+export const ANTD_LOCALES = { en: enUS, vi: viVN } as const satisfies Record<Language, unknown>

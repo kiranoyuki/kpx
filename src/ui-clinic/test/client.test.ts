@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError, apiFetch, getHealth } from '../src/shared/api/client'
 import { getActingUser, setActingUser } from '../src/shared/api/actingUser'
+import { setLanguage } from '../src/shared/i18n/language'
 
 function stubFetch(body: unknown, status = 200): ReturnType<typeof vi.fn> {
   const fetchMock = vi.fn(async () => new Response(JSON.stringify(body), {
@@ -37,6 +38,18 @@ describe('apiFetch', () => {
 
     const init = fetchMock.mock.calls[0]?.[1] as RequestInit
     expect(new Headers(init.headers).get('X-Acting-User')).toBe('u-rec01')
+  })
+
+  it('asks the API for wording in the language the toggle has chosen', async () => {
+    const fetchMock = stubFetch({ status: 'ok' })
+
+    await getHealth()
+    setLanguage('vi')
+    await getHealth()
+    setLanguage('en')
+
+    const sent = fetchMock.mock.calls.map((call) => new Headers((call[1] as RequestInit).headers).get('Accept-Language'))
+    expect(sent).toEqual(['en', 'vi'])
   })
 
   it('unwraps { error: { code, message, field } } into an ApiError', async () => {

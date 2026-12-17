@@ -1,0 +1,46 @@
+import { defineMessages } from '../../shared/i18n/messages'
+
+/** The patient list and walk-in registration (S1). `status.*` is `person.status`. */
+export const peopleMessages = defineMessages({
+  en: {
+    title: 'Patients',
+    intro: 'Search by name or phone before registering a walk-in, so one person is not created twice.',
+    'register.title': 'Register a patient',
+    'register.submit': 'Register patient',
+    'register.done': 'Registered {patient}',
+    'field.fullName': 'Full name',
+    'field.phone': 'Phone',
+    'field.nationalId': 'National ID',
+    'field.status': 'Status',
+    'rule.fullName': 'Enter the patient’s full name',
+    'rule.phone': 'Enter a phone number',
+    'rule.nationalId': 'National ID is exactly 12 digits',
+    'placeholder.nationalId': '12 digits (optional)',
+    'search.placeholder': 'Search by name or phone',
+    'search.empty': 'No patient matches that name or phone',
+    'status.Provisional': 'Provisional',
+    'status.Active': 'Active',
+    'status.Inactive': 'Inactive',
+  },
+  vi: {
+    title: 'Bệnh nhân',
+    intro:
+      'Tìm theo tên hoặc số điện thoại trước khi đăng ký khách vãng lai, để một người không bị tạo hai lần.',
+    'register.title': 'Đăng ký bệnh nhân',
+    'register.submit': 'Đăng ký bệnh nhân',
+    'register.done': 'Đã đăng ký {patient}',
+    'field.fullName': 'Họ và tên',
+    'field.phone': 'Số điện thoại',
+    'field.nationalId': 'Số CCCD',
+    'field.status': 'Trạng thái',
+    'rule.fullName': 'Nhập họ và tên bệnh nhân',
+    'rule.phone': 'Nhập số điện thoại',
+    'rule.nationalId': 'Số CCCD gồm đúng 12 chữ số',
+    'placeholder.nationalId': '12 chữ số (không bắt buộc)',
+    'search.placeholder': 'Tìm theo tên hoặc số điện thoại',
+    'search.empty': 'Không có bệnh nhân nào khớp với tên hoặc số điện thoại này',
+    'status.Provisional': 'Tạm thời',
+    'status.Active': 'Đang hoạt động',
+    'status.Inactive': 'Ngừng hoạt động',
+  },
+})

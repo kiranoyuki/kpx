@@ -7,7 +7,9 @@
 import { Button, Input, Modal, Typography } from 'antd'
 import { useState } from 'react'
 
+import { useT } from '../../shared/i18n/messages'
 import { formatVnd, type InvoiceLine } from './api'
+import { billingMessages } from './messages'
 
 interface Props {
   line: InvoiceLine
@@ -16,18 +18,19 @@ interface Props {
 }
 
 export function CreditButton({ line, pending, onCredit }: Props) {
+  const t = useT(billingMessages)
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
 
   return (
     <>
-      <Button size="small" type="link" aria-label={`Credit ${line.description}`} onClick={() => setOpen(true)}>
-        Credit
+      <Button size="small" type="link" aria-label={t('credit.label', { item: line.description })} onClick={() => setOpen(true)}>
+        {t('credit.button')}
       </Button>
       <Modal
-        title="Credit this line?"
+        title={t('credit.title')}
         open={open}
-        okText="Credit line"
+        okText={t('credit.ok')}
         okButtonProps={{ disabled: reason.trim().length < 3, loading: pending }}
         onCancel={() => setOpen(false)}
         onOk={async () => {
@@ -40,13 +43,10 @@ export function CreditButton({ line, pending, onCredit }: Props) {
           }
         }}
       >
-        <Typography.Paragraph>
-          {line.description} — a credit of {formatVnd(line.amountVnd)} is added to the invoice. The line itself stays, as
-          issued.
-        </Typography.Paragraph>
+        <Typography.Paragraph>{t('credit.text', { item: line.description, amount: formatVnd(line.amountVnd) })}</Typography.Paragraph>
         <Input.TextArea
-          aria-label="Reason for the credit"
-          placeholder="Why the work is credited"
+          aria-label={t('credit.reason')}
+          placeholder={t('credit.reasonPlaceholder')}
           maxLength={200}
           value={reason}
           onChange={(e) => setReason(e.target.value)}

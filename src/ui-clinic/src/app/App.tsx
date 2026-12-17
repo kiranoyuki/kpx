@@ -1,7 +1,8 @@
 import { ConfigProvider } from 'antd'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
-import { activeLocale } from './locale'
+import { useLanguage } from '../shared/i18n/language'
+import { ANTD_LOCALES } from './locale'
 import { queryClient } from './queryClient'
 import { AppLayout } from './AppLayout'
 import { HealthPage } from '../features/system/HealthPage'
@@ -14,8 +15,10 @@ import { BillingPage } from '../features/billing/BillingPage'
 import { SettingsPage } from '../features/system/SettingsPage'
 
 export function App() {
+  const language = useLanguage()
+
   return (
-    <ConfigProvider locale={activeLocale}>
+    <ConfigProvider locale={ANTD_LOCALES[language]}>
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <Routes>
