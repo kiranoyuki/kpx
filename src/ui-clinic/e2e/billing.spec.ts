@@ -65,3 +65,21 @@ test('a completed consultation goes onto a draft invoice, priced with VAT, and c
   await expect(draft.getByLabel('Invoice totals')).toContainText('Total0 ₫')
   await expect(ready.getByRole('row', { name: /Consultation/ })).toBeVisible()
 })
+
+test('the Billing page in Vietnamese: labels, invoice status and totals; English again on switching back', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('language-switcher').getByText('Tiếng Việt').click()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'vi')
+  await page.getByRole('link', { name: 'Hoá đơn' }).click()
+  await expect(page.getByRole('heading', { name: 'Hoá đơn', level: 3 })).toBeVisible()
+
+  // Read-only against the seed: inv-05, part paid.
+  await page.goto('/billing?person=u-pat03&plan=tp-03&invoice=inv-05')
+  await expect(page.getByRole('row', { name: /1C26TAA-0000005/ }).first()).toContainText('Đã trả một phần', { timeout: 20_000 })
+  await expect(page.getByRole('columnheader', { name: 'Đơn giá' })).toBeVisible()
+  await expect(page.getByLabel('Tổng hoá đơn')).toContainText('Tạm tính')
+
+  await page.getByTestId('language-switcher').getByText('English').click()
+  await expect(page.getByRole('row', { name: /1C26TAA-0000005/ }).first()).toContainText('PartiallyPaid')
+  await expect(page.getByLabel('Invoice totals')).toContainText('Subtotal')
+})

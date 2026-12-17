@@ -2,9 +2,9 @@
  * The machine-readable source of truth for error wording.
  *
  * `conventions.md` §8: **codes are the contract; messages are presentation.**
- * Rule tests assert `code` and never wording, because wording will change —
- * `vi` is null throughout and filling it in is the whole of the Vietnamese
- * work in Phase J.
+ * Rule tests assert `code` and never wording, because wording will change.
+ * Every entry carries English and Vietnamese; the error handler sends the one
+ * the request's `Accept-Language` asks for (`messageFor`).
  *
  * `Design/rule-catalogue.md` stays the **design document**: its 139 rows and the
  * "needs to look at" column are the specification and the reason each rule
@@ -30,42 +30,42 @@ export interface CatalogueEntry {
   rule: number | null
   /** English display text. Never asserted by a test. */
   en: string
-  /** Vietnamese. Null until Phase J fills it in. */
-  vi: string | null
+  /** Vietnamese display text. Never asserted by a test. */
+  vi: string
 }
 
 export const CATALOGUE = {
   // ---- Transport and translation (shared/errors) ----------------------------
-  CONSTRAINT_VIOLATED: { rule: null, en: 'the data breaks a rule the schema enforces', vi: null },
-  REFERENCED_ROW_MISSING: { rule: null, en: 'that record refers to something that does not exist', vi: null },
-  DUPLICATE_VALUE: { rule: null, en: 'that value is already in use', vi: null },
-  REQUIRED_FIELD_MISSING: { rule: null, en: 'a required field was left empty', vi: null },
-  VALIDATION_FAILED: { rule: null, en: 'the request could not be read', vi: null },
-  NOT_FOUND: { rule: null, en: 'no such route', vi: null },
-  INTERNAL: { rule: null, en: 'internal server error', vi: null },
-  STAFF_AUTH_REQUIRED: { rule: null, en: 'this endpoint is for clinic staff', vi: null },
+  CONSTRAINT_VIOLATED: { rule: null, en: 'the data breaks a rule the schema enforces', vi: 'dữ liệu vi phạm một ràng buộc của lược đồ' },
+  REFERENCED_ROW_MISSING: { rule: null, en: 'that record refers to something that does not exist', vi: 'bản ghi này tham chiếu tới một mục không tồn tại' },
+  DUPLICATE_VALUE: { rule: null, en: 'that value is already in use', vi: 'giá trị này đã được sử dụng' },
+  REQUIRED_FIELD_MISSING: { rule: null, en: 'a required field was left empty', vi: 'một trường bắt buộc đang bị bỏ trống' },
+  VALIDATION_FAILED: { rule: null, en: 'the request could not be read', vi: 'không đọc được yêu cầu' },
+  NOT_FOUND: { rule: null, en: 'no such route', vi: 'không có đường dẫn này' },
+  INTERNAL: { rule: null, en: 'internal server error', vi: 'lỗi máy chủ nội bộ' },
+  STAFF_AUTH_REQUIRED: { rule: null, en: 'this endpoint is for clinic staff', vi: 'chức năng này chỉ dành cho nhân viên phòng khám' },
 
   // ---- Scheduling rules 1-6 (module 3; slice S2) -----------------------------
   /** Rule 1 — `trg_appt_chair_available` */
-  CHAIR_NOT_AVAILABLE: { rule: 1, en: 'chair is not Available', vi: null },
+  CHAIR_NOT_AVAILABLE: { rule: 1, en: 'chair is not Available', vi: 'ghế không ở trạng thái Sẵn sàng' },
   /** Rule 2 — `trg_appt_chair_overlap_ins` */
-  CHAIR_DOUBLE_BOOKED: { rule: 2, en: 'chair double-booked: another appointment overlaps this chair', vi: null },
+  CHAIR_DOUBLE_BOOKED: { rule: 2, en: 'chair double-booked: another appointment overlaps this chair', vi: 'trùng lịch ghế: một lịch hẹn khác đã chiếm ghế này trong khoảng thời gian đó' },
   /** Rule 4 — `trg_appt_doctor_bookable` (1/2) */
-  DOCTOR_NOT_BOOKABLE: { rule: 4, en: 'doctor is not currently bookable (OnLeave or Departed)', vi: null },
+  DOCTOR_NOT_BOOKABLE: { rule: 4, en: 'doctor is not currently bookable (OnLeave or Departed)', vi: 'bác sĩ hiện không thể nhận lịch (đang nghỉ phép hoặc đã nghỉ việc)' },
   /** Rule 5 — `trg_appt_doctor_bookable` (2/2) */
-  ASSISTANT_NOT_BOOKABLE: { rule: 5, en: 'assistant is not currently bookable (OnLeave or Departed)', vi: null },
+  ASSISTANT_NOT_BOOKABLE: { rule: 5, en: 'assistant is not currently bookable (OnLeave or Departed)', vi: 'phụ tá hiện không thể nhận lịch (đang nghỉ phép hoặc đã nghỉ việc)' },
   /** Rule 6 — `trg_appt_doctor_overlap_ins` */
-  DOCTOR_DOUBLE_BOOKED: { rule: 6, en: 'doctor double-booked: another appointment overlaps this doctor', vi: null },
+  DOCTOR_DOUBLE_BOOKED: { rule: 6, en: 'doctor double-booked: another appointment overlaps this doctor', vi: 'trùng lịch bác sĩ: bác sĩ đã có một lịch hẹn khác trong khoảng thời gian đó' },
   /** Rule 3 — `trg_appt_chair_overlap_upd` */
-  CHAIR_DOUBLE_BOOKED_ON_RESCHEDULE: { rule: 3, en: 'chair double-booked on reschedule: another appointment overlaps this chair', vi: null },
+  CHAIR_DOUBLE_BOOKED_ON_RESCHEDULE: { rule: 3, en: 'chair double-booked on reschedule: another appointment overlaps this chair', vi: 'trùng lịch ghế khi dời lịch: một lịch hẹn khác đã chiếm ghế này trong khoảng thời gian đó' },
   /** Rule 131 — appointment change must release the old chair */
-  APPOINTMENT_CHAIR_NOT_RELEASED: { rule: 131, en: 'the old chair was not released', vi: null },
+  APPOINTMENT_CHAIR_NOT_RELEASED: { rule: 131, en: 'the old chair was not released', vi: 'ghế cũ chưa được giải phóng' },
   /** Rule 132 — the appointment moved since this change was prepared */
-  APPOINTMENT_CHANGE_STALE: { rule: 132, en: 'the appointment has moved since this change was prepared', vi: null },
+  APPOINTMENT_CHANGE_STALE: { rule: 132, en: 'the appointment has moved since this change was prepared', vi: 'lịch hẹn đã thay đổi kể từ khi thao tác này được chuẩn bị' },
   /** Rule 134 — appointment changes are history; there is no edit path */
-  APPOINTMENT_CHANGE_APPEND_ONLY: { rule: 134, en: 'appointment changes are history; add a new change instead', vi: null },
+  APPOINTMENT_CHANGE_APPEND_ONLY: { rule: 134, en: 'appointment changes are history; add a new change instead', vi: 'các thay đổi lịch hẹn là lịch sử; hãy thêm một thay đổi mới thay vì sửa' },
   /** Late arrival promised a new time without the recorded capacity check (open question 14) */
-  APPOINTMENT_CAPACITY_NOT_CHECKED: { rule: null, en: 'check reception capacity, and record who checked, before promising a new time', vi: null },
+  APPOINTMENT_CAPACITY_NOT_CHECKED: { rule: null, en: 'check reception capacity, and record who checked, before promising a new time', vi: 'hãy kiểm tra khả năng tiếp nhận của lễ tân và ghi lại người đã kiểm tra trước khi hẹn giờ mới' },
 
   // ---- Treatment planning rules 7-14 (module 4; slice S4) --------------------
   // Rule 7 (`trg_decision_applies`) derives treatment_procedure.status and
@@ -73,211 +73,214 @@ export const CATALOGUE = {
   // API exposing no update or delete route; their codes name the rule, as
   // rule 134's does for appointment changes.
   /** Rule 8 — `trg_decision_chain` (1/3) */
-  DECISION_FROM_STATUS_MISMATCH: { rule: 8, en: "from_status does not match the procedure's current status", vi: null },
+  DECISION_FROM_STATUS_MISMATCH: { rule: 8, en: "from_status does not match the procedure's current status", vi: 'trạng thái ban đầu (from_status) không khớp với trạng thái hiện tại của thủ thuật' },
   /** Rule 9 — `trg_decision_chain` (2/3) */
-  DECISION_BEFORE_PREVIOUS: { rule: 9, en: 'decided_at is earlier than the previous decision on this procedure', vi: null },
+  DECISION_BEFORE_PREVIOUS: { rule: 9, en: 'decided_at is earlier than the previous decision on this procedure', vi: 'thời điểm quyết định (decided_at) sớm hơn quyết định trước đó của thủ thuật này' },
   /** Rule 10 — `trg_decision_chain` (3/3) */
-  DECISION_ILLEGAL_TRANSITION: { rule: 10, en: 'illegal status transition', vi: null },
+  DECISION_ILLEGAL_TRANSITION: { rule: 10, en: 'illegal status transition', vi: 'chuyển trạng thái không hợp lệ' },
   /** Rule 11 — `trg_decision_no_delete`: no delete route exists */
-  DECISION_APPEND_ONLY_NO_DELETE: { rule: 11, en: 'procedure_decision is append-only: it cannot be deleted', vi: null },
+  DECISION_APPEND_ONLY_NO_DELETE: { rule: 11, en: 'procedure_decision is append-only: it cannot be deleted', vi: 'nhật ký quyết định (procedure_decision) chỉ được thêm: không thể xoá' },
   /** Rule 12 — `trg_decision_no_update`: no update route exists */
-  DECISION_APPEND_ONLY_NO_UPDATE: { rule: 12, en: 'procedure_decision is append-only: it cannot be updated', vi: null },
+  DECISION_APPEND_ONLY_NO_UPDATE: { rule: 12, en: 'procedure_decision is append-only: it cannot be updated', vi: 'nhật ký quyết định (procedure_decision) chỉ được thêm: không thể sửa' },
   /** Rule 13 — `trg_proc_material_required` (1/2) */
-  PROC_MATERIAL_REQUIRED: { rule: 13, en: 'this service requires a material choice', vi: null },
+  PROC_MATERIAL_REQUIRED: { rule: 13, en: 'this service requires a material choice', vi: 'dịch vụ này bắt buộc chọn vật liệu' },
   /** Rule 14 — `trg_proc_material_required` (2/2) */
-  PROC_MATERIAL_WRONG_CATEGORY: { rule: 14, en: 'material does not belong to this service category', vi: null },
+  PROC_MATERIAL_WRONG_CATEGORY: { rule: 14, en: 'material does not belong to this service category', vi: 'vật liệu không thuộc nhóm dịch vụ này' },
 
   // ---- Clinical record rules 15-20 (module 5; slice S5) ----------------------
   // Rule 15 (append-only findings) is kept by the API exposing no delete route;
   // a wrong finding is marked EnteredInError instead.
   /** Rule 15 — `trg_cond_no_delete`: no delete route exists */
-  FINDING_APPEND_ONLY_NO_DELETE: { rule: 15, en: 'tooth_condition is append-only: mark it EnteredInError instead', vi: null },
+  FINDING_APPEND_ONLY_NO_DELETE: { rule: 15, en: 'tooth_condition is append-only: mark it EnteredInError instead', vi: 'tình trạng răng (tooth_condition) chỉ được thêm: hãy đánh dấu Ghi nhầm thay vì xoá' },
   /** Rule 16 — `trg_cond_surfaces_valid` */
-  FINDING_SURFACES_INVALID: { rule: 16, en: "surfaces are not a canonical subset of this tooth's valid surfaces", vi: null },
+  FINDING_SURFACES_INVALID: { rule: 16, en: "surfaces are not a canonical subset of this tooth's valid surfaces", vi: 'các mặt răng không phải là tập con theo thứ tự chuẩn của các mặt hợp lệ của răng này' },
   /** Rule 17 — `trg_ptooth_condition_same_patient` (1/2) */
-  FINDING_OTHER_PATIENT: { rule: 17, en: 'that finding belongs to a different patient', vi: null },
+  FINDING_OTHER_PATIENT: { rule: 17, en: 'that finding belongs to a different patient', vi: 'tình trạng đó thuộc về một bệnh nhân khác' },
   /** Rule 18 — `trg_ptooth_condition_same_patient` (2/2) */
-  FINDING_OTHER_TOOTH: { rule: 18, en: 'that finding is on a different tooth', vi: null },
+  FINDING_OTHER_TOOTH: { rule: 18, en: 'that finding is on a different tooth', vi: 'tình trạng đó nằm trên một răng khác' },
   /** Rule 19 — `trg_ptooth_surfaces_valid` */
-  PROC_TOOTH_SURFACES_INVALID: { rule: 19, en: "surfaces are not a canonical subset of this tooth's valid surfaces", vi: null },
+  PROC_TOOTH_SURFACES_INVALID: { rule: 19, en: "surfaces are not a canonical subset of this tooth's valid surfaces", vi: 'các mặt răng không phải là tập con theo thứ tự chuẩn của các mặt hợp lệ của răng này' },
   /** Rule 20 — `trg_session_needs_accepted` */
-  SESSION_NEEDS_ACCEPTED: { rule: 20, en: 'cannot open a session on a procedure that is not at least Accepted', vi: null },
+  SESSION_NEEDS_ACCEPTED: { rule: 20, en: 'cannot open a session on a procedure that is not at least Accepted', vi: 'không thể mở buổi điều trị cho thủ thuật chưa được chấp nhận' },
   /** A procedure's teeth change only while it is planned work (clinical/domain/tooth-links.ts) */
-  PROC_TOOTH_PROCEDURE_CLOSED: { rule: null, en: 'that procedure is no longer planned work (Completed, Declined or Skipped)', vi: null },
+  PROC_TOOTH_PROCEDURE_CLOSED: { rule: null, en: 'that procedure is no longer planned work (Completed, Declined or Skipped)', vi: 'thủ thuật đó không còn là công việc dự kiến (đã Hoàn tất, Đã từ chối hoặc Bỏ qua)' },
   /** ...and only while its plan is open */
-  PROC_TOOTH_PLAN_CLOSED: { rule: null, en: "that procedure's plan is Completed or Cancelled", vi: null },
+  PROC_TOOTH_PLAN_CLOSED: { rule: null, en: "that procedure's plan is Completed or Cancelled", vi: 'kế hoạch của thủ thuật đó đã Hoàn tất hoặc Đã huỷ' },
   /** Once work has started at the chair, the teeth it is done on are part of the record */
-  PROC_TOOTH_WORK_STARTED: { rule: null, en: 'work on this procedure has started; its teeth are part of the record', vi: null },
+  PROC_TOOTH_WORK_STARTED: { rule: null, en: 'work on this procedure has started; its teeth are part of the record', vi: 'thủ thuật này đã bắt đầu thực hiện; các răng của nó đã thuộc về hồ sơ' },
 
   // ---- Billing rules 21-34 (module 6; slice S6) -------------------------------
   // 25, 29, 31, 32 and 33 are derived values: no refusal, so no code.
   /** Rule 26 — `trg_line_billable_source` (1/3) */
-  LINE_SESSION_NOT_COMPLETED: { rule: 26, en: 'only a Completed session may be billed', vi: null },
+  LINE_SESSION_NOT_COMPLETED: { rule: 26, en: 'only a Completed session may be billed', vi: 'chỉ buổi điều trị đã Hoàn tất mới được tính tiền' },
   /** Rule 27 — `trg_line_billable_source` (2/3) */
-  LINE_PROCEDURE_NOT_BILLABLE: { rule: 27, en: 'a Declined or Proposed procedure can never be billed', vi: null },
+  LINE_PROCEDURE_NOT_BILLABLE: { rule: 27, en: 'a Declined or Proposed procedure can never be billed', vi: 'thủ thuật Đã từ chối hoặc mới Đề xuất không bao giờ được tính tiền' },
   /** Rule 28 — `trg_line_billable_source` (3/3) */
-  LINE_FREE_REWORK: { rule: 28, en: 'free rework is non-billable: it exists because the clinic was at fault', vi: null },
+  LINE_FREE_REWORK: { rule: 28, en: 'free rework is non-billable: it exists because the clinic was at fault', vi: 'làm lại miễn phí không được tính tiền: việc này phát sinh do lỗi của phòng khám' },
   /** Rule 30 — `trg_line_immutable_once_issued` */
-  LINE_IMMUTABLE_ONCE_ISSUED: { rule: 30, en: 'invoice lines are immutable once the invoice leaves Draft', vi: null },
+  LINE_IMMUTABLE_ONCE_ISSUED: { rule: 30, en: 'invoice lines are immutable once the invoice leaves Draft', vi: 'các dòng hoá đơn không thể thay đổi khi hoá đơn không còn là Nháp' },
   /** One draft per plan at a time (billing/open-invoice.ts) */
-  INVOICE_DRAFT_EXISTS: { rule: null, en: 'this plan already has a draft invoice; add to it or issue it first', vi: null },
+  INVOICE_DRAFT_EXISTS: { rule: null, en: 'this plan already has a draft invoice; add to it or issue it first', vi: 'kế hoạch này đã có một hoá đơn nháp; hãy thêm vào hoá đơn đó hoặc phát hành nó trước' },
   /** Lines are added only to a draft */
-  INVOICE_NOT_DRAFT: { rule: null, en: 'this invoice has been issued; its lines can no longer change', vi: null },
+  INVOICE_NOT_DRAFT: { rule: null, en: 'this invoice has been issued; its lines can no longer change', vi: 'hoá đơn này đã được phát hành; các dòng của nó không thể thay đổi nữa' },
   /** A line bills work on the invoice's own plan */
-  LINE_OTHER_PLAN: { rule: null, en: "that work belongs to a different treatment plan from this invoice's", vi: null },
+  LINE_OTHER_PLAN: { rule: null, en: "that work belongs to a different treatment plan from this invoice's", vi: 'công việc đó thuộc một kế hoạch điều trị khác với kế hoạch của hoá đơn này' },
   /** Work is billed once */
-  LINE_ALREADY_BILLED: { rule: null, en: 'that work is already on an invoice', vi: null },
+  LINE_ALREADY_BILLED: { rule: null, en: 'that work is already on an invoice', vi: 'công việc đó đã có trên một hoá đơn' },
   /** No price in force for the service and material on the billing date */
-  LINE_PRICE_NOT_SET: { rule: null, en: 'that service has no price in force; set one in the price list first', vi: null },
+  LINE_PRICE_NOT_SET: { rule: null, en: 'that service has no price in force; set one in the price list first', vi: 'dịch vụ đó chưa có giá đang áp dụng; hãy đặt giá trong bảng giá trước' },
   /** The pricing basis counts teeth or surfaces and none are linked */
-  LINE_QUANTITY_UNKNOWN: { rule: null, en: 'that service is priced per tooth or surface, and the procedure has none linked', vi: null },
+  LINE_QUANTITY_UNKNOWN: { rule: null, en: 'that service is priced per tooth or surface, and the procedure has none linked', vi: 'dịch vụ đó tính giá theo răng hoặc theo mặt răng, nhưng thủ thuật chưa gắn răng nào' },
   /** A session numbered past the procedure's planned sessions has no share of the price */
-  LINE_SESSION_BEYOND_PLAN: { rule: null, en: 'that session is beyond the planned sessions, so it has no price', vi: null },
+  LINE_SESSION_BEYOND_PLAN: { rule: null, en: 'that session is beyond the planned sessions, so it has no price', vi: 'buổi điều trị đó vượt quá số buổi dự kiến nên không có giá' },
   /** A finding already marked EnteredInError cannot be marked again, or treated */
-  FINDING_ENTERED_IN_ERROR: { rule: null, en: 'that finding was entered in error and is no longer on the record', vi: null },
+  FINDING_ENTERED_IN_ERROR: { rule: null, en: 'that finding was entered in error and is no longer on the record', vi: 'tình trạng đó đã bị đánh dấu ghi nhầm và không còn trong hồ sơ' },
   /** Only a Scheduled (open) session can be completed */
-  SESSION_NOT_OPEN: { rule: null, en: 'that session is already closed', vi: null },
+  SESSION_NOT_OPEN: { rule: null, en: 'that session is already closed', vi: 'buổi điều trị đó đã đóng' },
   /** One open session per procedure: complete the open one before starting another */
-  SESSION_ALREADY_OPEN: { rule: null, en: 'this procedure already has an open session; complete it first', vi: null },
+  SESSION_ALREADY_OPEN: { rule: null, en: 'this procedure already has an open session; complete it first', vi: 'thủ thuật này đang có một buổi điều trị mở; hãy hoàn tất buổi đó trước' },
 
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */
-  CCCD_MUST_BE_12_DIGITS: { rule: null, en: 'national ID must be exactly 12 digits', vi: null },
+  CCCD_MUST_BE_12_DIGITS: { rule: null, en: 'national ID must be exactly 12 digits', vi: 'số CCCD phải gồm đúng 12 chữ số' },
   /** `ck_user_active_is_verified` */
-  ACTIVE_PERSON_NEEDS_VERIFICATION: { rule: null, en: 'an Active person must record who verified them and when', vi: null },
+  ACTIVE_PERSON_NEEDS_VERIFICATION: { rule: null, en: 'an Active person must record who verified them and when', vi: 'người ở trạng thái Đang hoạt động phải ghi rõ ai đã xác minh và vào lúc nào' },
   /** `ck_user_provisional_unverified` */
-  PROVISIONAL_PERSON_CANNOT_BE_VERIFIED: { rule: null, en: 'a Provisional person cannot carry verification details', vi: null },
+  PROVISIONAL_PERSON_CANNOT_BE_VERIFIED: { rule: null, en: 'a Provisional person cannot carry verification details', vi: 'người ở trạng thái Tạm thời không được mang thông tin xác minh' },
   /** `ck_staff_departed_has_end_date` */
-  DEPARTED_STAFF_NEEDS_END_DATE: { rule: null, en: 'an end date belongs to a Departed staff member, and only to one', vi: null },
+  DEPARTED_STAFF_NEEDS_END_DATE: { rule: null, en: 'an end date belongs to a Departed staff member, and only to one', vi: 'ngày kết thúc chỉ dành cho nhân viên đã nghỉ việc, và nhân viên đã nghỉ việc phải có ngày này' },
   /** `ck_staff_end_after_join` */
-  STAFF_END_BEFORE_JOIN: { rule: null, en: 'employment cannot end before it began', vi: null },
+  STAFF_END_BEFORE_JOIN: { rule: null, en: 'employment cannot end before it began', vi: 'thời gian làm việc không thể kết thúc trước khi bắt đầu' },
   /** `ck_tooth_code_matches_parts` */
-  TOOTH_CODE_MISMATCH: { rule: null, en: 'a tooth code must be its quadrant followed by its position', vi: null },
+  TOOTH_CODE_MISMATCH: { rule: null, en: 'a tooth code must be its quadrant followed by its position', vi: 'mã răng phải gồm số góc phần tư rồi đến vị trí' },
   /** `ck_tooth_dentition_quadrant` */
-  TOOTH_QUADRANT_WRONG_FOR_DENTITION: { rule: null, en: 'permanent teeth sit in quadrants 1-4, primary teeth in 5-8', vi: null },
+  TOOTH_QUADRANT_WRONG_FOR_DENTITION: { rule: null, en: 'permanent teeth sit in quadrants 1-4, primary teeth in 5-8', vi: 'răng vĩnh viễn nằm ở góc phần tư 1-4, răng sữa ở 5-8' },
   /** `ck_tooth_primary_position` */
-  PRIMARY_TOOTH_POSITION_OUT_OF_RANGE: { rule: null, en: 'a primary tooth has positions 1-5', vi: null },
+  PRIMARY_TOOTH_POSITION_OUT_OF_RANGE: { rule: null, en: 'a primary tooth has positions 1-5', vi: 'răng sữa chỉ có vị trí 1-5' },
   /** `ck_tooth_anterior_matches_position` */
-  TOOTH_ANTERIOR_MISMATCH: { rule: null, en: 'anterior is positions 1-3; anything further back is posterior', vi: null },
+  TOOTH_ANTERIOR_MISMATCH: { rule: null, en: 'anterior is positions 1-3; anything further back is posterior', vi: 'răng trước là vị trí 1-3; xa hơn là răng sau' },
   /** `ck_tooth_surfaces_match_anterior` */
-  TOOTH_SURFACES_WRONG_FOR_POSITION: { rule: null, en: 'anterior teeth have surfaces MIDBL and posterior teeth MODBL', vi: null },
+  TOOTH_SURFACES_WRONG_FOR_POSITION: { rule: null, en: 'anterior teeth have surfaces MIDBL and posterior teeth MODBL', vi: 'răng trước có các mặt MIDBL và răng sau có các mặt MODBL' },
   /** `ck_service_scope_vs_basis` */
-  SERVICE_SCOPE_BASIS_MISMATCH: { rule: null, en: 'a service with no tooth scope must be priced per procedure or per quadrant', vi: null },
+  SERVICE_SCOPE_BASIS_MISMATCH: { rule: null, en: 'a service with no tooth scope must be priced per procedure or per quadrant', vi: 'dịch vụ không gắn với răng phải tính giá theo thủ thuật hoặc theo góc phần tư' },
   /** `ck_service_none_leaves_nothing` */
-  SERVICE_NONE_LEAVES_NO_CONDITION: { rule: null, en: 'a service with no tooth scope cannot leave a resulting condition', vi: null },
+  SERVICE_NONE_LEAVES_NO_CONDITION: { rule: null, en: 'a service with no tooth scope cannot leave a resulting condition', vi: 'dịch vụ không gắn với răng không thể để lại tình trạng răng' },
   /** `ck_promo_percentage_max_100` */
-  PROMOTION_PERCENTAGE_ABOVE_100: { rule: null, en: 'a percentage promotion cannot exceed 100%', vi: null },
+  PROMOTION_PERCENTAGE_ABOVE_100: { rule: null, en: 'a percentage promotion cannot exceed 100%', vi: 'khuyến mãi theo phần trăm không thể vượt quá 100%' },
   /** `ck_promo_window` */
-  PROMOTION_WINDOW_INVERTED: { rule: null, en: 'a promotion cannot end before it starts', vi: null },
+  PROMOTION_WINDOW_INVERTED: { rule: null, en: 'a promotion cannot end before it starts', vi: 'khuyến mãi không thể kết thúc trước khi bắt đầu' },
   /** `ck_sched_end_after_start` */
-  SCHEDULE_END_BEFORE_START: { rule: null, en: 'a schedule block cannot end before it starts', vi: null },
+  SCHEDULE_END_BEFORE_START: { rule: null, en: 'a schedule block cannot end before it starts', vi: 'khung lịch làm việc không thể kết thúc trước khi bắt đầu' },
   /** `ck_sched_one_mode` */
-  SCHEDULE_NEEDS_ONE_MODE: { rule: null, en: 'a schedule block is either a recurring weekday or a one-off date, never both', vi: null },
+  SCHEDULE_NEEDS_ONE_MODE: { rule: null, en: 'a schedule block is either a recurring weekday or a one-off date, never both', vi: 'khung lịch làm việc hoặc lặp lại theo thứ trong tuần, hoặc là một ngày riêng lẻ, không thể là cả hai' },
   /** `ck_appt_selfbooked_is_online` */
-  SELF_BOOKED_MUST_BE_ONLINE: { rule: null, en: 'an appointment with no creator must be an online self-booking', vi: null },
+  SELF_BOOKED_MUST_BE_ONLINE: { rule: null, en: 'an appointment with no creator must be an online self-booking', vi: 'lịch hẹn không có người tạo phải là lịch bệnh nhân tự đặt trực tuyến' },
   /** `ck_plan_dates` */
-  PLAN_END_BEFORE_START: { rule: null, en: 'a treatment plan cannot be estimated to end before it starts', vi: null },
+  PLAN_END_BEFORE_START: { rule: null, en: 'a treatment plan cannot be estimated to end before it starts', vi: 'kế hoạch điều trị không thể dự kiến kết thúc trước khi bắt đầu' },
   /** `ck_proc_completed_has_date` */
-  PROCEDURE_COMPLETED_NEEDS_DATE: { rule: null, en: 'a completion date belongs to a Completed procedure, and only to one', vi: null },
+  PROCEDURE_COMPLETED_NEEDS_DATE: { rule: null, en: 'a completion date belongs to a Completed procedure, and only to one', vi: 'ngày hoàn tất chỉ dành cho thủ thuật đã Hoàn tất, và thủ thuật đã Hoàn tất phải có ngày này' },
   /** `ck_decision_reason_required` */
-  DECISION_NEEDS_REASON: { rule: null, en: 'declining or skipping a procedure requires a reason', vi: null },
+  DECISION_NEEDS_REASON: { rule: null, en: 'declining or skipping a procedure requires a reason', vi: 'từ chối hoặc bỏ qua một thủ thuật phải có lý do' },
   /** `ck_discount_pct_max_100` */
-  DISCOUNT_PERCENTAGE_ABOVE_100: { rule: null, en: 'a percentage discount cannot exceed 100%', vi: null },
+  DISCOUNT_PERCENTAGE_ABOVE_100: { rule: null, en: 'a percentage discount cannot exceed 100%', vi: 'giảm giá theo phần trăm không thể vượt quá 100%' },
   /** `ck_discount_reviewed` */
-  DISCOUNT_REVIEW_STATE_MISMATCH: { rule: null, en: 'a Pending discount proposal has no reviewer; a reviewed one names both reviewer and time', vi: null },
+  DISCOUNT_REVIEW_STATE_MISMATCH: { rule: null, en: 'a Pending discount proposal has no reviewer; a reviewed one names both reviewer and time', vi: 'đề xuất giảm giá đang Chờ duyệt không có người duyệt; đề xuất đã duyệt phải ghi cả người duyệt và thời điểm' },
   /** `ck_special_reviewed` */
-  SPECIAL_REVIEW_STATE_MISMATCH: { rule: null, en: 'a Pending special-procedure proposal has no reviewer; a reviewed one names both reviewer and time', vi: null },
+  SPECIAL_REVIEW_STATE_MISMATCH: { rule: null, en: 'a Pending special-procedure proposal has no reviewer; a reviewed one names both reviewer and time', vi: 'đề xuất thủ thuật đặc biệt đang Chờ duyệt không có người duyệt; đề xuất đã duyệt phải ghi cả người duyệt và thời điểm' },
   /** `ck_cond_resolved_has_date` */
-  CONDITION_RESOLVED_NEEDS_DATE: { rule: null, en: 'a resolved date belongs to a Resolved condition, and only to one', vi: null },
+  CONDITION_RESOLVED_NEEDS_DATE: { rule: null, en: 'a resolved date belongs to a Resolved condition, and only to one', vi: 'ngày xử lý xong chỉ dành cho tình trạng Đã xử lý, và tình trạng Đã xử lý phải có ngày này' },
   /** `ck_cond_wholetooth_no_surfaces` */
-  WHOLE_TOOTH_CONDITION_HAS_SURFACES: { rule: null, en: 'a whole-tooth condition cannot name surfaces', vi: null },
+  WHOLE_TOOTH_CONDITION_HAS_SURFACES: { rule: null, en: 'a whole-tooth condition cannot name surfaces', vi: 'tình trạng toàn bộ răng không được ghi mặt răng' },
   /** `ck_session_completed_has_time` */
-  SESSION_COMPLETED_NEEDS_TIME: { rule: null, en: 'a completion time belongs to a Completed session, and only to one', vi: null },
+  SESSION_COMPLETED_NEEDS_TIME: { rule: null, en: 'a completion time belongs to a Completed session, and only to one', vi: 'thời điểm hoàn tất chỉ dành cho buổi điều trị đã Hoàn tất, và buổi đã Hoàn tất phải có thời điểm này' },
   /** `ck_failure_resolved_complete` */
-  FAILURE_RESOLUTION_INCOMPLETE: { rule: null, en: 'a Resolved failure needs its fault, its remedy, and who determined them and when', vi: null },
+  FAILURE_RESOLUTION_INCOMPLETE: { rule: null, en: 'a Resolved failure needs its fault, its remedy, and who determined them and when', vi: 'sự cố Đã xử lý phải ghi nguyên nhân lỗi, cách khắc phục, người xác định và thời điểm' },
   /** `ck_inv_one_discount_source` */
-  INVOICE_TWO_DISCOUNT_SOURCES: { rule: null, en: 'an invoice takes a voucher or an approved proposal, never both', vi: null },
+  INVOICE_TWO_DISCOUNT_SOURCES: { rule: null, en: 'an invoice takes a voucher or an approved proposal, never both', vi: 'hoá đơn chỉ nhận một phiếu giảm giá hoặc một đề xuất đã duyệt, không thể cả hai' },
   /** `ck_inv_number_only_when_issued` */
-  INVOICE_NUMBER_STATE_MISMATCH: { rule: null, en: 'a Draft invoice has no number; an issued one needs number, serial and issue time', vi: null },
+  INVOICE_NUMBER_STATE_MISMATCH: { rule: null, en: 'a Draft invoice has no number; an issued one needs number, serial and issue time', vi: 'hoá đơn Nháp chưa có số; hoá đơn đã phát hành cần số, ký hiệu và thời điểm phát hành' },
   /** `ck_inv_total` */
-  INVOICE_TOTAL_MISMATCH: { rule: null, en: 'invoice total must equal subtotal minus discount plus VAT', vi: null },
+  INVOICE_TOTAL_MISMATCH: { rule: null, en: 'invoice total must equal subtotal minus discount plus VAT', vi: 'tổng hoá đơn phải bằng tạm tính trừ giảm giá cộng thuế GTGT' },
   /** `ck_line_one_source` */
-  LINE_NEEDS_ONE_SOURCE: { rule: null, en: 'an invoice line bills either a session or a procedure, never both', vi: null },
+  LINE_NEEDS_ONE_SOURCE: { rule: null, en: 'an invoice line bills either a session or a procedure, never both', vi: 'một dòng hoá đơn tính tiền cho một buổi điều trị hoặc một thủ thuật, không thể cả hai' },
   /** `ck_line_vat_after_discount` */
-  LINE_VAT_MISCOMPUTED: { rule: null, en: 'VAT is computed on the line total after its discount, never before', vi: null },
+  LINE_VAT_MISCOMPUTED: { rule: null, en: 'VAT is computed on the line total after its discount, never before', vi: 'thuế GTGT được tính trên thành tiền của dòng sau giảm giá, không bao giờ trước đó' },
   /** `ck_line_discount_within` */
-  LINE_DISCOUNT_EXCEEDS_TOTAL: { rule: null, en: 'a line discount cannot exceed the line total', vi: null },
+  LINE_DISCOUNT_EXCEEDS_TOTAL: { rule: null, en: 'a line discount cannot exceed the line total', vi: 'giảm giá của dòng không thể vượt quá thành tiền của dòng' },
   /** `ck_line_total_is_price_times_qty` */
-  LINE_TOTAL_MISMATCH: { rule: null, en: 'line total must be unit price times quantity, negated on a credit line', vi: null },
+  LINE_TOTAL_MISMATCH: { rule: null, en: 'line total must be unit price times quantity, negated on a credit line', vi: 'thành tiền của dòng phải bằng đơn giá nhân số lượng, mang dấu âm trên dòng ghi giảm' },
   /** `ck_equip_retired_has_date` */
-  EQUIPMENT_RETIRED_NEEDS_DATE: { rule: null, en: 'a retirement date belongs to Retired equipment, and only to it', vi: null },
+  EQUIPMENT_RETIRED_NEEDS_DATE: { rule: null, en: 'a retirement date belongs to Retired equipment, and only to it', vi: 'ngày ngừng sử dụng chỉ dành cho thiết bị đã Ngừng sử dụng, và chỉ cho thiết bị đó' },
   /** `ck_batch_remaining_within` */
-  BATCH_REMAINING_EXCEEDS_RECEIVED: { rule: null, en: 'a batch cannot hold more than it received', vi: null },
+  BATCH_REMAINING_EXCEEDS_RECEIVED: { rule: null, en: 'a batch cannot hold more than it received', vi: 'một lô hàng không thể còn nhiều hơn số đã nhận' },
   /** `ck_batch_not_born_expired` */
-  BATCH_ALREADY_EXPIRED: { rule: null, en: 'a batch cannot expire on or before the day it arrived', vi: null },
+  BATCH_ALREADY_EXPIRED: { rule: null, en: 'a batch cannot expire on or before the day it arrived', vi: 'một lô hàng không thể hết hạn vào hoặc trước ngày nhận' },
   /** `ck_log_sign_matches_type` */
-  LOG_SIGN_WRONG_FOR_TYPE: { rule: null, en: 'a restock adds stock; consumption, expiry and write-off remove it', vi: null },
+  LOG_SIGN_WRONG_FOR_TYPE: { rule: null, en: 'a restock adds stock; consumption, expiry and write-off remove it', vi: 'nhập kho làm tăng tồn; tiêu hao, hết hạn và xuất huỷ làm giảm tồn' },
   /** `ck_supply_one_owner` */
-  SUPPLY_NEEDS_ONE_OWNER: { rule: null, en: 'a supply line belongs to a procedure or an instruction set, never both', vi: null },
+  SUPPLY_NEEDS_ONE_OWNER: { rule: null, en: 'a supply line belongs to a procedure or an instruction set, never both', vi: 'một dòng vật tư thuộc về một thủ thuật hoặc một bộ hướng dẫn, không thể cả hai' },
   /** `ck_pay_period` */
-  PAY_PERIOD_INVERTED: { rule: null, en: 'a pay period cannot end before it starts', vi: null },
+  PAY_PERIOD_INVERTED: { rule: null, en: 'a pay period cannot end before it starts', vi: 'kỳ lương không thể kết thúc trước khi bắt đầu' },
   /** `ck_pay_approved` */
-  PAYROLL_APPROVAL_STATE_MISMATCH: { rule: null, en: 'a Draft payroll record has no approver; any other status needs one', vi: null },
+  PAYROLL_APPROVAL_STATE_MISMATCH: { rule: null, en: 'a Draft payroll record has no approver; any other status needs one', vi: 'bảng lương Nháp chưa có người duyệt; mọi trạng thái khác đều cần người duyệt' },
   /** `ck_pay_paid` */
-  PAYROLL_PAID_STATE_MISMATCH: { rule: null, en: 'a paid date belongs to a Paid payroll record, and only to one', vi: null },
+  PAYROLL_PAID_STATE_MISMATCH: { rule: null, en: 'a paid date belongs to a Paid payroll record, and only to one', vi: 'ngày chi trả chỉ dành cho bảng lương Đã chi trả, và bảng lương Đã chi trả phải có ngày này' },
   /** `ck_pay_net` */
-  PAYROLL_NET_MISMATCH: { rule: null, en: 'net pay must equal base plus commission plus credits minus debits', vi: null },
+  PAYROLL_NET_MISMATCH: { rule: null, en: 'net pay must equal base plus commission plus credits minus debits', vi: 'lương thực nhận phải bằng lương cơ bản cộng hoa hồng cộng các khoản cộng trừ các khoản trừ' },
   /** `ck_att_closed_together` */
-  ATTENDANCE_CLOSE_INCOMPLETE: { rule: null, en: 'clock-out and total minutes are recorded together or not at all', vi: null },
+  ATTENDANCE_CLOSE_INCOMPLETE: { rule: null, en: 'clock-out and total minutes are recorded together or not at all', vi: 'giờ ra và tổng số phút phải được ghi cùng nhau hoặc cùng để trống' },
   /** `ck_att_out_after_in` */
-  ATTENDANCE_OUT_BEFORE_IN: { rule: null, en: 'a shift cannot clock out before it clocked in', vi: null },
+  ATTENDANCE_OUT_BEFORE_IN: { rule: null, en: 'a shift cannot clock out before it clocked in', vi: 'ca làm không thể chấm giờ ra trước giờ vào' },
   /** `ck_att_date_is_clock_in` */
-  ATTENDANCE_DATE_MISMATCH: { rule: null, en: 'a shift is dated by the day it clocked in', vi: null },
+  ATTENDANCE_DATE_MISMATCH: { rule: null, en: 'a shift is dated by the day it clocked in', vi: 'ca làm được tính theo ngày chấm giờ vào' },
   /** `ck_rule_pct_max_100` */
-  COMMISSION_PERCENTAGE_ABOVE_100: { rule: null, en: 'a percentage commission cannot exceed 100%', vi: null },
+  COMMISSION_PERCENTAGE_ABOVE_100: { rule: null, en: 'a percentage commission cannot exceed 100%', vi: 'hoa hồng theo phần trăm không thể vượt quá 100%' },
   /** `ck_rule_one_scope` */
-  COMMISSION_RULE_TWO_SCOPES: { rule: null, en: 'a commission rule scopes to a service category or an event type, never both', vi: null },
+  COMMISSION_RULE_TWO_SCOPES: { rule: null, en: 'a commission rule scopes to a service category or an event type, never both', vi: 'quy tắc hoa hồng áp dụng cho một nhóm dịch vụ hoặc một loại sự kiện, không thể cả hai' },
   /** `ck_rule_recep_event` */
-  RECEPTIONIST_RULE_HAS_SERVICE: { rule: null, en: 'a receptionist commission rule cannot scope to a service category', vi: null },
+  RECEPTIONIST_RULE_HAS_SERVICE: { rule: null, en: 'a receptionist commission rule cannot scope to a service category', vi: 'quy tắc hoa hồng của lễ tân không thể áp dụng cho một nhóm dịch vụ' },
   /** `ck_rule_clinical` */
-  CLINICAL_RULE_HAS_EVENT: { rule: null, en: 'only a receptionist commission rule may scope to an event type', vi: null },
+  CLINICAL_RULE_HAS_EVENT: { rule: null, en: 'only a receptionist commission rule may scope to an event type', vi: 'chỉ quy tắc hoa hồng của lễ tân mới được áp dụng cho một loại sự kiện' },
   /** `ck_rpl_followup_has_appt` */
-  FOLLOWUP_NEEDS_APPOINTMENT: { rule: null, en: 'a successful follow-up must name the appointment it produced', vi: null },
+  FOLLOWUP_NEEDS_APPOINTMENT: { rule: null, en: 'a successful follow-up must name the appointment it produced', vi: 'một lần gọi tái khám thành công phải ghi rõ lịch hẹn mà nó tạo ra' },
   /** `ck_ce_source` */
-  COMMISSION_ENTRY_SOURCE_MISMATCH: { rule: null, en: 'a commission entry cites a completed session or a receptionist event, never both', vi: null },
+  COMMISSION_ENTRY_SOURCE_MISMATCH: { rule: null, en: 'a commission entry cites a completed session or a receptionist event, never both', vi: 'một khoản hoa hồng dẫn chiếu một buổi điều trị đã hoàn tất hoặc một sự kiện của lễ tân, không thể cả hai' },
   /** `ck_ce_settled` */
-  COMMISSION_ENTRY_SETTLEMENT_MISMATCH: { rule: null, en: 'a Pending commission entry has no payroll record; a settled one needs one', vi: null },
+  COMMISSION_ENTRY_SETTLEMENT_MISMATCH: { rule: null, en: 'a Pending commission entry has no payroll record; a settled one needs one', vi: 'khoản hoa hồng Chờ xử lý chưa gắn bảng lương; khoản đã quyết toán phải có bảng lương' },
   /** `ck_adj_reason` */
-  ADJUSTMENT_NEEDS_REASON: { rule: null, en: 'a payroll adjustment requires a reason', vi: null },
+  ADJUSTMENT_NEEDS_REASON: { rule: null, en: 'a payroll adjustment requires a reason', vi: 'điều chỉnh lương phải có lý do' },
   /** `ck_adj_settled` */
-  ADJUSTMENT_SETTLEMENT_MISMATCH: { rule: null, en: 'a Pending adjustment has no payroll record; a settled one needs one', vi: null },
+  ADJUSTMENT_SETTLEMENT_MISMATCH: { rule: null, en: 'a Pending adjustment has no payroll record; a settled one needs one', vi: 'khoản điều chỉnh Chờ xử lý chưa gắn bảng lương; khoản đã quyết toán phải có bảng lương' },
   /** `ck_notif_title` */
-  NOTIFICATION_NEEDS_TITLE: { rule: null, en: 'a notification requires a title', vi: null },
+  NOTIFICATION_NEEDS_TITLE: { rule: null, en: 'a notification requires a title', vi: 'thông báo phải có tiêu đề' },
   /** `ck_notif_body` */
-  NOTIFICATION_NEEDS_BODY: { rule: null, en: 'a notification requires a body', vi: null },
+  NOTIFICATION_NEEDS_BODY: { rule: null, en: 'a notification requires a body', vi: 'thông báo phải có nội dung' },
   /** `ck_notif_recipient` */
-  NOTIFICATION_NEEDS_ONE_RECIPIENT: { rule: null, en: 'a notification goes to one person or one role, never both and never neither', vi: null },
+  NOTIFICATION_NEEDS_ONE_RECIPIENT: { rule: null, en: 'a notification goes to one person or one role, never both and never neither', vi: 'thông báo gửi tới một người hoặc một vai trò, không thể cả hai và cũng không thể không có' },
   /** `ck_notif_target` */
-  NOTIFICATION_TARGET_INCOMPLETE: { rule: null, en: 'a related entity needs both its type and its id', vi: null },
+  NOTIFICATION_TARGET_INCOMPLETE: { rule: null, en: 'a related entity needs both its type and its id', vi: 'đối tượng liên quan cần có cả loại và mã' },
   /** `ck_notif_read` */
-  NOTIFICATION_READ_STATE_MISMATCH: { rule: null, en: 'a read notification needs a read time, and an unread one must not have it', vi: null },
+  NOTIFICATION_READ_STATE_MISMATCH: { rule: null, en: 'a read notification needs a read time, and an unread one must not have it', vi: 'thông báo đã đọc cần có thời điểm đọc, còn thông báo chưa đọc thì không được có' },
   /** `ck_notif_broadcast_unread` */
-  BROADCAST_CANNOT_BE_READ: { rule: null, en: 'a broadcast has no single reader, so it cannot be marked read', vi: null },
+  BROADCAST_CANNOT_BE_READ: { rule: null, en: 'a broadcast has no single reader, so it cannot be marked read', vi: 'thông báo chung không có một người đọc duy nhất nên không thể đánh dấu đã đọc' },
   /** `ck_notif_page_is_direct` */
-  PAGE_NEEDS_RECIPIENT: { rule: null, en: 'a Page goes to a named person', vi: null },
+  PAGE_NEEDS_RECIPIENT: { rule: null, en: 'a Page goes to a named person', vi: 'tin nhắn gọi (Page) phải gửi tới một người cụ thể' },
   /** `ck_notif_announce_is_broad` */
-  ANNOUNCEMENT_NEEDS_ROLE: { rule: null, en: 'an Announcement goes to a role', vi: null },
+  ANNOUNCEMENT_NEEDS_ROLE: { rule: null, en: 'an Announcement goes to a role', vi: 'thông báo chung (Announcement) phải gửi tới một vai trò' },
   /** `ck_notif_not_self` */
-  NOTIFICATION_TO_SELF: { rule: null, en: 'a notification cannot be sent to its own sender', vi: null },
+  NOTIFICATION_TO_SELF: { rule: null, en: 'a notification cannot be sent to its own sender', vi: 'không thể gửi thông báo cho chính người gửi' },
   /** `ck_notif_read_after_sent` */
-  NOTIFICATION_READ_BEFORE_SENT: { rule: null, en: 'a notification cannot be read before it was sent', vi: null },
+  NOTIFICATION_READ_BEFORE_SENT: { rule: null, en: 'a notification cannot be read before it was sent', vi: 'thông báo không thể được đọc trước khi được gửi' },
 } as const satisfies Record<string, CatalogueEntry>
 
 export type ErrorCode = keyof typeof CATALOGUE
 
-/** The English wording for a code, or undefined if the code is not catalogued. */
-export function messageFor(code: string): string | undefined {
-  return (CATALOGUE as Record<string, CatalogueEntry | undefined>)[code]?.en
+/** The languages the catalogue speaks. */
+export type Language = 'en' | 'vi'
+
+/** A code's wording in `language`, or undefined if the code is not catalogued. */
+export function messageFor(code: string, language: Language = 'en'): string | undefined {
+  return (CATALOGUE as Record<string, CatalogueEntry | undefined>)[code]?.[language]
 }
 
 /** Whether a code has an entry. Used by each module's coverage test (§8). */
