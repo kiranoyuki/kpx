@@ -11,6 +11,13 @@ import type { ReactNode } from 'react'
 import { INVOICE_STATUS_COLOR, type Invoice, type InvoiceLine } from './api'
 import { Vnd } from './Vnd'
 
+/** Once issued, the totals say where the discount came from. */
+const discountLabel = (invoice: Invoice): string =>
+  invoice.voucherCode !== null
+    ? `Discount (voucher ${invoice.voucherCode})`
+    : invoice.approvedDiscountId !== null
+      ? 'Discount (approved)'
+      : 'Discount'
 
 interface Props {
   invoice: Invoice
@@ -77,7 +84,7 @@ export function InvoiceCard({ invoice, onRemove, removing, children }: Props) {
       />
       <Descriptions size="small" column={4} style={{ marginTop: 16 }} aria-label="Invoice totals">
         <Descriptions.Item label="Subtotal"><Vnd amount={invoice.subtotalVnd} /></Descriptions.Item>
-        <Descriptions.Item label="Discount"><Vnd amount={invoice.discountVnd} /></Descriptions.Item>
+        <Descriptions.Item label={discountLabel(invoice)}><Vnd amount={invoice.discountVnd} /></Descriptions.Item>
         <Descriptions.Item label="VAT"><Vnd amount={invoice.vatVnd} /></Descriptions.Item>
         <Descriptions.Item label="Total">
           <Vnd amount={invoice.totalVnd} strong />

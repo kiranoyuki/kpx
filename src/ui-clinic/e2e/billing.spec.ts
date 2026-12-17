@@ -65,3 +65,37 @@ test('a completed consultation goes onto a draft invoice, priced with VAT, and c
   await expect(draft.getByLabel('Invoice totals')).toContainText('Total0 ₫')
   await expect(ready.getByRole('row', { name: /Consultation/ })).toBeVisible()
 })
+
+test('issue a draft: an ended voucher is explained, then issuing stamps a legal number and freezes the lines', async ({
+  page,
+  request,
+}) => {
+  const { planId } = await consultationDone(request, `issue ${String(Date.now())}`)
+
+  await page.goto(`/billing?person=u-pat03&plan=${planId}`)
+  await expect(card(page, 'Completed work to bill')).toBeVisible({ timeout: 20_000 })
+  await page.getByRole('button', { name: 'Open draft invoice' }).click()
+  await card(page, 'Completed work to bill').getByRole('button', { name: 'Add Consultation' }).click()
+
+  // A plan with no approved discount and no voucher: nothing is taken off.
+  const issuing = page.getByRole('region', { name: 'Issue invoice' })
+  await expect(issuing.getByLabel('Totals if issued now')).toContainText('None')
+  await expect(issuing.getByLabel('Totals if issued now')).toContainText('Total to pay220.000 ₫')
+
+  // TET2026 ended in February 2026: the voucher is explained, and Issue waits.
+  await issuing.getByLabel('Voucher code').fill('TET2026')
+  await issuing.getByRole('button', { name: 'Apply' }).click()
+  await expect(issuing).toContainText('TET2026: This voucher cannot be used today')
+  await expect(issuing.getByRole('button', { name: 'Issue invoice' })).toBeDisabled()
+
+  await issuing.getByLabel('Voucher code').fill('')
+  await issuing.getByRole('button', { name: 'Apply' }).click()
+  await issuing.getByRole('button', { name: 'Issue invoice' }).click()
+  await page.getByRole('button', { name: 'Issue', exact: true }).click()
+
+  await expect(page.getByText(/^Issued 1C\d{2}TAA-\d{7} — total 220\.000 ₫$/)).toBeVisible()
+  const issued = card(page, /^Invoice 1C\d{2}TAA-\d{7}/)
+  await expect(issued).toContainText('Issued')
+  await expect(issued.getByRole('button', { name: /Remove/ })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Issue invoice' })).toHaveCount(0)
+})

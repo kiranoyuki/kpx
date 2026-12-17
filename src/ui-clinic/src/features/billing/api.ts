@@ -35,7 +35,32 @@ export interface Invoice {
   discountVnd: number
   vatVnd: number
   totalVnd: number
+  /** Where the discount came from, once issued. */
+  voucherCode: string | null
+  approvedDiscountId: string | null
   lines: InvoiceLine[]
+}
+
+export type DiscountTerms = { type: 'Percentage'; rate: number } | { type: 'FixedAmount'; amountVnd: number }
+
+export interface DiscountSource {
+  kind: 'voucher' | 'approved'
+  id: string
+  code: string | null
+  terms: DiscountTerms
+  discountVnd: number
+}
+
+/** What issuing would do today (`GET /invoices/:id/issue-preview`). */
+export interface IssuePreview {
+  issueDate: string
+  voucher: { code: string; problem: 'PROMOTION_NOT_FOUND' | 'PROMOTION_NOT_REDEEMABLE' | null } | null
+  options: DiscountSource[]
+  chosen: DiscountSource | null
+  subtotalVnd: number
+  discountVnd: number
+  vatVnd: number
+  totalVnd: number
 }
 
 export interface BillableItem {
@@ -64,7 +89,23 @@ export const billingApi = {
     apiFetch<Invoice>(`/api/clinic/invoices/${enc(invoiceId)}/lines`, jsonBody(source)),
   removeLine: (invoiceId: string, lineId: string) =>
     apiFetch<Invoice>(`/api/clinic/invoices/${enc(invoiceId)}/lines/${enc(lineId)}`, { method: 'DELETE' }),
+  issuePreview: (invoiceId: string, voucherCode: string) =>
+    apiFetch<IssuePreview>(
+      `/api/clinic/invoices/${enc(invoiceId)}/issue-preview${voucherCode === '' ? '' : `?voucherCode=${enc(voucherCode)}`}`,
+    ),
+  /** Money-changing: `key` makes a repeat of the same press return the first answer (conventions §7). */
+  issue: (invoiceId: string, body: { voucherCode: string | null; discountVnd: number }, key: string) => {
+    const init = jsonBody(body)
+    return apiFetch<Invoice>(`/api/clinic/invoices/${enc(invoiceId)}/issue`, {
+      ...init,
+      headers: { ...(init.headers as Record<string, string>), 'Idempotency-Key': key },
+    })
+  },
 }
+
+/** `{ Percentage, 1000 }` → `10%`; a fixed amount in đồng. */
+export const describeTerms = (terms: DiscountTerms): string =>
+  terms.type === 'Percentage' ? `${String(terms.rate / 100)}%` : formatVnd(terms.amountVnd)
 
 const vnd = new Intl.NumberFormat('vi-VN')
 
