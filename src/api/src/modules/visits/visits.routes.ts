@@ -9,9 +9,13 @@ import type { FastifyInstance } from 'fastify'
 import { unauthorized } from '../../shared/errors/AppError.js'
 import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { parseRequest } from '../../platform/http/request.js'
+import { addVisitWait } from './add-visit-wait.js'
 import { getQueue } from './get-queue.js'
+import { getVisitOptions } from './get-visit-options.js'
 import { openVisit } from './open-visit.js'
 import { openVisitBody, toOpenVisitInput } from './open-visit.http.js'
+import { resolveVisitWait } from './resolve-visit-wait.js'
+import { addWaitBody, resolveWaitBody, toAddVisitWaitInput } from './visit-waits.http.js'
 
 export async function visitRoutes(app: FastifyInstance): Promise<void> {
   const staffId = (request: { principal: { kind: string; userId?: string } }): string => {
@@ -31,5 +35,20 @@ export async function visitRoutes(app: FastifyInstance): Promise<void> {
       staffId: staffId(request),
     })
     return reply.status(201).send(visit)
+  })
+
+  app.get('/visit-options', async () => getVisitOptions(app.tx))
+
+  app.post('/visits/:id/waits', async (request, reply) => {
+    const visitId = (request.params as { id: string }).id
+    const body = parseRequest(addWaitBody, request.body)
+    const wait = addVisitWait({ input: toAddVisitWaitInput(visitId, body), tx: app.tx, clock: app.clock, ids: app.ids })
+    return reply.status(201).send(wait)
+  })
+
+  app.post('/visit-waits/:id/resolve', async (request) => {
+    const waitId = (request.params as { id: string }).id
+    const body = parseRequest(resolveWaitBody, request.body)
+    return resolveVisitWait({ input: { waitId, note: body.note }, tx: app.tx, clock: app.clock, staffId: staffId(request) })
   })
 }
