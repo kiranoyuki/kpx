@@ -27,7 +27,7 @@ describe('createTestDatabase', () => {
       )
       .get() as { tables: number; views: number }
 
-    expect(counts.tables).toBe(56)
+    expect(counts.tables).toBe(57) // 56, plus idempotency_key (S6.5)
     expect(counts.views).toBe(46)
   })
 

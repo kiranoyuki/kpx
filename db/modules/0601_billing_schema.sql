@@ -139,6 +139,20 @@ CREATE TABLE invoice_line (
 CREATE UNIQUE INDEX uq_line_session ON invoice_line(session_id) WHERE session_id IS NOT NULL;
 
 
+-- A money-changing request, remembered by the key the client sent with it
+-- (conventions.md §7). Issuing, and later recording a payment or a refund, runs
+-- at most once per key: a repeat with the same body gets the first answer back
+-- instead of doing the work again. Written in the same transaction as the work,
+-- so a refused or failed request leaves no key behind and can be retried.
+CREATE TABLE idempotency_key (
+    command      TEXT NOT NULL,          -- e.g. 'issue-invoice'
+    key          TEXT NOT NULL CHECK (length(key) BETWEEN 1 AND 200),
+    request_hash TEXT NOT NULL,          -- sha-256 of the request, to spot a reused key
+    response     TEXT NOT NULL,          -- the first answer, as JSON
+    created_at   TEXT NOT NULL,
+    PRIMARY KEY (command, key)
+);
+
 CREATE TABLE payment (
     id               TEXT PRIMARY KEY,
     invoice_id       TEXT NOT NULL REFERENCES invoice(id) ON DELETE CASCADE,

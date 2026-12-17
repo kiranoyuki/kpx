@@ -10,6 +10,10 @@ import { describe, expect, it } from 'vitest'
 import { CATALOGUE, isCatalogued } from '../../shared/errors/catalogue.js'
 
 const BILLING_CODES: Record<string, number> = {
+  INVOICE_NO_LINES: 21,
+  DISCOUNT_MISMATCH: 22,
+  PROMOTION_NOT_REDEEMABLE: 23,
+  DISCOUNT_NEEDS_SOURCE: 24,
   LINE_SESSION_NOT_COMPLETED: 26,
   LINE_PROCEDURE_NOT_BILLABLE: 27,
   LINE_FREE_REWORK: 28,
@@ -24,6 +28,9 @@ const NON_RULE_CODES = [
   'LINE_PRICE_NOT_SET',
   'LINE_QUANTITY_UNKNOWN',
   'LINE_SESSION_BEYOND_PLAN',
+  'PROMOTION_NOT_FOUND',
+  'IDEMPOTENCY_KEY_REQUIRED',
+  'IDEMPOTENCY_KEY_REUSED',
 ]
 
 describe('billing catalogue coverage', () => {

@@ -23,7 +23,9 @@ Answers to `open-questions.md` 1–3, given by the owner before S6 was built.
    the one that takes more đồng off this invoice wins, provided it is still valid and has not
    expired. If they take off the same amount, either is acceptable; the approved discount is
    used, so the voucher is not spent. **Approved discounts expire:** the manager sets the
-   expiry date when approving one.
+   expiry date when approving one. It is stored as `discount_proposal.expires_on` (the last
+   clinic date it may be used; only an approved proposal has one) and read when an invoice is
+   issued (S6.5). The seed's `dp-01` runs to 2026-12-31. No command approves a proposal yet.
 
 **Tests and docs that moved:** the TT04 quote figures (VAT now added); billing's tests are
 new in S6.

@@ -19,7 +19,7 @@
  *   and the appointment-change family 131, 132 and 134 landed with slices S2/S3;
  *   planning's 8 to 14 (7 is derived) with slice S4; the clinical record's
  *   15 to 20 with slices S5.2 to S5.4; billing's 26 to 28 and 30 with slices
- *   S6.2 and S6.3.
+ *   S6.2 and S6.3, and 21 to 24 with S6.5.
  * - **`rule: null`** — a declarative constraint the schema still enforces. These
  *   were never triggers, so they have no rule number. The 65 named `ck_*`
  *   constraints reach here through `constraint-map.ts`.
@@ -111,6 +111,14 @@ export const CATALOGUE = {
 
   // ---- Billing rules 21-34 (module 6; slice S6) -------------------------------
   // 25, 29, 31, 32 and 33 are derived values: no refusal, so no code.
+  /** Rule 21 — `trg_invoice_issue_validates` (1/4) */
+  INVOICE_NO_LINES: { rule: 21, en: 'an invoice with no lines cannot be issued', vi: null },
+  /** Rule 22 — `trg_invoice_issue_validates` (2/4) */
+  DISCOUNT_MISMATCH: { rule: 22, en: 'the discount does not match what the voucher or approved discount gives today', vi: null },
+  /** Rule 23 — `trg_invoice_issue_validates` (3/4) */
+  PROMOTION_NOT_REDEEMABLE: { rule: 23, en: 'that voucher cannot be used today: inactive, out of its dates, or used up', vi: null },
+  /** Rule 24 — `trg_invoice_issue_validates` (4/4) */
+  DISCOUNT_NEEDS_SOURCE: { rule: 24, en: 'a discount needs a source: a voucher or an approved discount', vi: null },
   /** Rule 26 — `trg_line_billable_source` (1/3) */
   LINE_SESSION_NOT_COMPLETED: { rule: 26, en: 'only a Completed session may be billed', vi: null },
   /** Rule 27 — `trg_line_billable_source` (2/3) */
@@ -121,8 +129,14 @@ export const CATALOGUE = {
   LINE_IMMUTABLE_ONCE_ISSUED: { rule: 30, en: 'invoice lines are immutable once the invoice leaves Draft', vi: null },
   /** One draft per plan at a time (billing/open-invoice.ts) */
   INVOICE_DRAFT_EXISTS: { rule: null, en: 'this plan already has a draft invoice; add to it or issue it first', vi: null },
-  /** Lines are added only to a draft */
-  INVOICE_NOT_DRAFT: { rule: null, en: 'this invoice has been issued; its lines can no longer change', vi: null },
+  /** Lines are added, and an invoice issued, only while it is a draft */
+  INVOICE_NOT_DRAFT: { rule: null, en: 'this invoice has already been issued', vi: null },
+  /** No promotion has the voucher code entered */
+  PROMOTION_NOT_FOUND: { rule: null, en: 'no voucher has that code', vi: null },
+  /** A money-changing request must carry a key, so a repeat is not done twice (conventions §7) */
+  IDEMPOTENCY_KEY_REQUIRED: { rule: null, en: 'send an Idempotency-Key header with this request', vi: null },
+  /** The key was already used for a different request */
+  IDEMPOTENCY_KEY_REUSED: { rule: null, en: 'that Idempotency-Key was already used for a different request', vi: null },
   /** A line bills work on the invoice's own plan */
   LINE_OTHER_PLAN: { rule: null, en: "that work belongs to a different treatment plan from this invoice's", vi: null },
   /** Work is billed once */
