@@ -5,8 +5,8 @@
  * than testing the pattern strings in isolation.
  *
  * `conventions.md` §2: `shared/` and every `modules/<name>/domain/` directory import
- * nothing — no Kysely, no Fastify, no `better-sqlite3`, no `node:*`, no other
- * module.
+ * nothing — no Kysely, no Fastify, no `better-sqlite3`, no `node:*`, no Zod, no
+ * other module, and nothing from `platform/`.
  */
 
 import { join } from 'node:path'
@@ -35,7 +35,9 @@ describe('shared/ imports nothing external', () => {
     ['kysely', `import { Kysely } from 'kysely'`],
     ['fastify', `import Fastify from 'fastify'`],
     ['node:*', `import { readFileSync } from 'node:fs'`],
+    ['zod', `import { z } from 'zod'`],
     ['modules/', `import { registerPatient } from '../modules/people/register-patient.js'`],
+    ['platform/', `import { parseRequest } from '../platform/http/request.js'`],
   ])('rejects %s', async (_name, source) => {
     const messages = await messagesFor(source, 'src/shared/money.ts')
 
@@ -82,13 +84,50 @@ describe('modules/*/domain/ imports nothing outside itself and shared/', () => {
     expect(messages[0]).toContain('may not import another module')
   })
 
-  it('rejects a runtime library', async () => {
+  it('rejects platform/', async () => {
     const messages = await messagesFor(
-      `import Database from 'better-sqlite3'`,
+      `import { parseRequest } from '../../../platform/http/request.js'`,
+      'src/modules/people/domain/register-patient.ts',
+    )
+
+    expect(messages).toHaveLength(1)
+  })
+
+  it.each([
+    ['better-sqlite3', `import Database from 'better-sqlite3'`],
+    ['zod', `import { z } from 'zod'`],
+  ])('rejects %s', async (_name, source) => {
+    const messages = await messagesFor(
+      source,
       'src/modules/people/domain/register-patient.ts',
     )
 
     expect(messages).toHaveLength(1)
     expect(messages[0]).toContain('conventions.md §2')
+  })
+})
+
+describe('platform/ imports no module', () => {
+  it('rejects modules/', async () => {
+    const messages = await messagesFor(
+      `import { registerPatient } from '../../modules/people/register-patient.js'`,
+      'src/platform/http/request.ts',
+    )
+
+    expect(messages).toHaveLength(1)
+    expect(messages[0]).toContain('conventions.md §2')
+  })
+
+  it('allows Fastify, Zod and shared/', async () => {
+    const messages = await messagesFor(
+      [
+        `import type { FastifyInstance } from 'fastify'`,
+        `import type { ZodType } from 'zod'`,
+        `import { badRequest } from '../../shared/errors/AppError.js'`,
+      ].join('\n'),
+      'src/platform/http/request.ts',
+    )
+
+    expect(messages).toEqual([])
   })
 })

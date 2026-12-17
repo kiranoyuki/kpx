@@ -15,7 +15,7 @@ import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from 'fas
 import { buildApp } from '../../src/app.js'
 import { FixedClock, type Clock } from '../../src/shared/clock.js'
 import { SeqIds, type Ids } from '../../src/shared/ids.js'
-import { ACTING_USER_HEADER } from '../../src/context/principal.js'
+import { ACTING_USER_HEADER } from '../../src/platform/auth/principal.js'
 import type { RouteGroups } from '../../src/routes.js'
 import { createTestDatabase, type TestDatabase, type TestDatabaseOptions } from './db.js'
 

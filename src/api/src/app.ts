@@ -7,11 +7,11 @@ import {
   type Transactor,
 } from '@kpx/db'
 
-import { assertStubAuthAllowed } from './context/principal.js'
+import { assertStubAuthAllowed } from './platform/auth/principal.js'
 import { SystemClock, type Clock } from './shared/clock.js'
 import { UuidIds, type Ids } from './shared/ids.js'
 import { registerRouteGroups, type RouteGroups } from './routes.js'
-import { registerErrorHandler } from './http/error-handler.js'
+import { registerErrorHandler } from './platform/http/error-handler.js'
 
 /**
  * What the app needs from the outside. Passed in rather than imported, per

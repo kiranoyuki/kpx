@@ -2,7 +2,7 @@
  * Parses an untrusted request value with Zod and refuses the request as a 400
  * carrying the offending field.
  *
- * `http/error-handler.ts` already maps Fastify's own schema errors to
+ * `error-handler.ts` already maps Fastify's own schema errors to
  * `VALIDATION_FAILED`; this is the same outcome for validation that lives in
  * the `.http.ts` layer, with one addition the handler cannot supply: the field
  * path, so the form can point at the right input (`conventions.md` §8).
@@ -13,8 +13,8 @@
 
 import type { ZodType } from 'zod'
 
-import { badRequest } from './errors/AppError.js'
-import { VALIDATION_FAILED_CODE } from '../http/error-handler.js'
+import { badRequest } from '../../shared/errors/AppError.js'
+import { VALIDATION_FAILED_CODE } from './error-handler.js'
 
 export function parseRequest<T>(schema: ZodType<T>, value: unknown): T {
   const parsed = schema.safeParse(value)

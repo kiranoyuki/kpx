@@ -42,6 +42,10 @@ Files are named after the use case, not the module. A module never accumulates a
 src/api/
   shared/
     money.ts  clock.ts  ids.ts  errors/
+  platform/                        Fastify-facing plumbing, shared by every module
+    auth/principal.ts              who is calling; the staff guard
+    http/error-handler.ts          AppError → status + error shape
+    http/request.ts                parseRequest: zod → 400 with the field
   modules/
     scheduling/
       book-appointment.ts          use case: plain input → plain output
@@ -94,8 +98,10 @@ command would use. A `GET` is not a licence to move business logic into SQL.
 ### The dependency boundary
 
 `shared/` and every `modules/*/domain/` directory may import **nothing** — not Kysely, not
-Fastify, not `better-sqlite3`, not `node:*`, not another module. `domain/` may import
-`shared/`. Enforced by ESLint `no-restricted-imports`, not by discipline.
+Fastify, not `better-sqlite3`, not `node:*`, not Zod, not another module, not `platform/`.
+`domain/` may import `shared/`. Enforced by ESLint `no-restricted-imports`, not by discipline.
+`platform/` is the other side of that line: it may import Fastify and Zod, and `shared/`, but
+never `modules/`.
 
 That boundary is what makes these files testable with no database, no mocks and no async.
 

@@ -34,7 +34,7 @@ import {
   STAFF_AUTH_REQUIRED,
 } from './principal.js'
 
-const PEOPLE_SCHEMA = join(import.meta.dirname, '../../../../db/modules/0101_people_access_schema.sql')
+const PEOPLE_SCHEMA = join(import.meta.dirname, '../../../../../db/modules/0101_people_access_schema.sql')
 
 let dir: string
 let sqlite: SqliteDatabase
