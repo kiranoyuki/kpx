@@ -27,6 +27,33 @@ export function patientOfPerson(tx: Tx, personId: string): PatientRow | undefine
   )
 }
 
+export interface ToothRow {
+  code: string
+  valid_surfaces: string
+}
+
+export function getTooth(tx: Tx, code: string): ToothRow | undefined {
+  return tx.get<ToothRow>(
+    tx.qb.selectFrom('tooth').select(['code', 'valid_surfaces']).where('code', '=', code),
+  )
+}
+
+export interface FindingHeadRow {
+  id: string
+  patient_id: string
+  tooth_code: string
+  status: string
+}
+
+export function getFinding(tx: Tx, id: string): FindingHeadRow | undefined {
+  return tx.get<FindingHeadRow>(
+    tx.qb
+      .selectFrom('tooth_condition')
+      .select(['id', 'patient_id', 'tooth_code', 'status'])
+      .where('id', '=', id),
+  )
+}
+
 /** The person's one open visit, if any (`uq_visit_open_person`). */
 export function openVisitOf(tx: Tx, personId: string): { id: string; status: string } | undefined {
   return tx.get<{ id: string; status: string }>(
@@ -35,6 +62,48 @@ export function openVisitOf(tx: Tx, personId: string): { id: string; status: str
       .select(['id', 'status'])
       .where('person_id', '=', personId)
       .where('status', 'not in', ['Closed', 'LeftWithoutBeingSeen']),
+  )
+}
+
+// ---- writes ------------------------------------------------------------
+
+export interface NewFinding {
+  id: string
+  patientId: string
+  toothCode: string
+  surfaces: string | null
+  conditionType: string
+  status: string
+  severity: string | null
+  note: string | null
+  observedBy: string
+  observedAt: string
+}
+
+export function insertFinding(tx: Tx, finding: NewFinding): void {
+  tx.run(
+    tx.qb.insertInto('tooth_condition').values({
+      id: finding.id,
+      patient_id: finding.patientId,
+      tooth_code: finding.toothCode,
+      surfaces: finding.surfaces,
+      condition_type: finding.conditionType,
+      status: finding.status,
+      severity: finding.severity,
+      note: finding.note,
+      observed_by: finding.observedBy,
+      observed_at: finding.observedAt,
+    }),
+  )
+}
+
+/** The only status change rule 15 leaves: the row stays, marked as a mistake. */
+export function markFindingEnteredInError(tx: Tx, id: string): void {
+  tx.run(
+    tx.qb
+      .updateTable('tooth_condition')
+      .set({ status: 'EnteredInError', resolved_at: null })
+      .where('id', '=', id),
   )
 }
 

@@ -17,7 +17,8 @@
  * - **`rule: n`** — one of the 139 numbered rules in `rule-catalogue.md`, ported
  *   into the API. These arrive as their slices land; scheduling's 1, 2, 3, 4, 5, 6
  *   and the appointment-change family 131, 132 and 134 landed with slices S2/S3;
- *   planning's 8 to 14 (7 is derived) with slice S4.
+ *   planning's 8 to 14 (7 is derived) with slice S4; the clinical record's
+ *   15 and 16 with slice S5.2.
  * - **`rule: null`** — a declarative constraint the schema still enforces. These
  *   were never triggers, so they have no rule number. The 65 named `ck_*`
  *   constraints reach here through `constraint-map.ts`.
@@ -84,6 +85,16 @@ export const CATALOGUE = {
   PROC_MATERIAL_REQUIRED: { rule: 13, en: 'this service requires a material choice', vi: null },
   /** Rule 14 — `trg_proc_material_required` (2/2) */
   PROC_MATERIAL_WRONG_CATEGORY: { rule: 14, en: 'material does not belong to this service category', vi: null },
+
+  // ---- Clinical record rules 15-20 (module 5; slice S5) ----------------------
+  // Rule 15 (append-only findings) is kept by the API exposing no delete route;
+  // a wrong finding is marked EnteredInError instead.
+  /** Rule 15 — `trg_cond_no_delete`: no delete route exists */
+  FINDING_APPEND_ONLY_NO_DELETE: { rule: 15, en: 'tooth_condition is append-only: mark it EnteredInError instead', vi: null },
+  /** Rule 16 — `trg_cond_surfaces_valid` */
+  FINDING_SURFACES_INVALID: { rule: 16, en: "surfaces are not a canonical subset of this tooth's valid surfaces", vi: null },
+  /** A finding already marked EnteredInError cannot be marked again, or treated */
+  FINDING_ENTERED_IN_ERROR: { rule: null, en: 'that finding was entered in error and is no longer on the record', vi: null },
 
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */

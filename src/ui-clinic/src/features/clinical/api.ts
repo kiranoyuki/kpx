@@ -3,7 +3,7 @@
  * DTOs; the API owns every rule, so nothing here decides one.
  */
 
-import { apiFetch } from '../../shared/api/client'
+import { apiFetch, jsonBody } from '../../shared/api/client'
 
 export interface ChartTooth {
   code: string
@@ -20,6 +20,9 @@ export interface ChartTooth {
 
 export interface ClinicalOptions {
   teeth: ChartTooth[]
+  conditionTypes: Array<{ value: string; layer: 'existing' | 'finding'; wholeTooth: boolean }>
+  severities: string[]
+  chartableStatuses: string[]
 }
 
 export interface ChartFinding {
@@ -61,4 +64,21 @@ const enc = encodeURIComponent
 export const clinicalApi = {
   options: () => apiFetch<ClinicalOptions>('/api/clinic/clinical-options'),
   chart: (personId: string) => apiFetch<PatientChart>(`/api/clinic/patients/${enc(personId)}/chart`),
+  recordFinding: (
+    personId: string,
+    finding: {
+      toothCode: string
+      surfaces: string | null
+      conditionType: string
+      status: string
+      severity: string | null
+      note: string | null
+    },
+  ) =>
+    apiFetch<{ findings: ChartFinding[] }>(
+      `/api/clinic/patients/${enc(personId)}/findings`,
+      jsonBody({ findings: [finding] }),
+    ),
+  markEnteredInError: (findingId: string) =>
+    apiFetch<{ id: string; status: string }>(`/api/clinic/findings/${enc(findingId)}/entered-in-error`, jsonBody({})),
 }
