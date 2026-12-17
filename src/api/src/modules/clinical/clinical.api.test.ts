@@ -2,6 +2,11 @@
  * S5's test gate through the real router, the staff guard and the error
  * handler. Codes and fields are asserted at the HTTP edge exactly as the
  * client reads them (`conventions.md` §8).
+ *
+ * The golden scenario is AT03 (flow capture §AT03): "Mở kế hoạch hiện hành;
+ * cùng bác sĩ đối chiếu hạng mục, răng/vị trí và phim liên quan" — open the
+ * current plan, chart the finding on the tooth, plan the filling against that
+ * same finding, and record the work at the chair until the doctor confirms it.
  */
 
 import { afterEach, describe, expect, it } from 'vitest'
@@ -31,7 +36,88 @@ interface Chart {
   openVisit: { id: string } | null
   findings: Array<{ id: string; toothCode: string; surfaces: string | null; status: string; layer: string }>
   procedureTeeth: Array<{ procedureId: string; toothCode: string; addressesConditionId: string | null; planned: boolean }>
+  procedures: Array<{
+    id: string
+    status: string
+    sessions: Array<{ id: string; status: string; visitId: string | null }>
+  }>
 }
+
+describe('AT03 — chart, plan against the finding, work at the chair', () => {
+  it('caries on 37 → composite filling on that finding → accepted → session started and completed', async () => {
+    const t = api()
+
+    // Open the current plan: tp-03 is the approved (Active) plan for Phạm Thị Ngọc.
+    expect((await get(t, '/api/clinic/plans/tp-03')).json()).toMatchObject({ status: 'Active' })
+
+    // Chart the finding.
+    const charted = await post(t, '/api/clinic/patients/u-pat03/findings', {
+      findings: [{ toothCode: '37', surfaces: 'mo', conditionType: 'Caries', severity: 'Moderate' }],
+    })
+    expect(charted.statusCode).toBe(201)
+    const finding = charted.json<{ findings: Array<{ id: string; surfaces: string }> }>().findings[0]
+    expect(finding?.surfaces).toBe('MO')
+
+    // Plan the filling and link it to that same finding and tooth.
+    const proposed = await post(t, '/api/clinic/plans/tp-03/procedures', {
+      serviceCategoryId: 'sc-03',
+      materialOptionId: 'mo-fill-std',
+    })
+    const procedureId = proposed.json<{ id: string }>().id
+    const linked = await post(t, `/api/clinic/procedures/${procedureId}/teeth`, {
+      toothCode: '37',
+      surfaces: 'MO',
+      addressesConditionId: finding?.id,
+    })
+    expect(linked.statusCode).toBe(201)
+
+    // The patient agrees at the desk (S4).
+    expect(
+      (await post(t, `/api/clinic/procedures/${procedureId}/decisions`, { fromStatus: 'Proposed', toStatus: 'Accepted' }))
+        .statusCode,
+    ).toBe(201)
+
+    // At the chair: start, then the doctor confirms the work done.
+    const started = await post(t, `/api/clinic/procedures/${procedureId}/sessions`, {
+      performedBy: 'st-doc01',
+      assistantId: 'st-ast01',
+    })
+    expect(started.statusCode).toBe(201)
+    const session = started.json<{ id: string; sessionNumber: number; visitId: string; procedureStatus: string }>()
+    expect(session).toMatchObject({ sessionNumber: 1, visitId: 'v-06', procedureStatus: 'InProgress' })
+
+    const completed = await post(t, `/api/clinic/sessions/${session.id}/complete`, {
+      progressNote: 'MO composite on 37, shade A2.',
+    })
+    expect(completed.statusCode).toBe(200)
+    expect(completed.json()).toMatchObject({ status: 'Completed', procedureStatus: 'Completed' })
+
+    // The record: the finding, the work against it, the session on the visit.
+    const chart = (await get(t, '/api/clinic/patients/u-pat03/chart')).json<Chart>()
+    expect(chart.findings.find((f) => f.id === finding?.id)).toMatchObject({ toothCode: '37', layer: 'finding', status: 'Active' })
+    expect(chart.procedureTeeth.find((p) => p.procedureId === procedureId)).toMatchObject({
+      toothCode: '37',
+      addressesConditionId: finding?.id,
+      planned: false,
+    })
+    expect(chart.procedures.find((p) => p.id === procedureId)?.sessions).toEqual([
+      expect.objectContaining({ id: session.id, status: 'Completed', visitId: 'v-06' }),
+    ])
+
+    // And the trail shows every step the chair took.
+    const trail = (await get(t, `/api/clinic/procedures/${procedureId}/decisions`)).json<{
+      decisions: Array<{ fromStatus: string | null; toStatus: string }>
+    }>()
+    expect(trail.decisions.map((d) => `${d.fromStatus ?? '—'}→${d.toStatus}`)).toEqual([
+      '—→Proposed',
+      'Proposed→Accepted',
+      'Accepted→Scheduled',
+      'Scheduled→InProgress',
+      'InProgress→Completed',
+    ])
+  })
+})
+
 
 describe('the chart', () => {
   it('offers all 52 teeth, permanent and primary, with their valid surfaces', async () => {
@@ -194,5 +280,36 @@ describe('planning work against a tooth', () => {
     const response = await post(t, '/api/clinic/procedures/pr-08/teeth', { toothCode: '36' })
     expect(response.statusCode).toBe(409)
     expect(response.json()).toMatchObject({ error: { code: 'DUPLICATE_VALUE', field: 'toothCode' } })
+  })
+})
+
+describe('sessions at the chair', () => {
+  it('lists each procedure with its sessions; the RCT on 36 has ps-05 booked ahead', async () => {
+    const t = api()
+    const chart = (await get(t, '/api/clinic/patients/u-pat03/chart')).json<Chart>()
+    expect(chart.procedures.find((p) => p.id === 'pr-07')?.sessions).toEqual([
+      expect.objectContaining({ id: 'ps-05', status: 'Scheduled' }),
+    ])
+  })
+
+  it('20 — 422 SESSION_NEEDS_ACCEPTED on procedureId', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/procedures/pr-04/sessions', { performedBy: 'st-doc01' })
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({ error: { code: 'SESSION_NEEDS_ACCEPTED', field: 'procedureId' } })
+  })
+
+  it('409 SESSION_ALREADY_OPEN on procedureId while ps-05 is open', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/procedures/pr-07/sessions', { performedBy: 'st-doc01' })
+    expect(response.statusCode).toBe(409)
+    expect(response.json()).toMatchObject({ error: { code: 'SESSION_ALREADY_OPEN', field: 'procedureId' } })
+  })
+
+  it('409 SESSION_NOT_OPEN completing a session already completed', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/sessions/ps-01/complete', {})
+    expect(response.statusCode).toBe(409)
+    expect(response.json()).toMatchObject({ error: { code: 'SESSION_NOT_OPEN' } })
   })
 })

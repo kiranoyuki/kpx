@@ -13,6 +13,7 @@ import type { FastifyInstance } from 'fastify'
 import { notFound, unauthorized } from '../../shared/errors/AppError.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
+import { completeSession } from './complete-session.js'
 import { idParam } from '../../platform/http/fields.js'
 import { getClinicalOptions, getPatientChart } from './get-chart.js'
 import { linkProcedureTooth } from './link-procedure-tooth.js'
@@ -20,6 +21,8 @@ import { linkProcedureToothBody, toLinkProcedureToothInput } from './link-proced
 import { markFindingEnteredInError } from './mark-finding-entered-in-error.js'
 import { recordFindings } from './record-findings.js'
 import { recordFindingsBody, toRecordFindingsInput } from './record-findings.http.js'
+import { completeSessionBody, startSessionBody, toCompleteSessionInput, toStartSessionInput } from './session.http.js'
+import { startSession } from './start-session.js'
 
 export async function clinicalRoutes(app: FastifyInstance): Promise<void> {
   app.get('/clinical-options', async () => getClinicalOptions(app.tx))
@@ -58,5 +61,34 @@ export async function clinicalRoutes(app: FastifyInstance): Promise<void> {
     const body = parseRequest(linkProcedureToothBody, request.body)
     const link = linkProcedureTooth({ input: toLinkProcedureToothInput(id, body), tx: app.tx, ids: app.ids })
     return reply.status(201).send(link)
+  })
+
+  app.post('/procedures/:id/sessions', async (request, reply) => {
+    const principal = request.principal
+    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    const body = parseRequest(startSessionBody, request.body)
+    const session = startSession({
+      input: toStartSessionInput(id, body),
+      tx: app.tx,
+      clock: app.clock,
+      ids: app.ids,
+      actingUserId: principal.userId,
+    })
+    return reply.status(201).send(session)
+  })
+
+  app.post('/sessions/:id/complete', async (request) => {
+    const principal = request.principal
+    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    const body = parseRequest(completeSessionBody, request.body ?? {})
+    return completeSession({
+      input: toCompleteSessionInput(id, body),
+      tx: app.tx,
+      clock: app.clock,
+      ids: app.ids,
+      actingUserId: principal.userId,
+    })
   })
 }
