@@ -66,7 +66,7 @@ export function issueInvoice({ input, tx, clock }: IssueInvoiceDeps): InvoiceDet
       if (discountVnd > 0 && terms.chosen === null) throw unprocessable('DISCOUNT_NEEDS_SOURCE', undefined, 'discountVnd')
       if (discountVnd !== (terms.chosen?.discountVnd ?? 0)) throw unprocessable('DISCOUNT_MISMATCH', undefined, 'discountVnd')
 
-      for (const line of terms.lines) setLineDiscount(t, line.id, line.discountVnd, line.vatVnd, at)
+      for (const line of terms.lines) setLineDiscount(t, line.id, line.discountVnd, line.vatVnd)
       retotal(t, invoice.id)
 
       const serial = serialFor(terms.issueDate)
