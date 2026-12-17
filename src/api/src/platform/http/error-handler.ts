@@ -73,8 +73,11 @@ export function registerErrorHandler(app: FastifyInstance): void {
     }
 
     if (isValidationError(error)) {
-      const message = error instanceof Error ? error.message : 'Request validation failed'
+      // Fastify's own text ("body/foo must be string") is English-only and
+      // for developers: it goes to the log, the client gets the catalogue's.
+      const detail = error instanceof Error ? error.message : 'Request validation failed'
       request.log.warn({ err: error }, 'request failed validation')
+      const message = messageFor(VALIDATION_FAILED_CODE, language) ?? detail
       void reply.status(400).send({ error: { code: VALIDATION_FAILED_CODE, message } })
       return
     }
@@ -95,8 +98,11 @@ export function registerErrorHandler(app: FastifyInstance): void {
   })
 
   app.setNotFoundHandler((request: FastifyRequest, reply: FastifyReply) => {
-    void reply.status(404).send({
-      error: { code: NOT_FOUND_CODE, message: `Route ${request.method} ${request.url} not found` },
-    })
+    const language = languageFrom(request.headers['accept-language'])
+    const wording = messageFor(NOT_FOUND_CODE, language) ?? 'no such route'
+    void reply
+      .header('Vary', 'Accept-Language')
+      .status(404)
+      .send({ error: { code: NOT_FOUND_CODE, message: `${wording}: ${request.method} ${request.url}` } })
   })
 }
