@@ -12,10 +12,14 @@ import { notFound, unauthorized } from '../../shared/errors/AppError.js'
 import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { idParam } from '../../platform/http/fields.js'
 import { parseRequest } from '../../platform/http/request.js'
+import { clinicDateOf } from '../../shared/time.js'
 import { addLine } from './add-line.js'
 import { addLineBody, invoiceLineParams, toAddLineInput } from './add-line.http.js'
 import { getInvoiceDetail } from './get-invoice.js'
 import { getPlanBilling } from './get-plan-billing.js'
+import { issueInvoice } from './issue-invoice.js'
+import { idempotencyKeyOf, issueBody, issuePreviewQuery, toIssueInput } from './issue-invoice.http.js'
+import { previewIssue } from './issue-terms.js'
 import { openInvoice } from './open-invoice.js'
 import { removeLine } from './remove-line.js'
 
@@ -53,5 +57,24 @@ export async function billingRoutes(app: FastifyInstance): Promise<void> {
     if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const { id, lineId } = parseRequest(invoiceLineParams, request.params)
     return removeLine({ input: { invoiceId: id, lineId }, tx: app.tx })
+  })
+
+  // What issuing would do today: the discount, and the figures it gives.
+  app.get('/invoices/:id/issue-preview', async (request) => {
+    const { id } = parseRequest(idParam, request.params)
+    const { voucherCode } = parseRequest(issuePreviewQuery, request.query)
+    const today = clinicDateOf(app.clock.now())
+    const terms = app.tx.read((t) => previewIssue(t, id, voucherCode ?? null, today))
+    if (terms === undefined) throw notFound('NOT_FOUND')
+    return terms
+  })
+
+  // Money-changing: an Idempotency-Key header is required (conventions.md §7).
+  app.post('/invoices/:id/issue', async (request) => {
+    if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    const key = idempotencyKeyOf(request.headers)
+    const body = parseRequest(issueBody, request.body)
+    return issueInvoice({ input: toIssueInput(id, body, key), tx: app.tx, clock: app.clock })
   })
 }

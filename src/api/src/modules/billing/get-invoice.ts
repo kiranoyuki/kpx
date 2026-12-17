@@ -42,6 +42,9 @@ export interface InvoiceDetail {
   discountVnd: number
   vatVnd: number
   totalVnd: number
+  /** Where the discount came from, once issued: the voucher's code, or the approved discount. */
+  voucherCode: string | null
+  approvedDiscountId: string | null
   lines: InvoiceLineDto[]
 }
 
@@ -73,6 +76,8 @@ export function getInvoiceDetail(tx: Tx, invoiceId: string): InvoiceDetail | und
     discountVnd: invoice.discount_amount,
     vatVnd: invoice.vat_total,
     totalVnd: invoice.total,
+    voucherCode: invoice.promotion_code,
+    approvedDiscountId: invoice.discount_proposal_id,
     lines: linesOf(tx, invoice.id).map((l) => ({
       id: l.id,
       kind: l.credits_line_id === null ? 'charge' : 'credit',

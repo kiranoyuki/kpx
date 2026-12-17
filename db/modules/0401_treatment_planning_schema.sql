@@ -119,6 +119,11 @@ CREATE TABLE discount_proposal (
     reviewed_by       TEXT REFERENCES app_user(id),
     reviewed_at       TEXT,
     review_note       TEXT,
+    -- The last clinic date the approved discount may be used on an invoice.
+    -- The manager sets it when approving (ruling 2026-12-17); only an approved
+    -- proposal has one.
+    expires_on        TEXT CHECK (expires_on IS NULL OR expires_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    CHECK ((status = 'Approved') = (expires_on IS NOT NULL)),
 
     CONSTRAINT ck_discount_pct_max_100 CHECK (
         discount_type <> 'Percentage' OR discount_value <= 100),
