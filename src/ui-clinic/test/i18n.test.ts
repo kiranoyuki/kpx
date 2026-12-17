@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { defineMessages, format, type Messages } from '../src/shared/i18n/messages'
+import { setLanguage } from '../src/shared/i18n/language'
+import { defineMessages, format, translate, type Messages } from '../src/shared/i18n/messages'
 
 /**
  * Every `messages.ts` in the app, found rather than listed, so a feature that
@@ -50,5 +51,25 @@ describe('defineMessages', () => {
     defineMessages({ en: { a: 'A', b: 'B' }, vi: { a: 'A' } })
     // @ts-expect-error — `vi` has a stray `c`
     defineMessages({ en: { a: 'A' }, vi: { a: 'A', c: 'C' } })
+  })
+})
+
+describe('t.value', () => {
+  const t = translate(
+    defineMessages({
+      en: { 'status.NoShow': 'No-show' },
+      vi: { 'status.NoShow': 'Không đến' },
+    }),
+  )
+
+  it('labels a value the table knows, in the current language', () => {
+    expect(t.value('status', 'NoShow')).toBe('No-show')
+    setLanguage('vi')
+    expect(t.value('status', 'NoShow')).toBe('Không đến')
+    setLanguage('en')
+  })
+
+  it('shows a value the table does not know as itself', () => {
+    expect(t.value('status', 'Rebooked')).toBe('Rebooked')
   })
 })

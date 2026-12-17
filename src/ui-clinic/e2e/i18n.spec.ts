@@ -1,0 +1,64 @@
+import { expect, test } from '@playwright/test'
+
+import type { Page } from '@playwright/test'
+
+/**
+ * The clinic pages in Vietnamese. Read-only against the seed: the English
+ * specs own the write paths; these prove the same screens speak Vietnamese —
+ * labels, validation, enum values and AntD's own pickers and dialogs.
+ */
+async function inVietnamese(page: Page, path: string): Promise<void> {
+  await page.goto('/')
+  await page.getByTestId('language-switcher').getByText('Tiếng Việt').click()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'vi')
+  await page.goto(path)
+}
+
+test('patients: labels, validation and the empty search in Vietnamese', async ({ page }) => {
+  await inVietnamese(page, '/patients')
+
+  await expect(page.getByRole('heading', { name: 'Bệnh nhân', level: 2 })).toBeVisible()
+  await page.getByRole('button', { name: 'Đăng ký bệnh nhân' }).click()
+  await expect(page.getByText('Nhập họ và tên bệnh nhân')).toBeVisible()
+  await expect(page.getByText('Nhập số điện thoại')).toBeVisible()
+
+  await page.getByPlaceholder('Tìm theo tên hoặc số điện thoại').fill('zzz-không-có-ai')
+  await expect(
+    page.getByText('Không có bệnh nhân nào khớp với tên hoặc số điện thoại này'),
+  ).toBeVisible()
+
+  await page.getByPlaceholder('Tìm theo tên hoặc số điện thoại').fill('Lan Anh')
+  await expect(page.getByRole('row', { name: /Nguyễn Thị Lan Anh/ })).toContainText(
+    'Đang hoạt động',
+  )
+})
+
+test('appointments: the day sheet, the change dialog and history in Vietnamese', async ({
+  page,
+}) => {
+  await inVietnamese(page, '/appointments')
+
+  await expect(page.getByRole('heading', { name: 'Lịch trong ngày' })).toBeVisible()
+  // AntD's own text comes from viVN.
+  await expect(page.getByPlaceholder('Chọn thời gian')).toBeVisible()
+
+  await page.getByLabel('Ngày của lịch').fill('2026-09-03')
+  await page.keyboard.press('Enter')
+
+  const confirmed = page.getByRole('row', { name: /ap-05/ })
+  await expect(confirmed).toContainText('Đã xác nhận')
+  await expect(confirmed).toContainText('Thủ thuật')
+  await expect(page.getByRole('row', { name: /ap-07/ })).toContainText('Đang điều trị')
+
+  await confirmed.getByRole('button', { name: 'Dời lịch' }).click()
+  const modal = page.getByRole('dialog')
+  await expect(modal).toContainText('Dời lịch — ap-05')
+  await expect(modal.getByText('Ngày mới')).toBeVisible()
+  await expect(modal.getByRole('button', { name: 'Ghi nhận thay đổi' })).toBeVisible()
+  await modal.getByRole('button', { name: 'Hủy' }).click()
+  await expect(modal).toBeHidden()
+
+  await confirmed.getByRole('button', { name: 'Lịch sử' }).click()
+  await expect(page.getByText('Lịch sử thay đổi — ap-05')).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'Người thực hiện / thời điểm' })).toBeVisible()
+})

@@ -9,7 +9,7 @@
  * are never translated here; they are the contract (`conventions.md` §8).
  */
 
-import { useCallback } from 'react'
+import { useMemo } from 'react'
 
 import { getLanguage, useLanguage, type Language } from './language'
 
@@ -34,27 +34,42 @@ export function format(template: string, vars?: Vars): string {
   )
 }
 
-export type Translate<E extends Record<string, string>> = (
-  key: keyof E & string,
-  vars?: Vars,
-) => string
+export interface Translate<E extends Record<string, string>> {
+  (key: keyof E & string, vars?: Vars): string
+  /**
+   * A value the API sends — a status, a type — shown as `prefix.value` from
+   * the table, or as itself when the table has no entry, so a value added to
+   * the schema later still shows rather than blanking.
+   */
+  value: (prefix: string, value: string) => string
+}
 
-function lookup<E extends Record<string, string>>(
+/**
+ * Text worded when it is shown, not when it is stored. A notice kept in state
+ * as a finished string stays in the language it was written in; keep one of
+ * these instead and call `text(t)` while rendering, so it follows the toggle.
+ */
+export interface Worded<E extends Record<string, string>> {
+  text: (t: Translate<E>) => string
+}
+
+function translator<E extends Record<string, string>>(
   messages: Messages<E>,
-  language: Language,
-  key: keyof E & string,
-  vars?: Vars,
-): string {
-  return format(messages[language][key], vars)
+  language: () => Language,
+): Translate<E> {
+  const table = (): Record<string, string> => messages[language()]
+  const t = ((key, vars) => format(table()[key] as string, vars)) as Translate<E>
+  t.value = (prefix, value) => table()[`${prefix}.${value}`] ?? value
+  return t
 }
 
 /** In a component: `const t = useT(messages)`; re-renders on a language change. */
 export function useT<E extends Record<string, string>>(messages: Messages<E>): Translate<E> {
   const language = useLanguage()
-  return useCallback((key, vars) => lookup(messages, language, key, vars), [messages, language])
+  return useMemo(() => translator(messages, () => language), [messages, language])
 }
 
 /** Outside React (a plain helper): reads the language at call time. */
 export function translate<E extends Record<string, string>>(messages: Messages<E>): Translate<E> {
-  return (key, vars) => lookup(messages, getLanguage(), key, vars)
+  return translator(messages, getLanguage)
 }
