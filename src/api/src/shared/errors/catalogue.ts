@@ -178,6 +178,10 @@ export const CATALOGUE = {
   VISIT_ALREADY_OPEN: { rule: null, en: 'this person already has an open visit; they are on the queue', vi: 'người này đang có một lượt khám chưa đóng; họ đã có trên hàng chờ' },
   /** An appointment is attended by one visit (`visit.appointment_id` is unique) */
   VISIT_APPOINTMENT_ALREADY_USED: { rule: null, en: 'a visit has already been opened for that appointment', vi: 'lịch hẹn này đã được mở lượt khám' },
+  /** A wait belongs to a visit that is still open (slice S7.3) */
+  VISIT_NOT_OPEN: { rule: null, en: 'that visit is closed; nobody is waiting on it', vi: 'lượt khám này đã đóng; không còn ai chờ trong lượt này' },
+  /** A wait is cleared once; the first resolution stands (slice S7.3) */
+  VISIT_WAIT_ALREADY_RESOLVED: { rule: null, en: 'that wait has already been resolved', vi: 'lý do chờ này đã được giải quyết' },
 
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */

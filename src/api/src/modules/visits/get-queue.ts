@@ -12,7 +12,7 @@ import type { Transactor } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
 import { clinicDateOf, clinicTimeOf, instantOfStored } from '../../shared/time.js'
-import { listQueue, type QueueRow } from './visits.repository.js'
+import { listOpenWaits, listQueue, type OpenWaitRow, type QueueRow } from './visits.repository.js'
 
 /** An event instant, with the clinic day and wall time it fell on. */
 export interface ClinicMoment {
@@ -37,6 +37,18 @@ export interface QueueEntry {
   chair: string | null
   /** The oldest open wait that blocks the chair, or null when nothing does. */
   blocking: { reason: string; owner: string; expectedReady: ClinicMoment | null } | null
+  /** Every unresolved wait on the visit, oldest first, so each can be cleared. */
+  waits: OpenWait[]
+}
+
+export interface OpenWait {
+  id: string
+  reason: string
+  detail: string | null
+  owner: string
+  started: ClinicMoment
+  expectedReady: ClinicMoment | null
+  blocksChair: boolean
 }
 
 export function moment(stored: string): ClinicMoment {
@@ -44,7 +56,19 @@ export function moment(stored: string): ClinicMoment {
   return { at, date: clinicDateOf(at), time: clinicTimeOf(at) }
 }
 
-function toEntry(row: QueueRow): QueueEntry {
+function toWait(row: OpenWaitRow): OpenWait {
+  return {
+    id: row.id,
+    reason: row.reason,
+    detail: row.detail,
+    owner: row.owner,
+    started: moment(row.started_at),
+    expectedReady: row.expected_ready_at === null ? null : moment(row.expected_ready_at),
+    blocksChair: row.blocks_chair === 1,
+  }
+}
+
+function toEntry(row: QueueRow, waits: OpenWait[]): QueueEntry {
   return {
     visitId: row.visit_id,
     position: Number(row.queue_position),
@@ -66,6 +90,7 @@ function toEntry(row: QueueRow): QueueEntry {
             owner: row.blocking_owner ?? '',
             expectedReady: row.expected_ready_at === null ? null : moment(row.expected_ready_at),
           },
+    waits,
   }
 }
 
@@ -76,5 +101,10 @@ export interface QueueBoard {
 }
 
 export function getQueue(tx: Transactor, clock: Clock): QueueBoard {
-  return { today: clinicDateOf(clock.now()), queue: tx.read((t) => listQueue(t).map(toEntry)) }
+  const queue = tx.read((t) => {
+    const waits = new Map<string, OpenWait[]>()
+    for (const w of listOpenWaits(t)) waits.set(w.visit_id, [...(waits.get(w.visit_id) ?? []), toWait(w)])
+    return listQueue(t).map((row) => toEntry(row, waits.get(row.visit_id) ?? []))
+  })
+  return { today: clinicDateOf(clock.now()), queue }
 }
