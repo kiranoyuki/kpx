@@ -70,7 +70,8 @@ test('treatment plans: a seeded plan, its procedures and the propose form in Vie
 
   await expect(page.getByRole('heading', { name: 'Kế hoạch điều trị', level: 2 })).toBeVisible()
   await expect(page.getByText('Đã duyệt · Đang thực hiện')).toBeVisible()
-  await expect(page.getByText('Theo từng buổi')).toBeVisible()
+  // the plan's details, not the payment-mode select that also offers it
+  await expect(page.locator('.ant-descriptions').getByText('Theo từng buổi')).toBeVisible()
   await expect(page.getByRole('row', { name: /Root Canal Therapy/ })).toContainText('Đã lên lịch')
 
   await page.getByRole('button', { name: 'Đề xuất thủ thuật' }).click()
