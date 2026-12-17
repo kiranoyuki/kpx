@@ -28,7 +28,7 @@ import { useSearchParams } from 'react-router-dom'
 
 import type { ApiError } from '../../shared/api/client'
 import { applyFieldError, fieldIn } from '../../shared/forms/fieldErrors'
-import { useT } from '../../shared/i18n/messages'
+import { useT, type Worded } from '../../shared/i18n/messages'
 import { peopleApi } from '../people/api'
 import { planningApi, type PlanProcedure } from './api'
 import { planningMessages } from './messages'
@@ -65,7 +65,7 @@ export function PlansPage() {
   const personId = params.get('person') ?? undefined
   const planId = params.get('plan') ?? undefined
 
-  const [notice, setNotice] = useState<string | undefined>()
+  const [notice, setNotice] = useState<Worded<typeof planningMessages.en> | undefined>()
   const [pageError, setPageError] = useState<string | undefined>()
   const [proposeForm] = Form.useForm<ProposeValues>()
   const [planForm] = Form.useForm<PlanValues>()
@@ -100,7 +100,7 @@ export function PlansPage() {
     mutationFn: (values) => planningApi.createPlan({ personId: personId ?? '', ...values }),
     onSuccess: async (created) => {
       planForm.resetFields()
-      setNotice(t('plan.opened', { id: created.id, status: t.value('planStatus', 'Draft') }))
+      setNotice({ text: (tr) => tr('plan.opened', { id: created.id, status: tr.value('planStatus', 'Draft') }) })
       await queryClient.invalidateQueries({ queryKey: ['plans'] })
       select({ person: personId, plan: created.id })
     },
@@ -122,7 +122,7 @@ export function PlansPage() {
     onSuccess: async (created) => {
       proposeForm.resetFields()
       setPageError(undefined)
-      setNotice(t('propose.done', { id: created.id }))
+      setNotice({ text: (tr) => tr('propose.done', { id: created.id }) })
       await refreshPlan()
     },
     onError: (error) => {
@@ -229,7 +229,7 @@ export function PlansPage() {
         )}
       </Card>
 
-      {notice !== undefined && <Alert type="success" showIcon closable title={notice} onClose={() => setNotice(undefined)} />}
+      {notice !== undefined && <Alert type="success" showIcon closable title={notice.text(t)} onClose={() => setNotice(undefined)} />}
       {pageError !== undefined && <Alert type="error" showIcon closable title={pageError} onClose={() => setPageError(undefined)} />}
 
       {plan.data !== undefined && (
