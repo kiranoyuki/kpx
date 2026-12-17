@@ -215,7 +215,7 @@ export function PlansPage() {
             <Form.Item name="paymentMode">
               <Select
                 aria-label={t('plan.paymentMode')}
-                style={{ width: 140 }}
+                style={{ width: 170 }}
                 options={(['PerSession', 'Upfront'] as const).map((mode) => ({
                   value: mode,
                   label: t(`payment.${mode}`),
