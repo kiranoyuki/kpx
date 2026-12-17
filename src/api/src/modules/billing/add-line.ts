@@ -1,25 +1,29 @@
 /**
- * Put a completed session on a draft invoice.
+ * Put a piece of work on a draft invoice: one completed session (a
+ * pay-as-you-go plan) or one whole procedure (an Upfront plan).
  *
- * | Rule | Code                          | Field       | Status |
- * |------|-------------------------------|-------------|--------|
- * | 26   | `LINE_SESSION_NOT_COMPLETED`  | `sessionId` | 422    |
- * | 28   | `LINE_FREE_REWORK`            | `sessionId` | 422    |
- * | —    | `INVOICE_NOT_DRAFT`           | —           | 409    |
- * | —    | `LINE_OTHER_PLAN`             | `sessionId` | 422    |
- * | —    | `LINE_ALREADY_BILLED`         | `sessionId` | 409    |
- * | —    | `LINE_PRICE_NOT_SET`          | `sessionId` | 422    |
- * | —    | `LINE_QUANTITY_UNKNOWN`       | `sessionId` | 422    |
- * | —    | `LINE_SESSION_BEYOND_PLAN`    | `sessionId` | 422    |
+ * | Rule | Code                          | Field                    | Status |
+ * |------|-------------------------------|--------------------------|--------|
+ * | 26   | `LINE_SESSION_NOT_COMPLETED`  | `sessionId`              | 422    |
+ * | 27   | `LINE_PROCEDURE_NOT_BILLABLE` | `procedureId`            | 422    |
+ * | 28   | `LINE_FREE_REWORK`            | `sessionId`/`procedureId`| 422    |
+ * | —    | `INVOICE_NOT_DRAFT`           | —                        | 409    |
+ * | —    | `LINE_OTHER_PLAN`             | the source               | 422    |
+ * | —    | `LINE_ALREADY_BILLED`         | the source               | 409    |
+ * | —    | `LINE_PRICE_NOT_SET`          | the source               | 422    |
+ * | —    | `LINE_QUANTITY_UNKNOWN`       | the source               | 422    |
+ * | —    | `LINE_SESSION_BEYOND_PLAN`    | `sessionId`              | 422    |
  *
- * Rules 26 and 28 are the ported `trg_line_billable_source`. Work is billed
- * once: a session already on a line, or whose procedure was billed whole, is
- * refused.
+ * Rules 26–28 are the ported `trg_line_billable_source`. Work is billed once:
+ * a session that is already on a line, or whose procedure was billed whole, is
+ * refused, and so is a procedure with any of its work already billed.
  *
  * In the same `write()`: the line is priced (`price-work.ts`), the procedure's
- * price binds (rule 29), the session learns what its work was worth (rule 32),
- * and the invoice's totals are derived again from its lines (rule 25). VAT on
- * a draft line is on the gross; a discount, if any, is applied at issue.
+ * price binds (rule 29), the session learns what its work was worth (rule 32;
+ * an Upfront line spreads the charge over the planned sessions, rule 29), and
+ * the invoice's totals are derived again from its lines (rule 25). VAT on a
+ * draft line is on the gross; a discount, if any, is applied when the invoice
+ * is issued.
  */
 
 import type { Transactor } from '@kpx/db'
@@ -35,17 +39,29 @@ import {
   getInvoice,
   getSession,
   insertLine,
+  openVisitOf,
+  planForBilling,
   procedureWork,
+  sessionIdsOf,
   setSessionWorth,
+  type SessionRow,
 } from './billing.repository.js'
-import { isBillableSession, isFreeRework, lineVat, sessionCharge } from './domain/line-pricing.js'
+import {
+  isBillableProcedure,
+  isBillableSession,
+  isFreeRework,
+  lineVat,
+  procedureCharge,
+  sessionCharge,
+  spreadOverSessions,
+} from './domain/line-pricing.js'
 import { getInvoiceDetail, retotal, type InvoiceDetail } from './get-invoice.js'
 import { describeWork, priceWork } from './price-work.js'
 
-export interface AddLineInput {
-  invoiceId: string
-  sessionId: string
-}
+/** Exactly one source; the HTTP boundary guarantees it. */
+export type LineSource = { sessionId: string; procedureId: null } | { sessionId: null; procedureId: string }
+
+export type AddLineInput = { invoiceId: string } & LineSource
 
 export interface AddLineDeps {
   input: AddLineInput
@@ -60,36 +76,51 @@ export function addLine({ input, tx, clock, ids }: AddLineDeps): InvoiceDetail &
     if (invoice === undefined) throw notFound('NOT_FOUND')
     if (invoice.status !== 'Draft') throw conflict('INVOICE_NOT_DRAFT')
 
-    const field = 'sessionId'
-    const session = getSession(t, input.sessionId)
-    if (session === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, field)
-    const work = procedureWork(t, session.procedure_id)
+    const field = input.sessionId !== null ? 'sessionId' : 'procedureId'
+    let session: SessionRow | undefined
+    if (input.sessionId !== null) {
+      session = getSession(t, input.sessionId)
+      if (session === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, field)
+    }
+    const work = procedureWork(t, session?.procedure_id ?? input.procedureId ?? '')
     if (work === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, field)
     if (work.plan_id !== invoice.treatment_plan_id) throw unprocessable('LINE_OTHER_PLAN', undefined, field)
 
     // Rule 26 — a session is billed only once the work was done.
-    if (!isBillableSession(session.status)) throw unprocessable('LINE_SESSION_NOT_COMPLETED', undefined, field)
+    if (session !== undefined && !isBillableSession(session.status)) {
+      throw unprocessable('LINE_SESSION_NOT_COMPLETED', undefined, field)
+    }
+    // Rule 27 — a whole procedure only once the patient agreed to it.
+    if (session === undefined && !isBillableProcedure(work.status)) {
+      throw unprocessable('LINE_PROCEDURE_NOT_BILLABLE', undefined, field)
+    }
     // Rule 28 — the clinic's own remedy is free.
     if (isFreeRework(work.remedy_for_failure_id)) throw unprocessable('LINE_FREE_REWORK', undefined, field)
 
     const charges = chargesFor(t, work.procedure_id)
-    if (charges.some((c) => c.session_id === null || c.session_id === session.id)) {
-      throw conflict('LINE_ALREADY_BILLED', undefined, field)
-    }
+    const billedAlready =
+      session === undefined
+        ? charges.length > 0
+        : charges.some((c) => c.session_id === null || c.session_id === session.id)
+    if (billedAlready) throw conflict('LINE_ALREADY_BILLED', undefined, field)
 
     const priced = priceWork(t, work, clinicDateOf(clock.now()))
     if (!priced.ok) throw unprocessable(priced.code, undefined, field)
-    const charge = sessionCharge(priced.unitPriceVnd, priced.quantity, work.planned_sessions, session.session_number)
+    const charge =
+      session === undefined
+        ? procedureCharge(priced.unitPriceVnd, priced.quantity)
+        : sessionCharge(priced.unitPriceVnd, priced.quantity, work.planned_sessions, session.session_number)
     if (charge === undefined) throw unprocessable('LINE_SESSION_BEYOND_PLAN', undefined, field)
 
     const lineTotalVnd = multiply(charge.unitPriceVnd, charge.quantity)
+    const plan = planForBilling(t, invoice.treatment_plan_id)
     const id = ids.next()
     insertLine(t, {
       id,
       invoiceId: invoice.id,
-      sessionId: session.id,
-      procedureId: null,
-      description: describeWork(work, priced, { number: session.session_number }),
+      sessionId: session?.id ?? null,
+      procedureId: session === undefined ? work.procedure_id : null,
+      description: describeWork(work, priced, session === undefined ? undefined : { number: session.session_number }),
       toothCodes: priced.toothCodes,
       surfaces: priced.surfaces,
       unitPriceVnd: charge.unitPriceVnd,
@@ -97,14 +128,23 @@ export function addLine({ input, tx, clock, ids }: AddLineDeps): InvoiceDetail &
       vatRate: priced.vatRate,
       vatVnd: lineVat(lineTotalVnd, 0, priced.vatBasisPoints),
       lineTotalVnd,
-      visitId: session.visit_id,
+      visitId: session !== undefined ? session.visit_id : plan === undefined ? null : (openVisitOf(t, plan.person_id) ?? null),
       at: clock.now(),
     })
 
     // Rule 29 — the price binds the first time the work is charged.
     bindProcedurePrice(t, work.procedure_id, priced.unitPriceVnd)
-    // Rule 32 — the session now knows what its work was worth.
-    setSessionWorth(t, session.id, lineTotalVnd)
+    if (session !== undefined) {
+      // Rule 32 — the session now knows what its work was worth.
+      setSessionWorth(t, session.id, lineTotalVnd)
+    } else {
+      // Rule 29, Upfront — spread over the planned sessions.
+      const shares = spreadOverSessions(lineTotalVnd, work.planned_sessions)
+      for (const s of sessionIdsOf(t, work.procedure_id)) {
+        const share = shares[s.session_number - 1]
+        if (share !== undefined) setSessionWorth(t, s.id, share)
+      }
+    }
 
     // Rule 25.
     retotal(t, invoice.id)

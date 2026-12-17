@@ -7,6 +7,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createTestApi, type TestApi } from '../../../test/helpers/api.js'
+import { CATALOGUE } from '../../shared/errors/catalogue.js'
 import { clinicalRoutes } from '../clinical/clinical.routes.js'
 import { planningRoutes } from '../planning/planning.routes.js'
 import { billingRoutes } from './billing.routes.js'
@@ -26,6 +27,7 @@ afterEach(async () => {
 const post = (t: TestApi, url: string, payload: unknown = {}) =>
   t.inject({ method: 'POST', url, as: t.staffId, payload: payload as Record<string, unknown> })
 const get = (t: TestApi, url: string) => t.inject({ method: 'GET', url, as: t.staffId })
+const del = (t: TestApi, url: string) => t.inject({ method: 'DELETE', url, as: t.staffId })
 
 interface Invoice {
   id: string
@@ -36,9 +38,12 @@ interface Invoice {
 }
 
 describe('a completed session goes onto a draft invoice', () => {
-  it('complete ps-05 → open a draft → add it → the invoice shows it, priced with VAT', async () => {
+  it('complete ps-05 → it is offered → open a draft → add it → take it off again', async () => {
     const t = api()
     expect((await post(t, '/api/clinic/sessions/ps-05/complete')).statusCode).toBe(200)
+
+    const billing = (await get(t, '/api/clinic/plans/tp-03/billing')).json<{ billable: Array<{ sessionId: string; amountVnd: number }> }>()
+    expect(billing.billable).toEqual([expect.objectContaining({ sessionId: 'ps-05', amountVnd: 3_850_000 })])
 
     const opened = await post(t, '/api/clinic/plans/tp-03/invoices')
     expect(opened.statusCode).toBe(201)
@@ -49,17 +54,24 @@ describe('a completed session goes onto a draft invoice', () => {
     expect(added.json<Invoice>()).toMatchObject({ status: 'Draft', legalNumber: null, totalVnd: 3_850_000 })
 
     const invoice = (await get(t, `/api/clinic/invoices/${id}`)).json<Invoice>()
+    const lineId = invoice.lines[0]?.id ?? ''
     expect(invoice.lines).toEqual([expect.objectContaining({ sessionId: 'ps-05', amountVnd: 3_850_000 })])
+
+    const removed = await del(t, `/api/clinic/invoices/${id}/lines/${lineId}`)
+    expect(removed.statusCode).toBe(200)
+    expect(removed.json<Invoice>()).toMatchObject({ lines: [], totalVnd: 0 })
   })
 })
 
 describe('refusals at the HTTP edge', () => {
-  it('400 VALIDATION_FAILED on sessionId: name the session to bill', async () => {
+  it('400 VALIDATION_FAILED on sessionId: name exactly one piece of work', async () => {
     const t = api()
     const { id } = (await post(t, '/api/clinic/plans/tp-03/invoices')).json<Invoice>()
-    const response = await post(t, `/api/clinic/invoices/${id}/lines`, {})
-    expect(response.statusCode).toBe(400)
-    expect(response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED', field: 'sessionId' } })
+    for (const body of [{}, { sessionId: 'ps-05', procedureId: 'pr-07' }]) {
+      const response = await post(t, `/api/clinic/invoices/${id}/lines`, body)
+      expect(response.statusCode).toBe(400)
+      expect(response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED', field: 'sessionId' } })
+    }
   })
 
   it('26 — 422 LINE_SESSION_NOT_COMPLETED on sessionId', async () => {
@@ -78,8 +90,28 @@ describe('refusals at the HTTP edge', () => {
     expect(again.json()).toMatchObject({ error: { code: 'INVOICE_DRAFT_EXISTS', field: 'planId' } })
   })
 
-  it('no route edits a line: its figures are derived, never typed', async () => {
+  it('the same refusal, worded in Vietnamese when the request asks: same code, same field', async () => {
     const t = api()
+    await post(t, '/api/clinic/plans/tp-03/invoices')
+    const again = await t.inject({
+      method: 'POST',
+      url: '/api/clinic/plans/tp-03/invoices',
+      as: t.staffId,
+      payload: {},
+      headers: { 'accept-language': 'vi' },
+    })
+    expect(again.statusCode).toBe(409)
+    expect(again.json()).toMatchObject({
+      error: { code: 'INVOICE_DRAFT_EXISTS', field: 'planId', message: CATALOGUE.INVOICE_DRAFT_EXISTS.vi },
+    })
+  })
+
+  it('30 — 422 LINE_IMMUTABLE_ONCE_ISSUED, and no route edits a line at all', async () => {
+    const t = api()
+    const removed = await del(t, '/api/clinic/invoices/inv-05/lines/il-08')
+    expect(removed.statusCode).toBe(422)
+    expect(removed.json()).toMatchObject({ error: { code: 'LINE_IMMUTABLE_ONCE_ISSUED' } })
+
     for (const method of ['PUT', 'PATCH'] as const) {
       const edit = await t.inject({ method, url: '/api/clinic/invoices/inv-05/lines/il-08', as: t.staffId, payload: {} })
       expect(edit.statusCode).toBe(404)

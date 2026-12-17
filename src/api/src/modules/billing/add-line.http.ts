@@ -1,16 +1,25 @@
 /**
- * The HTTP boundary for adding a line: name the completed session to bill. No
- * price, quantity or total is accepted — the API derives every figure (rules
- * 25 and 29).
+ * The HTTP boundary for adding a line: name exactly one piece of work, a
+ * session or a whole procedure. No price, quantity or total is accepted —
+ * the API derives every figure (rules 25 and 29).
  */
 
 import { z } from 'zod'
 
-import { id } from '../../platform/http/fields.js'
+import { id, optionalId } from '../../platform/http/fields.js'
 import type { AddLineInput } from './add-line.js'
 
-export const addLineBody = z.object({ sessionId: id })
+export const addLineBody = z
+  .object({ sessionId: optionalId, procedureId: optionalId })
+  .refine((body) => (body.sessionId === undefined) !== (body.procedureId === undefined), {
+    message: 'name exactly one of sessionId or procedureId',
+    path: ['sessionId'],
+  })
+
+export const invoiceLineParams = z.object({ id, lineId: id })
 
 export function toAddLineInput(invoiceId: string, body: z.infer<typeof addLineBody>): AddLineInput {
-  return { invoiceId, sessionId: body.sessionId }
+  return body.sessionId !== undefined
+    ? { invoiceId, sessionId: body.sessionId, procedureId: null }
+    : { invoiceId, sessionId: null, procedureId: body.procedureId ?? '' }
 }

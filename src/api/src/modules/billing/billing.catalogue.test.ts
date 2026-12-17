@@ -2,8 +2,7 @@
  * The coverage gate for billing's codes (`conventions.md` §8): every code the
  * landed rules name exists in `CATALOGUE` with non-empty English and its rule
  * number, and no other code claims a rule in the billing range (21–34).
- * Rules 25, 29 and 32 are derived values with no refusal, so they have no code;
- * 27 and 30 arrive with S6.3.
+ * Rules 25, 29 and 32 are derived values with no refusal, so they have no code.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -12,7 +11,9 @@ import { CATALOGUE, isCatalogued } from '../../shared/errors/catalogue.js'
 
 const BILLING_CODES: Record<string, number> = {
   LINE_SESSION_NOT_COMPLETED: 26,
+  LINE_PROCEDURE_NOT_BILLABLE: 27,
   LINE_FREE_REWORK: 28,
+  LINE_IMMUTABLE_ONCE_ISSUED: 30,
 }
 
 const NON_RULE_CODES = [
