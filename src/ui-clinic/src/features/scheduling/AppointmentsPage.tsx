@@ -35,6 +35,7 @@ import { useState } from 'react'
 import type { ApiError } from '../../shared/api/client'
 import { SEED_STAFF } from '../../shared/api/actingUser'
 import { applyFieldError, fieldIn } from '../../shared/forms/fieldErrors'
+import { useT, type Translate, type Worded } from '../../shared/i18n/messages'
 import { peopleApi } from '../people/api'
 import {
   schedulingApi,
@@ -43,6 +44,10 @@ import {
   type ChangeMode,
   type DaySheetEntry,
 } from './api'
+import { schedulingMessages } from './messages'
+
+type SchedulingText = typeof schedulingMessages.en
+type T = Translate<SchedulingText>
 
 const { Title, Paragraph } = Typography
 
@@ -94,15 +99,25 @@ const BOOK_FIELDS: ReadonlyArray<keyof BookValues> = [
   'notes',
 ]
 
-function staffLabel(person: { fullName: string; employmentStatus: string; bookable: boolean }): string {
-  return person.bookable ? person.fullName : `${person.fullName} (${person.employmentStatus})`
+function staffLabel(
+  t: T,
+  person: { fullName: string; employmentStatus: string; bookable: boolean },
+): string {
+  return person.bookable
+    ? person.fullName
+    : `${person.fullName} (${t.value('employment', person.employmentStatus)})`
+}
+
+function chairLabel(t: T, chair: { code: string; status: string; bookable: boolean }): string {
+  return chair.bookable ? chair.code : `${chair.code} (${t.value('chair', chair.status)})`
 }
 
 export function AppointmentsPage() {
   const queryClient = useQueryClient()
+  const t = useT(schedulingMessages)
   const [form] = Form.useForm<BookValues>()
   const [sheetDate, setSheetDate] = useState<string>(() => dayjs().format('YYYY-MM-DD'))
-  const [bookedNotice, setBookedNotice] = useState<string | undefined>(undefined)
+  const [bookedNotice, setBookedNotice] = useState<Worded<SchedulingText> | undefined>(undefined)
   const [formError, setFormError] = useState<string | undefined>(undefined)
 
   const patients = useQuery({
@@ -140,10 +155,17 @@ export function AppointmentsPage() {
       // chair from what was just submitted (via the options already loaded).
       const doctor = (options.data?.doctors ?? []).find((d) => d.id === values.doctorId)
       const chair = (options.data?.chairs ?? []).find((c) => c.id === values.chairId)
-      setBookedNotice(
-        `Booked ${appointment.id} — ${appointment.time} with ${doctor?.fullName ?? values.doctorId}` +
-          (chair === undefined ? '' : ` in ${chair.code}`),
-      )
+      const booked = {
+        id: appointment.id,
+        time: appointment.time,
+        doctor: doctor?.fullName ?? values.doctorId,
+      }
+      setBookedNotice({
+        text: (tr) =>
+          chair === undefined
+            ? tr('book.done', booked)
+            : tr('book.doneInChair', { ...booked, chair: chair.code }),
+      })
       form.resetFields()
       // Show the booked day, so the new row is on the sheet in front of us.
       setSheetDate(appointment.scheduledAt.slice(0, 10))
@@ -159,7 +181,7 @@ export function AppointmentsPage() {
   const [changeForm] = Form.useForm<ChangeValues>()
   const [changeTarget, setChangeTarget] = useState<{ mode: ChangeMode; row: DaySheetEntry } | null>(null)
   const [changeError, setChangeError] = useState<string | undefined>(undefined)
-  const [changeNotice, setChangeNotice] = useState<string | undefined>(undefined)
+  const [changeNotice, setChangeNotice] = useState<Worded<SchedulingText> | undefined>(undefined)
   const [historyId, setHistoryId] = useState<string | null>(null)
 
   const history = useQuery({
@@ -207,11 +229,13 @@ export function AppointmentsPage() {
     },
     onSuccess: () => {
       const { mode, row } = changeTarget as { mode: ChangeMode; row: DaySheetEntry }
-      setChangeNotice(
-        releasesChair(mode, row)
-          ? `Recorded ${mode} for ${row.id} — old chair released; the day sheet shows the slot free.`
-          : `Recorded ${mode} for ${row.id}.`,
-      )
+      const released = releasesChair(mode, row)
+      setChangeNotice({
+        text: (tr) => {
+          const done = { change: tr(`mode.${mode}`), id: row.id }
+          return released ? tr('change.doneReleased', done) : tr('change.done', done)
+        },
+      })
       setChangeTarget(null)
       setChangeError(undefined)
       void queryClient.invalidateQueries({ queryKey: ['day-sheet'] })
@@ -226,39 +250,44 @@ export function AppointmentsPage() {
   })
 
   const columns: TableProps<DaySheetEntry>['columns'] = [
-    { title: 'ID', dataIndex: 'id', key: 'id' },
-    { title: 'Time', dataIndex: 'time', key: 'time' },
-    { title: 'Patient', dataIndex: 'personName', key: 'personName' },
-    { title: 'Doctor', dataIndex: 'doctorName', key: 'doctorName' },
+    { title: t('field.id'), dataIndex: 'id', key: 'id' },
+    { title: t('field.time'), dataIndex: 'time', key: 'time' },
+    { title: t('field.patient'), dataIndex: 'personName', key: 'personName' },
+    { title: t('field.doctor'), dataIndex: 'doctorName', key: 'doctorName' },
     {
-      title: 'Chair',
+      title: t('field.chair'),
       dataIndex: 'chairCode',
       key: 'chairCode',
-      render: (value: string | null) => value ?? '— unassigned —',
+      render: (value: string | null) => value ?? t('sheet.unassigned'),
     },
-    { title: 'Duration (min)', dataIndex: 'durationMinutes', key: 'durationMinutes' },
-    { title: 'Type', dataIndex: 'type', key: 'type' },
+    { title: t('field.durationShort'), dataIndex: 'durationMinutes', key: 'durationMinutes' },
     {
-      title: 'Status',
+      title: t('field.type'),
+      dataIndex: 'type',
+      key: 'type',
+      render: (value: string) => t.value('type', value),
+    },
+    {
+      title: t('field.status'),
       dataIndex: 'status',
       key: 'status',
       render: (value: string) => (
         <Tag color={value === 'Scheduled' || value === 'Confirmed' ? 'green' : 'default'}>
-          {value}
+          {t.value('status', value)}
         </Tag>
       ),
     },
     {
-      title: 'Actions',
+      title: t('field.actions'),
       key: 'actions',
       render: (_value: unknown, row: DaySheetEntry) => (
         <Space size="small" wrap>
-          <Button size="small" onClick={() => openChange('reschedule', row)}>Reschedule</Button>
-          <Button size="small" onClick={() => openChange('cancel', row)}>Cancel</Button>
-          <Button size="small" onClick={() => openChange('late-arrival', row)}>Late arrival</Button>
-          <Button size="small" onClick={() => openChange('chair-change', row)}>Change chair</Button>
-          <Button size="small" onClick={() => openChange('no-show', row)}>No-show</Button>
-          <Button size="small" onClick={() => setHistoryId(row.id)}>History</Button>
+          <Button size="small" onClick={() => openChange('reschedule', row)}>{t('mode.reschedule')}</Button>
+          <Button size="small" onClick={() => openChange('cancel', row)}>{t('mode.cancel')}</Button>
+          <Button size="small" onClick={() => openChange('late-arrival', row)}>{t('mode.late-arrival')}</Button>
+          <Button size="small" onClick={() => openChange('chair-change', row)}>{t('mode.chair-change')}</Button>
+          <Button size="small" onClick={() => openChange('no-show', row)}>{t('mode.no-show')}</Button>
+          <Button size="small" onClick={() => setHistoryId(row.id)}>{t('action.history')}</Button>
         </Space>
       ),
     },
@@ -267,16 +296,13 @@ export function AppointmentsPage() {
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
       <div>
-        <Title level={2}>Appointments</Title>
-        <Paragraph>
-          The day sheet for a date, and booking a consult into a free chair. A chair already
-          booked at that time refuses with the clash shown on the time field.
-        </Paragraph>
+        <Title level={2}>{t('title')}</Title>
+        <Paragraph>{t('intro')}</Paragraph>
       </div>
 
       <Card>
         <Title level={4} style={{ marginTop: 0 }}>
-          Book an appointment
+          {t('book.title')}
         </Title>
         <Form<BookValues>
           form={form}
@@ -289,13 +315,13 @@ export function AppointmentsPage() {
         >
           <Space size="middle" align="start" wrap>
             <Form.Item
-              label="Patient"
+              label={t('field.patient')}
               name="personId"
-              rules={[{ required: true, message: 'Choose the patient' }]}
+              rules={[{ required: true, message: t('rule.patient') }]}
               style={{ minWidth: 220 }}
             >
               <Select
-                placeholder="Choose a patient"
+                placeholder={t('placeholder.patient')}
                 showSearch
                 optionFilterProp="label"
                 loading={patients.isFetching}
@@ -306,95 +332,94 @@ export function AppointmentsPage() {
               />
             </Form.Item>
             <Form.Item
-              label="Doctor"
+              label={t('field.doctor')}
               name="doctorId"
-              rules={[{ required: true, message: 'Choose the doctor' }]}
+              rules={[{ required: true, message: t('rule.doctor') }]}
               style={{ minWidth: 220 }}
             >
               <Select
-                placeholder="Choose a doctor"
+                placeholder={t('placeholder.doctor')}
                 showSearch
                 optionFilterProp="label"
                 loading={options.isFetching}
                 options={(options.data?.doctors ?? []).map((doctor) => ({
                   value: doctor.id,
-                  label: staffLabel(doctor),
+                  label: staffLabel(t, doctor),
                 }))}
               />
             </Form.Item>
-            <Form.Item label="Chair" name="chairId" style={{ minWidth: 200 }}>
+            <Form.Item label={t('field.chair')} name="chairId" style={{ minWidth: 200 }}>
               <Select
-                placeholder="Choose a chair"
+                placeholder={t('placeholder.chair')}
                 allowClear
                 showSearch
                 optionFilterProp="label"
                 loading={options.isFetching}
                 options={(options.data?.chairs ?? []).map((chair) => ({
                   value: chair.id,
-                  label: chair.bookable ? chair.code : `${chair.code} (${chair.status})`,
+                  label: chairLabel(t, chair),
                 }))}
               />
             </Form.Item>
-            <Form.Item label="Assistant" name="assistantId" style={{ minWidth: 200 }}>
+            <Form.Item label={t('field.assistant')} name="assistantId" style={{ minWidth: 200 }}>
               <Select
-                placeholder="Optional assistant"
+                placeholder={t('placeholder.assistant')}
                 allowClear
                 showSearch
                 optionFilterProp="label"
                 loading={options.isFetching}
                 options={(options.data?.assistants ?? []).map((assistant) => ({
                   value: assistant.id,
-                  label: staffLabel(assistant),
+                  label: staffLabel(t, assistant),
                 }))}
               />
             </Form.Item>
           </Space>
           <Space size="middle" align="start" wrap>
             <Form.Item
-              label="Date"
+              label={t('field.date')}
               name="date"
-              rules={[{ required: true, message: 'Choose the date' }]}
+              rules={[{ required: true, message: t('rule.date') }]}
               style={{ minWidth: 180 }}
             >
               <DatePicker format="YYYY-MM-DD" style={{ width: '100%' }} />
             </Form.Item>
             <Form.Item
-              label="Time"
+              label={t('field.time')}
               name="time"
-              rules={[{ required: true, message: 'Choose the time' }]}
+              rules={[{ required: true, message: t('rule.time') }]}
               style={{ minWidth: 140 }}
             >
               <TimePicker format="HH:mm" style={{ width: '100%' }} />
             </Form.Item>
             <Form.Item
-              label="Duration (minutes)"
+              label={t('field.duration')}
               name="durationMinutes"
-              rules={[{ required: true, message: 'Enter the duration' }]}
+              rules={[{ required: true, message: t('rule.duration') }]}
               style={{ minWidth: 150 }}
             >
               <InputNumber min={1} max={1440} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item label="Type" name="type" style={{ minWidth: 170 }}>
+            <Form.Item label={t('field.type')} name="type" style={{ minWidth: 170 }}>
               <Select
-                options={[
-                  { value: 'Consultation', label: 'Consultation' },
-                  { value: 'Procedure', label: 'Procedure' },
-                  { value: 'Followup', label: 'Followup' },
-                ]}
+                options={(['Consultation', 'Procedure', 'Followup'] as const).map((type) => ({
+                  value: type,
+                  label: t(`type.${type}`),
+                }))}
               />
             </Form.Item>
-            <Form.Item label="Notes" name="notes" style={{ minWidth: 220 }}>
-              <Input placeholder="Optional note" autoComplete="off" />
+            <Form.Item label={t('field.notes')} name="notes" style={{ minWidth: 220 }}>
+              <Input placeholder={t('placeholder.notes')} autoComplete="off" />
             </Form.Item>
             <Form.Item label=" ">
               <Button type="primary" htmlType="submit" loading={book.isPending}>
-                Book appointment
+                {t('book.submit')}
               </Button>
             </Form.Item>
           </Space>
         </Form>
         {bookedNotice !== undefined && (
-          <Alert type="success" showIcon message={bookedNotice} />
+          <Alert type="success" showIcon message={bookedNotice.text(t)} />
         )}
         {formError !== undefined && <Alert type="error" showIcon message={formError} />}
       </Card>
@@ -403,10 +428,10 @@ export function AppointmentsPage() {
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
           <Space size="middle" align="center" wrap>
             <Title level={4} style={{ margin: 0 }}>
-              Day sheet
+              {t('sheet.title')}
             </Title>
             <DatePicker
-              aria-label="Day sheet date"
+              aria-label={t('sheet.date')}
               format="YYYY-MM-DD"
               value={dayjs(sheetDate)}
               onChange={(value) => {
@@ -423,24 +448,24 @@ export function AppointmentsPage() {
             dataSource={daySheet.data?.appointments ?? []}
             loading={daySheet.isFetching}
             pagination={{ pageSize: 20, showSizeChanger: false }}
-            locale={{ emptyText: 'No appointments on this date' }}
+            locale={{ emptyText: t('sheet.empty') }}
           />
         </Space>
       </Card>
 
       {changeNotice !== undefined && (
-        <Alert type="success" showIcon message={changeNotice} />
+        <Alert type="success" showIcon message={changeNotice.text(t)} />
       )}
 
       <Modal
         title={
-          changeTarget === null ? '' : `${changeTarget.mode} — ${changeTarget.row.id}`
+          changeTarget === null ? '' : `${t(`mode.${changeTarget.mode}`)} — ${changeTarget.row.id}`
         }
         open={changeTarget !== null}
         onCancel={() => setChangeTarget(null)}
         onOk={() => changeForm.submit()}
         confirmLoading={applyChange.isPending}
-        okText="Record change"
+        okText={t('change.ok')}
       >
         <Form<ChangeValues>
           form={changeForm}
@@ -449,38 +474,36 @@ export function AppointmentsPage() {
         >
           {(changeTarget?.mode === 'reschedule' || changeTarget?.mode === 'late-arrival') && (
             <Space size="middle" align="start" wrap>
-              <Form.Item label="New date" name="chDate" rules={[{ required: true, message: 'Choose the new date' }]}>
+              <Form.Item label={t('change.newDate')} name="chDate" rules={[{ required: true, message: t('change.ruleNewDate') }]}>
                 <DatePicker format="YYYY-MM-DD" style={{ width: '100%' }} />
               </Form.Item>
-              <Form.Item label="New time" name="chTime" rules={[{ required: true, message: 'Choose the new time' }]}>
+              <Form.Item label={t('change.newTime')} name="chTime" rules={[{ required: true, message: t('change.ruleNewTime') }]}>
                 <TimePicker format="HH:mm" style={{ width: '100%' }} />
               </Form.Item>
             </Space>
           )}
           {(changeTarget?.mode === 'reschedule' || changeTarget?.mode === 'chair-change') && (
-            <Form.Item label="Chair" name="chChairId" rules={[{ required: true, message: 'Choose the chair' }]}>
+            <Form.Item label={t('field.chair')} name="chChairId" rules={[{ required: true, message: t('change.ruleChair') }]}>
               <Select
-                placeholder="Choose a chair"
+                placeholder={t('placeholder.chair')}
                 showSearch
                 optionFilterProp="label"
                 loading={options.isFetching}
                 options={(options.data?.chairs ?? []).map((chair) => ({
                   value: chair.id,
-                  label: chair.bookable ? chair.code : `${chair.code} (${chair.status})`,
+                  label: chairLabel(t, chair),
                 }))}
               />
             </Form.Item>
           )}
           {changeTarget?.mode === 'late-arrival' && (
             <>
-              <Form.Item label="Capacity checked" name="chCapacityChecked" valuePropName="checked">
-                <Checkbox>
-                  Reception capacity checked before promising the new time
-                </Checkbox>
+              <Form.Item label={t('change.capacityChecked')} name="chCapacityChecked" valuePropName="checked">
+                <Checkbox>{t('change.capacityCheckbox')}</Checkbox>
               </Form.Item>
-              <Form.Item label="Checked by" name="chCapacityCheckedBy">
+              <Form.Item label={t('change.checkedBy')} name="chCapacityCheckedBy">
                 <Select
-                  placeholder="Who checked capacity"
+                  placeholder={t('change.checkedByPlaceholder')}
                   showSearch
                   optionFilterProp="label"
                   options={SEED_STAFF.map((user) => ({ value: user.id, label: user.name }))}
@@ -489,15 +512,15 @@ export function AppointmentsPage() {
             </>
           )}
           <Form.Item
-            label="Reason"
+            label={t('change.reason')}
             name="chReason"
             rules={
               changeTarget?.mode === 'cancel'
-                ? [{ required: true, message: 'A reason is required to cancel' }]
+                ? [{ required: true, message: t('change.ruleReason') }]
                 : []
             }
           >
-            <Input placeholder="Reason" autoComplete="off" />
+            <Input placeholder={t('change.reason')} autoComplete="off" />
           </Form.Item>
         </Form>
         {changeError !== undefined && (
@@ -505,13 +528,13 @@ export function AppointmentsPage() {
         )}
         <Paragraph>
           {changeTarget !== null && releasesChair(changeTarget.mode, changeTarget.row)
-            ? 'The change is recorded as history and the old chair is released; the day sheet frees the old slot immediately.'
-            : 'The change is recorded as history; the appointment keeps its chair.'}
+            ? t('change.releasesChair')
+            : t('change.keepsChair')}
         </Paragraph>
       </Modal>
 
       <Drawer
-        title={`Change history${historyId === null ? '' : ` — ${historyId}`}`}
+        title={historyId === null ? t('history.title') : t('history.titleFor', { id: historyId })}
         open={historyId !== null}
         onClose={() => setHistoryId(null)}
         size="large"
@@ -524,11 +547,16 @@ export function AppointmentsPage() {
           pagination={false}
           loading={history.isFetching}
           dataSource={history.data?.changes ?? []}
-          locale={{ emptyText: 'No changes recorded yet' }}
+          locale={{ emptyText: t('history.empty') }}
           columns={[
-            { title: 'Type', dataIndex: 'changeType', key: 'changeType' },
             {
-              title: 'From → to',
+              title: t('history.type'),
+              dataIndex: 'changeType',
+              key: 'changeType',
+              render: (v: string) => t.value('change', v),
+            },
+            {
+              title: t('history.fromTo'),
               key: 'fromTo',
               render: (_v: unknown, c: AppointmentChange) => (
                 <span>
@@ -537,19 +565,19 @@ export function AppointmentsPage() {
                   {' → '}
                   {c.newScheduledAt ?? '—'}
                   {c.newChairCode ? ` / ${c.newChairCode}` : ''}
-                  {c.chairReleased ? ' (chair released)' : ''}
+                  {c.chairReleased ? t('history.chairReleased') : ''}
                 </span>
               ),
             },
-            { title: 'Reason', dataIndex: 'reason', key: 'reason', render: (v: string | null) => v ?? '—' },
+            { title: t('history.reason'), dataIndex: 'reason', key: 'reason', render: (v: string | null) => v ?? '—' },
             {
-              title: 'Who / when',
+              title: t('history.who'),
               key: 'who',
               render: (_v: unknown, c: AppointmentChange) => (
                 <span>
                   {c.changedByName} · {c.changedAt}
                   {c.capacityCheckedByName
-                    ? ` · capacity checked by ${c.capacityCheckedByName}`
+                    ? t('history.capacityBy', { name: c.capacityCheckedByName })
                     : ''}
                 </span>
               ),

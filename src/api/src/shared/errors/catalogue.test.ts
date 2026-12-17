@@ -46,10 +46,10 @@ describe('every catalogued code', () => {
     expect(empty.map(([code]) => code)).toEqual([])
   })
 
-  it('has vi null until Phase J fills it in', () => {
-    const translated = entries.filter(([, e]) => e.vi !== null)
+  it('has non-empty Vietnamese', () => {
+    const empty = entries.filter(([, e]) => e.vi.trim() === '')
 
-    expect(translated.map(([code]) => code)).toEqual([])
+    expect(empty.map(([code]) => code)).toEqual([])
   })
 
   it('is SCREAMING_SNAKE_CASE, so codes stay greppable', () => {
@@ -114,8 +114,9 @@ describe('the constraint map', () => {
 })
 
 describe('messageFor', () => {
-  it('returns the English for a known code', () => {
+  it('returns the wording for a known code, English by default', () => {
     expect(messageFor('DUPLICATE_VALUE')).toBe(CATALOGUE.DUPLICATE_VALUE.en)
+    expect(messageFor('DUPLICATE_VALUE', 'vi')).toBe(CATALOGUE.DUPLICATE_VALUE.vi)
   })
 
   it('returns undefined for an unknown code rather than inventing wording', () => {

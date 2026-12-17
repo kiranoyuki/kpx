@@ -60,12 +60,8 @@ export interface Payment {
 
 export type PaymentMethod = 'Cash' | 'BankTransfer' | 'Card' | 'Other'
 
-export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
-  Cash: 'Cash',
-  BankTransfer: 'Bank transfer',
-  Card: 'Card',
-  Other: 'Other',
-}
+/** In the order the desk offers them; labels are `method.*` in messages.ts. */
+export const PAYMENT_METHODS: readonly PaymentMethod[] = ['Cash', 'BankTransfer', 'Card', 'Other']
 
 export interface NewPayment {
   amountVnd: number

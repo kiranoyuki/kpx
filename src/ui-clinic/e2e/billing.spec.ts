@@ -82,6 +82,13 @@ test('issue a draft: an ended voucher is explained, then issuing stamps a legal 
   await expect(issuing.getByLabel('Totals if issued now')).toContainText('None')
   await expect(issuing.getByLabel('Totals if issued now')).toContainText('Total to pay220.000 ₫')
 
+  // The same preview in Vietnamese, then back.
+  await page.getByTestId('language-switcher').getByText('Tiếng Việt').click()
+  const phatHanh = page.getByRole('region', { name: 'Phát hành hoá đơn' })
+  await expect(phatHanh.getByLabel('Tổng tiền nếu phát hành ngay')).toContainText('Tổng phải trả220.000 ₫')
+  await expect(phatHanh.getByRole('button', { name: 'Phát hành hoá đơn' })).toBeVisible()
+  await page.getByTestId('language-switcher').getByText('English').click()
+
   // TET2026 ended in February 2026: the voucher is explained, and Issue waits.
   await issuing.getByLabel('Voucher code').fill('TET2026')
   await issuing.getByRole('button', { name: 'Apply' }).click()
@@ -123,6 +130,12 @@ test('pay an issued invoice in two parts: PartiallyPaid, then Paid in full', asy
   await expect(page.getByText('Recorded 100.000 ₫ by cash — invoice PartiallyPaid')).toBeVisible()
   await expect(payments.getByLabel('Balance')).toContainText('Balance due120.000 ₫')
 
+  // The notice is worded when shown, so it follows the toggle; so does the panel.
+  await page.getByTestId('language-switcher').getByText('Tiếng Việt').click()
+  await expect(page.getByText('Đã ghi nhận 100.000 ₫ bằng tiền mặt — hoá đơn Đã trả một phần')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Thanh toán' }).getByLabel('Số dư')).toContainText('Còn phải trả120.000 ₫')
+  await page.getByTestId('language-switcher').getByText('English').click()
+
   // The amount now starts at what is left.
   await payments.getByLabel('Method').click()
   await page.getByTitle('Bank transfer').click()
@@ -132,4 +145,22 @@ test('pay an issued invoice in two parts: PartiallyPaid, then Paid in full', asy
   await expect(payments).toContainText('Paid in full')
   await expect(payments.getByRole('row', { name: /VCB-E2E/ })).toContainText('120.000 ₫')
   await expect(payments.getByRole('button', { name: 'Record payment' })).toHaveCount(0)
+})
+
+test('the Billing page in Vietnamese: labels, invoice status and totals; English again on switching back', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('language-switcher').getByText('Tiếng Việt').click()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'vi')
+  await page.getByRole('link', { name: 'Hoá đơn' }).click()
+  await expect(page.getByRole('heading', { name: 'Hoá đơn', level: 3 })).toBeVisible()
+
+  // Read-only against the seed: inv-05, part paid.
+  await page.goto('/billing?person=u-pat03&plan=tp-03&invoice=inv-05')
+  await expect(page.getByRole('row', { name: /1C26TAA-0000005/ }).first()).toContainText('Đã trả một phần', { timeout: 20_000 })
+  await expect(page.getByRole('columnheader', { name: 'Đơn giá' })).toBeVisible()
+  await expect(page.getByLabel('Tổng hoá đơn')).toContainText('Tạm tính')
+
+  await page.getByTestId('language-switcher').getByText('English').click()
+  await expect(page.getByRole('row', { name: /1C26TAA-0000005/ }).first()).toContainText('PartiallyPaid')
+  await expect(page.getByLabel('Invoice totals')).toContainText('Subtotal')
 })

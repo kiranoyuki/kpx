@@ -65,6 +65,11 @@ test('reschedule frees the old chair, cancel frees the slot, late arrival needs 
   await modal.getByRole('button', { name: 'Record change' }).click()
   await moved
   await expect(page.getByText(/old chair released/)).toBeVisible()
+  // Worded when shown: the toggle rewords the notice, the change's name included.
+  await page.getByTestId('language-switcher').getByText('Tiếng Việt').click()
+  await expect(page.getByText(/Đã ghi nhận “Dời lịch” cho .* ghế cũ đã được giải phóng/)).toBeVisible()
+  await page.getByTestId('language-switcher').getByText('English').click()
+  await expect(page.getByText(/“Reschedule” recorded for .* old chair released/)).toBeVisible()
   await expect(row).toContainText('11:00')
 
   // The old 09:00 slot in Ghế 1 is free again.

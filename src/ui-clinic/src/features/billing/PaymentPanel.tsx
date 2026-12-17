@@ -14,18 +14,20 @@ import type { TableProps } from 'antd'
 import { useRef, useState } from 'react'
 
 import type { ApiError } from '../../shared/api/client'
-import { billingApi, formatClinicTime, PAYMENT_METHOD_LABEL, type Invoice, type NewPayment, type Payment, type PaymentMethod } from './api'
+import { useT, type Translate } from '../../shared/i18n/messages'
+import { billingApi, formatClinicTime, PAYMENT_METHODS, type Invoice, type NewPayment, type Payment, type PaymentMethod } from './api'
+import { billingMessages, type BillingText } from './messages'
 import { Vnd } from './Vnd'
 
 const { Text } = Typography
 
-const columns: TableProps<Payment>['columns'] = [
-  { title: 'When', key: 'when', render: (_, p) => formatClinicTime(p.paidAt) },
-  { title: '', key: 'direction', render: (_, p) => (p.direction === 'In' ? <Tag color="green">Paid</Tag> : <Tag color="volcano">Refund</Tag>) },
-  { title: 'Method', key: 'method', render: (_, p) => PAYMENT_METHOD_LABEL[p.method] },
-  { title: 'Reference', key: 'ref', render: (_, p) => p.referenceNumber ?? '—' },
-  { title: 'Taken by', dataIndex: 'receivedBy', key: 'by' },
-  { title: 'Amount', key: 'amount', align: 'right', render: (_, p) => <Vnd amount={p.direction === 'In' ? p.amountVnd : -p.amountVnd} /> },
+const columnsIn = (t: Translate<BillingText>): TableProps<Payment>['columns'] => [
+  { title: t('column.when'), key: 'when', render: (_, p) => formatClinicTime(p.paidAt) },
+  { title: '', key: 'direction', render: (_, p) => <Tag color={p.direction === 'In' ? 'green' : 'volcano'}>{t.value('direction', p.direction)}</Tag> },
+  { title: t('column.method'), key: 'method', render: (_, p) => t.value('method', p.method) },
+  { title: t('column.reference'), key: 'ref', render: (_, p) => p.referenceNumber ?? '—' },
+  { title: t('column.takenBy'), dataIndex: 'receivedBy', key: 'by' },
+  { title: t('column.amount'), key: 'amount', align: 'right', render: (_, p) => <Vnd amount={p.direction === 'In' ? p.amountVnd : -p.amountVnd} /> },
 ]
 
 interface Props {
@@ -35,6 +37,7 @@ interface Props {
 }
 
 export function PaymentPanel({ invoice, onRecorded, onError }: Props) {
+  const t = useT(billingMessages)
   const [amount, setAmount] = useState<number | null>(invoice.balanceDueVnd)
   const [method, setMethod] = useState<PaymentMethod>('Cash')
   const [reference, setReference] = useState('')
@@ -59,35 +62,35 @@ export function PaymentPanel({ invoice, onRecorded, onError }: Props) {
 
   const due = invoice.balanceDueVnd
   return (
-    <section aria-label="Payments">
-      <Divider titlePlacement="start">Payments</Divider>
-      <Descriptions size="small" column={4} aria-label="Balance">
-        <Descriptions.Item label="Total"><Vnd amount={invoice.totalVnd} /></Descriptions.Item>
-        <Descriptions.Item label="Paid">
+    <section aria-label={t('payments.title')}>
+      <Divider titlePlacement="start">{t('payments.title')}</Divider>
+      <Descriptions size="small" column={4} aria-label={t('payments.balance')}>
+        <Descriptions.Item label={t('totals.total')}><Vnd amount={invoice.totalVnd} /></Descriptions.Item>
+        <Descriptions.Item label={t('payments.paid')}>
           <Vnd amount={invoice.paidVnd} />
           {invoice.depositAppliedVnd > 0 && (
             <Text type="secondary" style={{ marginLeft: 6 }}>
-              (incl. deposit <Vnd amount={invoice.depositAppliedVnd} />)
+              ({t('payments.inclDeposit')} <Vnd amount={invoice.depositAppliedVnd} />)
             </Text>
           )}
         </Descriptions.Item>
-        <Descriptions.Item label="Refunded"><Vnd amount={invoice.refundedVnd} /></Descriptions.Item>
-        <Descriptions.Item label="Balance due">
-          {due === 0 ? <Tag color="green">Paid in full</Tag> : <Vnd amount={due} strong />}
+        <Descriptions.Item label={t('payments.refunded')}><Vnd amount={invoice.refundedVnd} /></Descriptions.Item>
+        <Descriptions.Item label={t('payments.balanceDue')}>
+          {due === 0 ? <Tag color="green">{t('payments.paidInFull')}</Tag> : <Vnd amount={due} strong />}
         </Descriptions.Item>
       </Descriptions>
       <Table<Payment>
         rowKey="id"
         size="small"
-        columns={columns}
+        columns={columnsIn(t)}
         dataSource={invoice.payments}
         pagination={false}
-        locale={{ emptyText: 'No payments yet' }}
+        locale={{ emptyText: t('payments.empty') }}
       />
       {due > 0 && (
-        <Space wrap style={{ marginTop: 16 }} aria-label="Take a payment">
+        <Space wrap style={{ marginTop: 16 }} aria-label={t('payments.take')}>
           <InputNumber<number>
-            aria-label="Amount"
+            aria-label={t('payments.amount')}
             min={1}
             max={due}
             step={1000}
@@ -99,15 +102,15 @@ export function PaymentPanel({ invoice, onRecorded, onError }: Props) {
             style={{ width: 200 }}
           />
           <Select<PaymentMethod>
-            aria-label="Method"
+            aria-label={t('payments.method')}
             value={method}
             onChange={setMethod}
             style={{ width: 160 }}
-            options={Object.entries(PAYMENT_METHOD_LABEL).map(([value, label]) => ({ value: value as PaymentMethod, label }))}
+            options={PAYMENT_METHODS.map((value) => ({ value, label: t.value('method', value) }))}
           />
           <Input
-            aria-label="Reference"
-            placeholder="Bank or card reference"
+            aria-label={t('payments.reference')}
+            placeholder={t('payments.referencePlaceholder')}
             value={reference}
             onChange={(e) => setReference(e.target.value)}
             style={{ width: 220 }}
@@ -120,7 +123,7 @@ export function PaymentPanel({ invoice, onRecorded, onError }: Props) {
               record.mutate({ amountVnd: amount ?? 0, method, referenceNumber: reference.trim() === '' ? null : reference.trim(), notes: null })
             }
           >
-            Record payment
+            {t('payments.record')}
           </Button>
         </Space>
       )}
