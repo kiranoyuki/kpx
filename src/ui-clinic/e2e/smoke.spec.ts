@@ -55,3 +55,28 @@ test('the mock user switcher sends X-Acting-User for the chosen seed staff membe
   await expect(switcher).toContainText('Trần Văn Minh')
   await expect(switcher).toHaveAttribute('data-acting-user', 'u-doc01')
 })
+
+test('the language toggle switches the shell to Vietnamese and survives a reload', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.getByTestId('health-status')).toHaveAttribute('data-state', 'ok')
+
+  await page.getByTestId('language-switcher').getByText('Tiếng Việt').click()
+
+  await expect(page.getByRole('menuitem', { name: 'Tổng quan' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tổng quan' })).toBeVisible()
+  await expect(page.getByTestId('health-status')).toContainText('API hoạt động tốt')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'vi')
+
+  await page.reload()
+  await expect(page.getByRole('menuitem', { name: 'Kế hoạch điều trị' })).toBeVisible()
+
+  await page.getByRole('menuitem', { name: 'Tình trạng hệ thống' }).click()
+  await expect(page.getByRole('button', { name: 'Làm mới' })).toBeVisible()
+  // The API's field names stay as the contract spells them.
+  await expect(page.getByTestId('health-detail')).toContainText('foreignKeys')
+
+  await page.getByTestId('language-switcher').getByText('English').click()
+  await expect(page.getByRole('heading', { name: 'Health' })).toBeVisible()
+})
