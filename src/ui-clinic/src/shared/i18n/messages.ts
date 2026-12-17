@@ -1,0 +1,60 @@
+/**
+ * Display text, per feature, in both languages side by side.
+ *
+ * `defineMessages` takes the English and the Vietnamese together so a reviewer
+ * reads them in one place, and its type makes `vi` carry exactly the keys of
+ * `en`: a missing or stray translation is a compile error, not a blank label.
+ *
+ * Text may hold `{name}` placeholders, filled from `vars`. Codes from the API
+ * are never translated here; they are the contract (`conventions.md` §8).
+ */
+
+import { useCallback } from 'react'
+
+import { getLanguage, useLanguage, type Language } from './language'
+
+export interface Messages<E extends Record<string, string>> {
+  en: E
+  vi: { [K in keyof E]: string }
+}
+
+export type Vars = Readonly<Record<string, string | number>>
+
+export function defineMessages<const E extends Record<string, string>>(
+  messages: Messages<E>,
+): Messages<E> {
+  return messages
+}
+
+/** `format('Hi {name}', { name: 'Hà' })` → `'Hi Hà'`. An unknown `{x}` stays as written. */
+export function format(template: string, vars?: Vars): string {
+  if (vars === undefined) return template
+  return template.replace(/\{(\w+)\}/g, (whole, name: string) =>
+    name in vars ? String(vars[name]) : whole,
+  )
+}
+
+export type Translate<E extends Record<string, string>> = (
+  key: keyof E & string,
+  vars?: Vars,
+) => string
+
+function lookup<E extends Record<string, string>>(
+  messages: Messages<E>,
+  language: Language,
+  key: keyof E & string,
+  vars?: Vars,
+): string {
+  return format(messages[language][key], vars)
+}
+
+/** In a component: `const t = useT(messages)`; re-renders on a language change. */
+export function useT<E extends Record<string, string>>(messages: Messages<E>): Translate<E> {
+  const language = useLanguage()
+  return useCallback((key, vars) => lookup(messages, language, key, vars), [messages, language])
+}
+
+/** Outside React (a plain helper): reads the language at call time. */
+export function translate<E extends Record<string, string>>(messages: Messages<E>): Translate<E> {
+  return (key, vars) => lookup(messages, getLanguage(), key, vars)
+}

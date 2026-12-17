@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../src/app/App'
 import { queryClient } from '../src/app/queryClient'
+import { getLanguage, setLanguage } from '../src/shared/i18n/language'
 
 const healthy = { status: 'ok', foreignKeys: true, journalMode: 'wal' }
 
@@ -23,6 +24,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  // The language is a module store, like the query client: reset it too.
+  setLanguage('en')
   localStorage.clear()
 })
 
@@ -59,5 +62,36 @@ describe('App', () => {
       await screen.findByText('API · INTERNAL', undefined, { timeout: 5_000 }),
     ).toBeInTheDocument()
     expect(screen.getByTestId('health-status')).toHaveAttribute('data-state', 'error')
+  })
+
+  it('switches the whole shell to Vietnamese and remembers the choice', async () => {
+    respondWith(healthy)
+    render(<App />)
+    expect(await screen.findByText('API healthy')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('Tiếng Việt'))
+
+    expect(screen.getByRole('menuitem', { name: 'Tổng quan' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Lịch hẹn' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Tổng quan' })).toBeInTheDocument()
+    expect(screen.getByText('Khu làm việc phòng khám')).toBeInTheDocument()
+    expect(screen.getByText('API hoạt động tốt')).toBeInTheDocument()
+    expect(screen.getByText('đăng nhập giả lập')).toBeInTheDocument()
+    expect(document.documentElement.lang).toBe('vi')
+    expect(localStorage.getItem('kpx.language')).toBe('vi')
+
+    fireEvent.click(screen.getByText('English'))
+    expect(screen.getByRole('menuitem', { name: 'Overview' })).toBeInTheDocument()
+    expect(getLanguage()).toBe('en')
+  })
+
+  it('keeps an error code verbatim in Vietnamese', async () => {
+    setLanguage('vi')
+    respondWith({ error: { code: 'INTERNAL', message: 'internal server error' } }, 500)
+    render(<App />)
+
+    expect(
+      await screen.findByText('API · INTERNAL', undefined, { timeout: 5_000 }),
+    ).toBeInTheDocument()
   })
 })
