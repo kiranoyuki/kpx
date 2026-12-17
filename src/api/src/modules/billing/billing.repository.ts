@@ -1,0 +1,235 @@
+/**
+ * SQL for billing (module 6): invoices, their lines, and the work they bill.
+ * Everything takes a `Tx`; the caller decides whether it is inside a
+ * transaction (`conventions.md` §3). Nothing here decides a rule.
+ */
+
+import type { Tx } from '@kpx/db'
+
+// ---- plans and invoices ---------------------------------------------------
+
+export interface PlanBillingRow {
+  id: string
+  title: string
+  status: string
+  payment_mode: 'Upfront' | 'PerSession'
+  patient_id: string
+  person_id: string
+  patient_name: string
+}
+
+export function planForBilling(tx: Tx, planId: string): PlanBillingRow | undefined {
+  return tx.get<PlanBillingRow>(
+    tx.qb
+      .selectFrom('treatment_plan as tp')
+      .innerJoin('patient_profile as pp', 'pp.id', 'tp.patient_id')
+      .innerJoin('app_user as u', 'u.id', 'pp.user_id')
+      .select(['tp.id as id', 'tp.title as title', 'tp.status as status', 'tp.payment_mode as payment_mode'])
+      .select(['tp.patient_id as patient_id', 'pp.user_id as person_id', 'u.full_name as patient_name'])
+      .where('tp.id', '=', planId),
+  )
+}
+
+export interface InvoiceRow {
+  id: string
+  treatment_plan_id: string
+  patient_id: string
+  status: string
+  invoice_serial: string | null
+  invoice_number: string | null
+  issued_at: string | null
+  subtotal: number
+  discount_amount: number
+  vat_total: number
+  total: number
+}
+
+const INVOICE_COLUMNS = [
+  ...['id', 'treatment_plan_id', 'patient_id', 'status', 'invoice_serial', 'invoice_number', 'issued_at'],
+  ...['subtotal', 'discount_amount', 'vat_total', 'total'],
+] as const
+
+export function getInvoice(tx: Tx, id: string): InvoiceRow | undefined {
+  return tx.get<InvoiceRow>(tx.qb.selectFrom('invoice').select(INVOICE_COLUMNS).where('id', '=', id))
+}
+
+export function draftOfPlan(tx: Tx, planId: string): { id: string } | undefined {
+  return tx.get<{ id: string }>(
+    tx.qb.selectFrom('invoice').select('id').where('treatment_plan_id', '=', planId).where('status', '=', 'Draft'),
+  )
+}
+
+export interface LineRow {
+  id: string
+  invoice_id: string
+  session_id: string | null
+  procedure_id: string | null
+  description: string
+  tooth_codes: string | null
+  surfaces: string | null
+  unit_price: number
+  quantity: number
+  discount_amount: number
+  vat_rate: number
+  vat_amount: number
+  line_total: number
+  credits_line_id: string | null
+}
+
+export function linesOf(tx: Tx, invoiceId: string): LineRow[] {
+  return tx.all<LineRow>(
+    tx.qb
+      .selectFrom('invoice_line')
+      .select(['id', 'invoice_id', 'session_id', 'procedure_id', 'description', 'tooth_codes', 'surfaces'])
+      .select(['unit_price', 'quantity', 'discount_amount', 'vat_rate', 'vat_amount', 'line_total', 'credits_line_id'])
+      .where('invoice_id', '=', invoiceId)
+      .orderBy('issued_at')
+      .orderBy('id'),
+  )
+}
+
+// ---- the work a line bills ------------------------------------------------
+
+export interface WorkRow {
+  procedure_id: string
+  plan_id: string
+  sequence: number
+  status: string
+  planned_sessions: number
+  unit_price: number | null
+  remedy_for_failure_id: string | null
+  service_category_id: string
+  material_option_id: string | null
+  service: string
+  material: string | null
+  pricing_basis: string
+  vat_rate: number
+}
+
+function workQuery(tx: Tx) {
+  return tx.qb
+    .selectFrom('treatment_procedure as pr')
+    .innerJoin('service_category as sc', 'sc.id', 'pr.service_category_id')
+    .leftJoin('material_option as mo', 'mo.id', 'pr.material_option_id')
+    .select(['pr.id as procedure_id', 'pr.treatment_plan_id as plan_id', 'pr.sequence as sequence', 'pr.status as status'])
+    .select(['pr.planned_sessions as planned_sessions', 'pr.unit_price as unit_price'])
+    .select(['pr.remedy_for_failure_id as remedy_for_failure_id', 'pr.service_category_id as service_category_id'])
+    .select(['pr.material_option_id as material_option_id', 'sc.name as service', 'mo.name as material'])
+    .select(['sc.pricing_basis as pricing_basis', 'sc.vat_rate as vat_rate'])
+}
+
+export function procedureWork(tx: Tx, procedureId: string): WorkRow | undefined {
+  return tx.get<WorkRow>(workQuery(tx).where('pr.id', '=', procedureId))
+}
+
+export interface SessionRow {
+  id: string
+  procedure_id: string
+  session_number: number
+  status: string
+  visit_id: string | null
+  completed_at: string | null
+}
+
+const SESSION_COLUMNS = ['id', 'procedure_id', 'session_number', 'status', 'visit_id', 'completed_at'] as const
+
+export function getSession(tx: Tx, id: string): SessionRow | undefined {
+  return tx.get<SessionRow>(tx.qb.selectFrom('procedure_session').select(SESSION_COLUMNS).where('id', '=', id))
+}
+
+/** The charge lines (not credits) already billing this procedure, whole or by session. */
+export function chargesFor(tx: Tx, procedureId: string): Array<{ id: string; session_id: string | null }> {
+  return tx.all<{ id: string; session_id: string | null }>(
+    tx.qb
+      .selectFrom('invoice_line')
+      .select(['id', 'session_id'])
+      .where('credits_line_id', 'is', null)
+      .where((eb) =>
+        eb.or([
+          eb('procedure_id', '=', procedureId),
+          eb(
+            'session_id',
+            'in',
+            eb.selectFrom('procedure_session').select('id').where('procedure_id', '=', procedureId),
+          ),
+        ]),
+      ),
+  )
+}
+
+// ---- writes ---------------------------------------------------------------
+
+export function insertInvoice(tx: Tx, row: { id: string; planId: string; patientId: string }): void {
+  tx.run(
+    tx.qb.insertInto('invoice').values({ id: row.id, treatment_plan_id: row.planId, patient_id: row.patientId, status: 'Draft' }),
+  )
+}
+
+export interface NewLine {
+  id: string
+  invoiceId: string
+  sessionId: string | null
+  procedureId: string | null
+  description: string
+  toothCodes: string | null
+  surfaces: string | null
+  unitPriceVnd: number
+  quantity: number
+  vatRate: number
+  vatVnd: number
+  lineTotalVnd: number
+  visitId: string | null
+  at: string
+}
+
+export function insertLine(tx: Tx, line: NewLine): void {
+  tx.run(
+    tx.qb.insertInto('invoice_line').values({
+      id: line.id,
+      invoice_id: line.invoiceId,
+      session_id: line.sessionId,
+      procedure_id: line.procedureId,
+      description: line.description,
+      tooth_codes: line.toothCodes,
+      surfaces: line.surfaces,
+      unit_price: line.unitPriceVnd,
+      quantity: line.quantity,
+      discount_amount: 0,
+      vat_rate: line.vatRate,
+      vat_amount: line.vatVnd,
+      line_total: line.lineTotalVnd,
+      visit_id: line.visitId,
+      issued_at: line.at,
+    }),
+  )
+}
+
+export function writeTotals(
+  tx: Tx,
+  invoiceId: string,
+  totals: { subtotalVnd: number; discountVnd: number; vatVnd: number; totalVnd: number },
+): void {
+  const { subtotalVnd, discountVnd, vatVnd, totalVnd } = totals
+  tx.run(
+    tx.qb
+      .updateTable('invoice')
+      .set({ subtotal: subtotalVnd, discount_amount: discountVnd, vat_total: vatVnd, total: totalVnd })
+      .where('id', '=', invoiceId),
+  )
+}
+
+/** Rule 29 — a price is fixed when the work is first charged, never when planned. */
+export function bindProcedurePrice(tx: Tx, procedureId: string, unitPriceVnd: number): void {
+  tx.run(
+    tx.qb
+      .updateTable('treatment_procedure')
+      .set({ unit_price: unitPriceVnd })
+      .where('id', '=', procedureId)
+      .where('unit_price', 'is', null),
+  )
+}
+
+/** Rules 29 and 32 — what a session's work was worth. Commission follows this. */
+export function setSessionWorth(tx: Tx, sessionId: string, amountVnd: number | null): void {
+  tx.run(tx.qb.updateTable('procedure_session').set({ billable_amount: amountVnd }).where('id', '=', sessionId))
+}

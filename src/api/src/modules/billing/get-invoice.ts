@@ -1,0 +1,93 @@
+/**
+ * An invoice as the desk sees it, and the one place its totals are written.
+ * Rule 25: totals are derived from the lines on every line write, never handed in.
+ */
+
+import type { Tx } from '@kpx/db'
+
+import { add, subtract } from '../../shared/money.js'
+import { getInvoice, linesOf, planForBilling, writeTotals, type LineRow } from './billing.repository.js'
+import { invoiceTotals } from './domain/line-pricing.js'
+
+export interface InvoiceLineDto {
+  id: string
+  kind: 'charge' | 'credit'
+  sessionId: string | null
+  procedureId: string | null
+  description: string
+  toothCodes: string | null
+  surfaces: string | null
+  unitPriceVnd: number
+  quantity: number
+  lineTotalVnd: number
+  discountVnd: number
+  /** A percentage, as stored: 10 is 10%. */
+  vatRate: number
+  vatVnd: number
+  /** What the line adds to the bill: total − discount + VAT. */
+  amountVnd: number
+}
+
+export interface InvoiceDetail {
+  id: string
+  planId: string
+  planTitle: string
+  personId: string
+  patientName: string
+  status: string
+  /** `serial-number` once issued; null on a draft, which is not yet an invoice. */
+  legalNumber: string | null
+  issuedAt: string | null
+  subtotalVnd: number
+  discountVnd: number
+  vatVnd: number
+  totalVnd: number
+  lines: InvoiceLineDto[]
+}
+
+const toFigures = (l: LineRow) => ({ lineTotalVnd: l.line_total, discountVnd: l.discount_amount, vatVnd: l.vat_amount })
+
+/** Rule 25 — re-derive and store the invoice's totals from its lines. */
+export function retotal(tx: Tx, invoiceId: string): void {
+  writeTotals(tx, invoiceId, invoiceTotals(linesOf(tx, invoiceId).map(toFigures)))
+}
+
+export function legalNumber(serial: string | null, number: string | null): string | null {
+  return serial === null || number === null ? null : `${serial}-${number}`
+}
+
+export function getInvoiceDetail(tx: Tx, invoiceId: string): InvoiceDetail | undefined {
+  const invoice = getInvoice(tx, invoiceId)
+  if (invoice === undefined) return undefined
+  const plan = planForBilling(tx, invoice.treatment_plan_id)
+  return {
+    id: invoice.id,
+    planId: invoice.treatment_plan_id,
+    planTitle: plan?.title ?? '',
+    personId: plan?.person_id ?? '',
+    patientName: plan?.patient_name ?? '',
+    status: invoice.status,
+    legalNumber: legalNumber(invoice.invoice_serial, invoice.invoice_number),
+    issuedAt: invoice.issued_at,
+    subtotalVnd: invoice.subtotal,
+    discountVnd: invoice.discount_amount,
+    vatVnd: invoice.vat_total,
+    totalVnd: invoice.total,
+    lines: linesOf(tx, invoice.id).map((l) => ({
+      id: l.id,
+      kind: l.credits_line_id === null ? 'charge' : 'credit',
+      sessionId: l.session_id,
+      procedureId: l.procedure_id,
+      description: l.description,
+      toothCodes: l.tooth_codes,
+      surfaces: l.surfaces,
+      unitPriceVnd: l.unit_price,
+      quantity: l.quantity,
+      lineTotalVnd: l.line_total,
+      discountVnd: l.discount_amount,
+      vatRate: l.vat_rate,
+      vatVnd: l.vat_amount,
+      amountVnd: add(subtract(l.line_total, l.discount_amount), l.vat_amount),
+    })),
+  }
+}
