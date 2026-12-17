@@ -22,7 +22,9 @@ import { useDeferredValue, useState } from 'react'
 
 import type { ApiError } from '../../shared/api/client'
 import { applyFieldError, errorText, fieldIn } from '../../shared/forms/fieldErrors'
+import { useT } from '../../shared/i18n/messages'
 import { peopleApi, type Patient, type RegisterPatientBody } from './api'
+import { peopleMessages } from './messages'
 
 const { Title, Paragraph } = Typography
 
@@ -32,6 +34,7 @@ const REGISTER_FIELDS: ReadonlyArray<keyof RegisterValues> = ['fullName', 'phone
 
 export function PatientsPage() {
   const queryClient = useQueryClient()
+  const t = useT(peopleMessages)
   const [form] = Form.useForm<RegisterValues>()
   const [search, setSearch] = useState('')
   const deferredSearch = useDeferredValue(search)
@@ -60,34 +63,32 @@ export function PatientsPage() {
   })
 
   const columns: TableProps<Patient>['columns'] = [
-    { title: 'Full name', dataIndex: 'fullName', key: 'fullName' },
-    { title: 'Phone', dataIndex: 'phone', key: 'phone' },
+    { title: t('field.fullName'), dataIndex: 'fullName', key: 'fullName' },
+    { title: t('field.phone'), dataIndex: 'phone', key: 'phone' },
     {
-      title: 'National ID',
+      title: t('field.nationalId'),
       dataIndex: 'nationalId',
       key: 'nationalId',
       render: (value: string | null) => value ?? '—',
     },
     {
-      title: 'Status',
+      title: t('field.status'),
       dataIndex: 'status',
       key: 'status',
-      render: (value: string) => <Tag color={value === 'Active' ? 'green' : 'default'}>{value}</Tag>,
+      render: (value: string) => <Tag color={value === 'Active' ? 'green' : 'default'}>{t.value('status', value)}</Tag>,
     },
   ]
 
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
       <div>
-        <Title level={2}>Patients</Title>
-        <Paragraph>
-          Search by name or phone before registering a walk-in, so one person is not created twice.
-        </Paragraph>
+        <Title level={2}>{t('title')}</Title>
+        <Paragraph>{t('intro')}</Paragraph>
       </div>
 
       <Card>
         <Title level={4} style={{ marginTop: 0 }}>
-          Register a patient
+          {t('register.title')}
         </Title>
         <Form<RegisterValues>
           form={form}
@@ -99,38 +100,38 @@ export function PatientsPage() {
         >
           <Space size="middle" align="start" wrap>
             <Form.Item
-              label="Full name"
+              label={t('field.fullName')}
               name="fullName"
-              rules={[{ required: true, message: 'Enter the patient’s full name' }]}
+              rules={[{ required: true, message: t('rule.fullName') }]}
               style={{ minWidth: 240 }}
             >
               <Input placeholder="Nguyễn Thị An" autoComplete="off" />
             </Form.Item>
             <Form.Item
-              label="Phone"
+              label={t('field.phone')}
               name="phone"
-              rules={[{ required: true, message: 'Enter a phone number' }]}
+              rules={[{ required: true, message: t('rule.phone') }]}
               style={{ minWidth: 200 }}
             >
               <Input placeholder="0912 345 678" autoComplete="off" />
             </Form.Item>
             <Form.Item
-              label="National ID"
+              label={t('field.nationalId')}
               name="nationalId"
-              rules={[{ pattern: /^\d{12}$/, message: 'National ID is exactly 12 digits' }]}
+              rules={[{ pattern: /^\d{12}$/, message: t('rule.nationalId') }]}
               style={{ minWidth: 220 }}
             >
-              <Input placeholder="12 digits (optional)" autoComplete="off" />
+              <Input placeholder={t('placeholder.nationalId')} autoComplete="off" />
             </Form.Item>
             <Form.Item label=" ">
               <Button type="primary" htmlType="submit" loading={register.isPending}>
-                Register patient
+                {t('register.submit')}
               </Button>
             </Form.Item>
           </Space>
         </Form>
         {registered !== undefined && (
-          <Alert type="success" showIcon message={`Registered ${registered}`} />
+          <Alert type="success" showIcon message={t('register.done', { patient: registered })} />
         )}
         {formError !== undefined && <Alert type="error" showIcon message={formError} />}
       </Card>
@@ -139,7 +140,7 @@ export function PatientsPage() {
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
           <Input.Search
             allowClear
-            placeholder="Search by name or phone"
+            placeholder={t('search.placeholder')}
             value={search}
             onChange={(event) => {
               setSearch(event.target.value)
@@ -155,7 +156,7 @@ export function PatientsPage() {
             dataSource={patients.data?.patients ?? []}
             loading={patients.isFetching}
             pagination={{ pageSize: 10, showSizeChanger: false }}
-            locale={{ emptyText: 'No patient matches that name or phone' }}
+            locale={{ emptyText: t('search.empty') }}
           />
         </Space>
       </Card>

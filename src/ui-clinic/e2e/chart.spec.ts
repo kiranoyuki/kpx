@@ -59,6 +59,11 @@ test('chart a caries on 37; a mistaken finding is marked, not removed', async ({
   const caries = findings[0]?.id ?? ''
   // the UI shows an API id by its first 8 characters
   await expect(page.getByText(`Charted Caries on 37 B (${caries.slice(0, 8)})`)).toBeVisible()
+  // Worded when shown: the toggle rewords the notice, the condition included.
+  await page.getByTestId('language-switcher').getByText('Tiếng Việt').click()
+  await expect(page.getByText(`Đã ghi nhận Sâu răng trên răng 37 B (${caries.slice(0, 8)})`)).toBeVisible()
+  await page.getByTestId('language-switcher').getByText('English').click()
+  await expect(page.getByText(`Charted Caries on 37 B (${caries.slice(0, 8)})`)).toBeVisible()
   await expect(card(page, 'Tooth 37')).toContainText('Caries B')
 
   // A fracture charted on the wrong tooth is marked as a mistake.

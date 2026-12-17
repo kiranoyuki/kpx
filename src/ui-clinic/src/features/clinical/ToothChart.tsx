@@ -12,16 +12,18 @@
 
 import { Tooltip, Typography } from 'antd'
 
+import { useT } from '../../shared/i18n/messages'
 import type { ChartFinding, ChartProcedureTooth, ChartTooth } from './api'
+import { clinicalMessages } from './messages'
 
 const { Text } = Typography
 
 /** FDI rows, each split at the midline: [right half (distal→mesial), left half]. */
-const ROWS: Array<{ label: string; halves: [number[], number[]] }> = [
-  { label: 'Upper', halves: [[18, 17, 16, 15, 14, 13, 12, 11], [21, 22, 23, 24, 25, 26, 27, 28]] },
-  { label: 'Upper · primary', halves: [[55, 54, 53, 52, 51], [61, 62, 63, 64, 65]] },
-  { label: 'Lower · primary', halves: [[85, 84, 83, 82, 81], [71, 72, 73, 74, 75]] },
-  { label: 'Lower', halves: [[48, 47, 46, 45, 44, 43, 42, 41], [31, 32, 33, 34, 35, 36, 37, 38]] },
+const ROWS: Array<{ label: keyof typeof clinicalMessages.en; halves: [number[], number[]] }> = [
+  { label: 'chart.upper', halves: [[18, 17, 16, 15, 14, 13, 12, 11], [21, 22, 23, 24, 25, 26, 27, 28]] },
+  { label: 'chart.upperPrimary', halves: [[55, 54, 53, 52, 51], [61, 62, 63, 64, 65]] },
+  { label: 'chart.lowerPrimary', halves: [[85, 84, 83, 82, 81], [71, 72, 73, 74, 75]] },
+  { label: 'chart.lower', halves: [[48, 47, 46, 45, 44, 43, 42, 41], [31, 32, 33, 34, 35, 36, 37, 38]] },
 ]
 
 const ON_CHART = new Set(['Active', 'Monitoring'])
@@ -52,7 +54,8 @@ function styleFor(findings: ChartFinding[]) {
 }
 
 export function ToothChart({ teeth, findings, procedureTeeth, selected, onSelect }: ToothChartProps) {
-  const known = new Set(teeth.map((t) => t.code))
+  const t = useT(clinicalMessages)
+  const known = new Set(teeth.map((tooth) => tooth.code))
   const byTooth = new Map<string, ChartFinding[]>()
   for (const f of findings) {
     if (!ON_CHART.has(f.status)) continue
@@ -73,14 +76,19 @@ export function ToothChart({ teeth, findings, procedureTeeth, selected, onSelect
     const isSelected = selected === code
     const surfaces = here.find((f) => f.surfaces !== null)?.surfaces ?? planned.find((p) => p.surfaces !== null)?.surfaces
     const tip = [
-      ...here.map((f) => `${f.conditionType}${f.surfaces ? ` ${f.surfaces}` : ''} (${f.status})`),
-      ...planned.map((p) => `Planned: ${p.service}${p.surfaces ? ` ${p.surfaces}` : ''} (${p.procedureStatus})`),
+      ...here.map(
+        (f) => `${t.value('condition', f.conditionType)}${f.surfaces ? ` ${f.surfaces}` : ''} (${t.value('finding', f.status)})`,
+      ),
+      ...planned.map(
+        (p) =>
+          `${t('chart.planned', { service: p.service })}${p.surfaces ? ` ${p.surfaces}` : ''} (${t.value('procedure', p.procedureStatus)})`,
+      ),
     ]
     return (
-      <Tooltip key={code} title={tip.length === 0 ? `Tooth ${code}` : tip.join(' · ')}>
+      <Tooltip key={code} title={tip.length === 0 ? t('chart.toothButton', { code }) : tip.join(' · ')}>
         <button
           type="button"
-          aria-label={`Tooth ${code}`}
+          aria-label={t('chart.toothButton', { code })}
           aria-pressed={isSelected}
           data-layer={here[0]?.layer ?? 'none'}
           data-planned={planned.length > 0}
@@ -114,7 +122,7 @@ export function ToothChart({ teeth, findings, procedureTeeth, selected, onSelect
   }
 
   return (
-    <div role="group" aria-label="Tooth chart" style={{ overflowX: 'auto' }}>
+    <div role="group" aria-label={t('chart.group')} style={{ overflowX: 'auto' }}>
       {ROWS.map((row, i) => (
         <div
           key={row.label}
@@ -129,7 +137,7 @@ export function ToothChart({ teeth, findings, procedureTeeth, selected, onSelect
           }}
         >
           <Text type="secondary" style={{ width: 92, flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12, textAlign: 'right', marginRight: 8 }}>
-            {row.label}
+            {t(row.label)}
           </Text>
           <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end', width: 8 * 40 }}>
             {row.halves[0].map(renderTooth)}
@@ -145,6 +153,7 @@ export function ToothChart({ teeth, findings, procedureTeeth, selected, onSelect
 }
 
 export function ChartLegend() {
+  const t = useT(clinicalMessages)
   const swatch = (bg: string, border: string, dashed = false) => (
     <span
       style={{
@@ -161,11 +170,11 @@ export function ChartLegend() {
   )
   return (
     <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 12 }}>
-      <span>{swatch(CHART_COLORS.finding.bg, CHART_COLORS.finding.border)}Finding to treat</span>
-      <span>{swatch(CHART_COLORS.monitoring.bg, CHART_COLORS.monitoring.border)}Monitoring</span>
-      <span>{swatch(CHART_COLORS.existing.bg, CHART_COLORS.existing.border)}Existing work</span>
-      <span>{swatch(CHART_COLORS.missing.bg, CHART_COLORS.missing.border)}Missing</span>
-      <span>{swatch('#fff', CHART_COLORS.planned, true)}Planned work (overlay)</span>
+      <span>{swatch(CHART_COLORS.finding.bg, CHART_COLORS.finding.border)}{t('legend.finding')}</span>
+      <span>{swatch(CHART_COLORS.monitoring.bg, CHART_COLORS.monitoring.border)}{t('legend.monitoring')}</span>
+      <span>{swatch(CHART_COLORS.existing.bg, CHART_COLORS.existing.border)}{t('legend.existing')}</span>
+      <span>{swatch(CHART_COLORS.missing.bg, CHART_COLORS.missing.border)}{t('legend.missing')}</span>
+      <span>{swatch('#fff', CHART_COLORS.planned, true)}{t('legend.planned')}</span>
     </div>
   )
 }

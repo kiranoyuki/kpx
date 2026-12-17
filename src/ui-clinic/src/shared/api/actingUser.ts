@@ -16,10 +16,12 @@
 
 import { useSyncExternalStore } from 'react'
 
+export type StaffRole = 'Manager' | 'Doctor' | 'Receptionist' | 'Assistant' | 'Accountant'
+
 export interface SeedStaffMember {
   id: string
   name: string
-  role: string
+  role: StaffRole
 }
 
 /** The seed's staff-portal people, in `0109_people_access_seed.sql` order. */
