@@ -4,7 +4,7 @@
 -- price_list · promotion
 --
 -- Source of truth: Design/core-entities/entities.md
--- Build order:     Design/build-plan.md  (module 2 of 9; depends on module 1)
+-- Build order:     Design/plan/build-plan.md  (module 2 of 9; depends on module 1)
 --
 -- Reference and configuration data. Seeded once, written rarely thereafter.
 -- =============================================================================

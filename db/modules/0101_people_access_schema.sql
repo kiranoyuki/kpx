@@ -3,7 +3,7 @@
 -- app_user · staff_profile · patient_profile
 --
 -- Source of truth: Design/core-entities/entities.md
--- Build order:     Design/build-plan.md  (module 1 of 9; depends on nothing)
+-- Build order:     Design/plan/build-plan.md  (module 1 of 9; depends on nothing)
 -- =============================================================================
 --
 -- app_user is a PERSON record, not a login. Every human has exactly one row.

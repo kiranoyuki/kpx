@@ -5,7 +5,7 @@
 -- deposit · deposit_allocation · payment_allocation · clinical_entry_log
 --
 -- Source of truth: Design/core-entities/entities.md
--- Build order:     Design/build-plan.md  (module 12 of 12; depends on 1–6)
+-- Build order:     Design/plan/build-plan.md  (module 12 of 12; depends on 1–6)
 --
 -- Modules 10 and 11 are already spoken for: 10 is Booking Requests (Phase P),
 -- 11 is the service/resource scheduling model. This module is the operating

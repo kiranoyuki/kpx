@@ -1,6 +1,6 @@
 # KPX — Build Plan
 
-How to turn `core-entities/entities.md` into a working schema, one module at a time.
+How to turn `../core-entities/entities.md` into a working schema, one module at a time.
 
 **41 entities in modules 1–10; module 12 adds 13 more.** Module order is derived from the
 actual foreign keys in the design, not from workflow intuition — the two disagree in one
@@ -77,7 +77,7 @@ Module 11 (service/resource scheduling, PR #14) sits between 10 and 12 but is no
 this build plan's original ten.
 
 Modules 7 and 9 are off the critical path and can be built in parallel or deferred.
-Module 10 arrives with the patient web app — see `plan/checklist.md` Phase P. Module 12
+Module 10 arrives with the patient web app — see `checklist.md` Phase P. Module 12
 depends on 1–6 and is not yet scheduled into an implementation phase.
 
 ---

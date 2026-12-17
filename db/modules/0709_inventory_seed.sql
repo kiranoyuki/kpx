@@ -127,7 +127,7 @@ INSERT INTO inventory_log (id, inventory_item_id, batch_id, change_type, quantit
 --
 -- These two columns are the strongest candidates for becoming VIEWS instead --
 -- a sum over inventory_log needs no stored state at all, and then nothing can
--- drift. Kept as columns for now; see Design/api-plan.md.
+-- drift. Kept as columns for now; see Design/plan/api-plan.md.
 UPDATE inventory_batch SET quantity_remaining =
     COALESCE((SELECT SUM(quantity_delta) FROM inventory_log WHERE batch_id = inventory_batch.id),0);
 

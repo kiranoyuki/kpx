@@ -76,7 +76,7 @@ next free number. The module header and `build-plan.md` say so.
     CHECKs. The 65 named constraints, `constraint-map.ts` and its test are unchanged, so the
     flow change does not move the API's constraint count.
 
-**Superseded, not rewritten.** `Design/user_requirements/*.md` are the original interviews and
+**Superseded, not rewritten.** `Design/user-requirements/*.md` are the original interviews and
 stay as written. Where they differ from the published flows — the assistant logging progress,
 the receptionist following up, the patient booking — the flows and this decision win. The
 workflow docs that describe the old shape are cited here rather than edited.
