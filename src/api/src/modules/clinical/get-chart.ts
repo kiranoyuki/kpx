@@ -17,6 +17,7 @@ import {
   listTeeth,
   openVisitOf,
   patientOfPerson,
+  completedSessionCount,
   proceduresOfPatient,
   procedureTeethOf,
   sessionsFor,
@@ -30,6 +31,7 @@ import {
   type ChartLayer,
   type ConditionType,
 } from './domain/conditions.js'
+import { isOpenProcedure, toothLinkRefusal, toothUnlinkRefusal } from './domain/tooth-links.js'
 
 export interface ChartFinding {
   id: string
@@ -79,6 +81,10 @@ export interface ChartProcedure {
   material: string | null
   status: string
   plannedSessions: number
+  /** A tooth can still be linked to it (`domain/tooth-links.ts`). */
+  linkable: boolean
+  /** Its links can still be removed: linkable, and work has not started. */
+  unlinkable: boolean
   sessions: ChartSession[]
 }
 
@@ -92,7 +98,6 @@ export interface PatientChart {
   procedures: ChartProcedure[]
 }
 
-const PLANNED = new Set(['Proposed', 'Accepted', 'Scheduled', 'InProgress'])
 
 export function getPatientChart(tx: Transactor, personId: string): PatientChart | undefined {
   return tx.read((t) => {
@@ -131,7 +136,7 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
         role: row.role,
         service: row.service,
         procedureStatus: row.procedure_status,
-        planned: PLANNED.has(row.procedure_status),
+        planned: isOpenProcedure(row.procedure_status),
       })),
       procedures: procedures.map((row) => ({
         id: row.id,
@@ -143,6 +148,8 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
         material: row.material,
         status: row.status,
         plannedSessions: row.planned_sessions,
+        linkable: toothLinkRefusal(row.status, row.plan_status) === null,
+        unlinkable: toothUnlinkRefusal(row.status, row.plan_status, completedSessionCount(t, row.id)) === null,
         sessions: sessions
           .filter((s) => s.procedure_id === row.id)
           .map((s) => ({

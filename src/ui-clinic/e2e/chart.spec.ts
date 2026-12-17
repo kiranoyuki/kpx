@@ -113,14 +113,30 @@ async function chartCaries37(page: Page): Promise<string> {
   return ((await (await charted).json()) as { findings: Array<{ id: string }> }).findings[0]?.id ?? ''
 }
 
-test('plan the filling against the caries on 37; 18 — never on another tooth', async ({ page }) => {
+test('plan the filling against the caries on 37; 18 — never on another tooth; a wrong tooth is unlinked', async ({ page }) => {
   const { sequence } = await proposeFilling(page)
   const caries = await chartCaries37(page)
   const linkCard = card(page, 'Plan work against a tooth')
 
+  // A link on the wrong tooth can be undone while the work is still planned.
   await choose(page, 'Link procedure', `#${String(sequence)} Composite`)
-  await choose(page, 'Link tooth', '47')
+  await page.getByRole('button', { name: 'Tooth 38' }).click()
+  const mistake = page.waitForResponse((r) => r.url().includes('/teeth') && r.status() === 201)
+  await linkCard.getByRole('button', { name: 'Link to tooth' }).click()
+  const wrong = ((await (await mistake).json()) as { id: string }).id
+  await expect(page.getByRole('button', { name: 'Tooth 38' })).toHaveAttribute('data-planned', 'true')
+  const unlinked = page.waitForResponse((r) => r.request().method() === 'DELETE' && r.status() === 200)
+  await card(page, 'Tooth 38').getByRole('button', { name: `Unlink ${wrong}` }).click()
+  await unlinked
+  await expect(page.getByRole('button', { name: 'Tooth 38' })).toHaveAttribute('data-planned', 'false')
+  await expect(card(page, 'Tooth 38')).toContainText('No work linked to this tooth')
+
+  // Treats finding offers only the chosen tooth's findings; switching the tooth
+  // afterwards leaves rule 18 to catch it.
+  await choose(page, 'Link procedure', `#${String(sequence)} Composite`)
+  await page.getByRole('button', { name: 'Tooth 37' }).click()
   await choose(page, 'Treats finding', caries.slice(0, 8))
+  await choose(page, 'Link tooth', '47')
   const refused = page.waitForResponse((r) => r.url().includes('/teeth') && r.status() === 422)
   await linkCard.getByRole('button', { name: 'Link to tooth' }).click()
   expect(((await (await refused).json()) as { error: { code: string } }).error.code).toBe('FINDING_OTHER_TOOTH')

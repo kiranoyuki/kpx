@@ -30,6 +30,7 @@ afterEach(async () => {
 const post = (t: TestApi, url: string, payload: unknown) =>
   t.inject({ method: 'POST', url, as: t.staffId, payload: payload as Record<string, unknown> })
 const get = (t: TestApi, url: string) => t.inject({ method: 'GET', url, as: t.staffId })
+const del = (t: TestApi, url: string) => t.inject({ method: 'DELETE', url, as: t.staffId })
 
 interface Chart {
   patientName: string
@@ -237,19 +238,24 @@ describe('charting findings', () => {
 })
 
 describe('planning work against a tooth', () => {
-  it('201 links the crown to 37 against the caries there; the chart draws it as planned', async () => {
+  it('201 links the crown to 37 against a new caries there; the chart draws it as planned', async () => {
     const t = api()
+    // a fresh finding: the seed's caries on 37 (tc-08) is already treated by the Completed filling
+    const charted = await post(t, '/api/clinic/patients/u-pat03/findings', {
+      findings: [{ toothCode: '37', surfaces: 'B', conditionType: 'Caries' }],
+    })
+    const caries = charted.json<{ findings: { id: string }[] }>().findings[0]?.id
 
     const linked = await post(t, '/api/clinic/procedures/pr-08/teeth', {
       toothCode: '37',
-      surfaces: 'MOD',
-      addressesConditionId: 'tc-08',
+      surfaces: 'B',
+      addressesConditionId: caries,
     })
 
     expect(linked.statusCode).toBe(201)
     const chart = (await get(t, '/api/clinic/patients/u-pat03/chart')).json<Chart>()
     expect(chart.procedureTeeth.find((p) => p.procedureId === 'pr-08' && p.toothCode === '37')).toMatchObject({
-      addressesConditionId: 'tc-08',
+      addressesConditionId: caries,
       planned: true,
     })
   })
@@ -280,6 +286,33 @@ describe('planning work against a tooth', () => {
     const response = await post(t, '/api/clinic/procedures/pr-08/teeth', { toothCode: '36' })
     expect(response.statusCode).toBe(409)
     expect(response.json()).toMatchObject({ error: { code: 'DUPLICATE_VALUE', field: 'toothCode' } })
+  })
+
+  it('422 PROC_TOOTH_PROCEDURE_CLOSED on procedureId: the Completed filling takes no new tooth', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/procedures/pr-09/teeth', { toothCode: '38', surfaces: 'O' })
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({ error: { code: 'PROC_TOOTH_PROCEDURE_CLOSED', field: 'procedureId' } })
+  })
+
+  it('unlink takes the tooth off the chart; a closed procedure keeps its link', async () => {
+    const t = api()
+    const linked = (await post(t, '/api/clinic/procedures/pr-08/teeth', { toothCode: '47' })).json<{ id: string }>()
+
+    const unlinked = await del(t, `/api/clinic/procedures/pr-08/teeth/${linked.id}`)
+    expect(unlinked.statusCode).toBe(200)
+    const chart = (await get(t, '/api/clinic/patients/u-pat03/chart')).json<Chart>()
+    expect(chart.procedureTeeth.some((p) => p.toothCode === '47')).toBe(false)
+
+    const refused = await del(t, '/api/clinic/procedures/pr-09/teeth/pt-06')
+    expect(refused.statusCode).toBe(422)
+    expect(refused.json()).toMatchObject({ error: { code: 'PROC_TOOTH_PROCEDURE_CLOSED', field: 'procedureId' } })
+  })
+
+  it("404 unlinking a link that does not exist, or another procedure's", async () => {
+    const t = api()
+    expect((await del(t, '/api/clinic/procedures/pr-08/teeth/pt-nope')).statusCode).toBe(404)
+    expect((await del(t, '/api/clinic/procedures/pr-08/teeth/pt-04')).statusCode).toBe(404)
   })
 })
 

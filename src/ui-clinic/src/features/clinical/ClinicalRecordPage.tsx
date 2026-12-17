@@ -40,6 +40,7 @@ import {
   clinicalApi,
   type ChartFinding,
   type ChartProcedure,
+  type ChartProcedureTooth,
   type ChartSession,
   type PatientChart,
 } from './api'
@@ -132,6 +133,7 @@ export function ClinicalRecordPage() {
   const [linkForm] = Form.useForm<LinkValues>()
   const [startForm] = Form.useForm<StartValues>()
   const [completeForm] = Form.useForm<CompleteValues>()
+  const linkToothCode = Form.useWatch('toothCode', linkForm)
 
   const patients = useQuery({
     queryKey: ['patients', 'chart-options'],
@@ -216,6 +218,12 @@ export function ClinicalRecordPage() {
     },
   })
 
+  const unlinkTooth = useMutation<{ id: string; toothCode: string }, ApiError, ChartProcedureTooth>({
+    mutationFn: (link) => clinicalApi.unlinkTooth(link.procedureId, link.id),
+    onSuccess: async (done) => succeed(`Work taken off tooth ${done.toothCode} (${shortId(done.id)})`),
+    onError: (error) => setPageError(errorText(error)),
+  })
+
   const startSession = useMutation<{ sessionNumber: number; visitId: string | null; procedureStatus: string }, ApiError, StartValues>({
     mutationFn: (values) =>
       clinicalApi.startSession(values.procedureId, {
@@ -265,6 +273,11 @@ export function ClinicalRecordPage() {
   const doctors = (options.data?.staff ?? []).filter((s) => s.role === 'Doctor' && s.employmentStatus !== 'Departed')
   const assistants = (options.data?.staff ?? []).filter((s) => s.role === 'Assistant')
   const procedureOptions = (data?.procedures ?? []).map((p) => ({ value: p.id, label: procedureLabel(p) }))
+  const unlinkable = new Set((data?.procedures ?? []).filter((p) => p.unlinkable).map((p) => p.id))
+  // Only planned work on an open plan can take a tooth (the API refuses the rest).
+  const linkProcedureOptions = (data?.procedures ?? [])
+    .filter((p) => p.linkable)
+    .map((p) => ({ value: p.id, label: procedureLabel(p) }))
 
   const recordColumns: TableProps<ChartFinding>['columns'] = [
     { title: 'Id', key: 'id', width: 100, render: (_, f) => shortId(f.id) },
@@ -457,6 +470,18 @@ export function ClinicalRecordPage() {
                         </span>
                         <Tag color={STATUS_COLOR[p.procedureStatus]}>{p.procedureStatus}</Tag>
                         {p.addressesConditionId !== null && <Text type="secondary">treats {shortId(p.addressesConditionId)}</Text>}
+                        {unlinkable.has(p.procedureId) && (
+                          <Button
+                            size="small"
+                            type="link"
+                            danger
+                            aria-label={`Unlink ${p.id}`}
+                            loading={unlinkTooth.isPending && unlinkTooth.variables.id === p.id}
+                            onClick={() => unlinkTooth.mutate(p)}
+                          >
+                            Unlink
+                          </Button>
+                        )}
                       </div>
                     ))}
                   </Space>
@@ -528,7 +553,7 @@ export function ClinicalRecordPage() {
                   onFinish={(values) => linkTooth.mutate(values)}
                 >
                   <Form.Item label="Procedure" name="procedureId" rules={[{ required: true, message: 'Choose a procedure' }]}>
-                    <Select aria-label="Link procedure" showSearch optionFilterProp="label" options={procedureOptions} />
+                    <Select aria-label="Link procedure" showSearch optionFilterProp="label" options={linkProcedureOptions} />
                   </Form.Item>
                   <Row gutter={8}>
                     <Col span={8}>
@@ -548,7 +573,9 @@ export function ClinicalRecordPage() {
                           allowClear
                           showSearch
                           optionFilterProp="label"
-                          options={liveFindings.map((f) => ({ value: f.id, label: findingLabel(f) }))}
+                          options={liveFindings
+                            .filter((f) => f.toothCode === linkToothCode)
+                            .map((f) => ({ value: f.id, label: findingLabel(f) }))}
                         />
                       </Form.Item>
                     </Col>

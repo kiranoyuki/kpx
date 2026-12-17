@@ -101,6 +101,12 @@ export const CATALOGUE = {
   PROC_TOOTH_SURFACES_INVALID: { rule: 19, en: "surfaces are not a canonical subset of this tooth's valid surfaces", vi: null },
   /** Rule 20 — `trg_session_needs_accepted` */
   SESSION_NEEDS_ACCEPTED: { rule: 20, en: 'cannot open a session on a procedure that is not at least Accepted', vi: null },
+  /** A procedure's teeth change only while it is planned work (clinical/domain/tooth-links.ts) */
+  PROC_TOOTH_PROCEDURE_CLOSED: { rule: null, en: 'that procedure is no longer planned work (Completed, Declined or Skipped)', vi: null },
+  /** ...and only while its plan is open */
+  PROC_TOOTH_PLAN_CLOSED: { rule: null, en: "that procedure's plan is Completed or Cancelled", vi: null },
+  /** Once work has started at the chair, the teeth it is done on are part of the record */
+  PROC_TOOTH_WORK_STARTED: { rule: null, en: 'work on this procedure has started; its teeth are part of the record', vi: null },
   /** A finding already marked EnteredInError cannot be marked again, or treated */
   FINDING_ENTERED_IN_ERROR: { rule: null, en: 'that finding was entered in error and is no longer on the record', vi: null },
   /** Only a Scheduled (open) session can be completed */

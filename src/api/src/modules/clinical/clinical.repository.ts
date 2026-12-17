@@ -58,11 +58,12 @@ export interface ProcedureContextRow {
   id: string
   status: string
   planned_sessions: number
+  plan_status: string
   patient_id: string
   person_id: string
 }
 
-/** A procedure with the patient it belongs to, through its plan. */
+/** A procedure with its plan's status and the patient it belongs to. */
 export function procedureContext(tx: Tx, procedureId: string): ProcedureContextRow | undefined {
   return tx.get<ProcedureContextRow>(
     tx.qb
@@ -73,6 +74,7 @@ export function procedureContext(tx: Tx, procedureId: string): ProcedureContextR
         'pr.id as id',
         'pr.status as status',
         'pr.planned_sessions as planned_sessions',
+        'tp.status as plan_status',
         'tp.patient_id as patient_id',
         'pp.user_id as person_id',
       ])
@@ -96,6 +98,18 @@ export function staffExists(tx: Tx, id: string): boolean {
   return (
     tx.get<{ id: string }>(tx.qb.selectFrom('staff_profile').select('id').where('id', '=', id)) !==
     undefined
+  )
+}
+
+export interface ProcedureToothHeadRow {
+  id: string
+  procedure_id: string
+  tooth_code: string
+}
+
+export function getProcedureTooth(tx: Tx, id: string): ProcedureToothHeadRow | undefined {
+  return tx.get<ProcedureToothHeadRow>(
+    tx.qb.selectFrom('procedure_tooth').select(['id', 'procedure_id', 'tooth_code']).where('id', '=', id),
   )
 }
 
@@ -270,6 +284,10 @@ export function completeSessionRow(tx: Tx, id: string, done: SessionCompletion):
       })
       .where('id', '=', id),
   )
+}
+
+export function deleteProcedureTooth(tx: Tx, id: string): void {
+  tx.run(tx.qb.deleteFrom('procedure_tooth').where('id', '=', id))
 }
 
 // ---- projections -------------------------------------------------------

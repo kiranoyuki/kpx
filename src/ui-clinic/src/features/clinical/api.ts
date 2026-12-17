@@ -73,6 +73,10 @@ export interface ChartProcedure {
   material: string | null
   status: string
   plannedSessions: number
+  /** A tooth can still be linked: planned work on an open plan. */
+  linkable: boolean
+  /** Its links can still be removed: linkable, and work has not started. */
+  unlinkable: boolean
   sessions: ChartSession[]
 }
 
@@ -122,4 +126,8 @@ export const clinicalApi = {
       `/api/clinic/sessions/${enc(sessionId)}/complete`,
       jsonBody(body),
     ),
+  unlinkTooth: (procedureId: string, linkId: string) =>
+    apiFetch<{ id: string; toothCode: string }>(`/api/clinic/procedures/${enc(procedureId)}/teeth/${enc(linkId)}`, {
+      method: 'DELETE',
+    }),
 }

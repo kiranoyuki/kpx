@@ -28,6 +28,7 @@ import { linkProcedureTooth, type LinkProcedureToothInput } from './link-procedu
 import { markFindingEnteredInError } from './mark-finding-entered-in-error.js'
 import { recordFindings, type FindingInput } from './record-findings.js'
 import { startSession } from './start-session.js'
+import { unlinkProcedureTooth } from './unlink-procedure-tooth.js'
 
 const open: TestDatabase[] = []
 
@@ -227,6 +228,86 @@ describe('linkProcedureTooth', () => {
     const db = database()
     const error = refusal(() => link(db, { procedureId: 'pr-08', toothCode: '36' }))
     expect(error).toMatchObject({ code: 'DUPLICATE_VALUE', field: 'toothCode' })
+  })
+
+  it('PROC_TOOTH_PROCEDURE_CLOSED: no new tooth on the Completed filling', () => {
+    const db = database()
+    const error = refusal(() => link(db, { procedureId: 'pr-09', toothCode: '38' }))
+    expect(error).toMatchObject({ code: 'PROC_TOOTH_PROCEDURE_CLOSED', field: 'procedureId' })
+    expect(count(db, "SELECT count(*) AS n FROM procedure_tooth WHERE procedure_id = 'pr-09'")).toBe(1)
+  })
+
+  it('PROC_TOOTH_PLAN_CLOSED: no new tooth on work in a cancelled plan', () => {
+    const db = database()
+    db.sqlite.prepare("UPDATE treatment_plan SET status = 'Cancelled' WHERE id = 'tp-03'").run()
+    const error = refusal(() => link(db, { procedureId: 'pr-08', toothCode: '37' }))
+    expect(error).toMatchObject({ code: 'PROC_TOOTH_PLAN_CLOSED', field: 'procedureId' })
+  })
+
+  it('the chart marks which procedures can still take a tooth, and give one up', () => {
+    const db = database()
+    const linkable = Object.fromEntries(
+      (getPatientChart(db.tx, 'u-pat03')?.procedures ?? []).map((p) => [p.id, p.linkable]),
+    )
+    expect(linkable).toMatchObject({ 'pr-07': true, 'pr-08': true, 'pr-09': false })
+    db.sqlite.prepare("UPDATE treatment_procedure SET status = 'InProgress' WHERE id = 'pr-07'").run()
+    const unlinkable = Object.fromEntries(
+      (getPatientChart(db.tx, 'u-pat03')?.procedures ?? []).map((p) => [p.id, p.unlinkable]),
+    )
+    // work started at the chair: still takes a tooth, but keeps the ones it has
+    expect(unlinkable).toMatchObject({ 'pr-07': false, 'pr-08': true, 'pr-09': false })
+  })
+})
+
+describe('unlinkProcedureTooth', () => {
+  const unlink = (db: TestDatabase, procedureId: string, linkId: string) =>
+    unlinkProcedureTooth({ input: { procedureId, linkId }, tx: db.tx })
+
+  it('takes a wrongly linked tooth off planned work', () => {
+    const db = database()
+    link(db, { procedureId: 'pr-08', toothCode: '47' })
+
+    expect(unlink(db, 'pr-08', 'pt-new-1')).toEqual({ id: 'pt-new-1', procedureId: 'pr-08', toothCode: '47' })
+    expect(count(db, "SELECT count(*) AS n FROM procedure_tooth WHERE id = 'pt-new-1'")).toBe(0)
+    // and the right tooth can then be linked
+    expect(link(db, { procedureId: 'pr-08', toothCode: '37' })).toMatchObject({ toothCode: '37' })
+  })
+
+  it('PROC_TOOTH_PROCEDURE_CLOSED: the Completed filling keeps its tooth', () => {
+    const db = database()
+    expect(refusal(() => unlink(db, 'pr-09', 'pt-06'))).toMatchObject({
+      code: 'PROC_TOOTH_PROCEDURE_CLOSED',
+      field: 'procedureId',
+    })
+    expect(count(db, "SELECT count(*) AS n FROM procedure_tooth WHERE id = 'pt-06'")).toBe(1)
+  })
+
+  it('PROC_TOOTH_PLAN_CLOSED: a cancelled plan keeps its teeth', () => {
+    const db = database()
+    db.sqlite.prepare("UPDATE treatment_plan SET status = 'Cancelled' WHERE id = 'tp-03'").run()
+    expect(refusal(() => unlink(db, 'pr-08', 'pt-05'))).toMatchObject({ code: 'PROC_TOOTH_PLAN_CLOSED' })
+  })
+
+  it('PROC_TOOTH_WORK_STARTED: once the RCT is at the chair, it keeps its tooth', () => {
+    const db = database()
+    db.sqlite.prepare("UPDATE treatment_procedure SET status = 'InProgress' WHERE id = 'pr-07'").run()
+    expect(refusal(() => unlink(db, 'pr-07', 'pt-04'))).toMatchObject({ code: 'PROC_TOOTH_WORK_STARTED' })
+    expect(count(db, "SELECT count(*) AS n FROM procedure_tooth WHERE id = 'pt-04'")).toBe(1)
+  })
+
+  it('PROC_TOOTH_WORK_STARTED: a completed session fixes the teeth too', () => {
+    const db = database()
+    db.sqlite
+      .prepare("UPDATE procedure_session SET status = 'Completed', completed_at = '2026-09-04 03:00:00' WHERE id = 'ps-05'")
+      .run()
+    expect(refusal(() => unlink(db, 'pr-07', 'pt-04'))).toMatchObject({ code: 'PROC_TOOTH_WORK_STARTED' })
+  })
+
+  it("NOT_FOUND for a missing link, or another procedure's link", () => {
+    const db = database()
+    expect(refusal(() => unlink(db, 'pr-08', 'pt-nope'))).toMatchObject({ code: 'NOT_FOUND' })
+    expect(refusal(() => unlink(db, 'pr-08', 'pt-04'))).toMatchObject({ code: 'NOT_FOUND' })
+    expect(count(db, "SELECT count(*) AS n FROM procedure_tooth WHERE id = 'pt-04'")).toBe(1)
   })
 })
 
