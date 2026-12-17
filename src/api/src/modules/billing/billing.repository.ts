@@ -340,13 +340,9 @@ export function releaseProcedurePrice(tx: Tx, procedureId: string): void {
   tx.run(tx.qb.updateTable('treatment_procedure').set({ unit_price: null }).where('id', '=', procedureId))
 }
 
-export function setLineDiscount(tx: Tx, lineId: string, discountVnd: number, vatVnd: number, at: string): void {
-  tx.run(
-    tx.qb
-      .updateTable('invoice_line')
-      .set({ discount_amount: discountVnd, vat_amount: vatVnd, issued_at: at })
-      .where('id', '=', lineId),
-  )
+/** A line keeps the time it was added: its place on the invoice. */
+export function setLineDiscount(tx: Tx, lineId: string, discountVnd: number, vatVnd: number): void {
+  tx.run(tx.qb.updateTable('invoice_line').set({ discount_amount: discountVnd, vat_amount: vatVnd }).where('id', '=', lineId))
 }
 
 export interface IssueStamp {

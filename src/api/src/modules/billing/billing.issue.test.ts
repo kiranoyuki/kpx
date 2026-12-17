@@ -104,6 +104,25 @@ describe('issueInvoice — the discount', () => {
     db.sqlite.exec("UPDATE discount_proposal SET expires_on = '2026-09-03' WHERE id = 'dp-01'")
     expect(issue(db, { invoiceId, discountVnd: 0 })).toMatchObject({ discountVnd: 0, totalVnd: 6_600_000 })
   })
+
+  it('the lines keep the order they were added in', () => {
+    const db = createTestDatabase()
+    open.push(db)
+    completeExisting(db, 'ps-05')
+    const crown = sessionAtChair(db, 'pr-08')
+    const ticking = FixedClock(TEST_NOW)
+    const { id } = openInvoice({ input: { planId: 'tp-03' }, tx: db.tx, ids: SeqIds('inv-order') })
+    // Ids that sort the other way round from the order the lines were added.
+    for (const [sessionId, prefix] of [['ps-05', 'il-z'], [crown, 'il-a']] as const) {
+      addLine({ input: { invoiceId: id, sessionId, procedureId: null }, tx: db.tx, clock: ticking, ids: SeqIds(prefix) })
+      ticking.advance(60_000)
+    }
+
+    const input = { invoiceId: id, voucherCode: null, discountVnd: 600_000, idempotencyKey: 'order' }
+    const issued = issueInvoice({ input, tx: db.tx, clock: ticking })
+
+    expect(issued.lines.map((l) => l.sessionId)).toEqual(['ps-05', crown])
+  })
 })
 
 describe('issueInvoice — refusals', () => {
