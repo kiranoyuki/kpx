@@ -12,7 +12,15 @@ import type { Transactor } from '@kpx/db'
 
 import { canonicalStamp } from '../planning/domain/decision-chain.js'
 import { findingsOf, listTeeth, openVisitOf, patientOfPerson, procedureTeethOf } from './clinical.repository.js'
-import { layerOf, type ChartLayer, type ConditionType } from './domain/conditions.js'
+import {
+  CHARTABLE_STATUSES,
+  CONDITION_TYPES,
+  SEVERITIES,
+  isWholeTooth,
+  layerOf,
+  type ChartLayer,
+  type ConditionType,
+} from './domain/conditions.js'
 
 export interface ChartFinding {
   id: string
@@ -101,6 +109,9 @@ export interface ClinicalOptions {
     name: string
     nameVi: string
   }>
+  conditionTypes: Array<{ value: string; layer: ChartLayer; wholeTooth: boolean }>
+  severities: readonly string[]
+  chartableStatuses: readonly string[]
 }
 
 export function getClinicalOptions(tx: Transactor): ClinicalOptions {
@@ -117,5 +128,12 @@ export function getClinicalOptions(tx: Transactor): ClinicalOptions {
       name: row.name,
       nameVi: row.name_vi,
     })),
+    conditionTypes: CONDITION_TYPES.map((value) => ({
+      value,
+      layer: layerOf(value),
+      wholeTooth: isWholeTooth(value),
+    })),
+    severities: SEVERITIES,
+    chartableStatuses: CHARTABLE_STATUSES,
   }))
 }

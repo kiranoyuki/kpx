@@ -1,0 +1,27 @@
+/**
+ * Zod pieces only the clinical `.http.ts` files need. The ones every module
+ * shares live in `platform/http/fields.ts`. HTTP boundary only — no use case
+ * imports this (`conventions.md` §2).
+ */
+
+import { z } from 'zod'
+
+import { blankToUndefined } from '../../platform/http/fields.js'
+
+/** A tooth code as charted: FDI, two digits. Whether it exists is the use case's question. */
+export const toothCode = z.string().trim().regex(/^[1-8][1-8]$/, 'an FDI tooth code, e.g. 37')
+
+/**
+ * Surfaces as typed: trimmed and upper-cased, nothing more. Order is **not**
+ * fixed here — `DOM` stays `DOM`, so rules 16 and 19 refuse it rather than the
+ * boundary silently rewriting what the clinician wrote.
+ */
+export const optionalSurfaces = z.preprocess(
+  blankToUndefined,
+  z
+    .string()
+    .trim()
+    .max(5)
+    .transform((value) => value.toUpperCase())
+    .optional(),
+)

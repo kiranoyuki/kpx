@@ -2,16 +2,35 @@
  * Clinical record (slice S5, AT03): a patient's 52-tooth chart, the findings
  * charted on it and the work planned against them.
  *
- * Nothing is edited in place. Every finding ever charted stays in the record
- * table, including those entered in error (rule 15); the chart draws only the
- * ones still on the record.
+ * Nothing is edited in place. A finding is charted once and, if wrong, marked
+ * "entered in error" (rule 15) — it stays in the record table and drops off
+ * the chart. Surfaces are written in canonical order (rule 16). Refusals land
+ * on the field the API names.
  */
 
-import { useQuery } from '@tanstack/react-query'
-import { Card, Col, Descriptions, Empty, Row, Select, Space, Table, Tag, Typography } from 'antd'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  Descriptions,
+  Empty,
+  Form,
+  Input,
+  Row,
+  Select,
+  Space,
+  Table,
+  Tag,
+  Typography,
+} from 'antd'
 import type { TableProps } from 'antd'
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
+import type { ApiError } from '../../shared/api/client'
+import { applyFieldError, errorText, type FieldFor } from '../../shared/forms/fieldErrors'
 import { peopleApi } from '../people/api'
 import { clinicalApi, type ChartFinding, type PatientChart } from './api'
 import { ChartLegend, ToothChart } from './ToothChart'
@@ -38,13 +57,40 @@ const clinicTime = new Intl.DateTimeFormat('vi-VN', {
   timeStyle: 'short',
 })
 
+interface FindingValues {
+  toothCode: string
+  conditionType: string
+  surfaces?: string
+  severity?: string
+  status: string
+  note?: string
+}
+
+/**
+ * The API names a finding's fields by position (`findings.0.surfaces`); this
+ * form charts one finding, so `findings.<i>.` is dropped before matching.
+ */
+const inForm =
+  (fields: readonly string[]): FieldFor =>
+  (apiField) => {
+    const name = apiField.replace(/^findings\.\d+\./, '')
+    return fields.includes(name) ? name : undefined
+  }
+
+const blank = (value: string | undefined): string | null => (value?.trim() ? value.trim() : null)
+
 /** Seed ids are short (`tc-08`); API ids are UUIDs — show their first 8 characters. */
 const shortId = (id: string): string => (id.length > 12 ? id.slice(0, 8) : id)
 
 export function ClinicalRecordPage() {
+  const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
   const personId = params.get('person') ?? undefined
   const selectedTooth = params.get('tooth') ?? undefined
+
+  const [notice, setNotice] = useState<string | undefined>()
+  const [pageError, setPageError] = useState<string | undefined>()
+  const [findingForm] = Form.useForm<FindingValues>()
 
   const patients = useQuery({
     queryKey: ['patients', 'chart-options'],
@@ -66,13 +112,49 @@ export function ClinicalRecordPage() {
 
   const chooseTooth = (code: string) => {
     select({ person: personId, tooth: code })
+    findingForm.setFieldValue('toothCode', code)
   }
+
+  const succeed = async (message: string) => {
+    setNotice(message)
+    setPageError(undefined)
+    await queryClient.invalidateQueries({ queryKey: ['chart'] })
+  }
+
+  const recordFinding = useMutation<{ findings: ChartFinding[] }, ApiError, FindingValues>({
+    mutationFn: (values) =>
+      clinicalApi.recordFinding(personId ?? '', {
+        toothCode: values.toothCode,
+        conditionType: values.conditionType,
+        surfaces: blank(values.surfaces),
+        severity: values.severity ?? null,
+        status: values.status,
+        note: blank(values.note),
+      }),
+    onSuccess: async ({ findings }) => {
+      const f = findings[0]
+      findingForm.resetFields(['conditionType', 'surfaces', 'severity', 'note'])
+      await succeed(`Charted ${f?.conditionType ?? 'finding'} on ${f?.toothCode ?? ''} ${f?.surfaces ?? ''} (${shortId(f?.id ?? '')})`)
+    },
+    onError: (error) => {
+      if (!applyFieldError(findingForm, error, inForm(['toothCode', 'surfaces', 'conditionType', 'severity']))) {
+        setPageError(errorText(error))
+      }
+    },
+  })
+
+  const markInError = useMutation<{ id: string }, ApiError, string>({
+    mutationFn: (findingId) => clinicalApi.markEnteredInError(findingId),
+    onSuccess: async (done) => succeed(`${shortId(done.id)} marked as entered in error — it stays on the record`),
+    onError: (error) => setPageError(errorText(error)),
+  })
 
   const data: PatientChart | undefined = chart.data
   const teeth = options.data?.teeth ?? []
   const onTooth = (data?.findings ?? []).filter((f) => f.toothCode === selectedTooth)
   const workOnTooth = (data?.procedureTeeth ?? []).filter((p) => p.toothCode === selectedTooth)
   const toothInfo = teeth.find((t) => t.code === selectedTooth)
+  const toothOptions = teeth.map((t) => ({ value: t.code, label: `${t.code} · ${t.name}` }))
 
   const recordColumns: TableProps<ChartFinding>['columns'] = [
     { title: 'Id', key: 'id', width: 100, render: (_, f) => shortId(f.id) },
@@ -99,7 +181,8 @@ export function ClinicalRecordPage() {
       <div>
         <Title level={2}>Clinical record</Title>
         <Paragraph>
-          Open the patient&apos;s chart with the doctor and check each item against the tooth and its surfaces.
+          Open the patient&apos;s chart with the doctor: check each item against the tooth and its surfaces, and chart
+          what you find.
         </Paragraph>
       </div>
 
@@ -140,6 +223,9 @@ export function ClinicalRecordPage() {
         </Space>
       </Card>
 
+      {notice !== undefined && <Alert type="success" showIcon closable title={notice} onClose={() => setNotice(undefined)} />}
+      {pageError !== undefined && <Alert type="error" showIcon closable title={pageError} onClose={() => setPageError(undefined)} />}
+
       {data !== undefined && (
         <>
           <Row gutter={16}>
@@ -178,6 +264,17 @@ export function ClinicalRecordPage() {
                         </span>
                         <Tag color={STATUS_COLOR[f.status]}>{f.status}</Tag>
                         <Text type="secondary">{shortId(f.id)}</Text>
+                        {f.status !== 'EnteredInError' && (
+                          <Button
+                            size="small"
+                            type="link"
+                            danger
+                            aria-label={`Entered in error ${f.id}`}
+                            onClick={() => markInError.mutate(f.id)}
+                          >
+                            Entered in error
+                          </Button>
+                        )}
                       </div>
                     ))}
                     <Text strong>Planned and done work</Text>
@@ -195,6 +292,62 @@ export function ClinicalRecordPage() {
                     ))}
                   </Space>
                 )}
+              </Card>
+            </Col>
+          </Row>
+
+          <Row gutter={16}>
+            <Col xs={24} xl={12}>
+              <Card title="Chart a finding">
+                <Form<FindingValues>
+                  form={findingForm}
+                  layout="vertical"
+                  initialValues={{ status: 'Active', toothCode: selectedTooth }}
+                  onFinish={(values) => recordFinding.mutate(values)}
+                >
+                  <Row gutter={8}>
+                    <Col span={8}>
+                      <Form.Item label="Tooth" name="toothCode" rules={[{ required: true, message: 'Choose a tooth' }]}>
+                        <Select aria-label="Finding tooth" showSearch optionFilterProp="label" options={toothOptions} />
+                      </Form.Item>
+                    </Col>
+                    <Col span={8}>
+                      <Form.Item label="Condition" name="conditionType" rules={[{ required: true, message: 'Choose a condition' }]}>
+                        <Select
+                          aria-label="Condition"
+                          showSearch
+                          options={(options.data?.conditionTypes ?? []).map((c) => ({
+                            value: c.value,
+                            label: c.wholeTooth ? `${c.value} (whole tooth)` : c.value,
+                          }))}
+                        />
+                      </Form.Item>
+                    </Col>
+                    <Col span={8}>
+                      <Form.Item label="Surfaces" name="surfaces" extra="Canonical order: M O/I D B L">
+                        <Input aria-label="Finding surfaces" placeholder="e.g. MO" maxLength={5} />
+                      </Form.Item>
+                    </Col>
+                    <Col span={8}>
+                      <Form.Item label="Severity" name="severity">
+                        <Select aria-label="Severity" allowClear showSearch options={(options.data?.severities ?? []).map((s) => ({ value: s, label: s }))} />
+                      </Form.Item>
+                    </Col>
+                    <Col span={8}>
+                      <Form.Item label="Status" name="status">
+                        <Select aria-label="Finding status" options={(options.data?.chartableStatuses ?? []).map((s) => ({ value: s, label: s }))} />
+                      </Form.Item>
+                    </Col>
+                    <Col span={8}>
+                      <Form.Item label="Note" name="note">
+                        <Input aria-label="Finding note" />
+                      </Form.Item>
+                    </Col>
+                  </Row>
+                  <Button type="primary" htmlType="submit" loading={recordFinding.isPending}>
+                    Chart finding
+                  </Button>
+                </Form>
               </Card>
             </Col>
           </Row>
