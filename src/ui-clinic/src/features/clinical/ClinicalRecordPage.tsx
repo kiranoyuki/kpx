@@ -36,7 +36,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import type { ApiError } from '../../shared/api/client'
 import { applyFieldError, errorText, type FieldFor } from '../../shared/forms/fieldErrors'
 import { useLanguage } from '../../shared/i18n/language'
-import { useT, type Translate } from '../../shared/i18n/messages'
+import { useT, type Translate, type Worded } from '../../shared/i18n/messages'
 import { peopleApi } from '../people/api'
 import {
   clinicalApi,
@@ -49,7 +49,8 @@ import {
 import { clinicalMessages } from './messages'
 import { ChartLegend, ToothChart } from './ToothChart'
 
-type T = Translate<typeof clinicalMessages.en>
+type ClinicalText = typeof clinicalMessages.en
+type T = Translate<ClinicalText>
 
 const { Title, Paragraph, Text } = Typography
 
@@ -133,7 +134,7 @@ export function ClinicalRecordPage() {
   const personId = params.get('person') ?? undefined
   const selectedTooth = params.get('tooth') ?? undefined
 
-  const [notice, setNotice] = useState<string | undefined>()
+  const [notice, setNotice] = useState<Worded<ClinicalText> | undefined>()
   const [pageError, setPageError] = useState<string | undefined>()
   const [completing, setCompleting] = useState<{ procedure: ChartProcedure; session: ChartSession } | undefined>()
   const [findingForm] = Form.useForm<FindingValues>()
@@ -173,8 +174,9 @@ export function ClinicalRecordPage() {
       queryClient.invalidateQueries({ queryKey: ['trail'] }),
     ])
 
-  const succeed = async (message: string) => {
-    setNotice(message)
+  // Worded when shown, so a notice follows the language toggle.
+  const succeed = async (text: Worded<ClinicalText>['text']) => {
+    setNotice({ text })
     setPageError(undefined)
     await refresh()
   }
@@ -192,9 +194,9 @@ export function ClinicalRecordPage() {
     onSuccess: async ({ findings }) => {
       const f = findings[0]
       findingForm.resetFields(['conditionType', 'surfaces', 'severity', 'note'])
-      await succeed(
-        t('notice.charted', {
-          condition: f === undefined ? '' : t.value('condition', f.conditionType),
+      await succeed((tr) =>
+        tr('notice.charted', {
+          condition: f === undefined ? '' : tr.value('condition', f.conditionType),
           tooth: f?.toothCode ?? '',
           surfaces: f?.surfaces ?? '',
           id: shortId(f?.id ?? ''),
@@ -210,7 +212,7 @@ export function ClinicalRecordPage() {
 
   const markInError = useMutation<{ id: string }, ApiError, string>({
     mutationFn: (findingId) => clinicalApi.markEnteredInError(findingId),
-    onSuccess: async (done) => succeed(t('notice.enteredInError', { id: shortId(done.id) })),
+    onSuccess: async (done) => succeed((tr) => tr('notice.enteredInError', { id: shortId(done.id) })),
     onError: (error) => setPageError(errorText(error)),
   })
 
@@ -223,7 +225,7 @@ export function ClinicalRecordPage() {
       }),
     onSuccess: async (link) => {
       linkForm.resetFields(['procedureId', 'surfaces', 'addressesConditionId'])
-      await succeed(t('notice.linked', { id: shortId(link.id) }))
+      await succeed((tr) => tr('notice.linked', { id: shortId(link.id) }))
     },
     onError: (error) => {
       if (!applyFieldError(linkForm, error, inForm(['procedureId', 'toothCode', 'surfaces', 'addressesConditionId']))) {
@@ -234,7 +236,7 @@ export function ClinicalRecordPage() {
 
   const unlinkTooth = useMutation<{ id: string; toothCode: string }, ApiError, ChartProcedureTooth>({
     mutationFn: (link) => clinicalApi.unlinkTooth(link.procedureId, link.id),
-    onSuccess: async (done) => succeed(t('notice.unlinked', { tooth: done.toothCode, id: shortId(done.id) })),
+    onSuccess: async (done) => succeed((tr) => tr('notice.unlinked', { tooth: done.toothCode, id: shortId(done.id) })),
     onError: (error) => setPageError(errorText(error)),
   })
 
@@ -246,12 +248,12 @@ export function ClinicalRecordPage() {
       }),
     onSuccess: async (started) => {
       startForm.resetFields(['procedureId'])
-      const status = t.value('procedure', started.procedureStatus)
-      await succeed(
-        started.visitId === null
-          ? t('notice.started', { n: started.sessionNumber, status })
-          : t('notice.startedOnVisit', { n: started.sessionNumber, visit: started.visitId, status }),
-      )
+      await succeed((tr) => {
+        const status = tr.value('procedure', started.procedureStatus)
+        return started.visitId === null
+          ? tr('notice.started', { n: started.sessionNumber, status })
+          : tr('notice.startedOnVisit', { n: started.sessionNumber, visit: started.visitId, status })
+      })
     },
     onError: (error) => {
       if (!applyFieldError(startForm, error, inForm(['procedureId', 'performedBy', 'assistantId']))) {
@@ -274,12 +276,12 @@ export function ClinicalRecordPage() {
     },
     onSuccess: async (done) => {
       setCompleting(undefined)
-      await succeed(
-        t('notice.completed', {
+      await succeed((tr) =>
+        tr('notice.completed', {
           n: done.sessionNumber,
           done: done.completedSessions,
           planned: done.plannedSessions,
-          status: t.value('procedure', done.procedureStatus),
+          status: tr.value('procedure', done.procedureStatus),
         }),
       )
     },
@@ -440,7 +442,7 @@ export function ClinicalRecordPage() {
         </Space>
       </Card>
 
-      {notice !== undefined && <Alert type="success" showIcon closable title={notice} onClose={() => setNotice(undefined)} />}
+      {notice !== undefined && <Alert type="success" showIcon closable title={notice.text(t)} onClose={() => setNotice(undefined)} />}
       {pageError !== undefined && <Alert type="error" showIcon closable title={pageError} onClose={() => setPageError(undefined)} />}
 
       {data !== undefined && (
