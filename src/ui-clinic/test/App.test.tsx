@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../src/app/App'
 import { queryClient } from '../src/app/queryClient'
@@ -24,7 +24,9 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
-  // The language is a module store, like the query client: reset it too.
+  // The language is a module store, like the query client: reset it too —
+  // after unmounting, or the reset re-renders a tree no test is watching.
+  cleanup()
   setLanguage('en')
   localStorage.clear()
 })
