@@ -35,6 +35,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 
 import type { ApiError } from '../../shared/api/client'
 import { applyFieldError, errorText, type FieldFor } from '../../shared/forms/fieldErrors'
+import { useLanguage } from '../../shared/i18n/language'
+import { useT, type Translate } from '../../shared/i18n/messages'
 import { peopleApi } from '../people/api'
 import {
   clinicalApi,
@@ -44,7 +46,10 @@ import {
   type ChartSession,
   type PatientChart,
 } from './api'
+import { clinicalMessages } from './messages'
 import { ChartLegend, ToothChart } from './ToothChart'
+
+type T = Translate<typeof clinicalMessages.en>
 
 const { Title, Paragraph, Text } = Typography
 
@@ -111,17 +116,19 @@ const shortId = (id: string): string => (id.length > 12 ? id.slice(0, 8) : id)
 
 const blank = (value: string | undefined): string | null => (value?.trim() ? value.trim() : null)
 
-function procedureLabel(p: ChartProcedure): string {
+function procedureLabel(t: T, p: ChartProcedure): string {
   const name = p.material === null ? p.service : `${p.service} — ${p.material}`
-  return `#${String(p.sequence)} ${name} · ${p.status} · ${p.planTitle}`
+  return `#${String(p.sequence)} ${name} · ${t.value('procedure', p.status)} · ${p.planTitle}`
 }
 
-function findingLabel(f: ChartFinding): string {
-  return `${f.toothCode} ${f.surfaces ?? 'whole tooth'} ${f.conditionType} (${shortId(f.id)})`
+function findingLabel(t: T, f: ChartFinding): string {
+  return `${f.toothCode} ${f.surfaces ?? t('wholeTooth')} ${t.value('condition', f.conditionType)} (${shortId(f.id)})`
 }
 
 export function ClinicalRecordPage() {
   const queryClient = useQueryClient()
+  const t = useT(clinicalMessages)
+  const language = useLanguage()
   const [params, setParams] = useSearchParams()
   const personId = params.get('person') ?? undefined
   const selectedTooth = params.get('tooth') ?? undefined
@@ -185,7 +192,14 @@ export function ClinicalRecordPage() {
     onSuccess: async ({ findings }) => {
       const f = findings[0]
       findingForm.resetFields(['conditionType', 'surfaces', 'severity', 'note'])
-      await succeed(`Charted ${f?.conditionType ?? 'finding'} on ${f?.toothCode ?? ''} ${f?.surfaces ?? ''} (${shortId(f?.id ?? '')})`)
+      await succeed(
+        t('notice.charted', {
+          condition: f === undefined ? '' : t.value('condition', f.conditionType),
+          tooth: f?.toothCode ?? '',
+          surfaces: f?.surfaces ?? '',
+          id: shortId(f?.id ?? ''),
+        }),
+      )
     },
     onError: (error) => {
       if (!applyFieldError(findingForm, error, inForm(['toothCode', 'surfaces', 'conditionType', 'severity']))) {
@@ -196,7 +210,7 @@ export function ClinicalRecordPage() {
 
   const markInError = useMutation<{ id: string }, ApiError, string>({
     mutationFn: (findingId) => clinicalApi.markEnteredInError(findingId),
-    onSuccess: async (done) => succeed(`${shortId(done.id)} marked as entered in error — it stays on the record`),
+    onSuccess: async (done) => succeed(t('notice.enteredInError', { id: shortId(done.id) })),
     onError: (error) => setPageError(errorText(error)),
   })
 
@@ -209,7 +223,7 @@ export function ClinicalRecordPage() {
       }),
     onSuccess: async (link) => {
       linkForm.resetFields(['procedureId', 'surfaces', 'addressesConditionId'])
-      await succeed(`Planned work linked to the tooth (${shortId(link.id)})`)
+      await succeed(t('notice.linked', { id: shortId(link.id) }))
     },
     onError: (error) => {
       if (!applyFieldError(linkForm, error, inForm(['procedureId', 'toothCode', 'surfaces', 'addressesConditionId']))) {
@@ -220,7 +234,7 @@ export function ClinicalRecordPage() {
 
   const unlinkTooth = useMutation<{ id: string; toothCode: string }, ApiError, ChartProcedureTooth>({
     mutationFn: (link) => clinicalApi.unlinkTooth(link.procedureId, link.id),
-    onSuccess: async (done) => succeed(`Work taken off tooth ${done.toothCode} (${shortId(done.id)})`),
+    onSuccess: async (done) => succeed(t('notice.unlinked', { tooth: done.toothCode, id: shortId(done.id) })),
     onError: (error) => setPageError(errorText(error)),
   })
 
@@ -232,8 +246,11 @@ export function ClinicalRecordPage() {
       }),
     onSuccess: async (started) => {
       startForm.resetFields(['procedureId'])
+      const status = t.value('procedure', started.procedureStatus)
       await succeed(
-        `Session ${String(started.sessionNumber)} started${started.visitId === null ? '' : ` on visit ${started.visitId}`} — procedure is ${started.procedureStatus}`,
+        started.visitId === null
+          ? t('notice.started', { n: started.sessionNumber, status })
+          : t('notice.startedOnVisit', { n: started.sessionNumber, visit: started.visitId, status }),
       )
     },
     onError: (error) => {
@@ -258,72 +275,89 @@ export function ClinicalRecordPage() {
     onSuccess: async (done) => {
       setCompleting(undefined)
       await succeed(
-        `Session ${String(done.sessionNumber)} completed (${String(done.completedSessions)} of ${String(done.plannedSessions)}) — procedure is ${done.procedureStatus}`,
+        t('notice.completed', {
+          n: done.sessionNumber,
+          done: done.completedSessions,
+          planned: done.plannedSessions,
+          status: t.value('procedure', done.procedureStatus),
+        }),
       )
     },
   })
 
   const data: PatientChart | undefined = chart.data
   const teeth = options.data?.teeth ?? []
-  const toothOptions = teeth.map((t) => ({ value: t.code, label: `${t.code} · ${t.name}` }))
+  // Each language leads with its own tooth name; the other one stays beside it on the tooth card.
+  const toothName = (tooth: { name: string; nameVi: string }) => (language === 'vi' ? tooth.nameVi : tooth.name)
+  const otherToothName = (tooth: { name: string; nameVi: string }) => (language === 'vi' ? tooth.name : tooth.nameVi)
+  const toothOptions = teeth.map((tooth) => ({ value: tooth.code, label: `${tooth.code} · ${toothName(tooth)}` }))
   const liveFindings = (data?.findings ?? []).filter((f) => f.status !== 'EnteredInError')
   const onTooth = (data?.findings ?? []).filter((f) => f.toothCode === selectedTooth)
   const workOnTooth = (data?.procedureTeeth ?? []).filter((p) => p.toothCode === selectedTooth)
-  const toothInfo = teeth.find((t) => t.code === selectedTooth)
+  const toothInfo = teeth.find((tooth) => tooth.code === selectedTooth)
   const doctors = (options.data?.staff ?? []).filter((s) => s.role === 'Doctor' && s.employmentStatus !== 'Departed')
   const assistants = (options.data?.staff ?? []).filter((s) => s.role === 'Assistant')
-  const procedureOptions = (data?.procedures ?? []).map((p) => ({ value: p.id, label: procedureLabel(p) }))
+  const procedureOptions = (data?.procedures ?? []).map((p) => ({ value: p.id, label: procedureLabel(t, p) }))
   const unlinkable = new Set((data?.procedures ?? []).filter((p) => p.unlinkable).map((p) => p.id))
   // Only planned work on an open plan can take a tooth (the API refuses the rest).
   const linkProcedureOptions = (data?.procedures ?? [])
     .filter((p) => p.linkable)
-    .map((p) => ({ value: p.id, label: procedureLabel(p) }))
+    .map((p) => ({ value: p.id, label: procedureLabel(t, p) }))
 
   const recordColumns: TableProps<ChartFinding>['columns'] = [
-    { title: 'Id', key: 'id', width: 100, render: (_, f) => shortId(f.id) },
-    { title: 'Tooth', dataIndex: 'toothCode', key: 'tooth', width: 64 },
-    { title: 'Surfaces', key: 'surfaces', width: 90, render: (_, f) => f.surfaces ?? 'whole tooth' },
-    { title: 'Condition', dataIndex: 'conditionType', key: 'type' },
+    { title: t('column.id'), key: 'id', width: 100, render: (_, f) => shortId(f.id) },
+    { title: t('column.tooth'), dataIndex: 'toothCode', key: 'tooth', width: 64 },
+    { title: t('column.surfaces'), key: 'surfaces', width: 90, render: (_, f) => f.surfaces ?? t('wholeTooth') },
     {
-      title: 'Status',
+      title: t('column.condition'),
+      dataIndex: 'conditionType',
+      key: 'type',
+      render: (value: string) => t.value('condition', value),
+    },
+    {
+      title: t('column.status'),
       dataIndex: 'status',
       key: 'status',
-      render: (value: string) => <Tag color={STATUS_COLOR[value]}>{value}</Tag>,
+      render: (value: string) => <Tag color={STATUS_COLOR[value]}>{t.value('finding', value)}</Tag>,
     },
-    { title: 'Severity', key: 'severity', render: (_, f) => f.severity ?? '—' },
     {
-      title: 'Charted',
+      title: t('column.severity'),
+      key: 'severity',
+      render: (_, f) => (f.severity === null ? '—' : t.value('severity', f.severity)),
+    },
+    {
+      title: t('column.charted'),
       key: 'charted',
       render: (_, f) => `${clinicTime.format(new Date(f.observedAt))} · ${f.observedByName}`,
     },
-    { title: 'Note', dataIndex: 'note', key: 'note', ellipsis: true },
+    { title: t('column.note'), dataIndex: 'note', key: 'note', ellipsis: true },
   ]
 
   const sessionColumns: TableProps<ChartProcedure>['columns'] = [
-    { title: 'Plan', dataIndex: 'planTitle', key: 'plan', ellipsis: true },
+    { title: t('column.plan'), dataIndex: 'planTitle', key: 'plan', ellipsis: true },
     { title: '#', dataIndex: 'sequence', key: 'sequence', width: 44 },
     {
-      title: 'Procedure',
+      title: t('column.procedure'),
       key: 'procedure',
       render: (_, p) => (p.material === null ? p.service : `${p.service} — ${p.material}`),
     },
     {
-      title: 'Status',
+      title: t('column.status'),
       dataIndex: 'status',
       key: 'status',
-      render: (value: string) => <Tag color={STATUS_COLOR[value]}>{value}</Tag>,
+      render: (value: string) => <Tag color={STATUS_COLOR[value]}>{t.value('procedure', value)}</Tag>,
     },
     {
-      title: 'Teeth',
+      title: t('column.teeth'),
       key: 'teeth',
       render: (_, p) =>
         (data?.procedureTeeth ?? [])
-          .filter((t) => t.procedureId === p.id)
-          .map((t) => `${t.toothCode}${t.surfaces ? ` ${t.surfaces}` : ''}`)
+          .filter((link) => link.procedureId === p.id)
+          .map((link) => `${link.toothCode}${link.surfaces ? ` ${link.surfaces}` : ''}`)
           .join(', ') || '—',
     },
     {
-      title: 'Sessions',
+      title: t('column.sessions'),
       key: 'sessions',
       render: (_, p) => (
         <Space wrap size={4}>
@@ -332,7 +366,7 @@ export function ClinicalRecordPage() {
           </Text>
           {p.sessions.map((s) => (
             <Tag key={s.id} color={s.status === 'Completed' ? 'green' : 'cyan'}>
-              S{String(s.sessionNumber)} {s.status === 'Completed' ? 'done' : 'open'}
+              {t(s.status === 'Completed' ? 'session.done' : 'session.open', { n: s.sessionNumber })}
               {s.visitId === null ? '' : ` · ${s.visitId}`}
             </Tag>
           ))}
@@ -340,7 +374,7 @@ export function ClinicalRecordPage() {
       ),
     },
     {
-      title: 'At the chair',
+      title: t('column.atChair'),
       key: 'actions',
       render: (_, p) => {
         const open = p.sessions.find((s) => s.status === 'Scheduled')
@@ -348,14 +382,14 @@ export function ClinicalRecordPage() {
           <Button
             size="small"
             type="primary"
-            aria-label={`Complete session ${String(open.sessionNumber)} of ${p.service}`}
+            aria-label={t('session.completeAria', { n: open.sessionNumber, service: p.service })}
             onClick={() => {
               // the modal is destroyed on close, so its form starts empty
               completeSession.reset()
               setCompleting({ procedure: p, session: open })
             }}
           >
-            Complete session {open.sessionNumber}
+            {t('session.complete', { n: open.sessionNumber })}
           </Button>
         )
       },
@@ -365,23 +399,19 @@ export function ClinicalRecordPage() {
   return (
     <Space orientation="vertical" size="large" style={{ width: '100%' }}>
       <div>
-        <Title level={2}>Clinical record</Title>
-        <Paragraph>
-          Open the patient&apos;s chart with the doctor: check each item against the tooth and its surfaces, chart what
-          you find, plan the work against that finding, and record the session at the chair until the doctor confirms
-          the work done.
-        </Paragraph>
+        <Title level={2}>{t('title')}</Title>
+        <Paragraph>{t('intro')}</Paragraph>
       </div>
 
       <Card>
         <Space size="large" align="center" wrap>
           <div>
-            <Text strong>Patient</Text>
+            <Text strong>{t('patient')}</Text>
             <br />
             <Select
-              aria-label="Patient"
+              aria-label={t('patient')}
               style={{ width: 260, marginTop: 4 }}
-              placeholder="Choose a patient"
+              placeholder={t('choosePatient')}
               showSearch
               optionFilterProp="label"
               value={personId}
@@ -392,18 +422,18 @@ export function ClinicalRecordPage() {
           </div>
           {data !== undefined && (
             <Descriptions size="small" column={3}>
-              <Descriptions.Item label="Patient">{data.patientName}</Descriptions.Item>
-              <Descriptions.Item label="Open visit">
+              <Descriptions.Item label={t('patient')}>{data.patientName}</Descriptions.Item>
+              <Descriptions.Item label={t('openVisit')}>
                 {data.openVisit === null ? (
-                  <Text type="secondary">none</Text>
+                  <Text type="secondary">{t('none')}</Text>
                 ) : (
                   <Tag color="purple">
-                    {data.openVisit.id} · {data.openVisit.status}
+                    {data.openVisit.id} · {t.value('visit', data.openVisit.status)}
                   </Tag>
                 )}
               </Descriptions.Item>
-              <Descriptions.Item label="Plans">
-                <Link to={`/plans?person=${encodeURIComponent(data.personId)}`}>Treatment plans</Link>
+              <Descriptions.Item label={t('plans')}>
+                <Link to={`/plans?person=${encodeURIComponent(data.personId)}`}>{t('plansLink')}</Link>
               </Descriptions.Item>
             </Descriptions>
           )}
@@ -417,7 +447,7 @@ export function ClinicalRecordPage() {
         <>
           <Row gutter={16}>
             <Col xs={24} xl={16}>
-              <Card title="Odontogram — 52 teeth (FDI)">
+              <Card title={t('odontogram')}>
                 <div style={{ marginBottom: 12 }}>
                   <ChartLegend />
                 </div>
@@ -431,55 +461,55 @@ export function ClinicalRecordPage() {
               </Card>
             </Col>
             <Col xs={24} xl={8}>
-              <Card title={toothInfo === undefined ? 'Tooth' : `Tooth ${toothInfo.code} — ${toothInfo.name}`} style={{ height: '100%' }}>
+              <Card title={toothInfo === undefined ? t('tooth') : t('toothTitle', { code: toothInfo.code, name: toothName(toothInfo) })} style={{ height: '100%' }}>
                 {toothInfo === undefined ? (
-                  <Empty description="Click a tooth on the chart" />
+                  <Empty description={t('clickTooth')} />
                 ) : (
                   <Space orientation="vertical" style={{ width: '100%' }}>
                     <Text type="secondary">
-                      {toothInfo.nameVi} · surfaces {toothInfo.validSurfaces}
+                      {t('toothSubtitle', { name: otherToothName(toothInfo), surfaces: toothInfo.validSurfaces })}
                     </Text>
-                    <Text strong>Findings</Text>
-                    {onTooth.length === 0 && <Text type="secondary">Nothing charted on this tooth</Text>}
+                    <Text strong>{t('findings')}</Text>
+                    {onTooth.length === 0 && <Text type="secondary">{t('nothingCharted')}</Text>}
                     {onTooth.map((f) => (
                       <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <span style={{ textDecoration: f.status === 'EnteredInError' ? 'line-through' : 'none' }}>
-                          {f.conditionType} {f.surfaces ?? 'whole tooth'}
+                          {t.value('condition', f.conditionType)} {f.surfaces ?? t('wholeTooth')}
                         </span>
-                        <Tag color={STATUS_COLOR[f.status]}>{f.status}</Tag>
+                        <Tag color={STATUS_COLOR[f.status]}>{t.value('finding', f.status)}</Tag>
                         <Text type="secondary">{shortId(f.id)}</Text>
                         {f.status !== 'EnteredInError' && (
                           <Button
                             size="small"
                             type="link"
                             danger
-                            aria-label={`Entered in error ${f.id}`}
+                            aria-label={t('enteredInErrorFor', { id: f.id })}
                             onClick={() => markInError.mutate(f.id)}
                           >
-                            Entered in error
+                            {t('enteredInError')}
                           </Button>
                         )}
                       </div>
                     ))}
-                    <Text strong>Planned and done work</Text>
-                    {workOnTooth.length === 0 && <Text type="secondary">No work linked to this tooth</Text>}
+                    <Text strong>{t('work')}</Text>
+                    {workOnTooth.length === 0 && <Text type="secondary">{t('noWork')}</Text>}
                     {workOnTooth.map((p) => (
                       <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <span>
                           {p.service} {p.surfaces ?? ''}
                         </span>
-                        <Tag color={STATUS_COLOR[p.procedureStatus]}>{p.procedureStatus}</Tag>
-                        {p.addressesConditionId !== null && <Text type="secondary">treats {shortId(p.addressesConditionId)}</Text>}
+                        <Tag color={STATUS_COLOR[p.procedureStatus]}>{t.value('procedure', p.procedureStatus)}</Tag>
+                        {p.addressesConditionId !== null && <Text type="secondary">{t('treats', { id: shortId(p.addressesConditionId) })}</Text>}
                         {unlinkable.has(p.procedureId) && (
                           <Button
                             size="small"
                             type="link"
                             danger
-                            aria-label={`Unlink ${p.id}`}
+                            aria-label={t('unlinkFor', { id: p.id })}
                             loading={unlinkTooth.isPending && unlinkTooth.variables.id === p.id}
                             onClick={() => unlinkTooth.mutate(p)}
                           >
-                            Unlink
+                            {t('unlink')}
                           </Button>
                         )}
                       </div>
@@ -492,7 +522,7 @@ export function ClinicalRecordPage() {
 
           <Row gutter={16}>
             <Col xs={24} xl={12}>
-              <Card title="Chart a finding">
+              <Card title={t('finding.title')}>
                 <Form<FindingValues>
                   form={findingForm}
                   layout="vertical"
@@ -501,94 +531,104 @@ export function ClinicalRecordPage() {
                 >
                   <Row gutter={8}>
                     <Col span={8}>
-                      <Form.Item label="Tooth" name="toothCode" rules={[{ required: true, message: 'Choose a tooth' }]}>
-                        <Select aria-label="Finding tooth" showSearch optionFilterProp="label" options={toothOptions} />
+                      <Form.Item label={t('column.tooth')} name="toothCode" rules={[{ required: true, message: t('finding.ruleTooth') }]}>
+                        <Select aria-label={t('finding.tooth')} showSearch optionFilterProp="label" options={toothOptions} />
                       </Form.Item>
                     </Col>
                     <Col span={8}>
-                      <Form.Item label="Condition" name="conditionType" rules={[{ required: true, message: 'Choose a condition' }]}>
+                      <Form.Item label={t('finding.condition')} name="conditionType" rules={[{ required: true, message: t('finding.ruleCondition') }]}>
                         <Select
-                          aria-label="Condition"
+                          aria-label={t('finding.condition')}
                           showSearch
                           options={(options.data?.conditionTypes ?? []).map((c) => ({
                             value: c.value,
-                            label: c.wholeTooth ? `${c.value} (whole tooth)` : c.value,
+                            label: c.wholeTooth
+                              ? t('finding.wholeToothOption', { condition: t.value('condition', c.value) })
+                              : t.value('condition', c.value),
                           }))}
                         />
                       </Form.Item>
                     </Col>
                     <Col span={8}>
-                      <Form.Item label="Surfaces" name="surfaces" extra="Canonical order: M O/I D B L">
-                        <Input aria-label="Finding surfaces" placeholder="e.g. MO" maxLength={5} />
+                      <Form.Item label={t('finding.surfaces')} name="surfaces" extra={t('finding.surfacesOrder')}>
+                        <Input aria-label={t('finding.surfacesAria')} placeholder={t('finding.surfacesExample')} maxLength={5} />
                       </Form.Item>
                     </Col>
                     <Col span={8}>
-                      <Form.Item label="Severity" name="severity">
-                        <Select aria-label="Severity" allowClear showSearch options={(options.data?.severities ?? []).map((s) => ({ value: s, label: s }))} />
+                      <Form.Item label={t('finding.severity')} name="severity">
+                        <Select
+                          aria-label={t('finding.severity')}
+                          allowClear
+                          showSearch
+                          options={(options.data?.severities ?? []).map((s) => ({ value: s, label: t.value('severity', s) }))}
+                        />
                       </Form.Item>
                     </Col>
                     <Col span={8}>
-                      <Form.Item label="Status" name="status">
-                        <Select aria-label="Finding status" options={(options.data?.chartableStatuses ?? []).map((s) => ({ value: s, label: s }))} />
+                      <Form.Item label={t('finding.status')} name="status">
+                        <Select
+                          aria-label={t('finding.statusAria')}
+                          options={(options.data?.chartableStatuses ?? []).map((s) => ({ value: s, label: t.value('finding', s) }))}
+                        />
                       </Form.Item>
                     </Col>
                     <Col span={8}>
-                      <Form.Item label="Note" name="note">
-                        <Input aria-label="Finding note" />
+                      <Form.Item label={t('finding.note')} name="note">
+                        <Input aria-label={t('finding.noteAria')} />
                       </Form.Item>
                     </Col>
                   </Row>
                   <Button type="primary" htmlType="submit" loading={recordFinding.isPending}>
-                    Chart finding
+                    {t('finding.submit')}
                   </Button>
                 </Form>
               </Card>
             </Col>
             <Col xs={24} xl={12}>
-              <Card title="Plan work against a tooth">
+              <Card title={t('link.title')}>
                 <Form<LinkValues>
                   form={linkForm}
                   layout="vertical"
                   initialValues={{ toothCode: selectedTooth }}
                   onFinish={(values) => linkTooth.mutate(values)}
                 >
-                  <Form.Item label="Procedure" name="procedureId" rules={[{ required: true, message: 'Choose a procedure' }]}>
-                    <Select aria-label="Link procedure" showSearch optionFilterProp="label" options={linkProcedureOptions} />
+                  <Form.Item label={t('link.procedure')} name="procedureId" rules={[{ required: true, message: t('link.ruleProcedure') }]}>
+                    <Select aria-label={t('link.procedureAria')} showSearch optionFilterProp="label" options={linkProcedureOptions} />
                   </Form.Item>
                   <Row gutter={8}>
                     <Col span={8}>
-                      <Form.Item label="Tooth" name="toothCode" rules={[{ required: true, message: 'Choose a tooth' }]}>
-                        <Select aria-label="Link tooth" showSearch optionFilterProp="label" options={toothOptions} />
+                      <Form.Item label={t('column.tooth')} name="toothCode" rules={[{ required: true, message: t('finding.ruleTooth') }]}>
+                        <Select aria-label={t('link.toothAria')} showSearch optionFilterProp="label" options={toothOptions} />
                       </Form.Item>
                     </Col>
                     <Col span={6}>
-                      <Form.Item label="Surfaces" name="surfaces">
-                        <Input aria-label="Link surfaces" placeholder="e.g. MO" maxLength={5} />
+                      <Form.Item label={t('finding.surfaces')} name="surfaces">
+                        <Input aria-label={t('link.surfacesAria')} placeholder={t('finding.surfacesExample')} maxLength={5} />
                       </Form.Item>
                     </Col>
                     <Col span={10}>
-                      <Form.Item label="Treats finding" name="addressesConditionId">
+                      <Form.Item label={t('link.treats')} name="addressesConditionId">
                         <Select
-                          aria-label="Treats finding"
+                          aria-label={t('link.treats')}
                           allowClear
                           showSearch
                           optionFilterProp="label"
                           options={liveFindings
                             .filter((f) => f.toothCode === linkToothCode)
-                            .map((f) => ({ value: f.id, label: findingLabel(f) }))}
+                            .map((f) => ({ value: f.id, label: findingLabel(t, f) }))}
                         />
                       </Form.Item>
                     </Col>
                   </Row>
                   <Button type="primary" htmlType="submit" loading={linkTooth.isPending}>
-                    Link to tooth
+                    {t('link.submit')}
                   </Button>
                 </Form>
               </Card>
             </Col>
           </Row>
 
-          <Card title="Sessions at the chair">
+          <Card title={t('session.title')}>
             <Form<StartValues>
               form={startForm}
               layout="inline"
@@ -596,34 +636,34 @@ export function ClinicalRecordPage() {
               initialValues={{ performedBy: 'st-doc01' }}
               onFinish={(values) => startSession.mutate(values)}
             >
-              <Form.Item name="procedureId" rules={[{ required: true, message: 'Choose a procedure' }]}>
+              <Form.Item name="procedureId" rules={[{ required: true, message: t('link.ruleProcedure') }]}>
                 <Select
-                  aria-label="Session procedure"
-                  placeholder="Procedure"
+                  aria-label={t('session.procedureAria')}
+                  placeholder={t('link.procedure')}
                   style={{ width: 380 }}
                   showSearch
                   optionFilterProp="label"
                   options={procedureOptions}
                 />
               </Form.Item>
-              <Form.Item name="performedBy" rules={[{ required: true, message: 'Choose the doctor' }]}>
+              <Form.Item name="performedBy" rules={[{ required: true, message: t('session.ruleDoctor') }]}>
                 <Select
-                  aria-label="Doctor"
+                  aria-label={t('session.doctor')}
                   style={{ width: 180 }}
                   options={doctors.map((d) => ({ value: d.id, label: d.fullName }))}
                 />
               </Form.Item>
               <Form.Item name="assistantId">
                 <Select
-                  aria-label="Assistant"
-                  placeholder="Assistant"
+                  aria-label={t('session.assistant')}
+                  placeholder={t('session.assistant')}
                   allowClear
                   style={{ width: 160 }}
                   options={assistants.map((a) => ({ value: a.id, label: a.fullName }))}
                 />
               </Form.Item>
               <Button type="primary" htmlType="submit" loading={startSession.isPending}>
-                Start session
+                {t('session.start')}
               </Button>
             </Form>
             <Table<ChartProcedure>
@@ -632,15 +672,12 @@ export function ClinicalRecordPage() {
               columns={sessionColumns}
               dataSource={data.procedures}
               pagination={false}
-              locale={{ emptyText: 'No procedures planned for this patient' }}
+              locale={{ emptyText: t('session.empty') }}
             />
           </Card>
 
-          <Card title="Findings on record (append-only)">
-            <Paragraph type="secondary">
-              Every finding ever charted, including those entered in error — the record shows what was believed at the
-              time. Nothing here can be deleted.
-            </Paragraph>
+          <Card title={t('record.title')}>
+            <Paragraph type="secondary">{t('record.intro')}</Paragraph>
             <Table<ChartFinding>
               rowKey="id"
               size="small"
@@ -658,27 +695,30 @@ export function ClinicalRecordPage() {
         title={
           completing === undefined
             ? ''
-            : `Complete session ${String(completing.session.sessionNumber)} of ${String(completing.procedure.plannedSessions)}: ${completing.procedure.service}`
+            : t('complete.title', {
+                n: completing.session.sessionNumber,
+                planned: completing.procedure.plannedSessions,
+                service: completing.procedure.service,
+              })
         }
-        okText="Confirm work done"
+        okText={t('complete.ok')}
         confirmLoading={completeSession.isPending}
         onOk={() => completeForm.submit()}
         onCancel={() => setCompleting(undefined)}
         destroyOnHidden
       >
         <Paragraph type="secondary">
-          The doctor confirms what was actually done. Stamped with the server&apos;s time;
           {completing !== undefined &&
           completing.procedure.sessions.filter((s) => s.status === 'Completed').length + 1 >= completing.procedure.plannedSessions
-            ? ' this is the last planned session, so the procedure will be Completed.'
-            : ' the procedure stays In progress until its last planned session.'}
+            ? t('complete.last')
+            : t('complete.notLast')}
         </Paragraph>
         <Form<CompleteValues> form={completeForm} layout="vertical" onFinish={(values) => completeSession.mutate(values)}>
-          <Form.Item label="Progress note" name="progressNote">
-            <Input.TextArea rows={2} aria-label="Progress note" />
+          <Form.Item label={t('complete.progress')} name="progressNote">
+            <Input.TextArea rows={2} aria-label={t('complete.progress')} />
           </Form.Item>
-          <Form.Item label="Next step" name="nextStepNote">
-            <Input.TextArea rows={2} aria-label="Next step" />
+          <Form.Item label={t('complete.nextStep')} name="nextStepNote">
+            <Input.TextArea rows={2} aria-label={t('complete.nextStep')} />
           </Form.Item>
         </Form>
         {completeSession.isError && (

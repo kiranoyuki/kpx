@@ -77,3 +77,28 @@ test('treatment plans: a seeded plan, its procedures and the propose form in Vie
   await page.getByRole('button', { name: 'Đề xuất thủ thuật' }).click()
   await expect(page.getByText('Chọn dịch vụ')).toBeVisible()
 })
+
+test('clinical record: the tooth chart, a tooth and the record in Vietnamese', async ({ page }) => {
+  await inVietnamese(page, '/chart?person=u-pat03&tooth=36')
+
+  // the first visit to /chart in a run compiles the page in the dev server
+  const chart = page.getByRole('group', { name: 'Sơ đồ răng' })
+  await expect(chart).toBeVisible({ timeout: 20_000 })
+  await expect(chart.getByRole('button', { name: /^Răng \d\d$/ })).toHaveCount(52)
+  await expect(chart).toContainText('Hàm trên · răng sữa')
+  await expect(page.getByText('v-06 · Đang thanh toán')).toBeVisible()
+
+  const tooth = page
+    .locator('.ant-card')
+    .filter({ has: page.locator('.ant-card-head-title', { hasText: 'Răng 36' }) })
+  await expect(tooth).toContainText('Sâu răng MOD')
+  await expect(tooth).toContainText('Hiện có')
+
+  const record = page
+    .locator('.ant-card')
+    .filter({ has: page.locator('.ant-card-head-title', { hasText: 'Tình trạng trong hồ sơ' }) })
+  await expect(record.getByRole('row', { name: /tc-10/ })).toContainText('Ghi nhầm')
+
+  await page.getByRole('button', { name: 'Ghi nhận', exact: true }).click()
+  await expect(page.getByText('Chọn tình trạng')).toBeVisible()
+})
