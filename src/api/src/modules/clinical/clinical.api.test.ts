@@ -149,3 +149,50 @@ describe('charting findings', () => {
     })
   })
 })
+
+describe('planning work against a tooth', () => {
+  it('201 links the crown to 37 against the caries there; the chart draws it as planned', async () => {
+    const t = api()
+
+    const linked = await post(t, '/api/clinic/procedures/pr-08/teeth', {
+      toothCode: '37',
+      surfaces: 'MOD',
+      addressesConditionId: 'tc-08',
+    })
+
+    expect(linked.statusCode).toBe(201)
+    const chart = (await get(t, '/api/clinic/patients/u-pat03/chart')).json<Chart>()
+    expect(chart.procedureTeeth.find((p) => p.procedureId === 'pr-08' && p.toothCode === '37')).toMatchObject({
+      addressesConditionId: 'tc-08',
+      planned: true,
+    })
+  })
+
+  it('17 — 422 FINDING_OTHER_PATIENT on addressesConditionId', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/procedures/pr-08/teeth', { toothCode: '46', addressesConditionId: 'tc-01' })
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({ error: { code: 'FINDING_OTHER_PATIENT', field: 'addressesConditionId' } })
+  })
+
+  it('18 — 422 FINDING_OTHER_TOOTH on addressesConditionId', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/procedures/pr-08/teeth', { toothCode: '47', addressesConditionId: 'tc-08' })
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({ error: { code: 'FINDING_OTHER_TOOTH', field: 'addressesConditionId' } })
+  })
+
+  it('19 — 422 PROC_TOOTH_SURFACES_INVALID on surfaces', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/procedures/pr-08/teeth', { toothCode: '37', surfaces: 'ODM' })
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({ error: { code: 'PROC_TOOTH_SURFACES_INVALID', field: 'surfaces' } })
+  })
+
+  it('409 DUPLICATE_VALUE on toothCode for a second row on the same tooth', async () => {
+    const t = api()
+    const response = await post(t, '/api/clinic/procedures/pr-08/teeth', { toothCode: '36' })
+    expect(response.statusCode).toBe(409)
+    expect(response.json()).toMatchObject({ error: { code: 'DUPLICATE_VALUE', field: 'toothCode' } })
+  })
+})
