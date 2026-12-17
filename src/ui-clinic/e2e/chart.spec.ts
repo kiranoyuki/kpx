@@ -125,7 +125,7 @@ test('plan the filling against the caries on 37; 18 — never on another tooth; 
   await linkCard.getByRole('button', { name: 'Link to tooth' }).click()
   const wrong = ((await (await mistake).json()) as { id: string }).id
   await expect(page.getByRole('button', { name: 'Tooth 38' })).toHaveAttribute('data-planned', 'true')
-  const unlinked = page.waitForResponse((r) => r.url().includes('/unlink') && r.status() === 200)
+  const unlinked = page.waitForResponse((r) => r.request().method() === 'DELETE' && r.status() === 200)
   await card(page, 'Tooth 38').getByRole('button', { name: `Unlink ${wrong}` }).click()
   await unlinked
   await expect(page.getByRole('button', { name: 'Tooth 38' })).toHaveAttribute('data-planned', 'false')
