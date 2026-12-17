@@ -18,7 +18,7 @@
  *   into the API. These arrive as their slices land; scheduling's 1, 2, 3, 4, 5, 6
  *   and the appointment-change family 131, 132 and 134 landed with slices S2/S3;
  *   planning's 8 to 14 (7 is derived) with slice S4; the clinical record's
- *   15 to 19 with slices S5.2 and S5.3.
+ *   15 to 20 with slices S5.2 to S5.4.
  * - **`rule: null`** — a declarative constraint the schema still enforces. These
  *   were never triggers, so they have no rule number. The 65 named `ck_*`
  *   constraints reach here through `constraint-map.ts`.
@@ -99,6 +99,8 @@ export const CATALOGUE = {
   FINDING_OTHER_TOOTH: { rule: 18, en: 'that finding is on a different tooth', vi: null },
   /** Rule 19 — `trg_ptooth_surfaces_valid` */
   PROC_TOOTH_SURFACES_INVALID: { rule: 19, en: "surfaces are not a canonical subset of this tooth's valid surfaces", vi: null },
+  /** Rule 20 — `trg_session_needs_accepted` */
+  SESSION_NEEDS_ACCEPTED: { rule: 20, en: 'cannot open a session on a procedure that is not at least Accepted', vi: null },
   /** A procedure's teeth change only while it is planned work (clinical/domain/tooth-links.ts) */
   PROC_TOOTH_PROCEDURE_CLOSED: { rule: null, en: 'that procedure is no longer planned work (Completed, Declined or Skipped)', vi: null },
   /** ...and only while its plan is open */
@@ -107,6 +109,10 @@ export const CATALOGUE = {
   PROC_TOOTH_WORK_STARTED: { rule: null, en: 'work on this procedure has started; its teeth are part of the record', vi: null },
   /** A finding already marked EnteredInError cannot be marked again, or treated */
   FINDING_ENTERED_IN_ERROR: { rule: null, en: 'that finding was entered in error and is no longer on the record', vi: null },
+  /** Only a Scheduled (open) session can be completed */
+  SESSION_NOT_OPEN: { rule: null, en: 'that session is already closed', vi: null },
+  /** One open session per procedure: complete the open one before starting another */
+  SESSION_ALREADY_OPEN: { rule: null, en: 'this procedure already has an open session; complete it first', vi: null },
 
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */

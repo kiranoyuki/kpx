@@ -1,26 +1,33 @@
 /**
  * The clinical-record use cases on their own: no HTTP, a fresh seeded database.
  *
- * One test per rule asserting its **code** only, and a rollback test for each
- * multi-write command (`conventions.md` §11).
+ * One test per rule (15–20) asserting its **code** only, the session walk
+ * along the decision chain, and a rollback test for each multi-write command
+ * (`conventions.md` §11): `record-findings`, `start-session`, `complete-session`.
  *
- * Seed facts relied on (`0409`, `0509`): `u-pat03`/`pp-03` has four findings,
- * among them `tc-08` (caries on 37) and `tc-10` (already marked
- * EnteredInError); `pr-08` is `pp-03`'s crown, linked to 36 by `pt-05`.
- * `tc-01` is `pp-01`'s finding on 46.
+ * Seed facts relied on (`0409`, `0509`, `1209`): `u-pat03`/`pp-03` has an open
+ * visit `v-06`; `pr-07` (RCT, 1 session) is Scheduled with its session `ps-05`
+ * booked ahead; `pr-08` (crown, 2 sessions) is Accepted with no session;
+ * `pr-04` (`u-pat01`) is still Proposed; `pr-13` (`u-pat01`, no open visit) is
+ * Accepted. `tc-01` is `pp-01`'s finding on 46, `tc-08` `pp-03`'s caries on 37,
+ * `tc-10` a finding already marked EnteredInError. `pt-05` links `pr-08` to 36.
  */
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { FixedClock } from '../../shared/clock.js'
+import { FixedClock, type Clock } from '../../shared/clock.js'
 import { AppError } from '../../shared/errors/AppError.js'
 import { SeqIds, type Ids } from '../../shared/ids.js'
 import { TEST_NOW } from '../../../test/helpers/api.js'
 import { createTestDatabase, type TestDatabase } from '../../../test/helpers/db.js'
+import { getProcedureTrail } from '../planning/get-plans.js'
+import { recordDecision } from '../planning/record-decision.js'
+import { completeSession } from './complete-session.js'
 import { getPatientChart } from './get-chart.js'
 import { linkProcedureTooth, type LinkProcedureToothInput } from './link-procedure-tooth.js'
 import { markFindingEnteredInError } from './mark-finding-entered-in-error.js'
 import { recordFindings, type FindingInput } from './record-findings.js'
+import { startSession } from './start-session.js'
 import { unlinkProcedureTooth } from './unlink-procedure-tooth.js'
 
 const open: TestDatabase[] = []
@@ -74,6 +81,26 @@ function link(db: TestDatabase, input: Partial<LinkProcedureToothInput> & Pick<L
     input: { surfaces: null, addressesConditionId: null, role: null, note: null, ...input },
     tx: db.tx,
     ids: SeqIds('pt-new'),
+  })
+}
+
+function start(db: TestDatabase, procedureId: string, deps: { ids?: Ids; clock?: Clock } = {}) {
+  return startSession({
+    input: { procedureId, performedBy: 'st-doc01', assistantId: 'st-ast01', nextStepNote: null },
+    tx: db.tx,
+    clock: deps.clock ?? FixedClock(TEST_NOW),
+    ids: deps.ids ?? SeqIds('ps-new'),
+    actingUserId: 'u-ast01',
+  })
+}
+
+function complete(db: TestDatabase, sessionId: string, deps: { ids?: Ids; clock?: Clock } = {}) {
+  return completeSession({
+    input: { sessionId, progressNote: 'Done as planned.', nextStepNote: null },
+    tx: db.tx,
+    clock: deps.clock ?? FixedClock(TEST_NOW),
+    ids: deps.ids ?? SeqIds('d-new'),
+    actingUserId: 'u-doc01',
   })
 }
 
@@ -281,5 +308,136 @@ describe('unlinkProcedureTooth', () => {
     expect(refusal(() => unlink(db, 'pr-08', 'pt-nope'))).toMatchObject({ code: 'NOT_FOUND' })
     expect(refusal(() => unlink(db, 'pr-08', 'pt-04'))).toMatchObject({ code: 'NOT_FOUND' })
     expect(count(db, "SELECT count(*) AS n FROM procedure_tooth WHERE id = 'pt-04'")).toBe(1)
+  })
+})
+
+describe('startSession', () => {
+  it('opens session 1 on the open visit and walks the procedure to InProgress', () => {
+    const db = database()
+
+    const session = start(db, 'pr-08')
+
+    expect(session).toMatchObject({
+      id: 'ps-new-1',
+      sessionNumber: 1,
+      status: 'Scheduled',
+      visitId: 'v-06',
+      procedureStatus: 'InProgress',
+    })
+    const trail = getProcedureTrail(db.tx, 'pr-08').map((d) => `${d.fromStatus ?? '—'}→${d.toStatus}`)
+    expect(trail.slice(-2)).toEqual(['Accepted→Scheduled', 'Scheduled→InProgress'])
+  })
+
+  it('carries no visit when the patient has none open', () => {
+    const db = database()
+    expect(start(db, 'pr-13').visitId).toBeNull()
+  })
+
+  it('20 — SESSION_NEEDS_ACCEPTED: no work on a procedure still Proposed', () => {
+    const db = database()
+
+    const error = refusal(() => start(db, 'pr-04'))
+
+    expect(error).toMatchObject({ code: 'SESSION_NEEDS_ACCEPTED', field: 'procedureId' })
+    expect(count(db, "SELECT count(*) AS n FROM procedure_session WHERE procedure_id = 'pr-04'")).toBe(0)
+  })
+
+  it('refuses a second open session on the same procedure', () => {
+    const db = database()
+    const error = refusal(() => start(db, 'pr-07'))
+    expect(error).toMatchObject({ code: 'SESSION_ALREADY_OPEN', field: 'procedureId' })
+  })
+
+  it('9 — a clock behind the last decision writes nothing', () => {
+    const db = database()
+    const behind = FixedClock('2026-08-01T00:00:00Z')
+
+    expect(refusal(() => start(db, 'pr-08', { clock: behind })).code).toBe('DECISION_BEFORE_PREVIOUS')
+    expect(count(db, "SELECT count(*) AS n FROM procedure_session WHERE procedure_id = 'pr-08'")).toBe(0)
+  })
+
+  it('rolls back: a failed decision insert leaves no session and the status unchanged', () => {
+    const db = database()
+    // The session is written first; the first decision collides with seed d-01.
+    expect(() => start(db, 'pr-08', { ids: queuedIds('ps-new-1', 'd-01') })).toThrow(/UNIQUE|PRIMARY KEY/i)
+
+    expect(count(db, "SELECT count(*) AS n FROM procedure_session WHERE id = 'ps-new-1'")).toBe(0)
+    expect(row<{ status: string }>(db, "SELECT status FROM treatment_procedure WHERE id = 'pr-08'").status).toBe(
+      'Accepted',
+    )
+  })
+})
+
+describe('completeSession', () => {
+  it('completes the booked session and, as the only planned one, the procedure', () => {
+    const db = database()
+
+    const done = complete(db, 'ps-05')
+
+    expect(done).toMatchObject({
+      status: 'Completed',
+      completedAt: '2026-09-04T10:00:00.000Z',
+      visitId: 'v-06',
+      completedSessions: 1,
+      plannedSessions: 1,
+      procedureStatus: 'Completed',
+    })
+    expect(row(db, "SELECT status, completed_date FROM treatment_procedure WHERE id = 'pr-07'")).toEqual({
+      status: 'Completed',
+      completed_date: '2026-09-04',
+    })
+    const trail = getProcedureTrail(db.tx, 'pr-07').map((d) => `${d.fromStatus ?? '—'}→${d.toStatus}`)
+    expect(trail.slice(-2)).toEqual(['Scheduled→InProgress', 'InProgress→Completed'])
+  })
+
+  it('a two-session crown stays InProgress after session 1 and completes with session 2', () => {
+    const db = database()
+    const clock = FixedClock(TEST_NOW)
+    const ids = SeqIds('s')
+
+    const first = start(db, 'pr-08', { clock, ids })
+    clock.advance(60_000)
+    expect(complete(db, first.id, { clock, ids }).procedureStatus).toBe('InProgress')
+    clock.advance(60_000)
+    const second = start(db, 'pr-08', { clock, ids })
+    expect(second.sessionNumber).toBe(2)
+    clock.advance(60_000)
+    expect(complete(db, second.id, { clock, ids })).toMatchObject({ completedSessions: 2, procedureStatus: 'Completed' })
+  })
+
+  it('refuses completing a session twice', () => {
+    const db = database()
+    complete(db, 'ps-05')
+    expect(refusal(() => complete(db, 'ps-05')).code).toBe('SESSION_NOT_OPEN')
+  })
+
+  it('20 — refuses completing work on a procedure skipped since the session opened', () => {
+    const db = database()
+    const clock = FixedClock(TEST_NOW)
+    const session = start(db, 'pr-08', { clock })
+    clock.advance(60_000)
+    recordDecision({
+      input: { procedureId: 'pr-08', fromStatus: 'InProgress', toStatus: 'Skipped', reason: 'Patient moved abroad', riskExplained: true, note: null },
+      tx: db.tx,
+      clock,
+      ids: SeqIds('d-skip'),
+      actingUserId: 'u-doc01',
+    })
+    clock.advance(60_000)
+
+    expect(refusal(() => complete(db, session.id, { clock })).code).toBe('SESSION_NEEDS_ACCEPTED')
+  })
+
+  it('rolls back: a failed decision insert leaves the session open', () => {
+    const db = database()
+    expect(() => complete(db, 'ps-05', { ids: queuedIds('d-01') })).toThrow(/UNIQUE|PRIMARY KEY/i)
+
+    expect(row(db, "SELECT status, completed_at FROM procedure_session WHERE id = 'ps-05'")).toEqual({
+      status: 'Scheduled',
+      completed_at: null,
+    })
+    expect(row<{ status: string }>(db, "SELECT status FROM treatment_procedure WHERE id = 'pr-07'").status).toBe(
+      'Scheduled',
+    )
   })
 })

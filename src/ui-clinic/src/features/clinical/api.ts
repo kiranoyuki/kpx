@@ -23,6 +23,7 @@ export interface ClinicalOptions {
   conditionTypes: Array<{ value: string; layer: 'existing' | 'finding'; wholeTooth: boolean }>
   severities: string[]
   chartableStatuses: string[]
+  staff: Array<{ id: string; fullName: string; role: 'Doctor' | 'Assistant'; employmentStatus: string }>
 }
 
 export interface ChartFinding {
@@ -50,6 +51,18 @@ export interface ChartProcedureTooth {
   planned: boolean
 }
 
+export interface ChartSession {
+  id: string
+  sessionNumber: number
+  status: 'Scheduled' | 'Completed' | 'Cancelled'
+  performedByName: string
+  assistantName: string | null
+  visitId: string | null
+  completedAt: string | null
+  progressNote: string | null
+  nextStepNote: string | null
+}
+
 export interface ChartProcedure {
   id: string
   planId: string
@@ -64,6 +77,7 @@ export interface ChartProcedure {
   linkable: boolean
   /** Its links can still be removed: linkable, and work has not started. */
   unlinkable: boolean
+  sessions: ChartSession[]
 }
 
 export interface PatientChart {
@@ -102,6 +116,16 @@ export const clinicalApi = {
     procedureId: string,
     body: { toothCode: string; surfaces: string | null; addressesConditionId: string | null },
   ) => apiFetch<{ id: string }>(`/api/clinic/procedures/${enc(procedureId)}/teeth`, jsonBody(body)),
+  startSession: (procedureId: string, body: { performedBy: string; assistantId: string | null }) =>
+    apiFetch<{ id: string; sessionNumber: number; visitId: string | null; procedureStatus: string }>(
+      `/api/clinic/procedures/${enc(procedureId)}/sessions`,
+      jsonBody(body),
+    ),
+  completeSession: (sessionId: string, body: { progressNote: string | null; nextStepNote: string | null }) =>
+    apiFetch<{ id: string; sessionNumber: number; procedureStatus: string; completedSessions: number; plannedSessions: number }>(
+      `/api/clinic/sessions/${enc(sessionId)}/complete`,
+      jsonBody(body),
+    ),
   unlinkTooth: (procedureId: string, linkId: string) =>
     apiFetch<{ id: string; toothCode: string }>(`/api/clinic/procedures/${enc(procedureId)}/teeth/${enc(linkId)}`, {
       method: 'DELETE',

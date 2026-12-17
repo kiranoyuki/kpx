@@ -1,7 +1,7 @@
 /**
  * The clinical record page's reads: the 52-tooth chart for one patient — its
- * findings, the work planned on each tooth, and every procedure it could be
- * planned against — plus the option lists the page needs.
+ * findings, the work planned on each tooth, and every procedure with its
+ * sessions — plus the option lists the chart's forms need.
  *
  * Simple projections (`conventions.md` §2). The layer split is
  * `v_tooth_chart`'s, taken from `domain/conditions.ts` so the chart and the
@@ -13,12 +13,14 @@ import type { Transactor } from '@kpx/db'
 import { canonicalStamp } from '../planning/domain/decision-chain.js'
 import {
   findingsOf,
+  listClinicalStaff,
   listTeeth,
   openVisitOf,
   patientOfPerson,
   completedSessionCount,
   proceduresOfPatient,
   procedureTeethOf,
+  sessionsFor,
 } from './clinical.repository.js'
 import {
   CHARTABLE_STATUSES,
@@ -57,6 +59,18 @@ export interface ChartProcedureTooth {
   planned: boolean
 }
 
+export interface ChartSession {
+  id: string
+  sessionNumber: number
+  status: string
+  performedByName: string
+  assistantName: string | null
+  visitId: string | null
+  completedAt: string | null
+  progressNote: string | null
+  nextStepNote: string | null
+}
+
 export interface ChartProcedure {
   id: string
   planId: string
@@ -71,6 +85,7 @@ export interface ChartProcedure {
   linkable: boolean
   /** Its links can still be removed: linkable, and work has not started. */
   unlinkable: boolean
+  sessions: ChartSession[]
 }
 
 export interface PatientChart {
@@ -88,6 +103,12 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
   return tx.read((t) => {
     const patient = patientOfPerson(t, personId)
     if (patient === undefined) return undefined
+
+    const procedures = proceduresOfPatient(t, patient.id)
+    const sessions = sessionsFor(
+      t,
+      procedures.map((p) => p.id),
+    )
 
     return {
       personId: patient.person_id,
@@ -117,7 +138,7 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
         procedureStatus: row.procedure_status,
         planned: isOpenProcedure(row.procedure_status),
       })),
-      procedures: proceduresOfPatient(t, patient.id).map((row) => ({
+      procedures: procedures.map((row) => ({
         id: row.id,
         planId: row.plan_id,
         planTitle: row.plan_title,
@@ -129,6 +150,19 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
         plannedSessions: row.planned_sessions,
         linkable: toothLinkRefusal(row.status, row.plan_status) === null,
         unlinkable: toothUnlinkRefusal(row.status, row.plan_status, completedSessionCount(t, row.id)) === null,
+        sessions: sessions
+          .filter((s) => s.procedure_id === row.id)
+          .map((s) => ({
+            id: s.id,
+            sessionNumber: s.session_number,
+            status: s.status,
+            performedByName: s.performed_by_name,
+            assistantName: s.assistant_name,
+            visitId: s.visit_id,
+            completedAt: s.completed_at === null ? null : canonicalStamp(s.completed_at),
+            progressNote: s.progress_note,
+            nextStepNote: s.next_step_note,
+          })),
       })),
     }
   })
@@ -150,6 +184,7 @@ export interface ClinicalOptions {
   conditionTypes: Array<{ value: string; layer: ChartLayer; wholeTooth: boolean }>
   severities: readonly string[]
   chartableStatuses: readonly string[]
+  staff: Array<{ id: string; fullName: string; role: string; employmentStatus: string }>
 }
 
 export function getClinicalOptions(tx: Transactor): ClinicalOptions {
@@ -173,5 +208,11 @@ export function getClinicalOptions(tx: Transactor): ClinicalOptions {
     })),
     severities: SEVERITIES,
     chartableStatuses: CHARTABLE_STATUSES,
+    staff: listClinicalStaff(t).map((row) => ({
+      id: row.id,
+      fullName: row.full_name,
+      role: row.role,
+      employmentStatus: row.employment_status,
+    })),
   }))
 }

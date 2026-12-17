@@ -94,6 +94,13 @@ export function procedureToothExists(tx: Tx, procedureId: string, toothCode: str
   )
 }
 
+export function staffExists(tx: Tx, id: string): boolean {
+  return (
+    tx.get<{ id: string }>(tx.qb.selectFrom('staff_profile').select('id').where('id', '=', id)) !==
+    undefined
+  )
+}
+
 export interface ProcedureToothHeadRow {
   id: string
   procedure_id: string
@@ -106,17 +113,6 @@ export function getProcedureTooth(tx: Tx, id: string): ProcedureToothHeadRow | u
   )
 }
 
-export function completedSessionCount(tx: Tx, procedureId: string): number {
-  const row = tx.get<{ n: number }>(
-    tx.qb
-      .selectFrom('procedure_session')
-      .select((eb) => eb.fn.countAll<number>().as('n'))
-      .where('procedure_id', '=', procedureId)
-      .where('status', '=', 'Completed'),
-  )
-  return row?.n ?? 0
-}
-
 /** The person's one open visit, if any (`uq_visit_open_person`). */
 export function openVisitOf(tx: Tx, personId: string): { id: string; status: string } | undefined {
   return tx.get<{ id: string; status: string }>(
@@ -126,6 +122,54 @@ export function openVisitOf(tx: Tx, personId: string): { id: string; status: str
       .where('person_id', '=', personId)
       .where('status', 'not in', ['Closed', 'LeftWithoutBeingSeen']),
   )
+}
+
+export interface SessionHeadRow {
+  id: string
+  procedure_id: string
+  session_number: number
+  status: string
+  visit_id: string | null
+}
+
+export function getSession(tx: Tx, id: string): SessionHeadRow | undefined {
+  return tx.get<SessionHeadRow>(
+    tx.qb
+      .selectFrom('procedure_session')
+      .select(['id', 'procedure_id', 'session_number', 'status', 'visit_id'])
+      .where('id', '=', id),
+  )
+}
+
+export function openSessionOf(tx: Tx, procedureId: string): SessionHeadRow | undefined {
+  return tx.get<SessionHeadRow>(
+    tx.qb
+      .selectFrom('procedure_session')
+      .select(['id', 'procedure_id', 'session_number', 'status', 'visit_id'])
+      .where('procedure_id', '=', procedureId)
+      .where('status', '=', 'Scheduled'),
+  )
+}
+
+export function nextSessionNumber(tx: Tx, procedureId: string): number {
+  const row = tx.get<{ top: number | null }>(
+    tx.qb
+      .selectFrom('procedure_session')
+      .select((eb) => eb.fn.max('session_number').as('top'))
+      .where('procedure_id', '=', procedureId),
+  )
+  return (row?.top ?? 0) + 1
+}
+
+export function completedSessionCount(tx: Tx, procedureId: string): number {
+  const row = tx.get<{ n: number }>(
+    tx.qb
+      .selectFrom('procedure_session')
+      .select((eb) => eb.fn.countAll<number>().as('n'))
+      .where('procedure_id', '=', procedureId)
+      .where('status', '=', 'Completed'),
+  )
+  return row?.n ?? 0
 }
 
 // ---- writes ------------------------------------------------------------
@@ -191,6 +235,54 @@ export function insertProcedureTooth(tx: Tx, link: NewProcedureTooth): void {
       role: link.role,
       note: link.note,
     }),
+  )
+}
+
+export interface NewSession {
+  id: string
+  procedureId: string
+  sessionNumber: number
+  performedBy: string
+  assistantId: string | null
+  visitId: string | null
+  nextStepNote: string | null
+}
+
+export function insertSession(tx: Tx, session: NewSession): void {
+  tx.run(
+    tx.qb.insertInto('procedure_session').values({
+      id: session.id,
+      procedure_id: session.procedureId,
+      session_number: session.sessionNumber,
+      status: 'Scheduled',
+      performed_by: session.performedBy,
+      assistant_id: session.assistantId,
+      visit_id: session.visitId,
+      next_step_note: session.nextStepNote,
+    }),
+  )
+}
+
+export interface SessionCompletion {
+  completedAt: string
+  progressNote: string | null
+  nextStepNote: string | null
+  visitId: string | null
+}
+
+export function completeSessionRow(tx: Tx, id: string, done: SessionCompletion): void {
+  tx.run(
+    tx.qb
+      .updateTable('procedure_session')
+      .set({
+        status: 'Completed',
+        completed_at: done.completedAt,
+        progress_note: done.progressNote,
+        visit_id: done.visitId,
+        // a next step written when the session opened stays unless replaced
+        ...(done.nextStepNote === null ? {} : { next_step_note: done.nextStepNote }),
+      })
+      .where('id', '=', id),
   )
 }
 
@@ -337,5 +429,63 @@ export function proceduresOfPatient(tx: Tx, patientId: string): PatientProcedure
       .where('tp.patient_id', '=', patientId)
       .orderBy('tp.created_at', 'desc')
       .orderBy('pr.sequence'),
+  )
+}
+
+export interface SessionRow {
+  id: string
+  procedure_id: string
+  session_number: number
+  status: string
+  performed_by_name: string
+  assistant_name: string | null
+  visit_id: string | null
+  completed_at: string | null
+  progress_note: string | null
+  next_step_note: string | null
+}
+
+export function sessionsFor(tx: Tx, procedureIds: readonly string[]): SessionRow[] {
+  if (procedureIds.length === 0) return []
+  return tx.all<SessionRow>(
+    tx.qb
+      .selectFrom('procedure_session as s')
+      .innerJoin('staff_profile as sd', 'sd.id', 's.performed_by')
+      .innerJoin('app_user as du', 'du.id', 'sd.user_id')
+      .leftJoin('staff_profile as sa', 'sa.id', 's.assistant_id')
+      .leftJoin('app_user as au', 'au.id', 'sa.user_id')
+      .select([
+        's.id as id',
+        's.procedure_id as procedure_id',
+        's.session_number as session_number',
+        's.status as status',
+        'du.full_name as performed_by_name',
+        'au.full_name as assistant_name',
+        's.visit_id as visit_id',
+        's.completed_at as completed_at',
+        's.progress_note as progress_note',
+        's.next_step_note as next_step_note',
+      ])
+      .where('s.procedure_id', 'in', procedureIds)
+      .orderBy('s.procedure_id')
+      .orderBy('s.session_number'),
+  )
+}
+
+export function listClinicalStaff(
+  tx: Tx,
+): Array<{ id: string; full_name: string; role: string; employment_status: string }> {
+  return tx.all<{ id: string; full_name: string; role: string; employment_status: string }>(
+    tx.qb
+      .selectFrom('staff_profile as sp')
+      .innerJoin('app_user as u', 'u.id', 'sp.user_id')
+      .select([
+        'sp.id as id',
+        'u.full_name as full_name',
+        'u.role as role',
+        'sp.employment_status as employment_status',
+      ])
+      .where('u.role', 'in', ['Doctor', 'Assistant'])
+      .orderBy('u.full_name'),
   )
 }
