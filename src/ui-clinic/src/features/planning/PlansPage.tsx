@@ -28,8 +28,10 @@ import { useSearchParams } from 'react-router-dom'
 
 import type { ApiError } from '../../shared/api/client'
 import { applyFieldError, fieldIn } from '../../shared/forms/fieldErrors'
+import { useT, type Worded } from '../../shared/i18n/messages'
 import { peopleApi } from '../people/api'
 import { planningApi, type PlanProcedure } from './api'
+import { planningMessages } from './messages'
 
 const { Title, Paragraph, Text } = Typography
 
@@ -58,11 +60,12 @@ interface PlanValues {
 
 export function PlansPage() {
   const queryClient = useQueryClient()
+  const t = useT(planningMessages)
   const [params, setParams] = useSearchParams()
   const personId = params.get('person') ?? undefined
   const planId = params.get('plan') ?? undefined
 
-  const [notice, setNotice] = useState<string | undefined>()
+  const [notice, setNotice] = useState<Worded<typeof planningMessages.en> | undefined>()
   const [pageError, setPageError] = useState<string | undefined>()
   const [proposeForm] = Form.useForm<ProposeValues>()
   const [planForm] = Form.useForm<PlanValues>()
@@ -97,7 +100,7 @@ export function PlansPage() {
     mutationFn: (values) => planningApi.createPlan({ personId: personId ?? '', ...values }),
     onSuccess: async (created) => {
       planForm.resetFields()
-      setNotice(`Opened plan ${created.id} (Draft)`)
+      setNotice({ text: (tr) => tr('plan.opened', { id: created.id, status: tr.value('planStatus', 'Draft') }) })
       await queryClient.invalidateQueries({ queryKey: ['plans'] })
       select({ person: personId, plan: created.id })
     },
@@ -119,7 +122,7 @@ export function PlansPage() {
     onSuccess: async (created) => {
       proposeForm.resetFields()
       setPageError(undefined)
-      setNotice(`Proposed ${created.id}`)
+      setNotice({ text: (tr) => tr('propose.done', { id: created.id }) })
       await refreshPlan()
     },
     onError: (error) => {
@@ -132,18 +135,18 @@ export function PlansPage() {
   const columns: TableProps<PlanProcedure>['columns'] = [
     { title: '#', dataIndex: 'sequence', key: 'sequence', width: 48 },
     {
-      title: 'Procedure',
+      title: t('column.procedure'),
       key: 'procedure',
       render: (_, row) => (row.material === null ? row.service : `${row.service} — ${row.material}`),
     },
     {
-      title: 'Status',
+      title: t('column.status'),
       dataIndex: 'status',
       key: 'status',
-      render: (value: string) => <Tag color={STATUS_COLOR[value]}>{value}</Tag>,
+      render: (value: string) => <Tag color={STATUS_COLOR[value]}>{t.value('status', value)}</Tag>,
     },
-    { title: 'Sessions', dataIndex: 'plannedSessions', key: 'plannedSessions' },
-    { title: 'Doctor note', dataIndex: 'doctorNote', key: 'doctorNote', ellipsis: true },
+    { title: t('column.sessions'), dataIndex: 'plannedSessions', key: 'plannedSessions' },
+    { title: t('column.doctorNote'), dataIndex: 'doctorNote', key: 'doctorNote', ellipsis: true },
   ]
 
   const materials = (options.data?.materials ?? []).filter((m) => m.serviceCategoryId === chosenService)
@@ -151,23 +154,19 @@ export function PlansPage() {
   return (
     <Space orientation="vertical" size="large" style={{ width: '100%' }}>
       <div>
-        <Title level={2}>Treatment plans</Title>
-        <Paragraph>
-          Open the plan the doctor approved, record what the patient accepts, declines or defers, and
-          read the desk quote: today&apos;s items, the total, what is due now and what falls to later
-          installments.
-        </Paragraph>
+        <Title level={2}>{t('title')}</Title>
+        <Paragraph>{t('intro')}</Paragraph>
       </div>
 
       <Card>
         <Space size="large" align="start" wrap>
           <div>
-            <Text strong>Patient</Text>
+            <Text strong>{t('patient')}</Text>
             <br />
             <Select
-              aria-label="Patient"
+              aria-label={t('patient')}
               style={{ width: 260, marginTop: 4 }}
-              placeholder="Choose a patient"
+              placeholder={t('choosePatient')}
               showSearch
               optionFilterProp="label"
               value={personId}
@@ -178,7 +177,7 @@ export function PlansPage() {
           </div>
           {personId !== undefined && (
             <div>
-              <Text strong>Plans</Text>
+              <Text strong>{t('plans')}</Text>
               <Space wrap style={{ display: 'flex', marginTop: 4 }}>
                 {(plans.data?.plans ?? []).map((p) => (
                   <Button
@@ -186,10 +185,10 @@ export function PlansPage() {
                     type={p.id === planId ? 'primary' : 'default'}
                     onClick={() => select({ person: personId, plan: p.id })}
                   >
-                    {p.title} <Tag style={{ marginLeft: 8 }}>{p.status}</Tag>
+                    {p.title} <Tag style={{ marginLeft: 8 }}>{t.value('planStatus', p.status)}</Tag>
                   </Button>
                 ))}
-                {plans.data?.plans.length === 0 && <Text type="secondary">No plans yet</Text>}
+                {plans.data?.plans.length === 0 && <Text type="secondary">{t('noPlans')}</Text>}
               </Space>
             </div>
           )}
@@ -202,35 +201,35 @@ export function PlansPage() {
             initialValues={{ paymentMode: 'PerSession' }}
             onFinish={(values) => createPlan.mutate(values)}
           >
-            <Form.Item name="title" rules={[{ required: true, message: 'Name the plan' }]}>
-              <Input placeholder="New plan title" aria-label="New plan title" style={{ width: 240 }} />
+            <Form.Item name="title" rules={[{ required: true, message: t('plan.ruleTitle') }]}>
+              <Input placeholder={t('plan.newTitle')} aria-label={t('plan.newTitle')} style={{ width: 240 }} />
             </Form.Item>
-            <Form.Item name="doctorId" rules={[{ required: true, message: 'Choose the lead doctor' }]}>
+            <Form.Item name="doctorId" rules={[{ required: true, message: t('plan.ruleDoctor') }]}>
               <Select
-                aria-label="Lead doctor"
-                placeholder="Lead doctor"
+                aria-label={t('plan.leadDoctor')}
+                placeholder={t('plan.leadDoctor')}
                 style={{ width: 200 }}
                 options={(options.data?.doctors ?? []).map((d) => ({ value: d.id, label: d.fullName }))}
               />
             </Form.Item>
             <Form.Item name="paymentMode">
               <Select
-                aria-label="Payment mode"
-                style={{ width: 140 }}
-                options={[
-                  { value: 'PerSession', label: 'Per session' },
-                  { value: 'Upfront', label: 'Upfront' },
-                ]}
+                aria-label={t('plan.paymentMode')}
+                style={{ width: 170 }}
+                options={(['PerSession', 'Upfront'] as const).map((mode) => ({
+                  value: mode,
+                  label: t(`payment.${mode}`),
+                }))}
               />
             </Form.Item>
             <Button htmlType="submit" loading={createPlan.isPending}>
-              Open plan
+              {t('plan.open')}
             </Button>
           </Form>
         )}
       </Card>
 
-      {notice !== undefined && <Alert type="success" showIcon closable title={notice} onClose={() => setNotice(undefined)} />}
+      {notice !== undefined && <Alert type="success" showIcon closable title={notice.text(t)} onClose={() => setNotice(undefined)} />}
       {pageError !== undefined && <Alert type="error" showIcon closable title={pageError} onClose={() => setPageError(undefined)} />}
 
       {plan.data !== undefined && (
@@ -240,14 +239,14 @@ export function PlansPage() {
               {plan.data.title}
             </Title>
             <Tag color={plan.data.status === 'Active' ? 'green' : 'orange'}>
-              {plan.data.status === 'Active' ? 'Approved · Active' : plan.data.status}
+              {plan.data.status === 'Active' ? t('plan.approvedActive') : t.value('planStatus', plan.data.status)}
             </Tag>
           </Space>
           <Descriptions size="small" column={4} style={{ marginBottom: 16 }}>
-            <Descriptions.Item label="Plan">{plan.data.id}</Descriptions.Item>
-            <Descriptions.Item label="Patient">{plan.data.patientName}</Descriptions.Item>
-            <Descriptions.Item label="Lead doctor">{plan.data.doctorName}</Descriptions.Item>
-            <Descriptions.Item label="Payment">{plan.data.paymentMode}</Descriptions.Item>
+            <Descriptions.Item label={t('plan.id')}>{plan.data.id}</Descriptions.Item>
+            <Descriptions.Item label={t('patient')}>{plan.data.patientName}</Descriptions.Item>
+            <Descriptions.Item label={t('plan.leadDoctor')}>{plan.data.doctorName}</Descriptions.Item>
+            <Descriptions.Item label={t('plan.payment')}>{t.value('payment', plan.data.paymentMode)}</Descriptions.Item>
           </Descriptions>
           <Table<PlanProcedure>
             rowKey="id"
@@ -255,7 +254,7 @@ export function PlansPage() {
             columns={columns}
             dataSource={plan.data.procedures}
             pagination={false}
-            locale={{ emptyText: 'No procedures proposed yet' }}
+            locale={{ emptyText: t('procedures.empty') }}
           />
           <Form<ProposeValues>
             form={proposeForm}
@@ -264,24 +263,24 @@ export function PlansPage() {
             initialValues={{ plannedSessions: 1 }}
             onFinish={(values) => propose.mutate(values)}
           >
-            <Form.Item name="serviceCategoryId" rules={[{ required: true, message: 'Choose a service' }]}>
+            <Form.Item name="serviceCategoryId" rules={[{ required: true, message: t('propose.ruleService') }]}>
               <Select
-                aria-label="Service"
-                placeholder="Service"
+                aria-label={t('propose.service')}
+                placeholder={t('propose.service')}
                 style={{ width: 220 }}
                 showSearch
                 optionFilterProp="label"
                 options={(options.data?.services ?? []).map((s) => ({
                   value: s.id,
-                  label: s.requiresMaterialChoice ? `${s.name} (material required)` : s.name,
+                  label: s.requiresMaterialChoice ? t('propose.materialRequired', { name: s.name }) : s.name,
                 }))}
                 onChange={() => proposeForm.setFieldValue('materialOptionId', undefined)}
               />
             </Form.Item>
             <Form.Item name="materialOptionId">
               <Select
-                aria-label="Material"
-                placeholder={materials.length === 0 ? 'No material' : 'Material'}
+                aria-label={t('propose.material')}
+                placeholder={materials.length === 0 ? t('propose.noMaterial') : t('propose.material')}
                 style={{ width: 200 }}
                 allowClear
                 showSearch
@@ -290,14 +289,14 @@ export function PlansPage() {
                 options={materials.map((m) => ({ value: m.id, label: m.name }))}
               />
             </Form.Item>
-            <Form.Item name="plannedSessions" label="Sessions">
-              <InputNumber min={1} max={60} aria-label="Planned sessions" />
+            <Form.Item name="plannedSessions" label={t('propose.sessions')}>
+              <InputNumber min={1} max={60} aria-label={t('propose.plannedSessions')} />
             </Form.Item>
             <Form.Item name="doctorNote">
-              <Input placeholder="Doctor note" aria-label="Doctor note" style={{ width: 220 }} />
+              <Input placeholder={t('propose.doctorNote')} aria-label={t('propose.doctorNote')} style={{ width: 220 }} />
             </Form.Item>
             <Button type="primary" htmlType="submit" loading={propose.isPending}>
-              Propose procedure
+              {t('propose.submit')}
             </Button>
           </Form>
         </Card>
