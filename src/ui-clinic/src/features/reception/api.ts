@@ -30,6 +30,27 @@ export interface QueueEntry {
   toChair: { id: string; to: string | null; toRole: string | null; sent: ClinicMoment } | null
   /** A new issue still waits on a doctor's assessment (rule 94). */
   newIssuePending: boolean
+  /** Doctor or assistant changes waiting for the incoming person (S8.5). */
+  staffChanges: PendingStaffChange[]
+}
+
+export interface PendingStaffChange {
+  id: string
+  role: string
+  from: string
+  to: string
+  toUserId: string
+  reason: string
+  pendingNote: string | null
+  requested: ClinicMoment
+}
+
+export interface StaffChangeBody {
+  role: string
+  fromStaffId: string
+  toStaffId: string
+  reason: string
+  pendingNote: string | null
 }
 
 /** A ticket waiting for an answer (S8.3). */
@@ -66,6 +87,7 @@ export interface OpenWait {
 export interface VisitOptions {
   owners: Array<{ id: string; fullName: string; role: string }>
   waitReasons: string[]
+  handoverStaff: Array<{ staffId: string; fullName: string; role: string }>
 }
 
 export interface AddWaitBody {
@@ -114,6 +136,12 @@ export const receptionApi = {
     apiFetch<{ visitStatus: string }>(`/api/clinic/handovers/${encodeURIComponent(id)}/accept`, { method: 'POST' }),
   declineHandover: (id: string, reason: string) =>
     apiFetch<{ visitStatus: string }>(`/api/clinic/handovers/${encodeURIComponent(id)}/decline`, jsonBody({ reason })),
+  requestStaffChange: (visitId: string, body: StaffChangeBody) =>
+    apiFetch<{ id: string }>(`/api/clinic/visits/${encodeURIComponent(visitId)}/staff-changes`, jsonBody(body)),
+  acceptStaffChange: (id: string) =>
+    apiFetch<{ status: string }>(`/api/clinic/staff-changes/${encodeURIComponent(id)}/accept`, { method: 'POST' }),
+  declineStaffChange: (id: string, reason: string) =>
+    apiFetch<{ status: string }>(`/api/clinic/staff-changes/${encodeURIComponent(id)}/decline`, jsonBody({ reason })),
   resolveWait: (waitId: string, note: string) =>
     apiFetch<{ id: string }>(`/api/clinic/visit-waits/${encodeURIComponent(waitId)}/resolve`, jsonBody({ note })),
 }

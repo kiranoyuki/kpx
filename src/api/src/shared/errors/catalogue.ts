@@ -22,7 +22,8 @@
  *   S6.2 and S6.3, 21 to 24 with S6.5, and 34
  *   with S6.8 (31 and 33 are derived); visit operations' 90 and 91, and 133
  *   on the cancel path, with slice S7; chair readiness's 97 to 99 with S8.1;
- *   the chair gate's 92 to 94 and the handover's 100 and 101 with S8.3.
+ *   the chair gate's 92 to 94 and the handover's 100 and 101 with S8.3;
+ *   the staff change's 102 to 104 with S8.5.
  * - **`rule: null`** — a declarative constraint the schema still enforces. These
  *   were never triggers, so they have no rule number. The 65 named `ck_*`
  *   constraints reach here through `constraint-map.ts`.
@@ -219,6 +220,22 @@ export const CATALOGUE = {
   HANDOVER_NOT_PENDING: { rule: null, en: 'that handover has already been answered', vi: 'phiếu bàn giao này đã được trả lời' },
   /** One pending ticket per visit and kind (`uq_handover_pending`) */
   HANDOVER_ALREADY_PENDING: { rule: null, en: 'this patient already has a handover waiting for an answer', vi: 'bệnh nhân này đã có một phiếu bàn giao đang chờ trả lời' },
+
+  // ---- Staff change rules 102-104 (module 12; slice S8.5) -------------------
+  /** Rule 102 — both people hold the role being handed over */
+  STAFF_CHANGE_ROLE_MISMATCH: { rule: 102, en: 'that staff member does not hold the role being handed over', vi: 'nhân viên này không giữ vai trò đang được bàn giao' },
+  /** Rule 103 — the incoming person is working now */
+  STAFF_CHANGE_INCOMING_NOT_BOOKABLE: { rule: 103, en: 'the incoming staff member is not currently bookable', vi: 'nhân viên nhận bàn giao hiện không thể nhận lịch' },
+  /** Rule 104 — a closed visit has nobody left to hand over */
+  STAFF_CHANGE_VISIT_CLOSED: { rule: 104, en: 'the visit is already closed', vi: 'lượt khám đã đóng' },
+  /** Nobody hands over to themselves (`from_staff_id <> to_staff_id`) */
+  STAFF_CHANGE_SAME_PERSON: { rule: null, en: 'the incoming person must be someone else', vi: 'người nhận bàn giao phải là người khác' },
+  /** One pending change per visit and role (`uq_staff_change_pending`) */
+  STAFF_CHANGE_ALREADY_PENDING: { rule: null, en: 'a change for this role is already waiting for an answer', vi: 'đã có một yêu cầu đổi người cho vai trò này đang chờ trả lời' },
+  /** Only the person taking over answers (slice S8.5) */
+  STAFF_CHANGE_NOT_INCOMING: { rule: null, en: 'only the person taking over can answer this change', vi: 'chỉ người nhận bàn giao mới được trả lời yêu cầu này' },
+  /** A change is answered once (slice S8.5) */
+  STAFF_CHANGE_NOT_PENDING: { rule: null, en: 'that change has already been answered', vi: 'yêu cầu đổi người này đã được trả lời' },
 
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */

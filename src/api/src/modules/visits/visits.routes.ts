@@ -11,6 +11,7 @@ import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { acceptHandover } from './accept-handover.js'
 import { addVisitWait } from './add-visit-wait.js'
+import { acceptStaffChange, declineStaffChange } from './answer-staff-change.js'
 import { readinessBody, readinessBoardQuery, toSetChairReadinessInput } from './chair-readiness.http.js'
 import { declineHandover } from './decline-handover.js'
 import { getPendingHandovers } from './get-pending-handovers.js'
@@ -21,9 +22,11 @@ import { openVisit } from './open-visit.js'
 import { openVisitBody, toOpenVisitInput } from './open-visit.http.js'
 import { declineHandoverBody, newIssueBody, sendToChairBody } from './handovers.http.js'
 import { reportNewIssue } from './report-new-issue.js'
+import { requestStaffChange } from './request-staff-change.js'
 import { resolveVisitWait } from './resolve-visit-wait.js'
 import { sendToChair } from './send-to-chair.js'
 import { setChairReadiness } from './set-chair-readiness.js'
+import { staffChangeBody, staffChangeDeclineBody, toRequestStaffChangeInput } from './staff-change.http.js'
 import { addWaitBody, resolveWaitBody, toAddVisitWaitInput } from './visit-waits.http.js'
 
 export async function visitRoutes(app: FastifyInstance): Promise<void> {
@@ -111,5 +114,31 @@ export async function visitRoutes(app: FastifyInstance): Promise<void> {
     const body = parseRequest(newIssueBody, request.body)
     const reported = reportNewIssue({ input: { visitId, ...body }, tx: app.tx, clock: app.clock, ids: app.ids })
     return reply.status(201).send(reported)
+  })
+
+  // ---- A mid-visit staff change (S8.5) ----
+
+  app.post('/visits/:id/staff-changes', async (request, reply) => {
+    const visitId = (request.params as { id: string }).id
+    const body = parseRequest(staffChangeBody, request.body)
+    const change = requestStaffChange({
+      input: toRequestStaffChangeInput(visitId, body),
+      tx: app.tx,
+      clock: app.clock,
+      ids: app.ids,
+      staffId: staffId(request),
+    })
+    return reply.status(201).send(change)
+  })
+
+  app.post('/staff-changes/:id/accept', async (request) => {
+    const id = (request.params as { id: string }).id
+    return acceptStaffChange({ id, tx: app.tx, clock: app.clock, staffId: staffId(request) })
+  })
+
+  app.post('/staff-changes/:id/decline', async (request) => {
+    const id = (request.params as { id: string }).id
+    const body = parseRequest(staffChangeDeclineBody, request.body)
+    return declineStaffChange({ id, reason: body.reason, tx: app.tx, staffId: staffId(request) })
   })
 }

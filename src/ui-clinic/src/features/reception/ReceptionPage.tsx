@@ -19,6 +19,7 @@ import { peopleApi, type Patient, type RegisterPatientBody } from '../people/api
 import { schedulingApi } from '../scheduling/api'
 import { receptionApi, VISIT_PATHS, type OpenedVisit, type QueueEntry, type QueueReadiness } from './api'
 import { receptionMessages } from './messages'
+import { StaffChangeDialogs, StaffChangeLine, type StaffChangeTarget } from './StaffChangeDialogs'
 import { WaitDialogs, type WaitTarget } from './WaitDialogs'
 
 type ReceptionText = typeof receptionMessages.en
@@ -77,6 +78,11 @@ function queueColumns(
   today: string | undefined,
   onWait: (target: WaitTarget) => void,
   onSend: (entry: QueueEntry) => void,
+  staff: {
+    onTarget: (target: StaffChangeTarget) => void
+    onDone: (notice: Worded<ReceptionText>) => void
+    onError: (text: string) => void
+  },
 ): TableProps<QueueEntry>['columns'] {
   return [
     { title: t('queue.position'), dataIndex: 'position', key: 'position', width: 56 },
@@ -133,10 +139,16 @@ function queueColumns(
       key: 'blocking',
       // Every open wait, the blocker first-in-line; each can be cleared here.
       render: (_v: unknown, e: QueueEntry) =>
-        e.waits.length === 0 && e.chairReadiness === null ? (
+        e.waits.length === 0 && e.chairReadiness === null && e.staffChanges.length === 0 ? (
           t('queue.notBlocked')
         ) : (
           <Space direction="vertical" size={4}>
+            {e.staffChanges.map((c) => (
+              <StaffChangeLine
+                key={c.id} t={t} entry={e} change={c}
+                onDecline={staff.onTarget} onDone={staff.onDone} onError={staff.onError}
+              />
+            ))}
             {e.chairReadiness !== null && <ChairBadge t={t} readiness={e.chairReadiness} />}
             {e.waits.map((w) => (
               <div key={w.id}>
@@ -177,6 +189,9 @@ function queueColumns(
           <Button size="small" onClick={() => onWait({ kind: 'newIssue', entry: e })}>
             {t('issue.add')}
           </Button>
+          <Button size="small" onClick={() => staff.onTarget({ kind: 'request', entry: e })}>
+            {t('staff.open')}
+          </Button>
         </Space>
       ),
     },
@@ -194,6 +209,13 @@ export function ReceptionPage() {
   const [waitTarget, setWaitTarget] = useState<WaitTarget | null>(null)
   const [boardNotice, setBoardNotice] = useState<Worded<ReceptionText> | undefined>(undefined)
   const [boardError, setBoardError] = useState<string | undefined>(undefined)
+  const [staffTarget, setStaffTarget] = useState<StaffChangeTarget | null>(null)
+  const boardDone = (done: Worded<ReceptionText>) => {
+    setStaffTarget(null)
+    setBoardError(undefined)
+    setBoardNotice(done)
+    void queryClient.invalidateQueries({ queryKey: ['visit-queue'] })
+  }
   const arrival = Form.useWatch('arrival', form)
   const personId = Form.useWatch('personId', form)
 
@@ -399,13 +421,22 @@ export function ReceptionPage() {
         )}
         <Table<QueueEntry>
           rowKey="visitId"
-          columns={queueColumns(t, today, setWaitTarget, (e) => send.mutate(e))}
+          columns={queueColumns(t, today, setWaitTarget, (e) => send.mutate(e), {
+            onTarget: setStaffTarget,
+            onDone: boardDone,
+            onError: (text) => {
+              setBoardNotice(undefined)
+              setBoardError(text)
+            },
+          })}
           dataSource={board.data?.queue ?? []}
           loading={board.isLoading}
           pagination={false}
           locale={{ emptyText: t('queue.empty') }}
         />
       </Card>
+
+      <StaffChangeDialogs t={t} target={staffTarget} onClose={() => setStaffTarget(null)} onDone={boardDone} />
 
       <WaitDialogs
         t={t}
