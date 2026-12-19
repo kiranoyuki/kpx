@@ -15,6 +15,16 @@ import { parseRequest } from '../../platform/http/request.js'
 import { clinicDateOf } from '../../shared/time.js'
 import { addLine } from './add-line.js'
 import { creditLine } from './credit-line.js'
+import { applyDeposit, refundDeposit, takeDeposit } from './deposits.js'
+import {
+  applyDepositBody,
+  refundDepositBody,
+  takeDepositBody,
+  toApplyDepositInput,
+  toRefundDepositInput,
+  toTakeDepositInput,
+} from './deposits.http.js'
+import { getPatientDeposits } from './get-deposits.js'
 import { creditBody, toCreditInput } from './credit-line.http.js'
 import { addLineBody, invoiceLineParams, toAddLineInput } from './add-line.http.js'
 import { getInvoiceDetail } from './get-invoice.js'
@@ -124,5 +134,43 @@ export async function billingRoutes(app: FastifyInstance): Promise<void> {
       actingUserId: principal.userId,
     })
     return reply.status(201).send(invoice)
+  })
+
+  // ---- Deposits (S10). Money-changing: each needs an Idempotency-Key. ----
+
+  app.get('/patients/:id/deposits', async (request) => {
+    if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    return getPatientDeposits(app.tx, id)
+  })
+
+  app.post('/patients/:id/deposits', async (request, reply) => {
+    const principal = request.principal
+    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    const key = idempotencyKeyOf(request.headers)
+    const body = parseRequest(takeDepositBody, request.body)
+    const deps = { tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: principal.userId }
+    return reply.status(201).send(takeDeposit({ ...deps, input: toTakeDepositInput(id, body, key) }))
+  })
+
+  app.post('/deposits/:id/refunds', async (request, reply) => {
+    const principal = request.principal
+    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    const key = idempotencyKeyOf(request.headers)
+    const body = parseRequest(refundDepositBody, request.body)
+    const deps = { tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: principal.userId }
+    return reply.status(201).send(refundDeposit({ ...deps, input: toRefundDepositInput(id, body, key) }))
+  })
+
+  app.post('/deposits/:id/allocations', async (request, reply) => {
+    const principal = request.principal
+    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    const key = idempotencyKeyOf(request.headers)
+    const body = parseRequest(applyDepositBody, request.body)
+    const deps = { tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: principal.userId }
+    return reply.status(201).send(applyDeposit({ ...deps, input: toApplyDepositInput(id, body, key) }))
   })
 }

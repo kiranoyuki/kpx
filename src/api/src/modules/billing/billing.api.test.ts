@@ -270,3 +270,25 @@ describe('refusals at the HTTP edge', () => {
     expect((await get(t, '/api/clinic/invoices/inv-nope')).statusCode).toBe(404)
   })
 })
+
+describe('deposits (S10)', () => {
+  const post = (t: TestApi, url: string, payload: Record<string, unknown>, key?: string) =>
+    t.inject({ method: 'POST', url: `/api/clinic${url}`, as: t.staffId, payload, headers: key === undefined ? {} : { 'idempotency-key': key } })
+
+  it('take, apply and refund over HTTP; each needs a key; 110 answers with its code and field', async () => {
+    const t = api()
+
+    const keyless = await post(t, '/patients/u-pat03/deposits', { amountVnd: 1_000_000, method: 'Cash' })
+    const taken = await post(t, '/patients/u-pat03/deposits', { amountVnd: 1_000_000, method: 'Cash', planId: 'tp-03' }, 'dep-1')
+    const id = taken.json<{ id: string }>().id
+    const applied = await post(t, `/deposits/${id}/allocations`, { invoiceLineId: 'il-08', amountVnd: 660_000 }, 'apply-1')
+    const tooMuch = await post(t, `/deposits/${id}/refunds`, { amountVnd: 340_001, method: 'Cash', reason: 'Plan reduced' }, 'refund-1')
+    const panel = await get(t, '/api/clinic/patients/u-pat03/deposits')
+
+    expect([keyless.statusCode, keyless.json().error.code]).toEqual([400, 'IDEMPOTENCY_KEY_REQUIRED'])
+    expect(taken.statusCode).toBe(201)
+    expect(applied.json()).toMatchObject({ amountVnd: 660_000, invoiceStatus: 'Paid' })
+    expect([tooMuch.statusCode, tooMuch.json().error]).toEqual([422, expect.objectContaining({ code: 'DEPOSIT_REFUND_EXCEEDS_BALANCE', field: 'amountVnd' })])
+    expect(panel.json().deposits[0]).toMatchObject({ id, amountVnd: 1_000_000, allocatedVnd: 660_000, remainingVnd: 340_000 })
+  })
+})
