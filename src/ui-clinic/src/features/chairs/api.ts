@@ -54,3 +54,47 @@ export const chairsApi = {
   setReadiness: (appointmentId: string, body: ReadinessBody) =>
     apiFetch<{ id: string }>(`/api/clinic/appointments/${encodeURIComponent(appointmentId)}/readiness`, jsonBody(body)),
 }
+
+// ---- The at-chair choices (slice S9) ----------------------------------------
+
+export const CHOICES = ['KeepPlan', 'AddNow', 'AnotherDay', 'Considering'] as const
+export type Choice = (typeof CHOICES)[number]
+
+export interface ChairChoice {
+  id: string
+  choice: Choice
+  procedureId: string | null
+  service: string | null
+  quotedAmountVnd: number | null
+  patientConsent: boolean
+  contactAgreed: boolean
+  followUpTaskId: string | null
+  decidedBy: string
+  decidedAt: string
+  note: string | null
+}
+
+export interface ChairChoices {
+  visitId: string
+  patient: string
+  status: string
+  choices: ChairChoice[]
+  procedures: Array<{ id: string; service: string; status: string; plan: string }>
+  followUpTasks: Array<{ id: string; title: string }>
+}
+
+export interface ChairChoiceBody {
+  choice: Choice
+  procedureId: string | null
+  patientConsent: boolean
+  contactAgreed: boolean
+  quotedAmountVnd: number | null
+  followUpTaskId: string | null
+  note: string | null
+}
+
+export const choicesApi = {
+  get: (visitId: string) => apiFetch<ChairChoices>(`/api/clinic/visits/${encodeURIComponent(visitId)}/chair-choices`),
+  record: (visitId: string, body: ChairChoiceBody) =>
+    apiFetch<{ id: string }>(`/api/clinic/visits/${encodeURIComponent(visitId)}/chair-choices`, jsonBody(body)),
+}
