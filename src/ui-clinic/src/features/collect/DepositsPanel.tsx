@@ -133,7 +133,7 @@ export function DepositsPanel({ personId, lines, onDone, onError }: {
           step={100_000}
           value={takeAmount}
           onChange={setTakeAmount}
-          formatter={(v) => (v === undefined ? '' : new Intl.NumberFormat('vi-VN').format(Number(v)))}
+          formatter={(v) => (v === undefined || String(v) === '' ? '' : new Intl.NumberFormat('vi-VN').format(Number(v)))}
           parser={(v) => Number((v ?? '').replace(/\D/g, ''))}
           suffix="₫"
           style={{ width: 200 }}
@@ -146,7 +146,7 @@ export function DepositsPanel({ personId, lines, onDone, onError }: {
       </Space>
 
       <Modal title={t('apply.title')} open={target?.kind === 'apply'} onCancel={() => setTarget(null)} onOk={() => applyForm.submit()} okText={t('deposits.apply')} confirmLoading={apply.isPending} forceRender>
-        <Form form={applyForm} layout="vertical" onFinish={(v) => apply.mutate(v)}>
+        <Form form={applyForm} name="applyDeposit" layout="vertical" onFinish={(v) => apply.mutate(v)}>
           <Form.Item name="line" label={t('apply.line')} rules={[{ required: true }]}>
             <Select options={lines.map((l) => ({ value: l.id, label: `${l.description} — ${formatVnd(l.outstandingVnd)}` }))} />
           </Form.Item>
@@ -157,7 +157,7 @@ export function DepositsPanel({ personId, lines, onDone, onError }: {
       </Modal>
 
       <Modal title={t('refund.title')} open={target?.kind === 'refund'} onCancel={() => setTarget(null)} onOk={() => refundForm.submit()} okText={t('deposits.refund')} okButtonProps={{ danger: true }} confirmLoading={refund.isPending} forceRender>
-        <Form form={refundForm} layout="vertical" onFinish={(v) => refund.mutate(v)}>
+        <Form form={refundForm} name="refundDeposit" layout="vertical" onFinish={(v) => refund.mutate(v)}>
           <Form.Item name="amount" label={t('refund.amount')} rules={[{ required: true }]}>
             <InputNumber<number> min={1} style={{ width: 200 }} suffix="₫" />
           </Form.Item>
