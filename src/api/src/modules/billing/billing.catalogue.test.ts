@@ -2,7 +2,7 @@
  * The coverage gate for billing's codes (`conventions.md` §8): every code the
  * landed rules name exists in `CATALOGUE` with non-empty English and its rule
  * number, and no other code claims a rule in the billing range (21–34).
- * Rules 25, 29, 32 and 33 are derived values with no refusal, so they have no code.
+ * Rules 25, 29, 31, 32 and 33 are derived values with no refusal, so they have no code.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -18,6 +18,7 @@ const BILLING_CODES: Record<string, number> = {
   LINE_PROCEDURE_NOT_BILLABLE: 27,
   LINE_FREE_REWORK: 28,
   LINE_IMMUTABLE_ONCE_ISSUED: 30,
+  REFUND_NEEDS_CREDIT: 34,
 }
 
 const NON_RULE_CODES = [
@@ -33,6 +34,10 @@ const NON_RULE_CODES = [
   'IDEMPOTENCY_KEY_REUSED',
   'INVOICE_NOT_PAYABLE',
   'PAYMENT_EXCEEDS_BALANCE',
+  'INVOICE_NOT_ISSUED',
+  'LINE_NOT_CREDITABLE',
+  'LINE_ALREADY_CREDITED',
+  'REFUND_EXCEEDS_OWED',
 ]
 
 describe('billing catalogue coverage', () => {

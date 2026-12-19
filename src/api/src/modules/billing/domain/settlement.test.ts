@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { balanceDue, paidSoFar, settledStatus } from './settlement.js'
+import { balanceDue, owedToPatient, paidSoFar, settledStatus } from './settlement.js'
 
 const paid = (receivedVnd: number, refundedVnd = 0, depositAppliedVnd = 0) => ({ receivedVnd, refundedVnd, depositAppliedVnd })
 
@@ -32,5 +32,12 @@ describe('33 — the status follows from what has been paid', () => {
 
   it('a refund after paying in full: PartiallyPaid again', () => {
     expect(settledStatus(1_400_000, paid(1_400_000, 1_200_000))).toBe('PartiallyPaid')
+  })
+})
+
+describe('what the patient is owed back', () => {
+  it('what they paid beyond the total, once a credit lowered it', () => {
+    expect(owedToPatient(0, paid(3_465_000))).toBe(3_465_000)
+    expect(owedToPatient(3_465_000, paid(1_000_000))).toBe(0)
   })
 })

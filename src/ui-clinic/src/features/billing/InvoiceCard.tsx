@@ -1,7 +1,7 @@
 /**
  * One invoice: its lines and the totals the API derived from them (rule 25).
  * A draft's lines can be taken off; an issued invoice's cannot (rule 30), so
- * the button is simply not there.
+ * the button is simply not there: an issued line is corrected by a credit.
  */
 
 import { Button, Card, Descriptions, Table, Tag } from 'antd'
@@ -10,6 +10,7 @@ import type { ReactNode } from 'react'
 
 import { useT, type Translate } from '../../shared/i18n/messages'
 import { INVOICE_STATUS_COLOR, type Invoice, type InvoiceLine } from './api'
+import { CreditButton } from './CreditButton'
 import { billingMessages, type BillingText } from './messages'
 import { Vnd } from './Vnd'
 
@@ -25,11 +26,14 @@ interface Props {
   invoice: Invoice
   onRemove?: (line: InvoiceLine) => void
   removing?: string
+  /** On an issued invoice: credit a charged line (S6.8). */
+  onCredit?: (line: InvoiceLine, reason: string) => Promise<unknown>
+  crediting?: boolean
   /** Panels the later steps add under the totals: issue, payment. */
   children?: ReactNode
 }
 
-export function InvoiceCard({ invoice, onRemove, removing, children }: Props) {
+export function InvoiceCard({ invoice, onRemove, removing, onCredit, crediting = false, children }: Props) {
   const t = useT(billingMessages)
   const draft = invoice.status === 'Draft'
   const columns: TableProps<InvoiceLine>['columns'] = [
@@ -65,6 +69,21 @@ export function InvoiceCard({ invoice, onRemove, removing, children }: Props) {
           {t('line.remove')}
         </Button>
       ),
+    })
+  }
+
+  if (!draft && onCredit !== undefined) {
+    const credited = new Set(invoice.lines.map((l) => l.creditsLineId))
+    columns.push({
+      title: '',
+      key: 'credit',
+      width: 90,
+      render: (_, l) =>
+        l.kind === 'credit' ? null : credited.has(l.id) ? (
+          <Tag>{t('line.credited')}</Tag>
+        ) : (
+          <CreditButton line={l} pending={crediting} onCredit={onCredit} />
+        ),
     })
   }
 

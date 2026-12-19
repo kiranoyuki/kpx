@@ -14,6 +14,8 @@ import { idParam } from '../../platform/http/fields.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { clinicDateOf } from '../../shared/time.js'
 import { addLine } from './add-line.js'
+import { creditLine } from './credit-line.js'
+import { creditBody, toCreditInput } from './credit-line.http.js'
 import { addLineBody, invoiceLineParams, toAddLineInput } from './add-line.http.js'
 import { getInvoiceDetail } from './get-invoice.js'
 import { getPlanBilling } from './get-plan-billing.js'
@@ -22,6 +24,7 @@ import { idempotencyKeyOf, issueBody, issuePreviewQuery, toIssueInput } from './
 import { previewIssue } from './issue-terms.js'
 import { openInvoice } from './open-invoice.js'
 import { recordPayment } from './record-payment.js'
+import { refundPayment } from './refund-payment.js'
 import { paymentBody, toPaymentInput } from './record-payment.http.js'
 import { removeLine } from './remove-line.js'
 
@@ -88,6 +91,32 @@ export async function billingRoutes(app: FastifyInstance): Promise<void> {
     const key = idempotencyKeyOf(request.headers)
     const body = parseRequest(paymentBody, request.body)
     const invoice = recordPayment({
+      input: toPaymentInput(id, body, key),
+      tx: app.tx,
+      clock: app.clock,
+      ids: app.ids,
+      actingUserId: principal.userId,
+    })
+    return reply.status(201).send(invoice)
+  })
+
+  // An issued invoice is corrected by a credit line, never by editing (rule 30).
+  app.post('/invoices/:id/credits', async (request, reply) => {
+    if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    const body = parseRequest(creditBody, request.body)
+    const invoice = creditLine({ input: toCreditInput(id, body), tx: app.tx, clock: app.clock, ids: app.ids })
+    return reply.status(201).send(invoice)
+  })
+
+  // Money-changing: an Idempotency-Key header is required (conventions.md §7).
+  app.post('/invoices/:id/refunds', async (request, reply) => {
+    const principal = request.principal
+    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    const key = idempotencyKeyOf(request.headers)
+    const body = parseRequest(paymentBody, request.body)
+    const invoice = refundPayment({
       input: toPaymentInput(id, body, key),
       tx: app.tx,
       clock: app.clock,

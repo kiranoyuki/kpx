@@ -102,6 +102,23 @@ export function BillingPage() {
     onError: fail,
   })
 
+  const creditLine = useMutation<Invoice, ApiError, { line: InvoiceLine; reason: string }>({
+    mutationFn: ({ line, reason }) => billingApi.creditLine(invoiceId ?? '', line.id, reason),
+    onSuccess: async (next, { line }) => {
+      const owed = next.owedToPatientVnd
+      await succeed(
+        {
+          text: (t) =>
+            owed > 0
+              ? t('notice.creditedOwed', { item: line.description, owed: formatVnd(owed) })
+              : t('notice.credited', { item: line.description }),
+        },
+        next,
+      )
+    },
+    onError: fail,
+  })
+
   const invoiceColumns: TableProps<InvoiceRow>['columns'] = [
     { title: t('column.number'), key: 'number', render: (_, i) => i.legalNumber ?? <Text type="secondary">{t('draftNumber')}</Text> },
     { title: t('column.status'), key: 'status', render: (_, i) => <Tag color={INVOICE_STATUS_COLOR[i.status]}>{t.value('status', i.status)}</Tag> },
@@ -215,6 +232,8 @@ export function BillingPage() {
               invoice={invoice.data}
               onRemove={(line) => removeLine.mutate(line)}
               removing={removeLine.isPending ? removeLine.variables.id : undefined}
+              onCredit={(line, reason) => creditLine.mutateAsync({ line, reason })}
+              crediting={creditLine.isPending}
             >
               {invoice.data.status === 'Draft' && (
                 <IssuePanel
@@ -233,11 +252,11 @@ export function BillingPage() {
                 <PaymentPanel
                   key={invoice.data.id}
                   invoice={invoice.data}
-                  onRecorded={async (next, payment) => {
+                  onRecorded={async (next, payment, kind) => {
                     await succeed(
                       {
                         text: (t) =>
-                          t('notice.recorded', {
+                          t(kind === 'refund' ? 'notice.refunded' : 'notice.recorded', {
                             amount: formatVnd(payment.amountVnd),
                             method: t.value('method', payment.method).toLowerCase(),
                             status: t.value('status', next.status),

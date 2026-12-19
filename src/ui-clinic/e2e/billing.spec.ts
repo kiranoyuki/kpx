@@ -107,9 +107,9 @@ test('issue a draft: an ended voucher is explained, then issuing stamps a legal 
   await expect(page.getByRole('region', { name: 'Issue invoice' })).toHaveCount(0)
 })
 
-test('pay an issued invoice in two parts: PartiallyPaid, then Paid in full', async ({ page, request }) => {
-  const { planId } = await consultationDone(request, `pay ${String(Date.now())}`)
-  // The bill so far, through the API: a draft with the consultation, issued with no discount.
+/** A new plan's consultation on an issued invoice (220.000 ₫), through the API. Returns the plan and invoice ids. */
+async function issuedConsultation(request: APIRequestContext, tag: string): Promise<{ planId: string; invoiceId: string }> {
+  const { planId } = await consultationDone(request, tag)
   const draft = await call<{ id: string }>(request, `/api/clinic/plans/${planId}/invoices`, {})
   const billing = await (await request.get(`/api/clinic/plans/${planId}/billing`, { headers: DESK })).json() as {
     billable: Array<{ sessionId: string }>
@@ -120,8 +120,13 @@ test('pay an issued invoice in two parts: PartiallyPaid, then Paid in full', asy
     data: { discountVnd: 0 },
   })
   expect(issued.ok()).toBe(true)
+  return { planId, invoiceId: draft.id }
+}
 
-  await page.goto(`/billing?person=u-pat03&plan=${planId}&invoice=${draft.id}`)
+test('pay an issued invoice in two parts: PartiallyPaid, then Paid in full', async ({ page, request }) => {
+  const { planId, invoiceId } = await issuedConsultation(request, `pay ${String(Date.now())}`)
+
+  await page.goto(`/billing?person=u-pat03&plan=${planId}&invoice=${invoiceId}`)
   const payments = page.getByRole('region', { name: 'Payments' })
   await expect(payments.getByLabel('Balance')).toContainText('Balance due220.000 ₫', { timeout: 20_000 })
 
@@ -145,6 +150,46 @@ test('pay an issued invoice in two parts: PartiallyPaid, then Paid in full', asy
   await expect(payments).toContainText('Paid in full')
   await expect(payments.getByRole('row', { name: /VCB-E2E/ })).toContainText('120.000 ₫')
   await expect(payments.getByRole('button', { name: 'Record payment' })).toHaveCount(0)
+})
+
+test('credit a paid line: the patient is owed the money back, then refunded once', async ({ page, request }) => {
+  const { planId, invoiceId } = await issuedConsultation(request, `credit ${String(Date.now())}`)
+  const paid = await request.post(`/api/clinic/invoices/${invoiceId}/payments`, {
+    headers: { ...DESK, 'Idempotency-Key': `e2e-pay-${planId}` },
+    data: { amountVnd: 220_000, method: 'Cash' },
+  })
+  expect(paid.ok()).toBe(true)
+
+  await page.goto(`/billing?person=u-pat03&plan=${planId}&invoice=${invoiceId}`)
+  const payments = page.getByRole('region', { name: 'Payments' })
+  await expect(payments).toContainText('Paid in full', { timeout: 20_000 })
+
+  await page.getByRole('button', { name: /^Credit Consultation/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Credit this line?' })
+  await expect(dialog).toContainText('a credit of 220.000 ₫')
+  await dialog.getByLabel('Reason for the credit').fill('Seen by mistake')
+  await dialog.getByRole('button', { name: 'Credit line' }).click()
+  await expect(page.getByText(/^Credited Consultation.* — 220\.000 ₫ now owed to the patient$/)).toBeVisible()
+
+  // The issued line stays; a credit line reverses it, and it cannot be credited again.
+  const lines = page.getByRole('table').filter({ hasText: 'Unit price' })
+  await expect(lines.getByRole('row', { name: /Seen by mistake/ })).toContainText('-220.000 ₫')
+  await expect(lines.getByText('credited')).toBeVisible()
+  await expect(payments.getByLabel('Balance')).toContainText('Owed to patient220.000 ₫')
+
+  // In Vietnamese: the credited line, what is owed, and the refund form.
+  await page.getByTestId('language-switcher').getByText('Tiếng Việt').click()
+  await expect(page.getByText(/^Đã ghi giảm Consultation.* — phòng khám còn nợ bệnh nhân 220\.000 ₫$/)).toBeVisible()
+  const thanhToan = page.getByRole('region', { name: 'Thanh toán' })
+  await expect(thanhToan.getByLabel('Số dư')).toContainText('Còn nợ bệnh nhân220.000 ₫')
+  await expect(thanhToan.getByRole('button', { name: 'Hoàn tiền' })).toBeVisible()
+  await page.getByTestId('language-switcher').getByText('English').click()
+
+  await payments.getByLabel('Reference').fill('VCB-REFUND-E2E')
+  await payments.getByRole('button', { name: 'Refund' }).click()
+  await expect(page.getByText('Refunded 220.000 ₫ by bank transfer — invoice Paid')).toBeVisible()
+  await expect(payments.getByRole('row', { name: /VCB-REFUND-E2E/ })).toContainText('-220.000 ₫')
+  await expect(payments.getByRole('button', { name: 'Refund' })).toHaveCount(0)
 })
 
 test('the Billing page in Vietnamese: labels, invoice status and totals; English again on switching back', async ({ page }) => {

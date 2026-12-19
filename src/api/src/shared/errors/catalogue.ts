@@ -19,8 +19,8 @@
  *   and the appointment-change family 131, 132 and 134 landed with slices S2/S3;
  *   planning's 8 to 14 (7 is derived) with slice S4; the clinical record's
  *   15 to 20 with slices S5.2 to S5.4; billing's 26 to 28 and 30 with slices
- *   S6.2 and S6.3, and 21 to 24 with S6.5;
- *   33 is derived (S6.7).
+ *   S6.2 and S6.3, 21 to 24 with S6.5, and 34
+ *   with S6.8 (31 and 33 are derived).
  * - **`rule: null`** — a declarative constraint the schema still enforces. These
  *   were never triggers, so they have no rule number. The 65 named `ck_*`
  *   constraints reach here through `constraint-map.ts`.
@@ -120,6 +120,8 @@ export const CATALOGUE = {
   PROMOTION_NOT_REDEEMABLE: { rule: 23, en: 'that voucher cannot be used today: inactive, out of its dates, or used up', vi: 'không thể dùng phiếu giảm giá đó hôm nay: chưa kích hoạt, ngoài thời hạn hoặc đã hết lượt' },
   /** Rule 24 — `trg_invoice_issue_validates` (4/4) */
   DISCOUNT_NEEDS_SOURCE: { rule: 24, en: 'a discount needs a source: a voucher or an approved discount', vi: 'giảm giá cần có nguồn: một phiếu giảm giá hoặc một giảm giá đã duyệt' },
+  /** Rule 34 — `trg_refund_needs_determination` */
+  REFUND_NEEDS_CREDIT: { rule: 34, en: 'a refund requires a credit line on this invoice', vi: 'chỉ được hoàn tiền khi hoá đơn này có dòng ghi giảm' },
   /** Rule 26 — `trg_line_billable_source` (1/3) */
   LINE_SESSION_NOT_COMPLETED: { rule: 26, en: 'only a Completed session may be billed', vi: 'chỉ buổi điều trị đã Hoàn tất mới được tính tiền' },
   /** Rule 27 — `trg_line_billable_source` (2/3) */
@@ -136,6 +138,14 @@ export const CATALOGUE = {
   INVOICE_NOT_PAYABLE: { rule: null, en: 'only an issued invoice can take a payment', vi: 'chỉ hoá đơn đã phát hành mới nhận thanh toán' },
   /** A payment may not exceed the balance still due */
   PAYMENT_EXCEEDS_BALANCE: { rule: null, en: 'that is more than the balance still due on this invoice', vi: 'số tiền đó lớn hơn số còn phải trả của hoá đơn này' },
+  /** A draft's lines are taken off, not credited */
+  INVOICE_NOT_ISSUED: { rule: null, en: 'only an issued invoice is credited; take a line off a draft instead', vi: 'chỉ ghi giảm trên hoá đơn đã phát hành; với hoá đơn nháp, hãy bỏ dòng đó ra' },
+  /** A credit line is not itself credited */
+  LINE_NOT_CREDITABLE: { rule: null, en: 'that line is a credit; only a charge can be credited', vi: 'dòng đó là dòng ghi giảm; chỉ dòng tính tiền mới được ghi giảm' },
+  /** A charge is credited once */
+  LINE_ALREADY_CREDITED: { rule: null, en: 'that line has already been credited', vi: 'dòng đó đã được ghi giảm' },
+  /** Never refund more than the patient paid beyond the invoice total */
+  REFUND_EXCEEDS_OWED: { rule: null, en: 'that is more than the patient is owed on this invoice', vi: 'số tiền đó lớn hơn số phòng khám còn nợ bệnh nhân trên hoá đơn này' },
   /** No promotion has the voucher code entered */
   PROMOTION_NOT_FOUND: { rule: null, en: 'no voucher has that code', vi: 'không có phiếu giảm giá nào mang mã đó' },
   /** A money-changing request must carry a key, so a repeat is not done twice (conventions §7) */
