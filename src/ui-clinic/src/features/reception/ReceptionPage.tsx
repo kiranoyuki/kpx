@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Card, Form, Input, Radio, Select, Space, Table, Tag, Typography } from 'antd'
 import type { TableProps } from 'antd'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import type { ApiError } from '../../shared/api/client'
 import { applyFieldError, errorText, fieldIn } from '../../shared/forms/fieldErrors'
@@ -192,6 +193,9 @@ function queueColumns(
           <Button size="small" onClick={() => staff.onTarget({ kind: 'request', entry: e })}>
             {t('staff.open')}
           </Button>
+          <Link to={`/collect/${encodeURIComponent(e.visitId)}`}>
+            <Button size="small">{t('collect.open')}</Button>
+          </Link>
         </Space>
       ),
     },
