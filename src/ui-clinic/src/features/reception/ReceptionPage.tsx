@@ -17,7 +17,7 @@ import { applyFieldError, errorText, fieldIn } from '../../shared/forms/fieldErr
 import { useT, type Translate, type Worded } from '../../shared/i18n/messages'
 import { peopleApi, type Patient, type RegisterPatientBody } from '../people/api'
 import { schedulingApi } from '../scheduling/api'
-import { receptionApi, VISIT_PATHS, type OpenedVisit, type QueueEntry } from './api'
+import { receptionApi, VISIT_PATHS, type OpenedVisit, type QueueEntry, type QueueReadiness } from './api'
 import { receptionMessages } from './messages'
 import { WaitDialogs, type WaitTarget } from './WaitDialogs'
 
@@ -45,6 +45,29 @@ const OPEN_FIELDS: ReadonlyArray<keyof OpenValues> = [
 
 const blankToNull = (value: string | undefined): string | null =>
   value === undefined || value.trim() === '' ? null : value.trim()
+
+/**
+ * The booked chair's check (S8.1), shown with the waits: a Blocked chair is a
+ * wait the desk can explain — what, who, and when — though the assistant owns it.
+ */
+function ChairBadge({ t, readiness }: { t: T; readiness: QueueReadiness }) {
+  const color = readiness.status === 'Ready' ? 'green' : readiness.status === 'Blocked' ? 'orange' : 'blue'
+  return (
+    <div>
+      <Tag color={color}>{t('chair.badge', { status: t.value('readiness', readiness.status) })}</Tag>
+      {readiness.status === 'Blocked' && (
+        <>
+          <br />
+          <Text type="secondary">
+            {readiness.blockerReason}
+            {readiness.blockerOwner === null ? '' : ` · ${t('queue.blockingOwner', { owner: readiness.blockerOwner })}`}
+            {readiness.expectedReady === null ? '' : ` · ${t('queue.blockingUntil', { time: readiness.expectedReady.time })}`}
+          </Text>
+        </>
+      )}
+    </div>
+  )
+}
 
 function queueColumns(
   t: T,
@@ -97,10 +120,11 @@ function queueColumns(
       key: 'blocking',
       // Every open wait, the blocker first-in-line; each can be cleared here.
       render: (_v: unknown, e: QueueEntry) =>
-        e.waits.length === 0 ? (
+        e.waits.length === 0 && e.chairReadiness === null ? (
           t('queue.notBlocked')
         ) : (
           <Space direction="vertical" size={4}>
+            {e.chairReadiness !== null && <ChairBadge t={t} readiness={e.chairReadiness} />}
             {e.waits.map((w) => (
               <div key={w.id}>
                 <Tag color={w.blocksChair ? 'orange' : 'default'}>{t.value('wait', w.reason)}</Tag>

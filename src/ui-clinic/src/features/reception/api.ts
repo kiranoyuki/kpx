@@ -24,6 +24,15 @@ export interface QueueEntry {
   chair: string | null
   blocking: { reason: string; owner: string; expectedReady: ClinicMoment | null } | null
   waits: OpenWait[]
+  /** A booked visit's chair check (S8.1), or null for a walk-in or an unchecked chair. */
+  chairReadiness: QueueReadiness | null
+}
+
+export interface QueueReadiness {
+  status: string
+  blockerReason: string | null
+  blockerOwner: string | null
+  expectedReady: ClinicMoment | null
 }
 
 export interface OpenWait {
