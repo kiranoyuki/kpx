@@ -192,6 +192,7 @@ export interface DepositAllocation {
 export interface DiscountProposal {
   discount_type: string;
   discount_value: number;
+  expires_on: string | null;
   id: string | null;
   proposed_by: string;
   reason: string;
@@ -266,6 +267,14 @@ export interface HealthRecord {
   last_updated_by: string | null;
   medical_conditions: string | null;
   patient_id: string;
+}
+
+export interface IdempotencyKey {
+  command: string;
+  created_at: string;
+  key: string;
+  request_hash: string;
+  response: string;
 }
 
 export interface InventoryBatch {
@@ -1310,6 +1319,7 @@ export interface DB {
   equipment_maintenance: EquipmentMaintenance;
   follow_up_task: FollowUpTask;
   health_record: HealthRecord;
+  idempotency_key: IdempotencyKey;
   inventory_batch: InventoryBatch;
   inventory_item: InventoryItem;
   inventory_log: InventoryLog;
