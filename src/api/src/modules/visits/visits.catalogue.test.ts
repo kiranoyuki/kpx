@@ -47,6 +47,13 @@ const VISIT_CODES = {
   DEPOSIT_PLAN_OTHER_PATIENT: 112,
   DEPOSIT_REFUND_NOT_ORIGINAL: 113,
   DEPOSIT_ALLOCATION_EXCEEDS_LINE: 114,
+  PAYMENT_ALLOCATION_EXCEEDS_PAYMENT: 115,
+  PAYMENT_ALLOCATION_EXCEEDS_LINE: 116,
+  PAYMENT_LINE_OTHER_INVOICE: 117,
+  REFUND_NOT_ALLOCATABLE: 118,
+  PAYMENT_VISIT_MISMATCH: 119,
+  PAYMENT_TIMING_MISMATCH: 120,
+  PAYMENT_TIMING_REQUIRED: 121,
 } as const
 
 describe('visit operations catalogue coverage', () => {
@@ -58,11 +65,11 @@ describe('visit operations catalogue coverage', () => {
     expect(entry.vi.trim()).not.toBe('')
   })
 
-  it('carries exactly the visit rules landed so far in 90-114', () => {
+  it('carries exactly the visit rules landed in 90-121', () => {
     const inRange = Object.values(CATALOGUE)
-      .flatMap((entry) => (entry.rule !== null && entry.rule >= 90 && entry.rule <= 114 ? [entry.rule] : []))
+      .flatMap((entry) => (entry.rule !== null && entry.rule >= 90 && entry.rule <= 121 ? [entry.rule] : []))
       .sort((a, b) => a - b)
 
-    expect(inRange).toEqual([90, 91, 92, 93, 94, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114])
+    expect(inRange).toEqual([90, 91, 92, 93, 94, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121])
   })
 })

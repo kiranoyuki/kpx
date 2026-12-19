@@ -37,7 +37,10 @@ let keys = 0
 const paymentIds = SeqIds('pay-new')
 const pay = (db: TestDatabase, input: Partial<RecordPaymentInput> & { invoiceId: string; amountVnd: number }) =>
   recordPayment({
-    input: { method: 'Cash', referenceNumber: null, notes: null, idempotencyKey: `pay-${String((keys += 1))}`, ...input },
+    input: {
+      method: 'Cash', referenceNumber: null, notes: null, timing: 'PostChair', visitId: null, allocations: [],
+      idempotencyKey: `pay-${String((keys += 1))}`, ...input,
+    },
     tx: db.tx,
     clock,
     ids: paymentIds,

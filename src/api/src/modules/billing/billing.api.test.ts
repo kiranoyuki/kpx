@@ -147,11 +147,11 @@ describe('payments: recorded once, and the status follows', () => {
     const before = (await get(t, '/api/clinic/invoices/inv-05')).json()
     expect(before).toMatchObject({ status: 'PartiallyPaid', paidVnd: 1_500_000, balanceDueVnd: 660_000 })
 
-    const paid = await pay(t, { amountVnd: 660_000, method: 'Cash' }, 'till-1')
+    const paid = await pay(t, { amountVnd: 660_000, method: 'Cash', timing: 'PostChair' }, 'till-1')
     expect(paid.statusCode).toBe(201)
     expect(paid.json()).toMatchObject({ status: 'Paid', balanceDueVnd: 0 })
 
-    const again = await pay(t, { amountVnd: 660_000, method: 'Cash' }, 'till-1')
+    const again = await pay(t, { amountVnd: 660_000, method: 'Cash', timing: 'PostChair' }, 'till-1')
     expect(again.json()).toEqual(paid.json())
     expect((await get(t, '/api/clinic/invoices/inv-05')).json<{ payments: unknown[] }>().payments).toHaveLength(2)
   })
@@ -164,7 +164,7 @@ describe('payments: recorded once, and the status follows', () => {
     expect(badMethod.statusCode).toBe(400)
     expect(badMethod.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED', field: 'method' } })
 
-    const tooMuch = await pay(t, { amountVnd: 660_001, method: 'Cash' }, 'k')
+    const tooMuch = await pay(t, { amountVnd: 660_001, method: 'Cash', timing: 'PostChair' }, 'k')
     expect(tooMuch.statusCode).toBe(422)
     expect(tooMuch.json()).toMatchObject({ error: { code: 'PAYMENT_EXCEEDS_BALANCE', field: 'amountVnd' } })
   })
@@ -290,5 +290,24 @@ describe('deposits (S10)', () => {
     expect(applied.json()).toMatchObject({ amountVnd: 660_000, invoiceStatus: 'Paid' })
     expect([tooMuch.statusCode, tooMuch.json().error]).toEqual([422, expect.objectContaining({ code: 'DEPOSIT_REFUND_EXCEEDS_BALANCE', field: 'amountVnd' })])
     expect(panel.json().deposits[0]).toMatchObject({ id, amountVnd: 1_000_000, allocatedVnd: 660_000, remainingVnd: 340_000 })
+  })
+})
+
+describe('collecting per item (S10.2)', () => {
+  it('the due list, then a pre-chair payment refused on timing (120) and without it (121)', async () => {
+    const t = api()
+    const pay = (payload: Record<string, unknown>, key: string) =>
+      t.inject({ method: 'POST', url: '/api/clinic/invoices/inv-05/payments', as: t.staffId, payload, headers: { 'idempotency-key': key } })
+
+    const due = await get(t, '/api/clinic/visits/v-06/due')
+    const untimed = await pay({ amountVnd: 10_000, method: 'Cash' }, 'c-1')
+    const early = await pay({ amountVnd: 10_000, method: 'Cash', timing: 'PreChair', visitId: 'v-06', allocations: [{ invoiceLineId: 'il-08', amountVnd: 10_000 }] }, 'c-2')
+    const after = await pay({ amountVnd: 10_000, method: 'Cash', timing: 'PostChair', visitId: 'v-06', allocations: [{ invoiceLineId: 'il-08', amountVnd: 10_000 }] }, 'c-3')
+
+    expect(due.json()).toMatchObject({ patient: 'Phạm Thị Ngọc', totalDueVnd: 660_000 })
+    expect([untimed.statusCode, untimed.json().error]).toEqual([422, expect.objectContaining({ code: 'PAYMENT_TIMING_REQUIRED', field: 'timing' })])
+    expect([early.statusCode, early.json().error.code]).toEqual([422, 'PAYMENT_TIMING_MISMATCH'])
+    expect(after.statusCode).toBe(201)
+    expect((await get(t, '/api/clinic/visits/v-06/due')).json().totalDueVnd).toBe(650_000)
   })
 })

@@ -25,7 +25,7 @@
  *   the chair gate's 92 to 94 and the handover's 100 and 101 with S8.3;
  *   the staff change's 102 to 104 with S8.5;
  *   the at-chair choices' 105 to 108 with S9;
- *   deposits' 109 to 114 with S10.
+ *   deposits' 109 to 114 and payment allocation's 115 to 121 with S10.
  * - **`rule: null`** — a declarative constraint the schema still enforces. These
  *   were never triggers, so they have no rule number. The 65 named `ck_*`
  *   constraints reach here through `constraint-map.ts`.
@@ -264,6 +264,22 @@ export const CATALOGUE = {
   DEPOSIT_REFUND_NOT_ORIGINAL: { rule: 113, en: 'a refund must point at the original deposit, not at another refund', vi: 'khoản hoàn phải gắn với khoản cọc gốc, không gắn với một khoản hoàn khác' },
   /** Rule 114 — a line is never funded beyond what it is owed */
   DEPOSIT_ALLOCATION_EXCEEDS_LINE: { rule: 114, en: 'the line is already settled; the deposit cannot be applied to it', vi: 'dòng này đã được thanh toán đủ; không thể áp dụng tiền cọc' },
+
+  // ---- Payment allocation rules 115-121 (module 12; slice S10) ---------------
+  /** Rule 115 — a payment settles no more than it is */
+  PAYMENT_ALLOCATION_EXCEEDS_PAYMENT: { rule: 115, en: 'the allocations add up to more than the payment', vi: 'tổng các khoản phân bổ lớn hơn số tiền thanh toán' },
+  /** Rule 116 — a line is never funded beyond what it is owed */
+  PAYMENT_ALLOCATION_EXCEEDS_LINE: { rule: 116, en: 'the line is already settled; the payment cannot be applied to it', vi: 'dòng này đã được thanh toán đủ; không thể áp dụng khoản thanh toán' },
+  /** Rule 117 — a payment settles its own invoice's lines */
+  PAYMENT_LINE_OTHER_INVOICE: { rule: 117, en: 'that line is on a different invoice', vi: 'dòng này thuộc một hoá đơn khác' },
+  /** Rule 118 — a refund reverses money, it settles nothing */
+  REFUND_NOT_ALLOCATABLE: { rule: 118, en: 'a refund is not applied to a line; it reverses money already received', vi: 'khoản hoàn tiền không áp dụng cho dòng; nó hoàn lại tiền đã thu' },
+  /** Rule 119 — a payment settles its own visit's charges */
+  PAYMENT_VISIT_MISMATCH: { rule: 119, en: 'the payment is linked to a different visit than the lines it settles', vi: 'khoản thanh toán gắn với lượt khám khác với các dòng nó thanh toán' },
+  /** Rule 120 — before the chair is for work not yet done, after for work done */
+  PAYMENT_TIMING_MISMATCH: { rule: 120, en: 'the payment timing does not match when the chair work happened', vi: 'thời điểm thu tiền không khớp với lúc làm việc tại ghế' },
+  /** Rule 121 — money in says whether it was taken before or after the chair */
+  PAYMENT_TIMING_REQUIRED: { rule: 121, en: 'record whether the money was taken before or after the chair', vi: 'ghi rõ tiền được thu trước hay sau khi lên ghế' },
 
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */

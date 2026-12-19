@@ -15,7 +15,7 @@ import { useRef, useState } from 'react'
 
 import type { ApiError } from '../../shared/api/client'
 import { useT, type Translate } from '../../shared/i18n/messages'
-import { billingApi, formatClinicTime, PAYMENT_METHODS, type Invoice, type NewPayment, type Payment, type PaymentMethod } from './api'
+import { billingApi, formatClinicTime, PAYMENT_METHODS, TIMINGS, type Invoice, type NewPayment, type Payment, type PaymentMethod, type Timing } from './api'
 import { billingMessages, type BillingText } from './messages'
 import { Vnd } from './Vnd'
 
@@ -89,6 +89,7 @@ function MoneyForm({ kind, invoice, max, onRecorded, onError }: FormProps) {
   const [amount, setAmount] = useState<number | null>(max)
   const [method, setMethod] = useState<PaymentMethod>(kind === 'refund' ? 'BankTransfer' : 'Cash')
   const [reference, setReference] = useState('')
+  const [timing, setTiming] = useState<Timing>('PostChair')
   const key = useRef<string | undefined>(undefined)
 
   const send = useMutation<Invoice, ApiError, NewPayment>({
@@ -127,6 +128,15 @@ function MoneyForm({ kind, invoice, max, onRecorded, onError }: FormProps) {
         style={{ width: 160 }}
         options={PAYMENT_METHODS.map((value) => ({ value, label: t.value('method', value) }))}
       />
+      {kind === 'payment' && (
+        <Select<Timing>
+          aria-label={t('payments.timing')}
+          value={timing}
+          onChange={setTiming}
+          style={{ width: 180 }}
+          options={TIMINGS.map((value) => ({ value, label: t.value('timing', value) }))}
+        />
+      )}
       <Input
         aria-label={t('payments.reference')}
         placeholder={t('payments.referencePlaceholder')}
@@ -139,7 +149,12 @@ function MoneyForm({ kind, invoice, max, onRecorded, onError }: FormProps) {
         danger={kind === 'refund'}
         loading={send.isPending}
         disabled={amount === null || amount <= 0}
-        onClick={() => send.mutate({ amountVnd: amount ?? 0, method, referenceNumber: reference.trim() === '' ? null : reference.trim(), notes: null })}
+        onClick={() =>
+          send.mutate({
+            amountVnd: amount ?? 0, method, referenceNumber: reference.trim() === '' ? null : reference.trim(), notes: null,
+            ...(kind === 'payment' ? { timing } : {}),
+          })
+        }
       >
         {kind === 'refund' ? t('payments.refund') : t('payments.record')}
       </Button>

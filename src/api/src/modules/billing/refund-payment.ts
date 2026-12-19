@@ -25,10 +25,10 @@ import { add } from '../../shared/money.js'
 import { getInvoice, insertPayment, linesOf, setInvoiceStatus } from './billing.repository.js'
 import { owedToPatient, settledStatus } from './domain/settlement.js'
 import { getInvoiceDetail, settlementFor, type InvoiceDetail } from './get-invoice.js'
-import type { RecordPaymentInput } from './record-payment.js'
+import type { MoneyInput } from './record-payment.js'
 
 export interface RefundDeps {
-  input: RecordPaymentInput
+  input: MoneyInput
   tx: Transactor
   clock: Clock
   ids: Ids

@@ -431,6 +431,9 @@ export interface NewPayment {
   receivedBy: string
   referenceNumber: string | null
   notes: string | null
+  /** Before or after the chair (S10); a refund and a pre-flow payment say Other. */
+  timing?: string
+  visitId?: string | null
 }
 
 export function insertPayment(tx: Tx, p: NewPayment): void {
@@ -445,6 +448,8 @@ export function insertPayment(tx: Tx, p: NewPayment): void {
       received_by: p.receivedBy,
       reference_number: p.referenceNumber,
       notes: p.notes,
+      timing: p.timing ?? 'Other',
+      visit_id: p.visitId ?? null,
     }),
   )
 }

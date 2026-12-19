@@ -13,6 +13,7 @@
  */
 
 import { add, subtract, type Vnd } from '../../../shared/money.js'
+import { isAfter, type Instant } from '../../../shared/time.js'
 
 export interface LineCharge {
   lineTotalVnd: Vnd
@@ -41,3 +42,18 @@ export interface DepositUse {
 }
 
 export const depositRemaining = (d: DepositUse): Vnd => subtract(d.amountVnd, add(d.allocatedVnd, d.refundedVnd))
+
+export const TIMINGS = ['PreChair', 'PostChair'] as const
+export type Timing = (typeof TIMINGS)[number] | 'Other'
+
+/**
+ * Rule 120 — money "before the chair" is for work not yet done, money "after
+ * the chair" for work that was. Only a line billed per session says when its
+ * work happened; an Upfront line (the whole procedure) and a pre-flow `Other`
+ * payment agree with either.
+ */
+export function timingAgrees(timing: Timing, work: { hasSession: boolean; completedAt: Instant | null }, paidAt: Instant): boolean {
+  if (timing === 'Other' || !work.hasSession) return true
+  const done = work.completedAt !== null && !isAfter(work.completedAt, paidAt)
+  return timing === 'PostChair' ? done : !done
+}
