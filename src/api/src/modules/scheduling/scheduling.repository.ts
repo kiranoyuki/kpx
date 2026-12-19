@@ -231,6 +231,20 @@ export interface AppointmentRow {
   status: string
 }
 
+/**
+ * The appointment's visit, while it is still open (rule 133). A visit is open
+ * until it is Closed or the patient left without being seen (module 12).
+ */
+export function openVisitOfAppointment(tx: Tx, appointmentId: string): { id: string } | undefined {
+  return tx.get<{ id: string }>(
+    tx.qb
+      .selectFrom('visit')
+      .select('id')
+      .where('appointment_id', '=', appointmentId)
+      .where('status', 'not in', ['Closed', 'LeftWithoutBeingSeen']),
+  )
+}
+
 export function getAppointment(tx: Tx, id: string): AppointmentRow | undefined {
   return tx.get<AppointmentRow>(
     tx.qb
@@ -294,6 +308,9 @@ export function updateAppointment(tx: Tx, id: string, patch: AppointmentPatch): 
   if (patch.scheduledAt !== undefined) values.scheduled_at = patch.scheduledAt
   if (patch.chairId !== undefined) values.chair_id = patch.chairId
   if (patch.status !== undefined) values.status = patch.status
+  // A late arrival with no new time changes nothing on the slot; its history
+  // row is the whole record. An empty SET would be a SQL syntax error.
+  if (Object.keys(values).length === 0) return
   tx.run(tx.qb.updateTable('appointment').set(values).where('id', '=', id))
 }
 

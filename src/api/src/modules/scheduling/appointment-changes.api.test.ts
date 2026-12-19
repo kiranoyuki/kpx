@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createTestApi, type TestApi } from '../../../test/helpers/api.js'
 import { schedulingRoutes } from './scheduling.routes.js'
+import { visitRoutes } from '../visits/visits.routes.js'
 import { FixedClock } from '../../shared/clock.js'
 import { SeqIds } from '../../shared/ids.js'
 import { TEST_NOW } from '../../../test/helpers/api.js'
@@ -270,5 +271,82 @@ describe('rollback: change + appointment update are one write()', () => {
     } finally {
       db.close()
     }
+  })
+})
+
+describe('rule 133 — an appointment cannot close under an open visit (S7)', () => {
+  function withVisits(): TestApi {
+    const created = createTestApi({ routes: { clinic: [schedulingRoutes, visitRoutes] } })
+    open.push(created)
+    return created
+  }
+  // Seed: ap-07 (10:00 on 3 Sep, ch-01) is Nguyễn Thị Lan Anh's; her visit v-05 is InChair.
+  const AP07 = { expectedScheduledAt: '2026-09-03 10:00:00', expectedChairId: 'ch-01' }
+
+  it('133 — cancelling the appointment of a patient still in the clinic is refused 409, nothing written', async () => {
+    const testApi = withVisits()
+    const changesBefore = testApi.db.sqlite.prepare("SELECT COUNT(*) AS n FROM appointment_change WHERE appointment_id = 'ap-07'").get()
+
+    const r = await post(testApi, '/api/clinic/appointments/ap-07/cancel', { reason: 'Patient asked', ...AP07 })
+
+    expect(r.statusCode).toBe(409)
+    expect(r.json().error.code).toBe('APPOINTMENT_CLOSED_VISIT_OPEN')
+    expect(testApi.db.sqlite.prepare("SELECT status FROM appointment WHERE id = 'ap-07'").get()).toEqual({ status: 'InProgress' })
+    expect(testApi.db.sqlite.prepare("SELECT COUNT(*) AS n FROM appointment_change WHERE appointment_id = 'ap-07'").get()).toEqual(changesBefore)
+  })
+
+  it('133 — marking them a no-show is refused the same way', async () => {
+    const r = await post(withVisits(), '/api/clinic/appointments/ap-07/no-show', { ...AP07 })
+
+    expect([r.statusCode, r.json().error.code]).toEqual([409, 'APPOINTMENT_CLOSED_VISIT_OPEN'])
+  })
+
+  it('133 — the desk path: book, open the visit, then cancel is refused; once the visit closes, cancel goes through', async () => {
+    const testApi = withVisits()
+    const id = await bookedId(testApi)
+    const visit = await post(testApi, '/api/clinic/visits', { personId: 'u-pat01', appointmentId: id, reason: 'Consult' })
+    expect(visit.statusCode).toBe(201)
+    const expected = { expectedScheduledAt: '2026-09-10 09:00:00', expectedChairId: 'ch-01' }
+
+    const refused = await post(testApi, `/api/clinic/appointments/${id}/cancel`, { reason: 'Changed mind', ...expected })
+    expect([refused.statusCode, refused.json().error.code]).toEqual([409, 'APPOINTMENT_CLOSED_VISIT_OPEN'])
+
+    // The patient left without being seen: the visit is closed, so the booking may now be cancelled.
+    testApi.db.sqlite
+      .prepare("UPDATE visit SET status = 'LeftWithoutBeingSeen', closed_at = ?, closed_by = 'u-rec01' WHERE id = ?")
+      .run('2026-09-04T10:05:00.000Z', (visit.json() as { id: string }).id)
+    const done = await post(testApi, `/api/clinic/appointments/${id}/cancel`, { reason: 'Changed mind', ...expected })
+    expect([done.statusCode, done.json().status]).toEqual([200, 'Cancelled'])
+  })
+
+  it('a late arrival does not close the appointment, so an open visit does not block it', async () => {
+    const r = await post(withVisits(), '/api/clinic/appointments/ap-07/late-arrival', { capacityChecked: false, ...AP07 })
+
+    expect(r.statusCode).toBe(200)
+  })
+
+  it('regression — a late arrival with no new time is recorded as history alone (was a 500: empty UPDATE)', async () => {
+    const testApi = withVisits()
+    const id = await bookedId(testApi)
+
+    const r = await post(testApi, `/api/clinic/appointments/${id}/late-arrival`, {
+      capacityChecked: false, reason: 'Traffic', expectedScheduledAt: '2026-09-10 09:00:00', expectedChairId: 'ch-01',
+    })
+
+    expect(r.statusCode).toBe(200)
+    expect(r.json()).toMatchObject({ changeType: 'LateArrival', scheduledAt: '2026-09-10 09:00:00' })
+  })
+
+  it('the refusal is worded in Vietnamese on request', async () => {
+    const testApi = withVisits()
+    const r = await testApi.inject({
+      method: 'POST', url: '/api/clinic/appointments/ap-07/cancel', as: testApi.staffId,
+      headers: { 'accept-language': 'vi' }, payload: { reason: 'x', ...AP07 },
+    })
+
+    expect(r.json().error).toEqual({
+      code: 'APPOINTMENT_CLOSED_VISIT_OPEN',
+      message: 'bệnh nhân đang có mặt tại phòng khám theo lịch hẹn này; hãy đóng lượt khám trước khi huỷ lịch hoặc đánh dấu không đến',
+    })
   })
 })

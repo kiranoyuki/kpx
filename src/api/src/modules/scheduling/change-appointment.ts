@@ -12,10 +12,12 @@
  * | 3    | `CHAIR_DOUBLE_BOOKED_ON_RESCHEDULE` | overlap re-check against the new chair slot |
  * | 131  | `APPOINTMENT_CHAIR_NOT_RELEASED`    | `chair_released=1` written with every move/kill that had a chair |
  * | 132  | `APPOINTMENT_CHANGE_STALE`          | expected previous state no longer matches, refused 409 |
+ * | 133  | `APPOINTMENT_CLOSED_VISIT_OPEN`     | cancel / no-show while the patient's visit is still open (slice S7) |
  * | 134  | `APPOINTMENT_CHANGE_APPEND_ONLY`    | no update/delete route exists for `appointment_change` |
  *
- * Rule 133 (cancel against an open visit) is slice S7's — visits do not
- * exist as an API surface yet, so the cancel path deliberately omits it.
+ * Rule 133: a patient who is in the clinic on this appointment cannot have it
+ * cancelled or marked a no-show under them. Close the visit (or record that
+ * they left) first; the appointment's history then tells the truth.
  *
  * Late arrival (open question 14, assumption A6): capacity is a recorded
  * human judgment, never a computed predicate. Promising a new time without
@@ -35,6 +37,7 @@ import {
   getAppointment,
   getChair,
   hasStaffPortalAccess,
+  openVisitOfAppointment,
   insertAppointmentChange,
   listAppointmentChanges,
   occupyingForChairExcept,
@@ -117,6 +120,13 @@ function record(
   }
 }
 
+/** Rule 133: closing an appointment while its visit is open is refused. */
+function assertNoOpenVisit(tx: Tx, appt: AppointmentRow): void {
+  if (openVisitOfAppointment(tx, appt.id) !== undefined) {
+    throw conflict('APPOINTMENT_CLOSED_VISIT_OPEN')
+  }
+}
+
 /** Rule 131: a move/kill that had a chair always records its release. */
 const released = (appt: AppointmentRow): number => (appt.chair_id === null ? 0 : 1)
 
@@ -157,6 +167,7 @@ export function cancelAppointment(deps: ChangeDeps, input: CancelInput): Changed
   }
   return deps.tx.write((tx) => {
     const appt = load(tx, input.appointmentId, input)
+    assertNoOpenVisit(tx, appt)
     return record(deps, tx, appt, {
       changeType: 'Cancelled', previousScheduledAt: appt.scheduled_at, newScheduledAt: null,
       previousChairId: appt.chair_id, newChairId: null, reason: input.reason,
@@ -173,6 +184,7 @@ export interface NoShowInput extends ExpectedState {
 export function markNoShow(deps: ChangeDeps, input: NoShowInput): ChangedAppointment {
   return deps.tx.write((tx) => {
     const appt = load(tx, input.appointmentId, input)
+    assertNoOpenVisit(tx, appt)
     return record(deps, tx, appt, {
       changeType: 'NoShow', previousScheduledAt: appt.scheduled_at, newScheduledAt: null,
       previousChairId: appt.chair_id, newChairId: null, reason: input.reason ?? null,
