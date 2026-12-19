@@ -21,7 +21,7 @@
  *   15 to 20 with slices S5.2 to S5.4; billing's 26 to 28 and 30 with slices
  *   S6.2 and S6.3, 21 to 24 with S6.5, and 34
  *   with S6.8 (31 and 33 are derived); visit operations' 90 and 91, and 133
- *   on the cancel path, with slice S7.
+ *   on the cancel path, with slice S7; chair readiness's 97 to 99 with S8.1.
  * - **`rule: null`** — a declarative constraint the schema still enforces. These
  *   were never triggers, so they have no rule number. The 65 named `ck_*`
  *   constraints reach here through `constraint-map.ts`.
@@ -185,6 +185,14 @@ export const CATALOGUE = {
   VISIT_NOT_OPEN: { rule: null, en: 'that visit is closed; nobody is waiting on it', vi: 'lượt khám này đã đóng; không còn ai chờ trong lượt này' },
   /** A wait is cleared once; the first resolution stands (slice S7.3) */
   VISIT_WAIT_ALREADY_RESOLVED: { rule: null, en: 'that wait has already been resolved', vi: 'lý do chờ này đã được giải quyết' },
+
+  // ---- Chair readiness rules 97-99 (module 12; slice S8.1) ------------------
+  /** Rule 97 — the readiness check is for the appointment's own chair */
+  READINESS_CHAIR_MISMATCH: { rule: 97, en: 'the readiness check is for a different chair than the appointment', vi: 'việc kiểm tra sẵn sàng đang dành cho một ghế khác với ghế của lịch hẹn' },
+  /** Rule 98 — a cancelled or no-show appointment has no chair to prepare */
+  READINESS_APPOINTMENT_CLOSED: { rule: 98, en: 'that appointment is cancelled or no-show', vi: 'lịch hẹn này đã bị huỷ hoặc được đánh dấu là không đến' },
+  /** Rule 99 — whoever owns a blocker must be working now */
+  READINESS_OWNER_NOT_ACTIVE: { rule: 99, en: 'the blocker owner is not currently working', vi: 'người phụ trách xử lý vướng mắc hiện không làm việc' },
 
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */

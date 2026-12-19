@@ -164,3 +164,44 @@ describe('wait tickets (S7.3)', () => {
     expect(r.json().owners).toContainEqual({ id: 'u-ast01', fullName: 'Đỗ Văn Nam', role: 'Assistant' })
   })
 })
+
+describe('chair readiness (S8.1)', () => {
+  const post = (testApi: TestApi, url: string, payload: Record<string, unknown>) =>
+    testApi.inject({ method: 'POST', url: `/api/clinic${url}`, as: testApi.staffId, payload })
+
+  it('the board lists the day; marking the blocked chair Ready shows on it', async () => {
+    const testApi = api()
+    const board = async () =>
+      (await testApi.inject({ method: 'GET', url: '/api/clinic/chair-readiness?date=2026-09-05', as: testApi.staffId })).json()
+    expect((await board()).appointments[0].readiness.status).toBe('Blocked')
+
+    const r = await post(testApi, '/appointments/ap-04/readiness', { chairId: 'ch-01', status: 'Ready' })
+
+    expect(r.statusCode).toBe(200)
+    expect((await board()).appointments[0].readiness).toMatchObject({ status: 'Ready', blockerReason: null })
+  })
+
+  it('97, 98 and 99 answer with their codes and fields', async () => {
+    const testApi = api()
+
+    const chair = await post(testApi, '/appointments/ap-04/readiness', { chairId: 'ch-02', status: 'Ready' })
+    const closed = await post(testApi, '/appointments/ap-03/readiness', { chairId: 'ch-01', status: 'Ready' })
+    const owner = await post(testApi, '/appointments/ap-04/readiness', {
+      chairId: 'ch-01', status: 'Blocked', blockerReason: 'x', blockerOwnerId: 'u-doc02',
+    })
+
+    expect([chair.statusCode, chair.json().error]).toEqual([422, expect.objectContaining({ code: 'READINESS_CHAIR_MISMATCH', field: 'chairId' })])
+    expect([closed.statusCode, closed.json().error.code]).toEqual([409, 'READINESS_APPOINTMENT_CLOSED'])
+    expect([owner.statusCode, owner.json().error]).toEqual([422, expect.objectContaining({ code: 'READINESS_OWNER_NOT_ACTIVE', field: 'blockerOwnerId' })])
+  })
+
+  it('refuses an unknown status or a malformed day at the boundary', async () => {
+    const testApi = api()
+
+    const status = await post(testApi, '/appointments/ap-04/readiness', { chairId: 'ch-01', status: 'Maybe' })
+    const day = await testApi.inject({ method: 'GET', url: '/api/clinic/chair-readiness?date=2026-02-30', as: testApi.staffId })
+
+    expect([status.statusCode, status.json().error.field]).toEqual([400, 'status'])
+    expect([day.statusCode, day.json().error.field]).toEqual([400, 'date'])
+  })
+})
