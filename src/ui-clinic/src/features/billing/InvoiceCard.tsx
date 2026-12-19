@@ -8,10 +8,18 @@ import { Button, Card, Descriptions, Table, Tag } from 'antd'
 import type { TableProps } from 'antd'
 import type { ReactNode } from 'react'
 
-import { useT } from '../../shared/i18n/messages'
+import { useT, type Translate } from '../../shared/i18n/messages'
 import { INVOICE_STATUS_COLOR, type Invoice, type InvoiceLine } from './api'
-import { billingMessages } from './messages'
+import { billingMessages, type BillingText } from './messages'
 import { Vnd } from './Vnd'
+
+/** Once issued, the totals say where the discount came from. */
+const discountLabel = (invoice: Invoice, t: Translate<BillingText>): string =>
+  invoice.voucherCode !== null
+    ? t('totals.discountVoucher', { code: invoice.voucherCode })
+    : invoice.approvedDiscountId !== null
+      ? t('totals.discountApproved')
+      : t('totals.discount')
 
 interface Props {
   invoice: Invoice
@@ -79,7 +87,7 @@ export function InvoiceCard({ invoice, onRemove, removing, children }: Props) {
       />
       <Descriptions size="small" column={4} style={{ marginTop: 16 }} aria-label={t('totals.label')}>
         <Descriptions.Item label={t('totals.subtotal')}><Vnd amount={invoice.subtotalVnd} /></Descriptions.Item>
-        <Descriptions.Item label={t('totals.discount')}><Vnd amount={invoice.discountVnd} /></Descriptions.Item>
+        <Descriptions.Item label={discountLabel(invoice, t)}><Vnd amount={invoice.discountVnd} /></Descriptions.Item>
         <Descriptions.Item label={t('totals.vat')}><Vnd amount={invoice.vatVnd} /></Descriptions.Item>
         <Descriptions.Item label={t('totals.total')}>
           <Vnd amount={invoice.totalVnd} strong />

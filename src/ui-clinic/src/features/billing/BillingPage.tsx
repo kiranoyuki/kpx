@@ -3,8 +3,9 @@
  *
  * Pick the patient and plan; the page lists the plan's invoices and the work
  * ready to bill, each piece already priced by the API. A draft invoice takes
- * lines and gives them back; every figure on it — price, quantity, VAT, totals
- * — comes from the API, which owns the arithmetic (rules 25 and 29).
+ * lines and gives them back, then is issued with its discount and legal
+ * number; every figure on it — price, quantity, discount, VAT, totals — comes
+ * from the API, which owns the arithmetic (rules 22, 25 and 29).
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -21,6 +22,7 @@ import { planningApi } from '../planning/api'
 import { planningMessages } from '../planning/messages'
 import { billingApi, formatVnd, INVOICE_STATUS_COLOR, type BillableItem, type Invoice, type InvoiceLine, type PlanBilling } from './api'
 import { InvoiceCard } from './InvoiceCard'
+import { IssuePanel } from './IssuePanel'
 import { billingMessages, type BillingText } from './messages'
 import { Vnd } from './Vnd'
 
@@ -213,7 +215,21 @@ export function BillingPage() {
               invoice={invoice.data}
               onRemove={(line) => removeLine.mutate(line)}
               removing={removeLine.isPending ? removeLine.variables.id : undefined}
-            />
+            >
+              {invoice.data.status === 'Draft' && (
+                <IssuePanel
+                  invoice={invoice.data}
+                  onIssued={async (issued) => {
+                    select({ person: personId, plan: planId, invoice: issued.id })
+                    await succeed(
+                      { text: (t) => t('notice.issued', { number: issued.legalNumber ?? '', total: formatVnd(issued.totalVnd) }) },
+                      issued,
+                    )
+                  }}
+                  onError={fail}
+                />
+              )}
+            </InvoiceCard>
           )}
         </>
       )}
