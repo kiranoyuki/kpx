@@ -73,3 +73,50 @@ test('a blocked chair shows on the reception queue row, then Ready replaces it',
   await expect(queueRow).toContainText('Chair Ready')
   await expect(queueRow).not.toContainText('Previous patient still in the chair')
 })
+
+/**
+ * S8.4 (slice-plan E2E): readiness Ready → ToChair accepted → InChair. The
+ * desk's first try is refused while the chair is not ready (rule 92); after
+ * the assistant marks it Ready, reception sends the patient and the assistant
+ * accepts them from the Chairs page.
+ */
+test('readiness Ready, then the handover is accepted and the patient is InChair', async ({ page }) => {
+  const date = runDay()
+  const person = { name: `Lên Ghế ${stamp}`, phone: `05${stamp}5` }
+  await page.addInitScript(() => localStorage.setItem('kpx.actingUser', 'u-rec01'))
+  await page.goto('/reception')
+  await expect(page.getByRole('heading', { name: 'Reception queue' })).toBeVisible()
+  expect(await bookAndArrive(page, person, date)).toEqual([201, 201])
+  await page.reload()
+
+  const queueRow = page.getByRole('row', { name: new RegExp(person.name) })
+  await queueRow.getByRole('button', { name: 'Send to chair' }).click()
+  await expect(page.getByText(/VISIT_CHAIR_NOT_READY/)).toBeVisible()
+
+  // The assistant marks the chair Ready through the API, as the Chairs page would.
+  const ready = await page.evaluate(async ({ fullName, date }) => {
+    const headers = { 'Content-Type': 'application/json', 'X-Acting-User': 'u-ast01' }
+    const board = (await (await fetch(`/api/clinic/chair-readiness?date=${date}`, { headers })).json()) as {
+      appointments: Array<{ appointmentId: string; patient: string }>
+    }
+    const appt = board.appointments.find((a) => a.patient === fullName)
+    const r = await fetch(`/api/clinic/appointments/${appt?.appointmentId ?? ''}/readiness`, {
+      method: 'POST', headers, body: JSON.stringify({ chairId: 'ch-02', status: 'Ready' }),
+    })
+    return r.status
+  }, { fullName: person.name, date })
+  expect(ready).toBe(200)
+
+  await queueRow.getByRole('button', { name: 'Send to chair' }).click()
+  await expect(page.getByText(`${person.name} sent to the chair; an assistant will accept.`)).toBeVisible()
+  await expect(queueRow).toContainText('ReadyForChair')
+
+  await page.addInitScript(() => localStorage.setItem('kpx.actingUser', 'u-ast01'))
+  await page.goto('/chairs')
+  const ticket = page.getByRole('row', { name: new RegExp(person.name) }).filter({ hasText: 'Phạm Thu Hà' })
+  await ticket.getByRole('button', { name: 'Accept patient' }).click()
+  await expect(page.getByText(`${person.name} is in the chair.`)).toBeVisible()
+
+  await page.goto('/reception')
+  await expect(queueRow).toContainText('InChair')
+})
