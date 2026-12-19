@@ -205,3 +205,36 @@ describe('chair readiness (S8.1)', () => {
     expect([day.statusCode, day.json().error.field]).toEqual([400, 'date'])
   })
 })
+
+describe('the handover to the chair (S8.3)', () => {
+  const post = (testApi: TestApi, url: string, as: string, payload?: Record<string, unknown>) =>
+    testApi.inject({ method: 'POST', url: `/api/clinic${url}`, as, ...(payload === undefined ? {} : { payload }) })
+
+  it('E2E path: reception sends the walk-in, the assistant sees and accepts it, the visit is InChair', async () => {
+    const testApi = api()
+
+    const sent = await post(testApi, '/visits/v-08/send-to-chair', 'u-rec01', {})
+    expect(sent.statusCode).toBe(201)
+    const { id } = sent.json() as { id: string }
+    const pending = await testApi.inject({ method: 'GET', url: '/api/clinic/handovers/pending', as: 'u-ast01' })
+    expect(pending.json().handovers).toContainEqual(expect.objectContaining({ id, kind: 'ToChair', patient: 'Lý Văn Hùng', from: 'Phạm Thu Hà' }))
+
+    const accepted = await post(testApi, `/handovers/${id}/accept`, 'u-ast01')
+
+    expect([accepted.statusCode, accepted.json().visitStatus]).toEqual([200, 'InChair'])
+  })
+
+  it('92 and 100 answer with their codes; a decline needs a reason', async () => {
+    const testApi = api()
+    const visit = (await post(testApi, '/visits', 'u-rec01', { personId: 'u-prv01', appointmentId: 'ap-04', reason: 'Follow-up' })).json() as { id: string }
+
+    const blocked = await post(testApi, `/visits/${visit.id}/send-to-chair`, 'u-rec01', {})
+    const { id } = (await post(testApi, '/visits/v-08/send-to-chair', 'u-rec01', {})).json() as { id: string }
+    const doctor = await post(testApi, `/handovers/${id}/accept`, 'u-doc01')
+    const noReason = await post(testApi, `/handovers/${id}/decline`, 'u-ast01', { reason: ' ' })
+
+    expect([blocked.statusCode, blocked.json().error.code]).toEqual([409, 'VISIT_CHAIR_NOT_READY'])
+    expect([doctor.statusCode, doctor.json().error.code]).toEqual([409, 'HANDOVER_ROLE_MISMATCH'])
+    expect([noReason.statusCode, noReason.json().error.field]).toEqual([400, 'reason'])
+  })
+})

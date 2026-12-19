@@ -15,9 +15,20 @@ const VISIT_CODES = {
   VISIT_APPOINTMENT_ALREADY_USED: null,
   VISIT_NOT_OPEN: null,
   VISIT_WAIT_ALREADY_RESOLVED: null,
+  VISIT_CHAIR_NOT_READY: 92,
+  VISIT_TO_CHAIR_NOT_ACCEPTED: 93,
+  VISIT_NEW_ISSUE_NOT_ASSESSED: 94,
+  VISIT_NOT_WAITING: null,
+  ASSESSOR_NOT_DOCTOR: null,
   READINESS_CHAIR_MISMATCH: 97,
   READINESS_APPOINTMENT_CLOSED: 98,
   READINESS_OWNER_NOT_ACTIVE: 99,
+  HANDOVER_ROLE_MISMATCH: 100,
+  HANDOVER_DECLINED_FINAL: 101,
+  HANDOVER_NOT_ADDRESSEE: null,
+  HANDOVER_SELF_ACCEPT: null,
+  HANDOVER_NOT_PENDING: null,
+  HANDOVER_ALREADY_PENDING: null,
 } as const
 
 describe('visit operations catalogue coverage', () => {
@@ -34,6 +45,6 @@ describe('visit operations catalogue coverage', () => {
       .flatMap((entry) => (entry.rule !== null && entry.rule >= 90 && entry.rule <= 104 ? [entry.rule] : []))
       .sort((a, b) => a - b)
 
-    expect(inRange).toEqual([90, 91, 97, 98, 99])
+    expect(inRange).toEqual([90, 91, 92, 93, 94, 97, 98, 99, 100, 101])
   })
 })

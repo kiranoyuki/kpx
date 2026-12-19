@@ -352,3 +352,161 @@ export function listChairs(tx: Tx): Array<{ id: string; code: string }> {
     tx.qb.selectFrom('chair').select(['id', 'code']).orderBy('display_order'),
   )
 }
+
+// ---- Handover to the chair (slice S8.3) -------------------------------------
+
+export interface HandoverRow {
+  id: string
+  visitId: string
+  kind: string
+  fromUserId: string
+  toUserId: string | null
+  toRole: string | null
+  status: string
+}
+
+export interface NewHandover {
+  id: string
+  visitId: string
+  kind: 'ToChair' | 'ToDesk'
+  fromUserId: string
+  toUserId: string | null
+  toRole: string | null
+  sentAt: string
+}
+
+export interface PendingHandoverRow {
+  id: string
+  visit_id: string
+  kind: string
+  patient: string
+  chair: string | null
+  scheduled_at: string | null
+  from_name: string
+  to_name: string | null
+  to_role: string | null
+  sent_at: string
+}
+
+/** The facts `domain/chair-entry.ts` decides on, read for one visit. */
+export interface ChairEntryRow {
+  booked: boolean
+  readinessStatus: string | null
+  toChairAccepted: boolean
+  newIssueReported: boolean
+  assessmentRequested: boolean
+  openAssessmentWaits: number
+}
+
+export function getUserRole(tx: Tx, userId: string): string | undefined {
+  return tx.get<{ role: string }>(tx.qb.selectFrom('app_user').select('role').where('id', '=', userId))?.role
+}
+
+export function setVisitStatus(tx: Tx, visitId: string, status: string): void {
+  tx.run(tx.qb.updateTable('visit').set({ status }).where('id', '=', visitId))
+}
+
+export function markNewIssue(tx: Tx, visitId: string, at: string): void {
+  tx.run(
+    tx.qb
+      .updateTable('visit')
+      .set({ new_issue_reported: 1, assessment_requested: 1, assessment_requested_at: at })
+      .where('id', '=', visitId),
+  )
+}
+
+export function chairEntryFactsOf(tx: Tx, visitId: string): ChairEntryRow {
+  const v = tx.get<{ appointment_id: string | null; new_issue_reported: number; assessment_requested: number }>(
+    tx.qb.selectFrom('visit').select(['appointment_id', 'new_issue_reported', 'assessment_requested']).where('id', '=', visitId),
+  )
+  if (v === undefined) throw new Error(`visit ${visitId} vanished inside its own write`)
+  const readiness =
+    v.appointment_id === null ? undefined : getReadinessOfAppointment(tx, v.appointment_id)
+  const accepted = tx.get<{ id: string }>(
+    tx.qb.selectFrom('visit_handover').select('id')
+      .where('visit_id', '=', visitId).where('kind', '=', 'ToChair').where('status', '=', 'Accepted'),
+  )
+  const open = tx.get<{ n: number }>(
+    tx.qb.selectFrom('visit_wait').select((eb) => eb.fn.countAll<number>().as('n'))
+      .where('visit_id', '=', visitId).where('reason', '=', 'NewIssueAssessment').where('resolved_at', 'is', null),
+  )
+  return {
+    booked: v.appointment_id !== null,
+    readinessStatus: readiness?.status ?? null,
+    toChairAccepted: accepted !== undefined,
+    newIssueReported: v.new_issue_reported === 1,
+    assessmentRequested: v.assessment_requested === 1,
+    openAssessmentWaits: Number(open?.n ?? 0),
+  }
+}
+
+export function pendingHandover(tx: Tx, visitId: string, kind: string): { id: string } | undefined {
+  return tx.get<{ id: string }>(
+    tx.qb.selectFrom('visit_handover').select('id')
+      .where('visit_id', '=', visitId).where('kind', '=', kind).where('status', '=', 'Pending'),
+  )
+}
+
+export function insertHandover(tx: Tx, h: NewHandover): void {
+  tx.run(
+    tx.qb.insertInto('visit_handover').values({
+      id: h.id,
+      visit_id: h.visitId,
+      kind: h.kind,
+      from_user_id: h.fromUserId,
+      to_user_id: h.toUserId,
+      to_role: h.toRole,
+      sent_at: h.sentAt,
+    }),
+  )
+}
+
+export function getHandover(tx: Tx, id: string): HandoverRow | undefined {
+  return tx.get<HandoverRow>(
+    tx.qb
+      .selectFrom('visit_handover')
+      .select([
+        'id', 'visit_id as visitId', 'kind', 'from_user_id as fromUserId',
+        'to_user_id as toUserId', 'to_role as toRole', 'status',
+      ])
+      .where('id', '=', id),
+  )
+}
+
+export function acceptHandoverRow(tx: Tx, id: string, by: string, at: string): void {
+  tx.run(
+    tx.qb.updateTable('visit_handover')
+      .set({ status: 'Accepted', accepted_by: by, accepted_at: at })
+      .where('id', '=', id).where('status', '=', 'Pending'),
+  )
+}
+
+export function declineHandoverRow(tx: Tx, id: string, reason: string): void {
+  tx.run(
+    tx.qb.updateTable('visit_handover')
+      .set({ status: 'Declined', declined_reason: reason })
+      .where('id', '=', id).where('status', '=', 'Pending'),
+  )
+}
+
+/** Every ticket still waiting for an answer, on open visits, oldest first. */
+export function listPendingHandovers(tx: Tx): PendingHandoverRow[] {
+  return tx.all<PendingHandoverRow>(
+    tx.qb
+      .selectFrom('visit_handover as h')
+      .innerJoin('visit as v', 'v.id', 'h.visit_id')
+      .innerJoin('app_user as p', 'p.id', 'v.person_id')
+      .innerJoin('app_user as f', 'f.id', 'h.from_user_id')
+      .leftJoin('app_user as t', 't.id', 'h.to_user_id')
+      .leftJoin('chair as c', 'c.id', 'v.chair_id')
+      .leftJoin('appointment as a', 'a.id', 'v.appointment_id')
+      .select([
+        'h.id', 'h.visit_id', 'h.kind', 'p.full_name as patient', 'c.code as chair', 'a.scheduled_at',
+        'f.full_name as from_name', 't.full_name as to_name', 'h.to_role', 'h.sent_at',
+      ])
+      .where('h.status', '=', 'Pending')
+      .where('v.status', 'not in', CLOSED_VISIT_STATUSES)
+      .orderBy('h.sent_at')
+      .orderBy('h.id'),
+  )
+}

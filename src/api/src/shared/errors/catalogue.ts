@@ -21,7 +21,8 @@
  *   15 to 20 with slices S5.2 to S5.4; billing's 26 to 28 and 30 with slices
  *   S6.2 and S6.3, 21 to 24 with S6.5, and 34
  *   with S6.8 (31 and 33 are derived); visit operations' 90 and 91, and 133
- *   on the cancel path, with slice S7; chair readiness's 97 to 99 with S8.1.
+ *   on the cancel path, with slice S7; chair readiness's 97 to 99 with S8.1;
+ *   the chair gate's 92 to 94 and the handover's 100 and 101 with S8.3.
  * - **`rule: null`** — a declarative constraint the schema still enforces. These
  *   were never triggers, so they have no rule number. The 65 named `ck_*`
  *   constraints reach here through `constraint-map.ts`.
@@ -186,6 +187,17 @@ export const CATALOGUE = {
   /** A wait is cleared once; the first resolution stands (slice S7.3) */
   VISIT_WAIT_ALREADY_RESOLVED: { rule: null, en: 'that wait has already been resolved', vi: 'lý do chờ này đã được giải quyết' },
 
+  /** Rule 92 — a booked visit goes into the chair only when its chair check is Ready */
+  VISIT_CHAIR_NOT_READY: { rule: 92, en: 'the chair is not ready for this appointment', vi: 'ghế chưa sẵn sàng cho lịch hẹn này' },
+  /** Rule 93 — someone at the chair must have accepted the patient */
+  VISIT_TO_CHAIR_NOT_ACCEPTED: { rule: 93, en: 'the chair handover has not been accepted', vi: 'việc bàn giao bệnh nhân lên ghế chưa được chấp nhận' },
+  /** Rule 94 — a new issue is assessed by a doctor before the chair */
+  VISIT_NEW_ISSUE_NOT_ASSESSED: { rule: 94, en: 'the new issue has not been assessed by a doctor', vi: 'vấn đề mới chưa được bác sĩ đánh giá' },
+  /** Only a visit still waiting can be sent to the chair (slice S8.3) */
+  VISIT_NOT_WAITING: { rule: null, en: 'that patient is already in the chair or past it', vi: 'bệnh nhân này đã lên ghế hoặc đã qua bước đó' },
+  /** A new issue is assessed by a working doctor (slice S8.3) */
+  ASSESSOR_NOT_DOCTOR: { rule: null, en: 'the assessment must be owned by a doctor who is working now', vi: 'việc đánh giá phải do một bác sĩ đang làm việc phụ trách' },
+
   // ---- Chair readiness rules 97-99 (module 12; slice S8.1) ------------------
   /** Rule 97 — the readiness check is for the appointment's own chair */
   READINESS_CHAIR_MISMATCH: { rule: 97, en: 'the readiness check is for a different chair than the appointment', vi: 'việc kiểm tra sẵn sàng đang dành cho một ghế khác với ghế của lịch hẹn' },
@@ -193,6 +205,20 @@ export const CATALOGUE = {
   READINESS_APPOINTMENT_CLOSED: { rule: 98, en: 'that appointment is cancelled or no-show', vi: 'lịch hẹn này đã bị huỷ hoặc được đánh dấu là không đến' },
   /** Rule 99 — whoever owns a blocker must be working now */
   READINESS_OWNER_NOT_ACTIVE: { rule: 99, en: 'the blocker owner is not currently working', vi: 'người phụ trách xử lý vướng mắc hiện không làm việc' },
+
+  // ---- Handover rules 100-101 (module 12; slice S8.3) -----------------------
+  /** Rule 100 — a ticket sent to a role is answered by someone holding it */
+  HANDOVER_ROLE_MISMATCH: { rule: 100, en: 'that user does not hold the role this handover was sent to', vi: 'người dùng này không giữ vai trò mà việc bàn giao được gửi tới' },
+  /** Rule 101 — a declined ticket stays declined; raise a new one */
+  HANDOVER_DECLINED_FINAL: { rule: 101, en: 'a declined handover cannot be re-opened; raise a new ticket', vi: 'phiếu bàn giao đã bị từ chối không thể mở lại; hãy tạo phiếu mới' },
+  /** A ticket to a named person is theirs to answer (slice S8.3) */
+  HANDOVER_NOT_ADDRESSEE: { rule: null, en: 'this handover was sent to someone else', vi: 'phiếu bàn giao này được gửi cho người khác' },
+  /** Nobody accepts their own handover (`accepted_by <> from_user_id`) */
+  HANDOVER_SELF_ACCEPT: { rule: null, en: 'you sent this handover; someone else must answer it', vi: 'bạn là người gửi phiếu bàn giao này; người khác phải trả lời' },
+  /** Only a Pending ticket can be answered (slice S8.3) */
+  HANDOVER_NOT_PENDING: { rule: null, en: 'that handover has already been answered', vi: 'phiếu bàn giao này đã được trả lời' },
+  /** One pending ticket per visit and kind (`uq_handover_pending`) */
+  HANDOVER_ALREADY_PENDING: { rule: null, en: 'this patient already has a handover waiting for an answer', vi: 'bệnh nhân này đã có một phiếu bàn giao đang chờ trả lời' },
 
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */
