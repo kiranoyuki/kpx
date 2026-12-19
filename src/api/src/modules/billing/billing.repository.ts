@@ -42,11 +42,13 @@ export interface InvoiceRow {
   discount_amount: number
   vat_total: number
   total: number
+  promotion_code: string | null
+  discount_proposal_id: string | null
 }
 
 const INVOICE_COLUMNS = [
   ...['id', 'treatment_plan_id', 'patient_id', 'status', 'invoice_serial', 'invoice_number', 'issued_at'],
-  ...['subtotal', 'discount_amount', 'vat_total', 'total'],
+  ...['subtotal', 'discount_amount', 'vat_total', 'total', 'promotion_code', 'discount_proposal_id'],
 ] as const
 
 export function getInvoice(tx: Tx, id: string): InvoiceRow | undefined {
@@ -193,6 +195,117 @@ export function openVisitOf(tx: Tx, personId: string): string | undefined {
   )?.id
 }
 
+// ---- discounts and the legal number ----------------------------------------
+
+export interface PromotionRow {
+  id: string
+  code: string
+  discount_type: 'Percentage' | 'FixedAmount'
+  discount_value: number
+  start_date: string
+  end_date: string
+  max_redemptions: number | null
+  is_active: number
+}
+
+/** Codes match regardless of case, as `uq_promotion_code` does. */
+export function promotionByCode(tx: Tx, code: string): PromotionRow | undefined {
+  return tx.get<PromotionRow>(
+    tx.qb
+      .selectFrom('promotion')
+      .select(['id', 'code', 'discount_type', 'discount_value', 'start_date', 'end_date', 'max_redemptions', 'is_active'])
+      .where((eb) => eb(eb.fn('upper', ['code']), '=', code.toUpperCase())),
+  )
+}
+
+/** Issued invoices that redeemed the promotion. A draft has redeemed nothing. */
+export function redemptionsOf(tx: Tx, promotionId: string): number {
+  const row = tx.get<{ n: number }>(
+    tx.qb
+      .selectFrom('invoice')
+      .select((eb) => eb.fn.countAll<number>().as('n'))
+      .where('promotion_id', '=', promotionId)
+      .where('status', '!=', 'Draft'),
+  )
+  return row?.n ?? 0
+}
+
+export interface ProposalRow {
+  id: string
+  discount_type: 'Percentage' | 'FixedAmount'
+  discount_value: number
+  status: string
+  expires_on: string | null
+}
+
+export function proposalsOf(tx: Tx, planId: string): ProposalRow[] {
+  return tx.all<ProposalRow>(
+    tx.qb
+      .selectFrom('discount_proposal')
+      .select(['id', 'discount_type', 'discount_value', 'status', 'expires_on'])
+      .where('treatment_plan_id', '=', planId)
+      .orderBy('id'),
+  )
+}
+
+/** The highest number taken in a serial; 0 when the serial is new. */
+export function lastNumberIn(tx: Tx, serial: string): number {
+  const row = tx.get<{ n: string | null }>(
+    tx.qb
+      .selectFrom('invoice')
+      .select((eb) => eb.fn.max('invoice_number').as('n'))
+      .where('invoice_serial', '=', serial),
+  )
+  return row?.n == null ? 0 : Number(row.n)
+}
+
+// ---- payments --------------------------------------------------------------
+
+/** Money in, money out, and deposits applied to the invoice's lines. */
+export function settlementOf(tx: Tx, invoiceId: string): { received: number; refunded: number; deposit_applied: number } {
+  const money = tx.get<{ received: number | null; refunded: number | null }>(
+    tx.qb
+      .selectFrom('payment')
+      .select((eb) => [
+        eb.fn.sum<number>(eb.case().when('direction', '=', 'In').then(eb.ref('amount')).end()).as('received'),
+        eb.fn.sum<number>(eb.case().when('direction', '=', 'Out').then(eb.ref('amount')).end()).as('refunded'),
+      ])
+      .where('invoice_id', '=', invoiceId),
+  )
+  const deposits = tx.get<{ applied: number | null }>(
+    tx.qb
+      .selectFrom('deposit_allocation as da')
+      .innerJoin('invoice_line as l', 'l.id', 'da.invoice_line_id')
+      .select((eb) => eb.fn.sum<number>('da.amount_vnd').as('applied'))
+      .where('l.invoice_id', '=', invoiceId),
+  )
+  return { received: money?.received ?? 0, refunded: money?.refunded ?? 0, deposit_applied: deposits?.applied ?? 0 }
+}
+
+export interface PaymentRow {
+  id: string
+  direction: 'In' | 'Out'
+  amount: number
+  method: string
+  paid_at: string
+  reference_number: string | null
+  notes: string | null
+  received_by_name: string
+}
+
+export function paymentsOf(tx: Tx, invoiceId: string): PaymentRow[] {
+  return tx.all<PaymentRow>(
+    tx.qb
+      .selectFrom('payment as p')
+      .innerJoin('app_user as u', 'u.id', 'p.received_by')
+      .select(['p.id as id', 'p.direction as direction', 'p.amount as amount', 'p.method as method', 'p.paid_at as paid_at'])
+      .select(['p.reference_number as reference_number', 'p.notes as notes', 'u.full_name as received_by_name'])
+      .where('p.invoice_id', '=', invoiceId)
+      .orderBy('p.paid_at')
+      .orderBy('p.id'),
+  )
+}
+
 // ---- writes ---------------------------------------------------------------
 
 export function insertInvoice(tx: Tx, row: { id: string; planId: string; patientId: string }): void {
@@ -216,6 +329,8 @@ export interface NewLine {
   lineTotalVnd: number
   visitId: string | null
   at: string
+  /** Set on a credit: the charged line it reverses. */
+  creditsLineId?: string
 }
 
 export function insertLine(tx: Tx, line: NewLine): void {
@@ -236,6 +351,7 @@ export function insertLine(tx: Tx, line: NewLine): void {
       line_total: line.lineTotalVnd,
       visit_id: line.visitId,
       issued_at: line.at,
+      credits_line_id: line.creditsLineId ?? null,
     }),
   )
 }
@@ -272,6 +388,70 @@ export function bindProcedurePrice(tx: Tx, procedureId: string, unitPriceVnd: nu
 /** A draft line taken off before issue: nothing charges the procedure any more. */
 export function releaseProcedurePrice(tx: Tx, procedureId: string): void {
   tx.run(tx.qb.updateTable('treatment_procedure').set({ unit_price: null }).where('id', '=', procedureId))
+}
+
+/** A line keeps the time it was added: its place on the invoice. */
+export function setLineDiscount(tx: Tx, lineId: string, discountVnd: number, vatVnd: number): void {
+  tx.run(tx.qb.updateTable('invoice_line').set({ discount_amount: discountVnd, vat_amount: vatVnd }).where('id', '=', lineId))
+}
+
+export interface IssueStamp {
+  serial: string
+  number: string
+  at: string
+  promotion: { id: string; code: string } | null
+  proposalId: string | null
+}
+
+export function stampIssued(tx: Tx, invoiceId: string, stamp: IssueStamp): void {
+  tx.run(
+    tx.qb
+      .updateTable('invoice')
+      .set({
+        status: 'Issued',
+        invoice_serial: stamp.serial,
+        invoice_number: stamp.number,
+        issued_at: stamp.at,
+        promotion_id: stamp.promotion?.id ?? null,
+        promotion_code: stamp.promotion?.code ?? null,
+        discount_proposal_id: stamp.proposalId,
+      })
+      .where('id', '=', invoiceId),
+  )
+}
+
+export interface NewPayment {
+  id: string
+  invoiceId: string
+  /** In: money received. Out: a refund. */
+  direction: 'In' | 'Out'
+  amountVnd: number
+  method: string
+  at: string
+  receivedBy: string
+  referenceNumber: string | null
+  notes: string | null
+}
+
+export function insertPayment(tx: Tx, p: NewPayment): void {
+  tx.run(
+    tx.qb.insertInto('payment').values({
+      id: p.id,
+      invoice_id: p.invoiceId,
+      direction: p.direction,
+      amount: p.amountVnd,
+      method: p.method,
+      paid_at: p.at,
+      received_by: p.receivedBy,
+      reference_number: p.referenceNumber,
+      notes: p.notes,
+    }),
+  )
+}
+
+/** Rule 33 — the status the payments add up to. */
+export function setInvoiceStatus(tx: Tx, invoiceId: string, status: string): void {
+  tx.run(tx.qb.updateTable('invoice').set({ status }).where('id', '=', invoiceId))
 }
 
 /** Rules 29 and 32 — what a session's work was worth. Commission follows this. */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  creditOf,
   invoiceTotals,
   isBillableProcedure,
   isBillableSession,
@@ -76,5 +77,18 @@ describe('25 — invoice totals are derived from the lines', () => {
 
   it('E9 — an empty draft adds up to nothing', () => {
     expect(invoiceTotals([])).toEqual({ subtotalVnd: 0, discountVnd: 0, vatVnd: 0, totalVnd: 0 })
+  })
+})
+
+describe('a credit reverses what a line charged', () => {
+  it('its net at quantity 1, negated, with the VAT negated too', () => {
+    // The root canal issued with the approved 10%: 3,500,000 less 350,000, VAT 315,000.
+    expect(creditOf(3_500_000, 350_000, 1000)).toEqual({ unitPriceVnd: 3_150_000, lineTotalVnd: -3_150_000, vatVnd: -315_000 })
+  })
+
+  it('VAT that rounded up on the charge rounds the same way on the credit', () => {
+    // 10% of 12,345 is 1,234.5: the charge took 1,235, so the credit gives back 1,235.
+    expect(lineVat(12_345, 0, 1000)).toBe(1_235)
+    expect(creditOf(12_345, 0, 1000).vatVnd).toBe(-1_235)
   })
 })

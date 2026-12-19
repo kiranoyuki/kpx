@@ -12,6 +12,7 @@ import { AppointmentsPage } from '../features/scheduling/AppointmentsPage'
 import { ReceptionPage } from '../features/reception/ReceptionPage'
 import { PlansPage } from '../features/planning/PlansPage'
 import { ClinicalRecordPage } from '../features/clinical/ClinicalRecordPage'
+import { BillingPage } from '../features/billing/BillingPage'
 import { SettingsPage } from '../features/system/SettingsPage'
 
 export function App() {
@@ -29,6 +30,7 @@ export function App() {
               <Route path="reception" element={<ReceptionPage />} />
               <Route path="plans" element={<PlansPage />} />
               <Route path="chart" element={<ClinicalRecordPage />} />
+              <Route path="billing" element={<BillingPage />} />
               <Route path="health" element={<HealthPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
