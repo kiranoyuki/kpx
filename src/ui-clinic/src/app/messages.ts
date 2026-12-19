@@ -5,6 +5,7 @@ export const shellMessages = defineMessages({
   en: {
     'nav.overview': 'Overview',
     'nav.patients': 'Patients',
+    'nav.reception': 'Reception',
     'nav.appointments': 'Appointments',
     'nav.plans': 'Treatment plans',
     'nav.chart': 'Clinical record',
@@ -16,6 +17,7 @@ export const shellMessages = defineMessages({
   vi: {
     'nav.overview': 'Tổng quan',
     'nav.patients': 'Bệnh nhân',
+    'nav.reception': 'Tiếp tân',
     'nav.appointments': 'Lịch hẹn',
     'nav.plans': 'Kế hoạch điều trị',
     'nav.chart': 'Hồ sơ lâm sàng',
