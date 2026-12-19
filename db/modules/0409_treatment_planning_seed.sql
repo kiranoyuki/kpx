@@ -119,8 +119,8 @@ INSERT INTO special_procedure_proposal (id, treatment_plan_id, proposed_by, serv
 ('sp-01', 'tp-01', 'u-doc01', 'sc-07', 'Non-restorable #46 already extracted. Bone volume adequate on CBCT; implant is the only fixed option that avoids preparing sound adjacent teeth.', 25000000, 'Approved', 'u-mgr01', '2026-08-25 04:00:00', 'Approved. Osstem fixture, standard rate.'),
 ('sp-02', 'tp-02', 'u-doc04', 'sc-08', 'Class II div 1 with 8mm overjet and lip incompetence. Fixed appliance indicated; patient is 23 and growth is complete.', 55000000, 'Pending', NULL, NULL, NULL);
 
-INSERT INTO discount_proposal (id, treatment_plan_id, proposed_by, discount_type, discount_value, reason, status, reviewed_by, reviewed_at, review_note) VALUES
-('dp-01', 'tp-03', 'u-doc01', 'Percentage', 10, 'Long-standing patient, third course of treatment this year. Requesting a goodwill discount on the crown.', 'Approved', 'u-mgr01', '2026-08-29 01:30:00', 'Approved at 10%.');
+INSERT INTO discount_proposal (id, treatment_plan_id, proposed_by, discount_type, discount_value, reason, status, reviewed_by, reviewed_at, review_note, expires_on) VALUES
+('dp-01', 'tp-03', 'u-doc01', 'Percentage', 10, 'Long-standing patient, third course of treatment this year. Requesting a goodwill discount on the crown.', 'Approved', 'u-mgr01', '2026-08-29 01:30:00', 'Approved at 10%, until the end of the year.', '2026-12-31');
 
 
 -- ----------------------------------------------------------- derived values --
