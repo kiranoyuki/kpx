@@ -15,6 +15,9 @@ const VISIT_CODES = {
   VISIT_APPOINTMENT_ALREADY_USED: null,
   VISIT_NOT_OPEN: null,
   VISIT_WAIT_ALREADY_RESOLVED: null,
+  READINESS_CHAIR_MISMATCH: 97,
+  READINESS_APPOINTMENT_CLOSED: 98,
+  READINESS_OWNER_NOT_ACTIVE: 99,
 } as const
 
 describe('visit operations catalogue coverage', () => {
@@ -26,11 +29,11 @@ describe('visit operations catalogue coverage', () => {
     expect(entry.vi.trim()).not.toBe('')
   })
 
-  it('carries exactly the visit-lifecycle rules landed so far in 90-96', () => {
+  it('carries exactly the visit rules landed so far in 90-104', () => {
     const inRange = Object.values(CATALOGUE)
-      .flatMap((entry) => (entry.rule !== null && entry.rule >= 90 && entry.rule <= 96 ? [entry.rule] : []))
+      .flatMap((entry) => (entry.rule !== null && entry.rule >= 90 && entry.rule <= 104 ? [entry.rule] : []))
       .sort((a, b) => a - b)
 
-    expect(inRange).toEqual([90, 91])
+    expect(inRange).toEqual([90, 91, 97, 98, 99])
   })
 })
