@@ -468,3 +468,10 @@ export function sessionIdsOf(tx: Tx, procedureId: string): Array<{ id: string; s
       .orderBy('session_number'),
   )
 }
+
+/** Every at-chair decision about a procedure (rule 108 reads today's). */
+export function chairChoicesFor(tx: Tx, procedureId: string): Array<{ choice: string; decidedAt: string }> {
+  return tx.all<{ choice: string; decidedAt: string }>(
+    tx.qb.selectFrom('chair_choice').select(['choice', 'decided_at as decidedAt']).where('procedure_id', '=', procedureId),
+  )
+}

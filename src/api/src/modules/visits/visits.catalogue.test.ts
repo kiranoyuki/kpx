@@ -36,6 +36,11 @@ const VISIT_CODES = {
   STAFF_CHANGE_ALREADY_PENDING: null,
   STAFF_CHANGE_NOT_INCOMING: null,
   STAFF_CHANGE_NOT_PENDING: null,
+  CHOICE_PROCEDURE_OTHER_PATIENT: 105,
+  CHOICE_TASK_OTHER_PATIENT: 106,
+  CHOICE_VISIT_CLOSED: 107,
+  CHOICE_FUTURE_WORK_BILLED_TODAY: 108,
+  CHOICE_FIELD_NOT_ALLOWED: null,
 } as const
 
 describe('visit operations catalogue coverage', () => {
@@ -47,11 +52,11 @@ describe('visit operations catalogue coverage', () => {
     expect(entry.vi.trim()).not.toBe('')
   })
 
-  it('carries exactly the visit rules landed so far in 90-104', () => {
+  it('carries exactly the visit rules landed so far in 90-108', () => {
     const inRange = Object.values(CATALOGUE)
-      .flatMap((entry) => (entry.rule !== null && entry.rule >= 90 && entry.rule <= 104 ? [entry.rule] : []))
+      .flatMap((entry) => (entry.rule !== null && entry.rule >= 90 && entry.rule <= 108 ? [entry.rule] : []))
       .sort((a, b) => a - b)
 
-    expect(inRange).toEqual([90, 91, 92, 93, 94, 97, 98, 99, 100, 101, 102, 103, 104])
+    expect(inRange).toEqual([90, 91, 92, 93, 94, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108])
   })
 })
