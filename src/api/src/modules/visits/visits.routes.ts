@@ -1,0 +1,35 @@
+/**
+ * Routes for visit operations (module 12, slice S7). Registered under
+ * `/api/clinic`, whose `onRequest` hook has already refused anyone who is not
+ * staff; the principal check below is for the type system.
+ */
+
+import type { FastifyInstance } from 'fastify'
+
+import { unauthorized } from '../../shared/errors/AppError.js'
+import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
+import { parseRequest } from '../../platform/http/request.js'
+import { getQueue } from './get-queue.js'
+import { openVisit } from './open-visit.js'
+import { openVisitBody, toOpenVisitInput } from './open-visit.http.js'
+
+export async function visitRoutes(app: FastifyInstance): Promise<void> {
+  const staffId = (request: { principal: { kind: string; userId?: string } }): string => {
+    if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    return (request.principal as { userId: string }).userId
+  }
+
+  app.get('/visit-queue', async () => getQueue(app.tx, app.clock))
+
+  app.post('/visits', async (request, reply) => {
+    const body = parseRequest(openVisitBody, request.body)
+    const visit = openVisit({
+      input: toOpenVisitInput(body),
+      tx: app.tx,
+      clock: app.clock,
+      ids: app.ids,
+      staffId: staffId(request),
+    })
+    return reply.status(201).send(visit)
+  })
+}

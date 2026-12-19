@@ -201,6 +201,17 @@ export function addMinutes(time: LocalTime, minutes: number): LocalTime {
 }
 
 /**
+ * An event column as it was stored → an `Instant`. The API writes
+ * `clock.now()` (`2026-09-03T03:00:00.000Z`); a seed or a column default wrote
+ * SQLite's `datetime('now')` shape (`2026-09-03 03:00:00`), which is UTC too.
+ * Both name the same moment, so a read can treat them as one.
+ */
+export function instantOfStored(value: string): Instant {
+  const sqlite = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})$/.exec(value)
+  return toInstant(sqlite === null ? value : `${sqlite[1] ?? ''}T${sqlite[2] ?? ''}.000Z`)
+}
+
+/**
  * Every format here is fixed-width and zero-padded, so lexicographic order is
  * chronological order. No parsing, and no `Date`.
  */

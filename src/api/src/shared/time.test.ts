@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   addDays, addMinutes, CLINIC_TIME_ZONE, clinicDateOf, clinicTimeOf, clinicTimeOfSecond,
-  compare, daysBetween, instantOfSlot, isAfter, isBefore, slotOfInstant,
+  compare, daysBetween, instantOfSlot, instantOfStored, isAfter, isBefore, slotOfInstant,
   toInstant, toLocalDate, toLocalTime, weekdayOf,
 } from './time.js'
 
@@ -155,5 +155,16 @@ describe('the constructors refuse the wrong shape', () => {
 
   it.each(bad)('rejects %s', (_why, attempt) => {
     expect(attempt).toThrow()
+  })
+})
+
+describe('an event column as stored', () => {
+  it("reads SQLite's datetime('now') shape and the API's ISO shape as the same instant", () => {
+    expect(instantOfStored('2026-09-03 03:00:00')).toBe('2026-09-03T03:00:00.000Z')
+    expect(instantOfStored('2026-09-03T03:00:00.000Z')).toBe('2026-09-03T03:00:00.000Z')
+  })
+
+  it('refuses anything that is not UTC', () => {
+    expect(() => instantOfStored('2026-09-03T10:00:00+07:00')).toThrow(RangeError)
   })
 })
