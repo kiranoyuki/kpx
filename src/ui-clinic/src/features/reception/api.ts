@@ -26,6 +26,24 @@ export interface QueueEntry {
   waits: OpenWait[]
   /** A booked visit's chair check (S8.1), or null for a walk-in or an unchecked chair. */
   chairReadiness: QueueReadiness | null
+  /** The ToChair ticket waiting for an assistant (S8.3), if one was sent. */
+  toChair: { id: string; to: string | null; toRole: string | null; sent: ClinicMoment } | null
+  /** A new issue still waits on a doctor's assessment (rule 94). */
+  newIssuePending: boolean
+}
+
+/** A ticket waiting for an answer (S8.3). */
+export interface PendingHandover {
+  id: string
+  visitId: string
+  kind: string
+  patient: string
+  chair: string | null
+  appointmentTime: string | null
+  from: string
+  to: string | null
+  toRole: string | null
+  sent: ClinicMoment
 }
 
 export interface QueueReadiness {
@@ -87,6 +105,15 @@ export const receptionApi = {
   options: () => apiFetch<VisitOptions>('/api/clinic/visit-options'),
   addWait: (visitId: string, body: AddWaitBody) =>
     apiFetch<{ id: string }>(`/api/clinic/visits/${encodeURIComponent(visitId)}/waits`, jsonBody(body)),
+  sendToChair: (visitId: string, toUserId: string | null) =>
+    apiFetch<{ id: string }>(`/api/clinic/visits/${encodeURIComponent(visitId)}/send-to-chair`, jsonBody({ toUserId })),
+  newIssue: (visitId: string, body: { detail: string; doctorUserId: string }) =>
+    apiFetch<{ waitId: string }>(`/api/clinic/visits/${encodeURIComponent(visitId)}/new-issue`, jsonBody(body)),
+  pendingHandovers: () => apiFetch<{ handovers: PendingHandover[] }>('/api/clinic/handovers/pending'),
+  acceptHandover: (id: string) =>
+    apiFetch<{ visitStatus: string }>(`/api/clinic/handovers/${encodeURIComponent(id)}/accept`, { method: 'POST' }),
+  declineHandover: (id: string, reason: string) =>
+    apiFetch<{ visitStatus: string }>(`/api/clinic/handovers/${encodeURIComponent(id)}/decline`, jsonBody({ reason })),
   resolveWait: (waitId: string, note: string) =>
     apiFetch<{ id: string }>(`/api/clinic/visit-waits/${encodeURIComponent(waitId)}/resolve`, jsonBody({ note })),
 }

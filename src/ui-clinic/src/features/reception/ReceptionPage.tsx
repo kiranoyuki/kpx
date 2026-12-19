@@ -26,6 +26,9 @@ type T = Translate<ReceptionText>
 
 const { Title, Paragraph, Text } = Typography
 
+/** A visit still waiting for the chair can be sent there (S8.3). */
+const BEFORE_CHAIR = new Set(['Waiting', 'InConsult', 'ReadyForChair'])
+
 /** How often the board asks again: a live board without a push channel. */
 const QUEUE_POLL_MS = 10_000
 
@@ -73,6 +76,7 @@ function queueColumns(
   t: T,
   today: string | undefined,
   onWait: (target: WaitTarget) => void,
+  onSend: (entry: QueueEntry) => void,
 ): TableProps<QueueEntry>['columns'] {
   return [
     { title: t('queue.position'), dataIndex: 'position', key: 'position', width: 56 },
@@ -113,7 +117,16 @@ function queueColumns(
       title: t('queue.status'),
       dataIndex: 'status',
       key: 'status',
-      render: (v: string) => <Tag>{t.value('status', v)}</Tag>,
+      render: (_v: unknown, e: QueueEntry) => (
+        <span>
+          <Tag>{t.value('status', e.status)}</Tag>
+          {e.toChair !== null && (
+            <Text type="secondary">
+              {t('chair.sentTo', { to: e.toChair.to ?? t.value('role', e.toChair.toRole ?? ''), time: e.toChair.sent.time })}
+            </Text>
+          )}
+        </span>
+      ),
     },
     {
       title: t('queue.blocking'),
@@ -152,9 +165,19 @@ function queueColumns(
       title: t('queue.actions'),
       key: 'actions',
       render: (_v: unknown, e: QueueEntry) => (
-        <Button size="small" onClick={() => onWait({ kind: 'add', entry: e })}>
-          {t('wait.add')}
-        </Button>
+        <Space direction="vertical" size={4}>
+          {BEFORE_CHAIR.has(e.status) && e.toChair === null && (
+            <Button size="small" type="primary" ghost onClick={() => onSend(e)}>
+              {t('chair.send')}
+            </Button>
+          )}
+          <Button size="small" onClick={() => onWait({ kind: 'add', entry: e })}>
+            {t('wait.add')}
+          </Button>
+          <Button size="small" onClick={() => onWait({ kind: 'newIssue', entry: e })}>
+            {t('issue.add')}
+          </Button>
+        </Space>
       ),
     },
   ]
@@ -170,6 +193,7 @@ export function ReceptionPage() {
   const [registerError, setRegisterError] = useState<string | undefined>(undefined)
   const [waitTarget, setWaitTarget] = useState<WaitTarget | null>(null)
   const [boardNotice, setBoardNotice] = useState<Worded<ReceptionText> | undefined>(undefined)
+  const [boardError, setBoardError] = useState<string | undefined>(undefined)
   const arrival = Form.useWatch('arrival', form)
   const personId = Form.useWatch('personId', form)
 
@@ -214,6 +238,20 @@ export function ReceptionPage() {
     onError: (error) => {
       setNotice(undefined)
       setFormError(applyFieldError(form, error, fieldIn(OPEN_FIELDS), errorText(error)) ? undefined : errorText(error))
+    },
+  })
+
+  // Reception hands the patient over; an assistant accepts on the Chairs page.
+  const send = useMutation<unknown, ApiError, QueueEntry>({
+    mutationFn: (entry) => receptionApi.sendToChair(entry.visitId, null),
+    onSuccess: (_r, entry) => {
+      setBoardError(undefined)
+      setBoardNotice({ text: (tr) => tr('chair.sent', { patient: entry.patient }) })
+      void queryClient.invalidateQueries({ queryKey: ['visit-queue'] })
+    },
+    onError: (error) => {
+      setBoardNotice(undefined)
+      setBoardError(errorText(error))
     },
   })
 
@@ -355,12 +393,13 @@ export function ReceptionPage() {
           {t('queue.title')}
         </Title>
         {board.isError && <Alert type="error" showIcon message={board.error.message} />}
+        {boardError !== undefined && <Alert type="error" showIcon message={boardError} style={{ marginBottom: 16 }} />}
         {boardNotice !== undefined && (
           <Alert type="success" showIcon message={boardNotice.text(t)} style={{ marginBottom: 16 }} />
         )}
         <Table<QueueEntry>
           rowKey="visitId"
-          columns={queueColumns(t, today, setWaitTarget)}
+          columns={queueColumns(t, today, setWaitTarget, (e) => send.mutate(e))}
           dataSource={board.data?.queue ?? []}
           loading={board.isLoading}
           pagination={false}
@@ -374,6 +413,7 @@ export function ReceptionPage() {
         onClose={() => setWaitTarget(null)}
         onDone={(notice) => {
           setWaitTarget(null)
+          setBoardError(undefined)
           setBoardNotice(notice)
           void queryClient.invalidateQueries({ queryKey: ['visit-queue'] })
         }}

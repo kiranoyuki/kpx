@@ -24,6 +24,7 @@ type ReceptionText = typeof receptionMessages.en
 export type WaitTarget =
   | { kind: 'add'; entry: QueueEntry }
   | { kind: 'resolve'; entry: QueueEntry; wait: OpenWait }
+  | { kind: 'newIssue'; entry: QueueEntry }
 
 interface AddValues {
   wReason: string
@@ -37,6 +38,11 @@ const ADD_FIELD_FOR: Record<string, keyof AddValues> = {
   reason: 'wReason', detail: 'wDetail', ownerId: 'wOwnerId', expectedTime: 'wExpected',
 }
 
+interface IssueValues {
+  iDetail: string
+  iDoctorId: string
+}
+
 interface Props {
   t: Translate<ReceptionText>
   target: WaitTarget | null
@@ -47,6 +53,7 @@ interface Props {
 export function WaitDialogs({ t, target, onClose, onDone }: Props) {
   const [addForm] = Form.useForm<AddValues>()
   const [resolveForm] = Form.useForm<{ wNote: string }>()
+  const [issueForm] = Form.useForm<IssueValues>()
   const [error, setError] = useState<string | undefined>(undefined)
 
   const options = useQuery({ queryKey: ['visit-options'], queryFn: () => receptionApi.options() })
@@ -56,6 +63,7 @@ export function WaitDialogs({ t, target, onClose, onDone }: Props) {
     setError(undefined)
     addForm.resetFields()
     resolveForm.resetFields()
+    issueForm.resetFields()
   }
 
   const add = useMutation<unknown, ApiError, AddValues>({
@@ -84,8 +92,46 @@ export function WaitDialogs({ t, target, onClose, onDone }: Props) {
     onError: (e) => setError(errorText(e)),
   })
 
+  // Rule 94: a new issue opens an assessment wait owned by a doctor; it blocks the chair.
+  const issue = useMutation<unknown, ApiError, IssueValues>({
+    mutationFn: (v) =>
+      receptionApi.newIssue((target as WaitTarget).entry.visitId, { detail: v.iDetail.trim(), doctorUserId: v.iDoctorId }),
+    onSuccess: (_r, v) => {
+      const patient = (target as WaitTarget).entry.patient
+      const doctor = options.data?.owners.find((o) => o.id === v.iDoctorId)?.fullName ?? v.iDoctorId
+      onDone({ text: (tr) => tr('issue.added', { patient, doctor }) })
+    },
+    onError: (e) => setError(errorText(e)),
+  })
+
   return (
     <>
+      <Modal
+        title={target?.kind === 'newIssue' ? t('issue.title', { patient: target.entry.patient }) : ''}
+        open={target?.kind === 'newIssue'}
+        onCancel={onClose}
+        afterClose={reset}
+        onOk={() => issueForm.submit()}
+        okText={t('issue.ok')}
+        confirmLoading={issue.isPending}
+      >
+        <Form<IssueValues> form={issueForm} layout="vertical" onFinish={(v) => issue.mutate(v)}>
+          <Form.Item label={t('issue.detail')} name="iDetail" rules={[{ required: true, whitespace: true, message: t('issue.ruleDetail') }]}>
+            <Input.TextArea rows={2} />
+          </Form.Item>
+          <Form.Item label={t('issue.doctor')} name="iDoctorId" rules={[{ required: true, message: t('issue.ruleDoctor') }]}>
+            <Select
+              showSearch
+              optionFilterProp="label"
+              options={(options.data?.owners ?? [])
+                .filter((o) => o.role === 'Doctor')
+                .map((o) => ({ value: o.id, label: o.fullName }))}
+            />
+          </Form.Item>
+        </Form>
+        {error !== undefined && <Alert type="error" showIcon message={error} />}
+      </Modal>
+
       <Modal
         title={target?.kind === 'add' ? t('wait.addTitle', { patient: target.entry.patient }) : ''}
         open={target?.kind === 'add'}
