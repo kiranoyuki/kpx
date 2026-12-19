@@ -7,12 +7,16 @@
  * | 26   | `LINE_SESSION_NOT_COMPLETED`  | `sessionId`              | 422    |
  * | 27   | `LINE_PROCEDURE_NOT_BILLABLE` | `procedureId`            | 422    |
  * | 28   | `LINE_FREE_REWORK`            | `sessionId`/`procedureId`| 422    |
+ * | 108  | `CHOICE_FUTURE_WORK_BILLED_TODAY` | the source           | 409    |
  * | —    | `INVOICE_NOT_DRAFT`           | —                        | 409    |
  * | —    | `LINE_OTHER_PLAN`             | the source               | 422    |
  * | —    | `LINE_ALREADY_BILLED`         | the source               | 409    |
  * | —    | `LINE_PRICE_NOT_SET`          | the source               | 422    |
  * | —    | `LINE_QUANTITY_UNKNOWN`       | the source               | 422    |
  * | —    | `LINE_SESSION_BEYOND_PLAN`    | `sessionId`              | 422    |
+ *
+ * Rule 108 (slice S9): the patient chose "another day" for this work at the
+ * chair today, so it is not charged today (`domain/deferred-work.ts`).
  *
  * Rules 26–28 are the ported `trg_line_billable_source`. Work is billed once:
  * a session that is already on a line, or whose procedure was billed whole, is
@@ -35,6 +39,7 @@ import { multiply } from '../../shared/money.js'
 import { clinicDateOf } from '../../shared/time.js'
 import {
   bindProcedurePrice,
+  chairChoicesFor,
   chargesFor,
   getInvoice,
   getSession,
@@ -55,6 +60,7 @@ import {
   sessionCharge,
   spreadOverSessions,
 } from './domain/line-pricing.js'
+import { deferredToday } from './domain/deferred-work.js'
 import { getInvoiceDetail, retotal, type InvoiceDetail } from './get-invoice.js'
 import { describeWork, priceWork } from './price-work.js'
 
@@ -96,6 +102,10 @@ export function addLine({ input, tx, clock, ids }: AddLineDeps): InvoiceDetail &
     }
     // Rule 28 — the clinic's own remedy is free.
     if (isFreeRework(work.remedy_for_failure_id)) throw unprocessable('LINE_FREE_REWORK', undefined, field)
+    // Rule 108 — deferred at the chair today, so not on today's invoice.
+    if (deferredToday(chairChoicesFor(t, work.procedure_id), clinicDateOf(clock.now()))) {
+      throw conflict('CHOICE_FUTURE_WORK_BILLED_TODAY', undefined, field)
+    }
 
     const charges = chargesFor(t, work.procedure_id)
     const billedAlready =

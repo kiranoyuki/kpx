@@ -643,3 +643,137 @@ export function listPendingStaffChanges(tx: Tx): PendingStaffChangeRow[] {
       .orderBy('c.id'),
   )
 }
+
+// ---- The at-chair choices (slice S9) ----------------------------------------
+
+export interface ChoiceVisitRow {
+  id: string
+  status: string
+  patient_id: string | null
+  patient: string
+}
+
+export interface NewChairChoice {
+  id: string
+  visitId: string
+  procedureId: string | null
+  choice: string
+  decidedBy: string
+  decidedAt: string
+  patientConsent: boolean
+  contactAgreed: boolean
+  quotedAmountVnd: number | null
+  followUpTaskId: string | null
+  note: string | null
+}
+
+export interface ChairChoiceRow {
+  id: string
+  choice: string
+  procedure_id: string | null
+  service: string | null
+  quoted_amount_vnd: number | null
+  patient_consent: number
+  contact_agreed: number
+  follow_up_task_id: string | null
+  decided_by: string
+  decided_at: string
+  note: string | null
+}
+
+export interface PatientProcedureRow {
+  id: string
+  service: string
+  status: string
+  plan: string
+}
+
+/** The visit, and the patient profile its person has (a choice is about their work). */
+export function getChoiceVisit(tx: Tx, visitId: string): ChoiceVisitRow | undefined {
+  return tx.get<ChoiceVisitRow>(
+    tx.qb
+      .selectFrom('visit as v')
+      .innerJoin('app_user as u', 'u.id', 'v.person_id')
+      .leftJoin('patient_profile as pp', 'pp.user_id', 'v.person_id')
+      .select(['v.id', 'v.status', 'pp.id as patient_id', 'u.full_name as patient'])
+      .where('v.id', '=', visitId),
+  )
+}
+
+export function patientOfProcedure(tx: Tx, procedureId: string): string | undefined {
+  return tx.get<{ patient_id: string }>(
+    tx.qb
+      .selectFrom('treatment_procedure as p')
+      .innerJoin('treatment_plan as tp', 'tp.id', 'p.treatment_plan_id')
+      .select('tp.patient_id')
+      .where('p.id', '=', procedureId),
+  )?.patient_id
+}
+
+export function patientOfTask(tx: Tx, taskId: string): string | undefined {
+  return tx.get<{ patient_id: string }>(
+    tx.qb.selectFrom('follow_up_task').select('patient_id').where('id', '=', taskId),
+  )?.patient_id
+}
+
+export function insertChairChoice(tx: Tx, c: NewChairChoice): void {
+  tx.run(
+    tx.qb.insertInto('chair_choice').values({
+      id: c.id,
+      visit_id: c.visitId,
+      procedure_id: c.procedureId,
+      choice: c.choice,
+      decided_by: c.decidedBy,
+      decided_at: c.decidedAt,
+      patient_consent: c.patientConsent ? 1 : 0,
+      contact_agreed: c.contactAgreed ? 1 : 0,
+      quoted_amount_vnd: c.quotedAmountVnd,
+      follow_up_task_id: c.followUpTaskId,
+      note: c.note,
+    }),
+  )
+}
+
+/** The visit's choices with the service and who recorded them (`v_chair_choice`'s shape). */
+export function listChairChoices(tx: Tx, visitId: string): ChairChoiceRow[] {
+  return tx.all<ChairChoiceRow>(
+    tx.qb
+      .selectFrom('chair_choice as cc')
+      .innerJoin('app_user as rec', 'rec.id', 'cc.decided_by')
+      .leftJoin('treatment_procedure as pr', 'pr.id', 'cc.procedure_id')
+      .leftJoin('service_category as sc', 'sc.id', 'pr.service_category_id')
+      .select([
+        'cc.id', 'cc.choice', 'cc.procedure_id', 'sc.name as service', 'cc.quoted_amount_vnd',
+        'cc.patient_consent', 'cc.contact_agreed', 'cc.follow_up_task_id', 'rec.full_name as decided_by',
+        'cc.decided_at', 'cc.note',
+      ])
+      .where('cc.visit_id', '=', visitId),
+  )
+}
+
+/** The patient's planned work still to decide about: not finished, not skipped. */
+export function listPatientProcedures(tx: Tx, patientId: string): PatientProcedureRow[] {
+  return tx.all<PatientProcedureRow>(
+    tx.qb
+      .selectFrom('treatment_procedure as p')
+      .innerJoin('treatment_plan as tp', 'tp.id', 'p.treatment_plan_id')
+      .innerJoin('service_category as sc', 'sc.id', 'p.service_category_id')
+      .select(['p.id', 'sc.name as service', 'p.status', 'tp.title as plan'])
+      .where('tp.patient_id', '=', patientId)
+      .where('tp.status', 'not in', ['Cancelled', 'Completed'])
+      .where('p.status', 'not in', ['Completed', 'Skipped', 'Declined'])
+      .orderBy('tp.id')
+      .orderBy('p.sequence'),
+  )
+}
+
+export function listOpenTasksOf(tx: Tx, patientId: string): Array<{ id: string; title: string }> {
+  return tx.all<{ id: string; title: string }>(
+    tx.qb
+      .selectFrom('follow_up_task')
+      .select(['id', 'title'])
+      .where('patient_id', '=', patientId)
+      .where('status', 'in', ['Open', 'InProgress'])
+      .orderBy('due_at'),
+  )
+}

@@ -11,6 +11,8 @@ import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { acceptHandover } from './accept-handover.js'
 import { addVisitWait } from './add-visit-wait.js'
+import { chairChoiceBody, toRecordChairChoiceInput } from './chair-choice.http.js'
+import { getChairChoices } from './get-chair-choices.js'
 import { acceptStaffChange, declineStaffChange } from './answer-staff-change.js'
 import { readinessBody, readinessBoardQuery, toSetChairReadinessInput } from './chair-readiness.http.js'
 import { declineHandover } from './decline-handover.js'
@@ -22,6 +24,7 @@ import { openVisit } from './open-visit.js'
 import { openVisitBody, toOpenVisitInput } from './open-visit.http.js'
 import { declineHandoverBody, newIssueBody, sendToChairBody } from './handovers.http.js'
 import { reportNewIssue } from './report-new-issue.js'
+import { recordChairChoice } from './record-chair-choice.js'
 import { requestStaffChange } from './request-staff-change.js'
 import { resolveVisitWait } from './resolve-visit-wait.js'
 import { sendToChair } from './send-to-chair.js'
@@ -140,5 +143,24 @@ export async function visitRoutes(app: FastifyInstance): Promise<void> {
     const id = (request.params as { id: string }).id
     const body = parseRequest(staffChangeDeclineBody, request.body)
     return declineStaffChange({ id, reason: body.reason, tx: app.tx, staffId: staffId(request) })
+  })
+
+  // ---- The at-chair choices (S9) ----
+
+  app.get('/visits/:id/chair-choices', async (request) => {
+    return getChairChoices(app.tx, (request.params as { id: string }).id)
+  })
+
+  app.post('/visits/:id/chair-choices', async (request, reply) => {
+    const visitId = (request.params as { id: string }).id
+    const body = parseRequest(chairChoiceBody, request.body)
+    const recorded = recordChairChoice({
+      input: toRecordChairChoiceInput(visitId, body),
+      tx: app.tx,
+      clock: app.clock,
+      ids: app.ids,
+      staffId: staffId(request),
+    })
+    return reply.status(201).send(recorded)
   })
 }

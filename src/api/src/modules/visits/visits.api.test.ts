@@ -257,3 +257,19 @@ describe('a mid-visit staff change (S8.5)', () => {
     expect([accepted.statusCode, accepted.json().status]).toEqual([200, 'Accepted'])
   })
 })
+
+describe('the at-chair choices (S9)', () => {
+  it('records a choice and reads it back; 105 answers with its code and field', async () => {
+    const testApi = api()
+    const url = '/api/clinic/visits/v-06/chair-choices'
+    const choice = { choice: 'AddNow', procedureId: 'pr-09', patientConsent: true, quotedAmountVnd: 500000 }
+
+    const other = await testApi.inject({ method: 'POST', url, as: 'u-doc01', payload: { ...choice, procedureId: 'pr-01' } })
+    const made = await testApi.inject({ method: 'POST', url, as: 'u-doc01', payload: choice })
+    const read = await testApi.inject({ method: 'GET', url, as: 'u-doc01' })
+
+    expect([other.statusCode, other.json().error]).toEqual([422, expect.objectContaining({ code: 'CHOICE_PROCEDURE_OTHER_PATIENT', field: 'procedureId' })])
+    expect(made.statusCode).toBe(201)
+    expect(read.json().choices.at(-1)).toMatchObject({ choice: 'AddNow', quotedAmountVnd: 500000, patientConsent: true })
+  })
+})

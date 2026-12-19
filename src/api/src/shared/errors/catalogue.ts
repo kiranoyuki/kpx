@@ -23,7 +23,8 @@
  *   with S6.8 (31 and 33 are derived); visit operations' 90 and 91, and 133
  *   on the cancel path, with slice S7; chair readiness's 97 to 99 with S8.1;
  *   the chair gate's 92 to 94 and the handover's 100 and 101 with S8.3;
- *   the staff change's 102 to 104 with S8.5.
+ *   the staff change's 102 to 104 with S8.5;
+ *   the at-chair choices' 105 to 108 with S9.
  * - **`rule: null`** — a declarative constraint the schema still enforces. These
  *   were never triggers, so they have no rule number. The 65 named `ck_*`
  *   constraints reach here through `constraint-map.ts`.
@@ -236,6 +237,18 @@ export const CATALOGUE = {
   STAFF_CHANGE_NOT_INCOMING: { rule: null, en: 'only the person taking over can answer this change', vi: 'chỉ người nhận bàn giao mới được trả lời yêu cầu này' },
   /** A change is answered once (slice S8.5) */
   STAFF_CHANGE_NOT_PENDING: { rule: null, en: 'that change has already been answered', vi: 'yêu cầu đổi người này đã được trả lời' },
+
+  // ---- At-chair choice rules 105-108 (module 12; slice S9) ------------------
+  /** Rule 105 — the choice is about this patient's own work */
+  CHOICE_PROCEDURE_OTHER_PATIENT: { rule: 105, en: 'that procedure belongs to a different patient', vi: 'thủ thuật này thuộc về bệnh nhân khác' },
+  /** Rule 106 — and links this patient's own follow-up */
+  CHOICE_TASK_OTHER_PATIENT: { rule: 106, en: 'that follow-up task belongs to a different patient', vi: 'việc theo dõi này thuộc về bệnh nhân khác' },
+  /** Rule 107 — choices are made while the patient is still here */
+  CHOICE_VISIT_CLOSED: { rule: 107, en: 'the visit is already closed', vi: 'lượt khám đã đóng' },
+  /** Rule 108 — deferred today, so not billed today (enforced on the add-line path) */
+  CHOICE_FUTURE_WORK_BILLED_TODAY: { rule: 108, en: 'work the patient deferred cannot be charged today', vi: 'công việc bệnh nhân đã hẹn ngày khác không thể tính tiền hôm nay' },
+  /** A field this choice does not carry (`chair_choice` CHECKs, `1201:368–386`) */
+  CHOICE_FIELD_NOT_ALLOWED: { rule: null, en: 'this choice does not take that field', vi: 'lựa chọn này không có trường đó' },
 
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */
