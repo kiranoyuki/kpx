@@ -17,6 +17,7 @@ const NAV = [
   { path: '/appointments', label: 'nav.appointments' },
   { path: '/plans', label: 'nav.plans' },
   { path: '/chart', label: 'nav.chart' },
+  { path: '/billing', label: 'nav.billing' },
   { path: '/health', label: 'nav.health' },
   { path: '/settings', label: 'nav.settings' },
 ] as const

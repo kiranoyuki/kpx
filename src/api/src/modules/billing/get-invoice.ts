@@ -6,12 +6,15 @@
 import type { Tx } from '@kpx/db'
 
 import { add, subtract } from '../../shared/money.js'
-import { getInvoice, linesOf, planForBilling, writeTotals, type LineRow } from './billing.repository.js'
+import { getInvoice, linesOf, paymentsOf, planForBilling, settlementOf, writeTotals, type LineRow } from './billing.repository.js'
 import { invoiceTotals } from './domain/line-pricing.js'
+import { balanceDue, owedToPatient, paidSoFar, type Settlement } from './domain/settlement.js'
 
 export interface InvoiceLineDto {
   id: string
   kind: 'charge' | 'credit'
+  /** On a credit: the charged line it reverses. */
+  creditsLineId: string | null
   sessionId: string | null
   procedureId: string | null
   description: string
@@ -42,7 +45,29 @@ export interface InvoiceDetail {
   discountVnd: number
   vatVnd: number
   totalVnd: number
+  /** Where the discount came from, once issued: the voucher's code, or the approved discount. */
+  voucherCode: string | null
+  approvedDiscountId: string | null
+  /** Money received less refunds, plus deposits applied to its lines. */
+  paidVnd: number
+  depositAppliedVnd: number
+  refundedVnd: number
+  balanceDueVnd: number
+  /** Paid beyond the total, once a credit lowered it: what may be refunded. */
+  owedToPatientVnd: number
   lines: InvoiceLineDto[]
+  payments: PaymentDto[]
+}
+
+export interface PaymentDto {
+  id: string
+  direction: 'In' | 'Out'
+  amountVnd: number
+  method: string
+  paidAt: string
+  referenceNumber: string | null
+  notes: string | null
+  receivedBy: string
 }
 
 const toFigures = (l: LineRow) => ({ lineTotalVnd: l.line_total, discountVnd: l.discount_amount, vatVnd: l.vat_amount })
@@ -50,6 +75,12 @@ const toFigures = (l: LineRow) => ({ lineTotalVnd: l.line_total, discountVnd: l.
 /** Rule 25 — re-derive and store the invoice's totals from its lines. */
 export function retotal(tx: Tx, invoiceId: string): void {
   writeTotals(tx, invoiceId, invoiceTotals(linesOf(tx, invoiceId).map(toFigures)))
+}
+
+/** What has been paid against an invoice so far. */
+export function settlementFor(tx: Tx, invoiceId: string): Settlement {
+  const s = settlementOf(tx, invoiceId)
+  return { receivedVnd: s.received, refundedVnd: s.refunded, depositAppliedVnd: s.deposit_applied }
 }
 
 export function legalNumber(serial: string | null, number: string | null): string | null {
@@ -60,6 +91,7 @@ export function getInvoiceDetail(tx: Tx, invoiceId: string): InvoiceDetail | und
   const invoice = getInvoice(tx, invoiceId)
   if (invoice === undefined) return undefined
   const plan = planForBilling(tx, invoice.treatment_plan_id)
+  const settlement = settlementFor(tx, invoice.id)
   return {
     id: invoice.id,
     planId: invoice.treatment_plan_id,
@@ -73,9 +105,27 @@ export function getInvoiceDetail(tx: Tx, invoiceId: string): InvoiceDetail | und
     discountVnd: invoice.discount_amount,
     vatVnd: invoice.vat_total,
     totalVnd: invoice.total,
+    voucherCode: invoice.promotion_code,
+    approvedDiscountId: invoice.discount_proposal_id,
+    paidVnd: paidSoFar(settlement),
+    depositAppliedVnd: settlement.depositAppliedVnd,
+    refundedVnd: settlement.refundedVnd,
+    balanceDueVnd: balanceDue(invoice.total, settlement),
+    owedToPatientVnd: owedToPatient(invoice.total, settlement),
+    payments: paymentsOf(tx, invoice.id).map((p) => ({
+      id: p.id,
+      direction: p.direction,
+      amountVnd: p.amount,
+      method: p.method,
+      paidAt: p.paid_at,
+      referenceNumber: p.reference_number,
+      notes: p.notes,
+      receivedBy: p.received_by_name,
+    })),
     lines: linesOf(tx, invoice.id).map((l) => ({
       id: l.id,
       kind: l.credits_line_id === null ? 'charge' : 'credit',
+      creditsLineId: l.credits_line_id,
       sessionId: l.session_id,
       procedureId: l.procedure_id,
       description: l.description,
