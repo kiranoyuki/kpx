@@ -111,3 +111,56 @@ describe('POST /visits and GET /visit-queue (S7)', () => {
     expect(r.statusCode).toBe(401)
   })
 })
+
+describe('wait tickets (S7.3)', () => {
+  const post = (testApi: TestApi, url: string, payload: Record<string, unknown>) =>
+    testApi.inject({ method: 'POST', url: `/api/clinic${url}`, as: testApi.staffId, payload })
+
+  it('E2E path: a walk-in, a lab wait with an owner, the board shows the reason, then it clears', async () => {
+    const testApi = api()
+    const { id } = (await openVisit(testApi, { personId: 'u-pat01', reason: 'Denture reline' })).json() as { id: string }
+
+    const added = await post(testApi, `/visits/${id}/waits`, {
+      reason: 'LabNotBack', detail: 'Reline at the lab', ownerId: 'u-ast01', expectedTime: '17:45',
+    })
+    expect(added.statusCode).toBe(201)
+    const board = async () => (await testApi.inject({ method: 'GET', url: '/api/clinic/visit-queue', as: testApi.staffId })).json()
+      .queue.find((e: { visitId: string }) => e.visitId === id)
+    expect((await board()).blocking).toMatchObject({ reason: 'LabNotBack', owner: 'Đỗ Văn Nam', expectedReady: { time: '17:45' } })
+
+    const resolved = await post(testApi, `/visit-waits/${(added.json() as { id: string }).id}/resolve`, { note: 'Back from the lab' })
+    expect(resolved.statusCode).toBe(200)
+    expect((await board()).blocking).toBeNull()
+  })
+
+  it('refuses an unknown reason or a malformed time at the boundary', async () => {
+    const testApi = api()
+
+    const reason = await post(testApi, '/visits/v-08/waits', { reason: 'Bored', ownerId: 'u-ast01' })
+    const time = await post(testApi, '/visits/v-08/waits', { reason: 'DoctorBusy', ownerId: 'u-ast01', expectedTime: '25:00' })
+
+    expect([reason.statusCode, reason.json().error.field]).toEqual([400, 'reason'])
+    expect([time.statusCode, time.json().error.field]).toEqual([400, 'expectedTime'])
+  })
+
+  it('a closed visit and a resolved wait are 409s with their codes; an unknown visit is 404', async () => {
+    const testApi = api()
+
+    const closed = await post(testApi, '/visits/v-01/waits', { reason: 'DoctorBusy', ownerId: 'u-ast01' })
+    const again = await post(testApi, '/visit-waits/vw-01/resolve', { note: 'again' })
+    const missing = await post(testApi, '/visits/v-nope/waits', { reason: 'DoctorBusy', ownerId: 'u-ast01' })
+
+    expect([closed.statusCode, closed.json().error.code]).toEqual([409, 'VISIT_NOT_OPEN'])
+    expect([again.statusCode, again.json().error.code]).toEqual([409, 'VISIT_WAIT_ALREADY_RESOLVED'])
+    expect(missing.statusCode).toBe(404)
+  })
+
+  it('offers the owners and the reasons the wait form needs', async () => {
+    const testApi = api()
+    const r = await testApi.inject({ method: 'GET', url: '/api/clinic/visit-options', as: testApi.staffId })
+
+    expect(r.statusCode).toBe(200)
+    expect(r.json().waitReasons).toContain('LabNotBack')
+    expect(r.json().owners).toContainEqual({ id: 'u-ast01', fullName: 'Đỗ Văn Nam', role: 'Assistant' })
+  })
+})

@@ -13,6 +13,8 @@ const VISIT_CODES = {
   VISIT_APPOINTMENT_NOT_ATTENDABLE: 91,
   VISIT_ALREADY_OPEN: null,
   VISIT_APPOINTMENT_ALREADY_USED: null,
+  VISIT_NOT_OPEN: null,
+  VISIT_WAIT_ALREADY_RESOLVED: null,
 } as const
 
 describe('visit operations catalogue coverage', () => {
