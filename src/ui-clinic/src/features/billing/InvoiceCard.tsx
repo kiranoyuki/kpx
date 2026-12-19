@@ -1,0 +1,91 @@
+/**
+ * One invoice: its lines and the totals the API derived from them (rule 25).
+ * A draft's lines can be taken off; an issued invoice's cannot (rule 30), so
+ * the button is simply not there.
+ */
+
+import { Button, Card, Descriptions, Table, Tag } from 'antd'
+import type { TableProps } from 'antd'
+import type { ReactNode } from 'react'
+
+import { useT } from '../../shared/i18n/messages'
+import { INVOICE_STATUS_COLOR, type Invoice, type InvoiceLine } from './api'
+import { billingMessages } from './messages'
+import { Vnd } from './Vnd'
+
+interface Props {
+  invoice: Invoice
+  onRemove?: (line: InvoiceLine) => void
+  removing?: string
+  /** Panels the later steps add under the totals: issue, payment. */
+  children?: ReactNode
+}
+
+export function InvoiceCard({ invoice, onRemove, removing, children }: Props) {
+  const t = useT(billingMessages)
+  const draft = invoice.status === 'Draft'
+  const columns: TableProps<InvoiceLine>['columns'] = [
+    {
+      title: t('column.item'),
+      key: 'item',
+      render: (_, l) => (
+        <>
+          {l.kind === 'credit' && <Tag color="volcano">{t('line.credit')}</Tag>}
+          {l.description}
+        </>
+      ),
+    },
+    { title: t('column.unitPrice'), key: 'unit', align: 'right', render: (_, l) => <Vnd amount={l.unitPriceVnd} /> },
+    { title: t('column.qty'), dataIndex: 'quantity', key: 'qty', align: 'right', width: 56 },
+    { title: t('column.lineTotal'), key: 'total', align: 'right', render: (_, l) => <Vnd amount={l.lineTotalVnd} /> },
+    { title: t('column.discount'), key: 'discount', align: 'right', render: (_, l) => (l.discountVnd === 0 ? '—' : <Vnd amount={l.discountVnd} />) },
+    { title: t('column.vat'), key: 'vat', align: 'right', render: (_, l) => (
+        <span style={{ whiteSpace: 'nowrap' }}>
+          {String(l.vatRate)}% · <Vnd amount={l.vatVnd} />
+        </span>
+      ),
+    },
+    { title: t('column.amount'), key: 'amount', align: 'right', render: (_, l) => <Vnd amount={l.amountVnd} strong /> },
+  ]
+  if (draft && onRemove !== undefined) {
+    columns.push({
+      title: '',
+      key: 'remove',
+      width: 90,
+      render: (_, l) => (
+        <Button size="small" type="link" danger aria-label={t('line.removeLabel', { item: l.description })} loading={removing === l.id} onClick={() => onRemove(l)}>
+          {t('line.remove')}
+        </Button>
+      ),
+    })
+  }
+
+  return (
+    <Card
+      title={
+        <>
+          {draft ? t('invoice.draft') : t('invoice.issued', { number: invoice.legalNumber ?? '' })}{' '}
+          <Tag color={INVOICE_STATUS_COLOR[invoice.status]}>{t.value('status', invoice.status)}</Tag>
+        </>
+      }
+    >
+      <Table<InvoiceLine>
+        rowKey="id"
+        size="small"
+        columns={columns}
+        dataSource={invoice.lines}
+        pagination={false}
+        locale={{ emptyText: t('lines.empty') }}
+      />
+      <Descriptions size="small" column={4} style={{ marginTop: 16 }} aria-label={t('totals.label')}>
+        <Descriptions.Item label={t('totals.subtotal')}><Vnd amount={invoice.subtotalVnd} /></Descriptions.Item>
+        <Descriptions.Item label={t('totals.discount')}><Vnd amount={invoice.discountVnd} /></Descriptions.Item>
+        <Descriptions.Item label={t('totals.vat')}><Vnd amount={invoice.vatVnd} /></Descriptions.Item>
+        <Descriptions.Item label={t('totals.total')}>
+          <Vnd amount={invoice.totalVnd} strong />
+        </Descriptions.Item>
+      </Descriptions>
+      {children}
+    </Card>
+  )
+}
