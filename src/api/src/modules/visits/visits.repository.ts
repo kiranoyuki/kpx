@@ -510,3 +510,136 @@ export function listPendingHandovers(tx: Tx): PendingHandoverRow[] {
       .orderBy('h.id'),
   )
 }
+
+// ---- Staff change mid-visit (slice S8.5) ------------------------------------
+
+export interface StaffMemberRow {
+  staff_id: string
+  user_id: string
+  full_name: string
+  role: string
+  employment_status: string
+}
+
+export interface StaffChangeRow {
+  id: string
+  visit_id: string
+  to_user_id: string
+  status: string
+  visit_status: string
+}
+
+export interface NewStaffChange {
+  id: string
+  visitId: string
+  role: string
+  fromStaffId: string
+  toStaffId: string
+  reason: string
+  workInProgressNote: string | null
+  pendingNote: string | null
+  requestedBy: string
+  requestedAt: string
+}
+
+export interface PendingStaffChangeRow {
+  id: string
+  visit_id: string
+  role: string
+  from_name: string
+  to_name: string
+  to_user_id: string
+  reason: string
+  pending_note: string | null
+  requested_at: string
+}
+
+const staffMember = (tx: Tx) =>
+  tx.qb
+    .selectFrom('staff_profile as s')
+    .innerJoin('app_user as u', 'u.id', 's.user_id')
+    .select(['s.id as staff_id', 's.user_id', 'u.full_name', 'u.role', 's.employment_status'])
+
+export function getStaffMember(tx: Tx, staffId: string): StaffMemberRow | undefined {
+  return tx.get<StaffMemberRow>(staffMember(tx).where('s.id', '=', staffId))
+}
+
+/** Doctors and assistants who can take over now: working, with the staff portal. */
+export function listHandoverStaff(tx: Tx): StaffMemberRow[] {
+  return tx.all<StaffMemberRow>(
+    staffMember(tx)
+      .where('u.role', 'in', ['Doctor', 'Assistant'])
+      .where('s.employment_status', 'in', ['Active', 'Intern'])
+      .where('u.status', '=', 'Active')
+      .orderBy('u.role')
+      .orderBy('u.full_name'),
+  )
+}
+
+export function pendingStaffChange(tx: Tx, visitId: string, role: string): { id: string } | undefined {
+  return tx.get<{ id: string }>(
+    tx.qb.selectFrom('visit_staff_change').select('id')
+      .where('visit_id', '=', visitId).where('role', '=', role).where('status', '=', 'Pending'),
+  )
+}
+
+export function insertStaffChange(tx: Tx, c: NewStaffChange): void {
+  tx.run(
+    tx.qb.insertInto('visit_staff_change').values({
+      id: c.id,
+      visit_id: c.visitId,
+      role: c.role,
+      from_staff_id: c.fromStaffId,
+      to_staff_id: c.toStaffId,
+      reason: c.reason,
+      work_in_progress_note: c.workInProgressNote,
+      pending_note: c.pendingNote,
+      requested_by: c.requestedBy,
+      requested_at: c.requestedAt,
+    }),
+  )
+}
+
+export function getStaffChange(tx: Tx, id: string): StaffChangeRow | undefined {
+  return tx.get<StaffChangeRow>(
+    tx.qb
+      .selectFrom('visit_staff_change as c')
+      .innerJoin('staff_profile as s', 's.id', 'c.to_staff_id')
+      .innerJoin('visit as v', 'v.id', 'c.visit_id')
+      .select(['c.id', 'c.visit_id', 's.user_id as to_user_id', 'c.status', 'v.status as visit_status'])
+      .where('c.id', '=', id),
+  )
+}
+
+export function answerStaffChange(tx: Tx, id: string, answer: { acceptedAt: string } | { declinedReason: string }): void {
+  tx.run(
+    tx.qb
+      .updateTable('visit_staff_change')
+      .set('acceptedAt' in answer
+        ? { status: 'Accepted', accepted_at: answer.acceptedAt }
+        : { status: 'Declined', declined_reason: answer.declinedReason })
+      .where('id', '=', id)
+      .where('status', '=', 'Pending'),
+  )
+}
+
+/** Changes waiting for the incoming person, on open visits, oldest first. */
+export function listPendingStaffChanges(tx: Tx): PendingStaffChangeRow[] {
+  return tx.all<PendingStaffChangeRow>(
+    tx.qb
+      .selectFrom('visit_staff_change as c')
+      .innerJoin('visit as v', 'v.id', 'c.visit_id')
+      .innerJoin('staff_profile as fs', 'fs.id', 'c.from_staff_id')
+      .innerJoin('app_user as fu', 'fu.id', 'fs.user_id')
+      .innerJoin('staff_profile as ts', 'ts.id', 'c.to_staff_id')
+      .innerJoin('app_user as tu', 'tu.id', 'ts.user_id')
+      .select([
+        'c.id', 'c.visit_id', 'c.role', 'fu.full_name as from_name', 'tu.full_name as to_name',
+        'ts.user_id as to_user_id', 'c.reason', 'c.pending_note', 'c.requested_at',
+      ])
+      .where('c.status', '=', 'Pending')
+      .where('v.status', 'not in', CLOSED_VISIT_STATUSES)
+      .orderBy('c.requested_at')
+      .orderBy('c.id'),
+  )
+}

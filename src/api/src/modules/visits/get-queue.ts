@@ -15,6 +15,7 @@ import { clinicDateOf, clinicTimeOf, instantOfStored } from '../../shared/time.j
 import {
   listOpenWaits,
   listPendingHandovers,
+  listPendingStaffChanges,
   listQueue,
   listQueueReadiness,
   type OpenWaitRow,
@@ -53,6 +54,20 @@ export interface QueueEntry {
   toChair: { id: string; to: string | null; toRole: string | null; sent: ClinicMoment } | null
   /** A new issue was reported and still waits on a doctor's assessment (rule 94). */
   newIssuePending: boolean
+  /** Doctor or assistant changes waiting for the incoming person (S8.5). */
+  staffChanges: PendingStaffChange[]
+}
+
+export interface PendingStaffChange {
+  id: string
+  role: string
+  from: string
+  to: string
+  /** The incoming person's user id: only they can answer. */
+  toUserId: string
+  reason: string
+  pendingNote: string | null
+  requested: ClinicMoment
 }
 
 export interface QueueReadiness {
@@ -103,6 +118,7 @@ function toEntry(
   waits: OpenWait[],
   readiness: QueueReadiness | null,
   toChair: QueueEntry['toChair'],
+  staffChanges: PendingStaffChange[],
 ): QueueEntry {
   return {
     visitId: row.visit_id,
@@ -129,6 +145,7 @@ function toEntry(
     chairReadiness: readiness,
     toChair,
     newIssuePending: waits.some((w) => w.reason === 'NewIssueAssessment'),
+    staffChanges,
   }
 }
 
@@ -148,8 +165,18 @@ export function getQueue(tx: Transactor, clock: Clock): QueueBoard {
         .filter((h) => h.kind === 'ToChair')
         .map((h) => [h.visit_id, { id: h.id, to: h.to_name, toRole: h.to_role, sent: moment(h.sent_at) }]),
     )
+    const changes = new Map<string, PendingStaffChange[]>()
+    for (const c of listPendingStaffChanges(t)) {
+      changes.set(c.visit_id, [...(changes.get(c.visit_id) ?? []), {
+        id: c.id, role: c.role, from: c.from_name, to: c.to_name, toUserId: c.to_user_id,
+        reason: c.reason, pendingNote: c.pending_note, requested: moment(c.requested_at),
+      }])
+    }
     return listQueue(t).map((row) =>
-      toEntry(row, waits.get(row.visit_id) ?? [], readiness.get(row.visit_id) ?? null, toChair.get(row.visit_id) ?? null),
+      toEntry(
+        row, waits.get(row.visit_id) ?? [], readiness.get(row.visit_id) ?? null,
+        toChair.get(row.visit_id) ?? null, changes.get(row.visit_id) ?? [],
+      ),
     )
   })
   return { today: clinicDateOf(clock.now()), queue }

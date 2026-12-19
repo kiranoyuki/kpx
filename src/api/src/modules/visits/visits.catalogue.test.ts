@@ -29,6 +29,13 @@ const VISIT_CODES = {
   HANDOVER_SELF_ACCEPT: null,
   HANDOVER_NOT_PENDING: null,
   HANDOVER_ALREADY_PENDING: null,
+  STAFF_CHANGE_ROLE_MISMATCH: 102,
+  STAFF_CHANGE_INCOMING_NOT_BOOKABLE: 103,
+  STAFF_CHANGE_VISIT_CLOSED: 104,
+  STAFF_CHANGE_SAME_PERSON: null,
+  STAFF_CHANGE_ALREADY_PENDING: null,
+  STAFF_CHANGE_NOT_INCOMING: null,
+  STAFF_CHANGE_NOT_PENDING: null,
 } as const
 
 describe('visit operations catalogue coverage', () => {
@@ -45,6 +52,6 @@ describe('visit operations catalogue coverage', () => {
       .flatMap((entry) => (entry.rule !== null && entry.rule >= 90 && entry.rule <= 104 ? [entry.rule] : []))
       .sort((a, b) => a - b)
 
-    expect(inRange).toEqual([90, 91, 92, 93, 94, 97, 98, 99, 100, 101])
+    expect(inRange).toEqual([90, 91, 92, 93, 94, 97, 98, 99, 100, 101, 102, 103, 104])
   })
 })

@@ -238,3 +238,22 @@ describe('the handover to the chair (S8.3)', () => {
     expect([noReason.statusCode, noReason.json().error.field]).toEqual([400, 'reason'])
   })
 })
+
+describe('a mid-visit staff change (S8.5)', () => {
+  it('requested by the desk, accepted by the incoming doctor; 102 and 103 answer with their codes', async () => {
+    const testApi = api()
+    const post = (url: string, as: string, payload?: Record<string, unknown>) =>
+      testApi.inject({ method: 'POST', url: `/api/clinic${url}`, as, ...(payload === undefined ? {} : { payload }) })
+    const change = { role: 'Doctor', fromStaffId: 'st-doc01', toStaffId: 'st-doc04', reason: 'Emergency extraction' }
+
+    const role = await post('/visits/v-05/staff-changes', 'u-rec01', { ...change, toStaffId: 'st-ast01' })
+    const leave = await post('/visits/v-05/staff-changes', 'u-rec01', { ...change, toStaffId: 'st-doc02' })
+    const made = await post('/visits/v-05/staff-changes', 'u-rec01', change)
+    const accepted = await post(`/staff-changes/${(made.json() as { id: string }).id}/accept`, 'u-doc04')
+
+    expect([role.statusCode, role.json().error]).toEqual([422, expect.objectContaining({ code: 'STAFF_CHANGE_ROLE_MISMATCH', field: 'toStaffId' })])
+    expect([leave.statusCode, leave.json().error.code]).toEqual([422, 'STAFF_CHANGE_INCOMING_NOT_BOOKABLE'])
+    expect(made.statusCode).toBe(201)
+    expect([accepted.statusCode, accepted.json().status]).toEqual([200, 'Accepted'])
+  })
+})
