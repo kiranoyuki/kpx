@@ -24,7 +24,8 @@
  *   on the cancel path, with slice S7; chair readiness's 97 to 99 with S8.1;
  *   the chair gate's 92 to 94 and the handover's 100 and 101 with S8.3;
  *   the staff change's 102 to 104 with S8.5;
- *   the at-chair choices' 105 to 108 with S9.
+ *   the at-chair choices' 105 to 108 with S9;
+ *   deposits' 109 to 114 with S10.
  * - **`rule: null`** — a declarative constraint the schema still enforces. These
  *   were never triggers, so they have no rule number. The 65 named `ck_*`
  *   constraints reach here through `constraint-map.ts`.
@@ -249,6 +250,20 @@ export const CATALOGUE = {
   CHOICE_FUTURE_WORK_BILLED_TODAY: { rule: 108, en: 'work the patient deferred cannot be charged today', vi: 'công việc bệnh nhân đã hẹn ngày khác không thể tính tiền hôm nay' },
   /** A field this choice does not carry (`chair_choice` CHECKs, `1201:368–386`) */
   CHOICE_FIELD_NOT_ALLOWED: { rule: null, en: 'this choice does not take that field', vi: 'lựa chọn này không có trường đó' },
+
+  // ---- Deposit rules 109-114 (module 12; slice S10) ---------------------------
+  /** Rule 109 — a deposit applies only what it still holds */
+  DEPOSIT_ALLOCATION_EXCEEDS_BALANCE: { rule: 109, en: 'the deposit does not have enough left for this allocation', vi: 'tiền cọc không còn đủ để áp dụng khoản này' },
+  /** Rule 110 — a refund returns only what the deposit still holds */
+  DEPOSIT_REFUND_EXCEEDS_BALANCE: { rule: 110, en: 'the refund is larger than the deposit balance', vi: 'số tiền hoàn lớn hơn số dư tiền cọc' },
+  /** Rule 111 — a deposit pays only its own patient's lines */
+  DEPOSIT_LINE_OTHER_PATIENT: { rule: 111, en: 'that invoice line belongs to a different patient', vi: 'dòng hoá đơn này thuộc về bệnh nhân khác' },
+  /** Rule 112 — a deposit is held against its own patient's plan */
+  DEPOSIT_PLAN_OTHER_PATIENT: { rule: 112, en: 'that treatment plan belongs to a different patient', vi: 'kế hoạch điều trị này thuộc về bệnh nhân khác' },
+  /** Rule 113 — a refund points at the money received */
+  DEPOSIT_REFUND_NOT_ORIGINAL: { rule: 113, en: 'a refund must point at the original deposit, not at another refund', vi: 'khoản hoàn phải gắn với khoản cọc gốc, không gắn với một khoản hoàn khác' },
+  /** Rule 114 — a line is never funded beyond what it is owed */
+  DEPOSIT_ALLOCATION_EXCEEDS_LINE: { rule: 114, en: 'the line is already settled; the deposit cannot be applied to it', vi: 'dòng này đã được thanh toán đủ; không thể áp dụng tiền cọc' },
 
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */
