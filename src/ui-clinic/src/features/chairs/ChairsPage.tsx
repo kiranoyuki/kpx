@@ -16,6 +16,7 @@ import { useState } from 'react'
 
 import { useT, type Translate, type Worded } from '../../shared/i18n/messages'
 import { chairsApi, type ReadinessBoardEntry, type ReadinessCheck } from './api'
+import { ChairChoicePanel } from './ChairChoicePanel'
 import { HandoverList } from './HandoverList'
 import { chairsMessages } from './messages'
 import { ReadinessDialog } from './ReadinessDialog'
@@ -104,6 +105,8 @@ export function ChairsPage() {
       </div>
 
       <HandoverList t={t} />
+
+      <ChairChoicePanel t={t} />
 
       <Card>
         <Space size="middle" align="center" wrap style={{ marginBottom: 16 }}>

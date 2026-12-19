@@ -120,3 +120,45 @@ test('readiness Ready, then the handover is accepted and the patient is InChair'
   await page.goto('/reception')
   await expect(queueRow).toContainText('InChair')
 })
+
+test('at the chair: "add it now" with a quote shows on the visit; the deferred crown is refused on today\'s bill', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('kpx.actingUser', 'u-doc01'))
+  await page.goto('/chairs')
+  await page.getByRole('row', { name: /Phạm Thị Ngọc/ }).getByRole('button', { name: 'Choices' }).click()
+  const drawer = page.getByRole('dialog', { name: /Phạm Thị Ngọc's choice at the chair/ })
+  const pick = async (label: string, text: string) => {
+    await drawer.getByRole('combobox', { name: label }).click()
+    await page.keyboard.type(text)
+    await page.keyboard.press('Enter')
+  }
+
+  await drawer.locator('label', { hasText: 'Add it now' }).click()
+  await pick('Which work', 'Root Canal')
+  await drawer.getByLabel('Price quoted').fill('500000')
+  await drawer.getByLabel('The patient agreed').check()
+  await drawer.getByRole('button', { name: 'Record the choice' }).click()
+  await expect(drawer.getByText('Recorded: Add it now.')).toBeVisible()
+  await expect(drawer.getByRole('listitem').first()).toContainText('Root Canal Therapy')
+  await expect(drawer.getByRole('listitem').first()).toContainText('500.000 ₫')
+
+  await drawer.locator('label', { hasText: 'Another day' }).click()
+  await pick('Which work', 'Porcelain Crown')
+  await drawer.getByLabel('Price quoted').fill('4500000')
+  await drawer.getByLabel('The patient agreed').check()
+  await drawer.getByLabel('Note').fill('Crown after the root canal settles; book next month')
+  await drawer.getByRole('button', { name: 'Record the choice' }).click()
+  await expect(drawer.getByText('Recorded: Another day.')).toBeVisible()
+
+  // Rule 108: today's invoice for her plan refuses the crown she put off.
+  const refused = await page.evaluate(async () => {
+    const headers = { 'Content-Type': 'application/json', 'X-Acting-User': 'u-acc01' }
+    const billing = (await (await fetch('/api/clinic/plans/tp-03/billing', { headers })).json()) as {
+      invoices: Array<{ id: string; status: string }>
+    }
+    const draft = billing.invoices.find((i) => i.status === 'Draft')
+      ?? ((await (await fetch('/api/clinic/plans/tp-03/invoices', { method: 'POST', headers, body: '{}' })).json()) as { id: string })
+    const r = await fetch(`/api/clinic/invoices/${draft.id}/lines`, { method: 'POST', headers, body: JSON.stringify({ procedureId: 'pr-08' }) })
+    return { status: r.status, code: ((await r.json()) as { error: { code: string } }).error.code }
+  })
+  expect(refused).toEqual({ status: 409, code: 'CHOICE_FUTURE_WORK_BILLED_TODAY' })
+})
