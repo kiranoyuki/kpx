@@ -38,7 +38,36 @@ export interface Invoice {
   /** Where the discount came from, once issued. */
   voucherCode: string | null
   approvedDiscountId: string | null
+  /** Received less refunds, plus deposits applied. */
+  paidVnd: number
+  depositAppliedVnd: number
+  refundedVnd: number
+  balanceDueVnd: number
   lines: InvoiceLine[]
+  payments: Payment[]
+}
+
+export interface Payment {
+  id: string
+  direction: 'In' | 'Out'
+  amountVnd: number
+  method: PaymentMethod
+  paidAt: string
+  referenceNumber: string | null
+  notes: string | null
+  receivedBy: string
+}
+
+export type PaymentMethod = 'Cash' | 'BankTransfer' | 'Card' | 'Other'
+
+/** In the order the desk offers them; labels are `method.*` in messages.ts. */
+export const PAYMENT_METHODS: readonly PaymentMethod[] = ['Cash', 'BankTransfer', 'Card', 'Other']
+
+export interface NewPayment {
+  amountVnd: number
+  method: PaymentMethod
+  referenceNumber: string | null
+  notes: string | null
 }
 
 export type DiscountTerms = { type: 'Percentage'; rate: number } | { type: 'FixedAmount'; amountVnd: number }
@@ -101,11 +130,29 @@ export const billingApi = {
       headers: { ...(init.headers as Record<string, string>), 'Idempotency-Key': key },
     })
   },
+  /** Money-changing, like issuing: one key per press of "Record payment". */
+  recordPayment: (invoiceId: string, payment: NewPayment, key: string) => {
+    const init = jsonBody(payment)
+    return apiFetch<Invoice>(`/api/clinic/invoices/${enc(invoiceId)}/payments`, {
+      ...init,
+      headers: { ...(init.headers as Record<string, string>), 'Idempotency-Key': key },
+    })
+  },
 }
 
 /** `{ Percentage, 1000 }` → `10%`; a fixed amount in đồng. */
 export const describeTerms = (terms: DiscountTerms): string =>
   terms.type === 'Percentage' ? `${String(terms.rate / 100)}%` : formatVnd(terms.amountVnd)
+
+const clinicTime = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' })
+
+/**
+ * An event time in clinic wall time. Stored times are UTC; the seed writes
+ * them without a zone (`2026-09-03 03:40:00`), which a browser would read as
+ * local time, so a zone-less time is read as UTC.
+ */
+export const formatClinicTime = (utc: string): string =>
+  clinicTime.format(new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(utc) ? utc : `${utc.replace(' ', 'T')}Z`))
 
 const vnd = new Intl.NumberFormat('vi-VN')
 

@@ -84,7 +84,10 @@ export function IssuePanel({ invoice, onIssued, onError }: Props) {
             <Descriptions.Item label={t('issue.applied')} span={4}>
               {p.chosen === null ? <Text type="secondary">{t('issue.none')}</Text> : sourceText(p.chosen, t)}
               {others.length > 0 && (
-                <Text type="secondary">{t('issue.alsoValid', { sources: others.map((o) => sourceText(o, t)).join(', ') })}</Text>
+                // A leading space is dropped inside the flex cell, so the gap is a margin.
+                <Text type="secondary" style={{ marginLeft: 6 }}>
+                  {t('issue.alsoValid', { sources: others.map((o) => sourceText(o, t)).join(', ') })}
+                </Text>
               )}
             </Descriptions.Item>
             <Descriptions.Item label={t('totals.subtotal')}><Vnd amount={p.subtotalVnd} /></Descriptions.Item>

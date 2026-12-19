@@ -19,7 +19,8 @@
  *   and the appointment-change family 131, 132 and 134 landed with slices S2/S3;
  *   planning's 8 to 14 (7 is derived) with slice S4; the clinical record's
  *   15 to 20 with slices S5.2 to S5.4; billing's 26 to 28 and 30 with slices
- *   S6.2 and S6.3, and 21 to 24 with S6.5.
+ *   S6.2 and S6.3, and 21 to 24 with S6.5;
+ *   33 is derived (S6.7).
  * - **`rule: null`** — a declarative constraint the schema still enforces. These
  *   were never triggers, so they have no rule number. The 65 named `ck_*`
  *   constraints reach here through `constraint-map.ts`.
@@ -131,6 +132,10 @@ export const CATALOGUE = {
   INVOICE_DRAFT_EXISTS: { rule: null, en: 'this plan already has a draft invoice; add to it or issue it first', vi: 'kế hoạch này đã có một hoá đơn nháp; hãy thêm vào hoá đơn đó hoặc phát hành nó trước' },
   /** Lines are added, and an invoice issued, only while it is a draft */
   INVOICE_NOT_DRAFT: { rule: null, en: 'this invoice has already been issued', vi: 'hoá đơn này đã được phát hành' },
+  /** A draft is not yet an invoice, and a voided one is closed: neither takes payment */
+  INVOICE_NOT_PAYABLE: { rule: null, en: 'only an issued invoice can take a payment', vi: 'chỉ hoá đơn đã phát hành mới nhận thanh toán' },
+  /** A payment may not exceed the balance still due */
+  PAYMENT_EXCEEDS_BALANCE: { rule: null, en: 'that is more than the balance still due on this invoice', vi: 'số tiền đó lớn hơn số còn phải trả của hoá đơn này' },
   /** No promotion has the voucher code entered */
   PROMOTION_NOT_FOUND: { rule: null, en: 'no voucher has that code', vi: 'không có phiếu giảm giá nào mang mã đó' },
   /** A money-changing request must carry a key, so a repeat is not done twice (conventions §7) */

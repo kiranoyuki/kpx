@@ -132,6 +132,44 @@ describe('issuing: preview the discount, then issue once', () => {
   })
 })
 
+describe('payments: recorded once, and the status follows', () => {
+  const pay = (t: TestApi, payload: Record<string, unknown>, key?: string) =>
+    t.inject({
+      method: 'POST',
+      url: '/api/clinic/invoices/inv-05/payments',
+      as: t.staffId,
+      payload,
+      headers: key === undefined ? {} : { 'idempotency-key': key },
+    })
+
+  it('paying the 660,000 left on inv-05 marks it Paid; a repeat with the same key records nothing more', async () => {
+    const t = api()
+    const before = (await get(t, '/api/clinic/invoices/inv-05')).json()
+    expect(before).toMatchObject({ status: 'PartiallyPaid', paidVnd: 1_500_000, balanceDueVnd: 660_000 })
+
+    const paid = await pay(t, { amountVnd: 660_000, method: 'Cash' }, 'till-1')
+    expect(paid.statusCode).toBe(201)
+    expect(paid.json()).toMatchObject({ status: 'Paid', balanceDueVnd: 0 })
+
+    const again = await pay(t, { amountVnd: 660_000, method: 'Cash' }, 'till-1')
+    expect(again.json()).toEqual(paid.json())
+    expect((await get(t, '/api/clinic/invoices/inv-05')).json<{ payments: unknown[] }>().payments).toHaveLength(2)
+  })
+
+  it('400 IDEMPOTENCY_KEY_REQUIRED; 400 on a bad method; 422 PAYMENT_EXCEEDS_BALANCE on amountVnd', async () => {
+    const t = api()
+    expect((await pay(t, { amountVnd: 1, method: 'Cash' })).json()).toMatchObject({ error: { code: 'IDEMPOTENCY_KEY_REQUIRED' } })
+
+    const badMethod = await pay(t, { amountVnd: 1, method: 'Cheque' }, 'k')
+    expect(badMethod.statusCode).toBe(400)
+    expect(badMethod.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED', field: 'method' } })
+
+    const tooMuch = await pay(t, { amountVnd: 660_001, method: 'Cash' }, 'k')
+    expect(tooMuch.statusCode).toBe(422)
+    expect(tooMuch.json()).toMatchObject({ error: { code: 'PAYMENT_EXCEEDS_BALANCE', field: 'amountVnd' } })
+  })
+})
+
 describe('refusals at the HTTP edge', () => {
   it('400 VALIDATION_FAILED on sessionId: name exactly one piece of work', async () => {
     const t = api()

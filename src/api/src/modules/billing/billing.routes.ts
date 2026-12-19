@@ -21,6 +21,8 @@ import { issueInvoice } from './issue-invoice.js'
 import { idempotencyKeyOf, issueBody, issuePreviewQuery, toIssueInput } from './issue-invoice.http.js'
 import { previewIssue } from './issue-terms.js'
 import { openInvoice } from './open-invoice.js'
+import { recordPayment } from './record-payment.js'
+import { paymentBody, toPaymentInput } from './record-payment.http.js'
 import { removeLine } from './remove-line.js'
 
 export async function billingRoutes(app: FastifyInstance): Promise<void> {
@@ -76,5 +78,22 @@ export async function billingRoutes(app: FastifyInstance): Promise<void> {
     const key = idempotencyKeyOf(request.headers)
     const body = parseRequest(issueBody, request.body)
     return issueInvoice({ input: toIssueInput(id, body, key), tx: app.tx, clock: app.clock })
+  })
+
+  // Money-changing: an Idempotency-Key header is required (conventions.md §7).
+  app.post('/invoices/:id/payments', async (request, reply) => {
+    const principal = request.principal
+    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    const key = idempotencyKeyOf(request.headers)
+    const body = parseRequest(paymentBody, request.body)
+    const invoice = recordPayment({
+      input: toPaymentInput(id, body, key),
+      tx: app.tx,
+      clock: app.clock,
+      ids: app.ids,
+      actingUserId: principal.userId,
+    })
+    return reply.status(201).send(invoice)
   })
 }

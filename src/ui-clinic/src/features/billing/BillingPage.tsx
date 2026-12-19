@@ -4,8 +4,9 @@
  * Pick the patient and plan; the page lists the plan's invoices and the work
  * ready to bill, each piece already priced by the API. A draft invoice takes
  * lines and gives them back, then is issued with its discount and legal
- * number; every figure on it — price, quantity, discount, VAT, totals — comes
- * from the API, which owns the arithmetic (rules 22, 25 and 29).
+ * number, then paid; every figure on it — price, quantity, discount, VAT,
+ * totals, balance — comes from the API, which owns the arithmetic (rules 22,
+ * 25, 29 and 33).
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -20,15 +21,14 @@ import { useT, type Worded } from '../../shared/i18n/messages'
 import { peopleApi } from '../people/api'
 import { planningApi } from '../planning/api'
 import { planningMessages } from '../planning/messages'
-import { billingApi, formatVnd, INVOICE_STATUS_COLOR, type BillableItem, type Invoice, type InvoiceLine, type PlanBilling } from './api'
+import { billingApi, formatClinicTime, formatVnd, INVOICE_STATUS_COLOR, type BillableItem, type Invoice, type InvoiceLine, type PlanBilling } from './api'
 import { InvoiceCard } from './InvoiceCard'
 import { IssuePanel } from './IssuePanel'
 import { billingMessages, type BillingText } from './messages'
+import { PaymentPanel } from './PaymentPanel'
 import { Vnd } from './Vnd'
 
 const { Title, Paragraph, Text } = Typography
-
-const clinicTime = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' })
 
 type InvoiceRow = PlanBilling['invoices'][number]
 
@@ -105,7 +105,7 @@ export function BillingPage() {
   const invoiceColumns: TableProps<InvoiceRow>['columns'] = [
     { title: t('column.number'), key: 'number', render: (_, i) => i.legalNumber ?? <Text type="secondary">{t('draftNumber')}</Text> },
     { title: t('column.status'), key: 'status', render: (_, i) => <Tag color={INVOICE_STATUS_COLOR[i.status]}>{t.value('status', i.status)}</Tag> },
-    { title: t('column.issued'), key: 'issued', render: (_, i) => (i.issuedAt === null ? '—' : clinicTime.format(new Date(i.issuedAt))) },
+    { title: t('column.issued'), key: 'issued', render: (_, i) => (i.issuedAt === null ? '—' : formatClinicTime(i.issuedAt)) },
     { title: t('column.total'), key: 'total', align: 'right', render: (_, i) => <Vnd amount={i.totalVnd} /> },
   ]
 
@@ -224,6 +224,26 @@ export function BillingPage() {
                     await succeed(
                       { text: (t) => t('notice.issued', { number: issued.legalNumber ?? '', total: formatVnd(issued.totalVnd) }) },
                       issued,
+                    )
+                  }}
+                  onError={fail}
+                />
+              )}
+              {invoice.data.status !== 'Draft' && invoice.data.status !== 'Voided' && (
+                <PaymentPanel
+                  key={invoice.data.id}
+                  invoice={invoice.data}
+                  onRecorded={async (next, payment) => {
+                    await succeed(
+                      {
+                        text: (t) =>
+                          t('notice.recorded', {
+                            amount: formatVnd(payment.amountVnd),
+                            method: t.value('method', payment.method).toLowerCase(),
+                            status: t.value('status', next.status),
+                          }),
+                      },
+                      next,
                     )
                   }}
                   onError={fail}
