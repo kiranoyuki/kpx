@@ -63,6 +63,153 @@ describe('a completed session goes onto a draft invoice', () => {
   })
 })
 
+describe('issuing: preview the discount, then issue once', () => {
+  const issue = (t: TestApi, id: string, payload: Record<string, unknown>, key?: string) =>
+    t.inject({
+      method: 'POST',
+      url: `/api/clinic/invoices/${id}/issue`,
+      as: t.staffId,
+      payload,
+      headers: key === undefined ? {} : { 'idempotency-key': key },
+    })
+
+  async function draftWithRootCanal(t: TestApi): Promise<string> {
+    await post(t, '/api/clinic/sessions/ps-05/complete')
+    const { id } = (await post(t, '/api/clinic/plans/tp-03/invoices')).json<Invoice>()
+    await post(t, `/api/clinic/invoices/${id}/lines`, { sessionId: 'ps-05' })
+    return id
+  }
+
+  it('the preview shows the approved 10%; issuing with that figure stamps the number; a repeat returns it again', async () => {
+    const t = api()
+    const id = await draftWithRootCanal(t)
+
+    const preview = await get(t, `/api/clinic/invoices/${id}/issue-preview`)
+    expect(preview.statusCode).toBe(200)
+    expect(preview.json()).toMatchObject({
+      chosen: { kind: 'approved', id: 'dp-01', discountVnd: 350_000 },
+      discountVnd: 350_000,
+      vatVnd: 315_000,
+      totalVnd: 3_465_000,
+    })
+
+    const issued = await issue(t, id, { discountVnd: 350_000 }, 'k-1')
+    expect(issued.statusCode).toBe(200)
+    expect(issued.json<Invoice>()).toMatchObject({ status: 'Issued', legalNumber: '1C26TAA-0000006', totalVnd: 3_465_000 })
+
+    const again = await issue(t, id, { discountVnd: 350_000 }, 'k-1')
+    expect(again.statusCode).toBe(200)
+    expect(again.json()).toEqual(issued.json())
+
+    const after = await get(t, `/api/clinic/invoices/${id}/issue-preview`)
+    expect(after.statusCode).toBe(409)
+    expect(after.json()).toMatchObject({ error: { code: 'INVOICE_NOT_DRAFT' } })
+  })
+
+  it('the preview says why a voucher does not count', async () => {
+    const t = api()
+    const id = await draftWithRootCanal(t)
+    const preview = await get(t, `/api/clinic/invoices/${id}/issue-preview?voucherCode=TET2026`)
+    expect(preview.json()).toMatchObject({ voucher: { code: 'TET2026', problem: 'PROMOTION_NOT_REDEEMABLE' }, chosen: { kind: 'approved' } })
+  })
+
+  it('400 IDEMPOTENCY_KEY_REQUIRED; 409 IDEMPOTENCY_KEY_REUSED; 422 with the field for a rule', async () => {
+    const t = api()
+    const id = await draftWithRootCanal(t)
+
+    const noKey = await issue(t, id, { discountVnd: 350_000 })
+    expect(noKey.statusCode).toBe(400)
+    expect(noKey.json()).toMatchObject({ error: { code: 'IDEMPOTENCY_KEY_REQUIRED', field: 'Idempotency-Key' } })
+
+    const mismatch = await issue(t, id, { discountVnd: 0 }, 'k-2')
+    expect(mismatch.statusCode).toBe(422)
+    expect(mismatch.json()).toMatchObject({ error: { code: 'DISCOUNT_MISMATCH', field: 'discountVnd' } })
+
+    await issue(t, id, { discountVnd: 350_000 }, 'k-2')
+    const reused = await issue(t, id, { voucherCode: 'XASH', discountVnd: 350_000 }, 'k-2')
+    expect(reused.statusCode).toBe(409)
+    expect(reused.json()).toMatchObject({ error: { code: 'IDEMPOTENCY_KEY_REUSED' } })
+  })
+})
+
+describe('payments: recorded once, and the status follows', () => {
+  const pay = (t: TestApi, payload: Record<string, unknown>, key?: string) =>
+    t.inject({
+      method: 'POST',
+      url: '/api/clinic/invoices/inv-05/payments',
+      as: t.staffId,
+      payload,
+      headers: key === undefined ? {} : { 'idempotency-key': key },
+    })
+
+  it('paying the 660,000 left on inv-05 marks it Paid; a repeat with the same key records nothing more', async () => {
+    const t = api()
+    const before = (await get(t, '/api/clinic/invoices/inv-05')).json()
+    expect(before).toMatchObject({ status: 'PartiallyPaid', paidVnd: 1_500_000, balanceDueVnd: 660_000 })
+
+    const paid = await pay(t, { amountVnd: 660_000, method: 'Cash' }, 'till-1')
+    expect(paid.statusCode).toBe(201)
+    expect(paid.json()).toMatchObject({ status: 'Paid', balanceDueVnd: 0 })
+
+    const again = await pay(t, { amountVnd: 660_000, method: 'Cash' }, 'till-1')
+    expect(again.json()).toEqual(paid.json())
+    expect((await get(t, '/api/clinic/invoices/inv-05')).json<{ payments: unknown[] }>().payments).toHaveLength(2)
+  })
+
+  it('400 IDEMPOTENCY_KEY_REQUIRED; 400 on a bad method; 422 PAYMENT_EXCEEDS_BALANCE on amountVnd', async () => {
+    const t = api()
+    expect((await pay(t, { amountVnd: 1, method: 'Cash' })).json()).toMatchObject({ error: { code: 'IDEMPOTENCY_KEY_REQUIRED' } })
+
+    const badMethod = await pay(t, { amountVnd: 1, method: 'Cheque' }, 'k')
+    expect(badMethod.statusCode).toBe(400)
+    expect(badMethod.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED', field: 'method' } })
+
+    const tooMuch = await pay(t, { amountVnd: 660_001, method: 'Cash' }, 'k')
+    expect(tooMuch.statusCode).toBe(422)
+    expect(tooMuch.json()).toMatchObject({ error: { code: 'PAYMENT_EXCEEDS_BALANCE', field: 'amountVnd' } })
+  })
+})
+
+describe('credits and refunds: an issued invoice is corrected, then the patient paid back', () => {
+  const refund = (t: TestApi, id: string, payload: Record<string, unknown>, key?: string) =>
+    t.inject({
+      method: 'POST',
+      url: `/api/clinic/invoices/${id}/refunds`,
+      as: t.staffId,
+      payload,
+      headers: key === undefined ? {} : { 'idempotency-key': key },
+    })
+
+  it('credit the filling on inv-05: the total drops to 0 and the 1,500,000 paid is owed back; refund it once', async () => {
+    const t = api()
+    const credited = await post(t, '/api/clinic/invoices/inv-05/credits', { lineId: 'il-08', reason: 'Filling replaced under warranty' })
+    expect(credited.statusCode).toBe(201)
+    expect(credited.json()).toMatchObject({ totalVnd: 0, owedToPatientVnd: 1_500_000, status: 'Paid' })
+
+    const paidBack = await refund(t, 'inv-05', { amountVnd: 1_500_000, method: 'BankTransfer' }, 'r-1')
+    expect(paidBack.statusCode).toBe(201)
+    expect(paidBack.json()).toMatchObject({ refundedVnd: 1_500_000, owedToPatientVnd: 0 })
+    expect((await refund(t, 'inv-05', { amountVnd: 1_500_000, method: 'BankTransfer' }, 'r-1')).json()).toEqual(paidBack.json())
+  })
+
+  it('400 on a missing key or a too-short reason; 422 REFUND_NEEDS_CREDIT; 409 LINE_ALREADY_CREDITED', async () => {
+    const t = api()
+    expect((await refund(t, 'inv-04', { amountVnd: 1, method: 'Cash' })).json()).toMatchObject({ error: { code: 'IDEMPOTENCY_KEY_REQUIRED' } })
+
+    const noCredit = await refund(t, 'inv-04', { amountVnd: 1, method: 'Cash' }, 'r-2')
+    expect(noCredit.statusCode).toBe(422)
+    expect(noCredit.json()).toMatchObject({ error: { code: 'REFUND_NEEDS_CREDIT' } })
+
+    const terse = await post(t, '/api/clinic/invoices/inv-05/credits', { lineId: 'il-08', reason: 'x' })
+    expect(terse.statusCode).toBe(400)
+    expect(terse.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED', field: 'reason' } })
+
+    const twice = await post(t, '/api/clinic/invoices/inv-01/credits', { lineId: 'il-02', reason: 'Already refunded' })
+    expect(twice.statusCode).toBe(409)
+    expect(twice.json()).toMatchObject({ error: { code: 'LINE_ALREADY_CREDITED', field: 'lineId' } })
+  })
+})
+
 describe('refusals at the HTTP edge', () => {
   it('400 VALIDATION_FAILED on sessionId: name exactly one piece of work', async () => {
     const t = api()
