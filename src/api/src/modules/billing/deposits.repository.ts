@@ -206,3 +206,118 @@ export function allocationsOf(tx: Tx, depositId: string): DepositAllocationRow[]
       .orderBy('da.allocated_at'),
   )
 }
+
+// ---- payments per item (S10.2) -------------------------------------------------
+
+export interface PaymentForAllocationRow {
+  id: string
+  invoice_id: string
+  direction: 'In' | 'Out'
+  amount: number
+  timing: string
+  visit_id: string | null
+  paid_at: string
+}
+
+export function getPaymentForAllocation(tx: Tx, paymentId: string): PaymentForAllocationRow | undefined {
+  return tx.get<PaymentForAllocationRow>(
+    tx.qb
+      .selectFrom('payment')
+      .select(['id', 'invoice_id', 'direction', 'amount', 'timing', 'visit_id', 'paid_at'])
+      .where('id', '=', paymentId),
+  )
+}
+
+export function allocatedFromPayment(tx: Tx, paymentId: string): number {
+  return (
+    tx.get<{ n: number | null }>(
+      tx.qb.selectFrom('payment_allocation').select((eb) => eb.fn.sum<number>('amount_vnd').as('n')).where('payment_id', '=', paymentId),
+    )?.n ?? 0
+  )
+}
+
+export function insertPaymentAllocation(
+  tx: Tx,
+  a: { id: string; paymentId: string; lineId: string; amountVnd: number; by: string; at: string },
+): void {
+  tx.run(
+    tx.qb.insertInto('payment_allocation').values({
+      id: a.id,
+      payment_id: a.paymentId,
+      invoice_line_id: a.lineId,
+      amount_vnd: a.amountVnd,
+      allocated_by: a.by,
+      allocated_at: a.at,
+      note: null,
+    }),
+  )
+}
+
+export function visitExists(tx: Tx, visitId: string): boolean {
+  return tx.get(tx.qb.selectFrom('visit').select('id').where('id', '=', visitId)) !== undefined
+}
+
+// ---- what is due today (S10.2) ----------------------------------------------------
+
+export function visitPatient(tx: Tx, visitId: string): { patient_id: string; person_id: string; patient: string } | undefined {
+  return tx.get<{ patient_id: string; person_id: string; patient: string }>(
+    tx.qb
+      .selectFrom('visit as v')
+      .innerJoin('patient_profile as pp', 'pp.user_id', 'v.person_id')
+      .innerJoin('app_user as u', 'u.id', 'v.person_id')
+      .select(['pp.id as patient_id', 'v.person_id', 'u.full_name as patient'])
+      .where('v.id', '=', visitId),
+  )
+}
+
+export interface OpenInvoiceRow {
+  id: string
+  status: string
+  total: number
+  invoice_serial: string | null
+  invoice_number: string | null
+  plan: string
+}
+
+/** The patient's invoices that can still take money, oldest first. */
+export function payableInvoicesOf(tx: Tx, patientId: string): OpenInvoiceRow[] {
+  return tx.all<OpenInvoiceRow>(
+    tx.qb
+      .selectFrom('invoice as i')
+      .innerJoin('treatment_plan as tp', 'tp.id', 'i.treatment_plan_id')
+      .select(['i.id', 'i.status', 'i.total', 'i.invoice_serial', 'i.invoice_number', 'tp.title as plan'])
+      .where('i.patient_id', '=', patientId)
+      .where('i.status', 'in', ['Issued', 'PartiallyPaid', 'Overdue'])
+      .orderBy('i.issued_at')
+      .orderBy('i.id'),
+  )
+}
+
+export interface DueLineRow {
+  id: string
+  description: string
+  visit_id: string | null
+  line_total: number
+  discount_amount: number
+  vat_amount: number
+  session_completed_at: string | null
+  has_session: number
+}
+
+export function linesForDue(tx: Tx, invoiceId: string): DueLineRow[] {
+  return tx.all<DueLineRow>(
+    tx.qb
+      .selectFrom('invoice_line as l')
+      .leftJoin('procedure_session as s', 's.id', 'l.session_id')
+      .select(['l.id', 'l.description', 'l.visit_id', 'l.line_total', 'l.discount_amount', 'l.vat_amount', 's.completed_at as session_completed_at'])
+      .select((eb) => eb.case().when('l.session_id', 'is not', null).then(1).else(0).end().as('has_session'))
+      .where('l.invoice_id', '=', invoiceId)
+      .orderBy('l.issued_at')
+      .orderBy('l.id'),
+  )
+}
+
+/** What the visit's own charges still owe (`v_visit_balance`). */
+export function visitBalance(tx: Tx, visitId: string): number {
+  return tx.get<{ balance_vnd: number }>(tx.qb.selectFrom('v_visit_balance').select('balance_vnd').where('visit_id', '=', visitId))?.balance_vnd ?? 0
+}

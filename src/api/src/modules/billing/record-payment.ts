@@ -3,12 +3,19 @@
  *
  * | Rule | Code                      | Field      | Status |
  * |------|---------------------------|------------|--------|
+ * | 121  | `PAYMENT_TIMING_REQUIRED` | `timing`   | 422    |
  * | —    | `INVOICE_NOT_PAYABLE`     | —          | 409    |
  * | —    | `PAYMENT_EXCEEDS_BALANCE` | `amountVnd`| 422    |
+ * | 115–120 | (`allocate-payment.ts`) | `allocations` / `timing` | 422 |
  *
  * A draft is not yet an invoice, so it takes no payment. A payment may not be
  * more than the balance still due: a patient is never charged more than the
  * invoice. Overpaying by mistake would otherwise need a refund to undo.
+ *
+ * Slice S10: every payment says whether it was taken before or after the
+ * chair (rule 121), may name the visit it belongs to, and may say which bill
+ * items it settles — the collect screen always does. The payment and its
+ * allocations are one write: a refused line leaves no payment behind.
  *
  * Rule 33: the invoice's status follows from what has been paid
  * (`domain/settlement.ts`), in the same `write()` as the payment.
@@ -25,19 +32,30 @@ import type { Clock } from '../../shared/clock.js'
 import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
 import { add } from '../../shared/money.js'
+import { allocatePaymentRows, type AllocationRequest } from './allocate-payment.js'
 import { getInvoice, insertPayment, setInvoiceStatus } from './billing.repository.js'
+import { visitExists } from './deposits.repository.js'
+import type { Timing } from './domain/funding.js'
 import { balanceDue, settledStatus } from './domain/settlement.js'
 import { getInvoiceDetail, settlementFor, type InvoiceDetail } from './get-invoice.js'
 
 export const PAYMENT_METHODS = ['Cash', 'BankTransfer', 'Card', 'Other'] as const
 
-export interface RecordPaymentInput {
+/** Money in or out of an invoice: what a refund needs too. */
+export interface MoneyInput {
   invoiceId: string
   amountVnd: number
   method: (typeof PAYMENT_METHODS)[number]
   referenceNumber: string | null
   notes: string | null
   idempotencyKey: string
+}
+
+export interface RecordPaymentInput extends MoneyInput {
+  /** Before or after the chair; null is refused (rule 121). */
+  timing: Exclude<Timing, 'Other'> | null
+  visitId: string | null
+  allocations: AllocationRequest[]
 }
 
 export interface RecordPaymentDeps {
@@ -51,6 +69,9 @@ export interface RecordPaymentDeps {
 const PAYABLE = new Set(['Issued', 'PartiallyPaid', 'Paid', 'Overdue'])
 
 export function recordPayment({ input, tx, clock, ids, actingUserId }: RecordPaymentDeps): InvoiceDetail {
+  // Rule 121.
+  if (input.timing === null) throw unprocessable('PAYMENT_TIMING_REQUIRED', undefined, 'timing')
+  const timing = input.timing
   const at = clock.now()
   const { idempotencyKey, ...request } = input
 
@@ -65,8 +86,13 @@ export function recordPayment({ input, tx, clock, ids, actingUserId }: RecordPay
         throw unprocessable('PAYMENT_EXCEEDS_BALANCE', undefined, 'amountVnd')
       }
 
+      if (input.visitId !== null && !visitExists(t, input.visitId)) {
+        throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'visitId')
+      }
+
+      const paymentId = ids.next()
       insertPayment(t, {
-        id: ids.next(),
+        id: paymentId,
         invoiceId: invoice.id,
         direction: 'In',
         amountVnd: input.amountVnd,
@@ -75,7 +101,13 @@ export function recordPayment({ input, tx, clock, ids, actingUserId }: RecordPay
         receivedBy: actingUserId,
         referenceNumber: input.referenceNumber,
         notes: input.notes,
+        timing,
+        visitId: input.visitId,
       })
+      allocatePaymentRows(t, {
+        id: paymentId, invoiceId: invoice.id, direction: 'In', amountVnd: input.amountVnd, timing, visitId: input.visitId,
+        paidAt: at, allocatedVnd: 0, invoiceCapVnd: balanceDue(invoice.total, settlement),
+      }, input.allocations, { ids, by: actingUserId, at })
       const after = { ...settlement, receivedVnd: add(settlement.receivedVnd, input.amountVnd) }
       setInvoiceStatus(t, invoice.id, settledStatus(invoice.total, after))
 

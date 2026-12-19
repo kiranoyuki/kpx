@@ -14,6 +14,7 @@ import { idParam } from '../../platform/http/fields.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { clinicDateOf } from '../../shared/time.js'
 import { addLine } from './add-line.js'
+import { allocatePayment } from './allocate-payment.js'
 import { creditLine } from './credit-line.js'
 import { applyDeposit, refundDeposit, takeDeposit } from './deposits.js'
 import {
@@ -25,6 +26,7 @@ import {
   toTakeDepositInput,
 } from './deposits.http.js'
 import { getPatientDeposits } from './get-deposits.js'
+import { getDueToday } from './get-due-today.js'
 import { creditBody, toCreditInput } from './credit-line.http.js'
 import { addLineBody, invoiceLineParams, toAddLineInput } from './add-line.http.js'
 import { getInvoiceDetail } from './get-invoice.js'
@@ -35,7 +37,7 @@ import { previewIssue } from './issue-terms.js'
 import { openInvoice } from './open-invoice.js'
 import { recordPayment } from './record-payment.js'
 import { refundPayment } from './refund-payment.js'
-import { paymentBody, toPaymentInput } from './record-payment.http.js'
+import { allocationsBody, paymentBody, toPaymentInput } from './record-payment.http.js'
 import { removeLine } from './remove-line.js'
 
 export async function billingRoutes(app: FastifyInstance): Promise<void> {
@@ -172,5 +174,30 @@ export async function billingRoutes(app: FastifyInstance): Promise<void> {
     const body = parseRequest(applyDepositBody, request.body)
     const deps = { tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: principal.userId }
     return reply.status(201).send(applyDeposit({ ...deps, input: toApplyDepositInput(id, body, key) }))
+  })
+
+  // ---- Collecting per item (S10.2) ----
+
+  app.get('/visits/:id/due', async (request) => {
+    if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    return getDueToday(app.tx, id)
+  })
+
+  // Money-changing: an Idempotency-Key header is required (conventions.md §7).
+  app.post('/payments/:id/allocations', async (request, reply) => {
+    const principal = request.principal
+    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    const key = idempotencyKeyOf(request.headers)
+    const body = parseRequest(allocationsBody, request.body)
+    const result = allocatePayment({
+      input: { paymentId: id, allocations: body.allocations, idempotencyKey: key },
+      tx: app.tx,
+      clock: app.clock,
+      ids: app.ids,
+      actingUserId: principal.userId,
+    })
+    return reply.status(201).send(result)
   })
 }

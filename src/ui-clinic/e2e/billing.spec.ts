@@ -156,7 +156,7 @@ test('credit a paid line: the patient is owed the money back, then refunded once
   const { planId, invoiceId } = await issuedConsultation(request, `credit ${String(Date.now())}`)
   const paid = await request.post(`/api/clinic/invoices/${invoiceId}/payments`, {
     headers: { ...DESK, 'Idempotency-Key': `e2e-pay-${planId}` },
-    data: { amountVnd: 220_000, method: 'Cash' },
+    data: { amountVnd: 220_000, method: 'Cash', timing: 'PostChair' },
   })
   expect(paid.ok()).toBe(true)
 

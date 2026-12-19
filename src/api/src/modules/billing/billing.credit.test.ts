@@ -42,7 +42,7 @@ const money = (invoiceId: string, amountVnd: number) => ({
   idempotencyKey: `k-${String((keys += 1))}`,
 })
 const pay = (db: TestDatabase, invoiceId: string, amountVnd: number) =>
-  recordPayment({ input: money(invoiceId, amountVnd), tx: db.tx, clock, ids, actingUserId: 'u-rec01' })
+  recordPayment({ input: { ...money(invoiceId, amountVnd), timing: 'PostChair', visitId: null, allocations: [] }, tx: db.tx, clock, ids, actingUserId: 'u-rec01' })
 const refund = (db: TestDatabase, invoiceId: string, amountVnd: number) =>
   refundPayment({ input: money(invoiceId, amountVnd), tx: db.tx, clock, ids, actingUserId: 'u-rec01' })
 const credit = (db: TestDatabase, invoiceId: string, lineId: string) =>

@@ -2,7 +2,8 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { depositRemaining, lineCharge, lineOutstanding } from './funding.js'
+import { toInstant } from '../../../shared/time.js'
+import { depositRemaining, lineCharge, lineOutstanding, timingAgrees } from './funding.js'
 
 describe('funding', () => {
   it('a line is owed its gross, less its discount, plus its VAT', () => {
@@ -21,5 +22,26 @@ describe('funding', () => {
 
   it('a deposit holds its amount less what was applied and refunded', () => {
     expect(depositRemaining({ amountVnd: 1_000_000, allocatedVnd: 500_000, refundedVnd: 200_000 })).toBe(300_000)
+  })
+})
+
+describe('timingAgrees — rule 120', () => {
+  const PAID = toInstant('2026-09-04T03:00:00.000Z')
+  const done = { hasSession: true, completedAt: toInstant('2026-09-04T02:00:00.000Z') }
+  const later = { hasSession: true, completedAt: toInstant('2026-09-04T04:00:00.000Z') }
+  const notYet = { hasSession: true, completedAt: null }
+  const upfront = { hasSession: false, completedAt: null }
+
+  it.each([
+    ['PreChair', notYet, true],
+    ['PreChair', later, true],
+    ['PreChair', done, false],
+    ['PostChair', done, true],
+    ['PostChair', notYet, false],
+    ['PreChair', upfront, true],
+    ['PostChair', upfront, true],
+    ['Other', done, true],
+  ] as const)('%s for %o → %s', (timing, work, agrees) => {
+    expect(timingAgrees(timing, work, PAID)).toBe(agrees)
   })
 })

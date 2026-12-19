@@ -67,11 +67,16 @@ export type PaymentMethod = 'Cash' | 'BankTransfer' | 'Card' | 'Other'
 /** In the order the desk offers them; labels are `method.*` in messages.ts. */
 export const PAYMENT_METHODS: readonly PaymentMethod[] = ['Cash', 'BankTransfer', 'Card', 'Other']
 
+export const TIMINGS = ['PreChair', 'PostChair'] as const
+export type Timing = (typeof TIMINGS)[number]
+
 export interface NewPayment {
   amountVnd: number
   method: PaymentMethod
   referenceNumber: string | null
   notes: string | null
+  /** Money in says before or after the chair (rule 121); a refund sends none. */
+  timing?: Timing
 }
 
 export type DiscountTerms = { type: 'Percentage'; rate: number } | { type: 'FixedAmount'; amountVnd: number }
