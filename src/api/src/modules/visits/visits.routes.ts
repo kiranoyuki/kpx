@@ -9,14 +9,20 @@ import type { FastifyInstance } from 'fastify'
 import { unauthorized } from '../../shared/errors/AppError.js'
 import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { parseRequest } from '../../platform/http/request.js'
+import { acceptHandover } from './accept-handover.js'
 import { addVisitWait } from './add-visit-wait.js'
 import { readinessBody, readinessBoardQuery, toSetChairReadinessInput } from './chair-readiness.http.js'
+import { declineHandover } from './decline-handover.js'
+import { getPendingHandovers } from './get-pending-handovers.js'
 import { getQueue } from './get-queue.js'
 import { getReadinessBoard } from './get-readiness-board.js'
 import { getVisitOptions } from './get-visit-options.js'
 import { openVisit } from './open-visit.js'
 import { openVisitBody, toOpenVisitInput } from './open-visit.http.js'
+import { declineHandoverBody, newIssueBody, sendToChairBody } from './handovers.http.js'
+import { reportNewIssue } from './report-new-issue.js'
 import { resolveVisitWait } from './resolve-visit-wait.js'
+import { sendToChair } from './send-to-chair.js'
 import { setChairReadiness } from './set-chair-readiness.js'
 import { addWaitBody, resolveWaitBody, toAddVisitWaitInput } from './visit-waits.http.js'
 
@@ -70,5 +76,40 @@ export async function visitRoutes(app: FastifyInstance): Promise<void> {
       ids: app.ids,
       staffId: staffId(request),
     })
+  })
+
+  // ---- The handover to the chair (S8.3) ----
+
+  app.post('/visits/:id/send-to-chair', async (request, reply) => {
+    const visitId = (request.params as { id: string }).id
+    const body = parseRequest(sendToChairBody, request.body ?? {})
+    const sent = sendToChair({
+      input: { visitId, toUserId: body.toUserId ?? null },
+      tx: app.tx,
+      clock: app.clock,
+      ids: app.ids,
+      staffId: staffId(request),
+    })
+    return reply.status(201).send(sent)
+  })
+
+  app.get('/handovers/pending', async () => ({ handovers: getPendingHandovers(app.tx) }))
+
+  app.post('/handovers/:id/accept', async (request) => {
+    const handoverId = (request.params as { id: string }).id
+    return acceptHandover({ handoverId, tx: app.tx, clock: app.clock, staffId: staffId(request) })
+  })
+
+  app.post('/handovers/:id/decline', async (request) => {
+    const handoverId = (request.params as { id: string }).id
+    const body = parseRequest(declineHandoverBody, request.body)
+    return declineHandover({ input: { handoverId, reason: body.reason }, tx: app.tx, staffId: staffId(request) })
+  })
+
+  app.post('/visits/:id/new-issue', async (request, reply) => {
+    const visitId = (request.params as { id: string }).id
+    const body = parseRequest(newIssueBody, request.body)
+    const reported = reportNewIssue({ input: { visitId, ...body }, tx: app.tx, clock: app.clock, ids: app.ids })
+    return reply.status(201).send(reported)
   })
 }
