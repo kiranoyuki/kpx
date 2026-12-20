@@ -5,14 +5,20 @@ import { queryClient } from '../src/app/queryClient'
 import { getLanguage, setLanguage } from '../src/shared/i18n/language'
 
 const healthy = { status: 'ok', foreignKeys: true, journalMode: 'wal' }
+const ALL_GROUPS = ['people', 'scheduling', 'visits', 'followUps', 'planning', 'clinical', 'billing']
+const manager = { id: 'u-mgr01', name: 'Nguyễn Thị Hương', role: 'Manager', groups: ALL_GROUPS }
 
-function respondWith(body: unknown, status = 200): void {
+/** `body` answers every call but `GET /api/clinic/me`, which answers `me` (slice S14). */
+function respondWith(body: unknown, status = 200, me: unknown = manager): void {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => new Response(JSON.stringify(body), {
-      status,
-      headers: { 'content-type': 'application/json' },
-    })),
+    vi.fn(async (url: string) => {
+      const isMe = String(url).endsWith('/api/clinic/me')
+      return new Response(JSON.stringify(isMe ? me : body), {
+        status: isMe ? 200 : status,
+        headers: { 'content-type': 'application/json' },
+      })
+    }),
   )
 }
 
@@ -41,6 +47,16 @@ describe('App', () => {
     expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Overview' })).toBeInTheDocument()
     expect(await screen.findByText('API healthy')).toBeInTheDocument()
+  })
+
+  it('draws the nav from what /me says the role reaches', async () => {
+    respondWith(healthy, 200, { ...manager, id: 'u-acc01', role: 'Accountant', groups: ['people', 'followUps', 'billing'] })
+    render(<App />)
+
+    expect(await screen.findByRole('menuitem', { name: 'Billing' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Follow-ups' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Appointments' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Chairs' })).not.toBeInTheDocument()
   })
 
   it('turns the health widget green from GET /api/health', async () => {
