@@ -1,11 +1,12 @@
 /**
- * The HTTP boundary for starting and completing a session. No timestamps are
+ * The HTTP boundary for starting, completing and correcting a session. No timestamps are
  * accepted: the server's clock stamps both (§4).
  */
 
 import { z } from 'zod'
 
 import type { CompleteSessionInput } from './complete-session.js'
+import type { CorrectSessionInput } from './correct-session.js'
 import { id, optionalId, optionalText } from '../../platform/http/fields.js'
 import type { StartSessionInput } from './start-session.js'
 
@@ -42,3 +43,27 @@ export function toCompleteSessionInput(
   }
 }
 
+/**
+ * A correction names what it changes and why. `performedBy` is accepted only
+ * so a request that tries to change the performer is refused by its rule
+ * (130) rather than silently ignored.
+ */
+export const correctSessionBody = z.object({
+  progressNote: optionalText(2000),
+  nextStepNote: optionalText(1000),
+  performedBy: optionalId,
+  reason: optionalText(500),
+})
+
+export function toCorrectSessionInput(
+  sessionId: string,
+  body: z.infer<typeof correctSessionBody>,
+): CorrectSessionInput {
+  return {
+    sessionId,
+    progressNote: body.progressNote ?? null,
+    nextStepNote: body.nextStepNote ?? null,
+    performedBy: body.performedBy ?? null,
+    reason: body.reason ?? null,
+  }
+}

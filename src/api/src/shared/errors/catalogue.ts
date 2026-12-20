@@ -314,6 +314,14 @@ export const CATALOGUE = {
   CLINICAL_LOG_ENTITY_OTHER_PATIENT: { rule: 128, en: 'that clinical record belongs to a different patient', vi: 'hồ sơ lâm sàng này thuộc về bệnh nhân khác' },
   /** Rule 129 — append-only: no update or delete route exists for the trail */
   CLINICAL_LOG_APPEND_ONLY: { rule: 129, en: 'the clinical audit trail is append-only', vi: 'nhật ký lâm sàng chỉ được ghi thêm, không được sửa hay xoá' },
+  /** Rule 130 — the typist never becomes the performer */
+  CLINICAL_PERFORMER_IMMUTABLE: { rule: 130, en: 'the treating clinician is a clinical fact, not a data-entry field', vi: 'bác sĩ điều trị là dữ kiện lâm sàng, không phải trường nhập liệu' },
+  /** A correction says why (`clinical_entry_log` CHECK: Corrected needs a reason) */
+  CLINICAL_CORRECTION_NEEDS_REASON: { rule: null, en: 'say why the record is being corrected', vi: 'hãy ghi rõ lý do sửa hồ sơ' },
+  /** A correction changes something */
+  CLINICAL_CORRECTION_EMPTY: { rule: null, en: 'the correction does not change anything', vi: 'nội dung sửa không thay đổi gì' },
+  /** Only a completed session's record is corrected; an open one is completed instead */
+  SESSION_NOT_COMPLETED: { rule: null, en: 'only a completed session can be corrected; complete it instead', vi: 'chỉ buổi điều trị đã hoàn tất mới được sửa; hãy hoàn tất buổi này' },
 
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */

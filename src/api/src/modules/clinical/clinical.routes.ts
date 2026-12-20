@@ -23,6 +23,7 @@ import { notFound, unauthorized } from '../../shared/errors/AppError.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { completeSession } from './complete-session.js'
+import { correctSession } from './correct-session.js'
 import { getClinicalTrail } from './get-clinical-trail.js'
 import { idParam } from '../../platform/http/fields.js'
 import { getClinicalOptions, getPatientChart } from './get-chart.js'
@@ -33,7 +34,14 @@ import { markFindingEnteredInError } from './mark-finding-entered-in-error.js'
 import { recordFindings } from './record-findings.js'
 import { unlinkProcedureTooth } from './unlink-procedure-tooth.js'
 import { recordFindingsBody, toRecordFindingsInput } from './record-findings.http.js'
-import { completeSessionBody, startSessionBody, toCompleteSessionInput, toStartSessionInput } from './session.http.js'
+import {
+  completeSessionBody,
+  correctSessionBody,
+  startSessionBody,
+  toCompleteSessionInput,
+  toCorrectSessionInput,
+  toStartSessionInput,
+} from './session.http.js'
 import { startSession } from './start-session.js'
 
 export async function clinicalRoutes(app: FastifyInstance): Promise<void> {
@@ -111,6 +119,20 @@ export async function clinicalRoutes(app: FastifyInstance): Promise<void> {
     const body = parseRequest(completeSessionBody, request.body ?? {})
     return completeSession({
       input: toCompleteSessionInput(id, body),
+      tx: app.tx,
+      clock: app.clock,
+      ids: app.ids,
+      actingUserId: principal.userId,
+    })
+  })
+
+  app.post('/sessions/:id/corrections', async (request) => {
+    const principal = request.principal
+    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    const body = parseRequest(correctSessionBody, request.body ?? {})
+    return correctSession({
+      input: toCorrectSessionInput(id, body),
       tx: app.tx,
       clock: app.clock,
       ids: app.ids,

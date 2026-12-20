@@ -125,13 +125,16 @@ export interface SessionHeadRow {
   session_number: number
   status: string
   visit_id: string | null
+  performed_by: string
+  progress_note: string | null
+  next_step_note: string | null
 }
 
 export function getSession(tx: Tx, id: string): SessionHeadRow | undefined {
   return tx.get<SessionHeadRow>(
     tx.qb
       .selectFrom('procedure_session')
-      .select(['id', 'procedure_id', 'session_number', 'status', 'visit_id'])
+      .select(['id', 'procedure_id', 'session_number', 'status', 'visit_id', 'performed_by', 'progress_note', 'next_step_note'])
       .where('id', '=', id),
   )
 }
@@ -140,7 +143,7 @@ export function openSessionOf(tx: Tx, procedureId: string): SessionHeadRow | und
   return tx.get<SessionHeadRow>(
     tx.qb
       .selectFrom('procedure_session')
-      .select(['id', 'procedure_id', 'session_number', 'status', 'visit_id'])
+      .select(['id', 'procedure_id', 'session_number', 'status', 'visit_id', 'performed_by', 'progress_note', 'next_step_note'])
       .where('procedure_id', '=', procedureId)
       .where('status', '=', 'Scheduled'),
   )
@@ -277,6 +280,20 @@ export function completeSessionRow(tx: Tx, id: string, done: SessionCompletion):
         // a next step written when the session opened stays unless replaced
         ...(done.nextStepNote === null ? {} : { next_step_note: done.nextStepNote }),
       })
+      .where('id', '=', id),
+  )
+}
+
+/** A completed session's notes, corrected in place; the trail keeps what they were. */
+export function correctSessionNotes(
+  tx: Tx,
+  id: string,
+  notes: { progressNote: string | null; nextStepNote: string | null },
+): void {
+  tx.run(
+    tx.qb
+      .updateTable('procedure_session')
+      .set({ progress_note: notes.progressNote, next_step_note: notes.nextStepNote })
       .where('id', '=', id),
   )
 }

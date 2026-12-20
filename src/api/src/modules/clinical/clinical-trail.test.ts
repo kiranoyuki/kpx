@@ -6,6 +6,7 @@
  *   rolls the record back with it (one rollback test per command).
  * - 128: a trail row naming the wrong patient is refused, for each of the four
  *   record types.
+ * - 130: a correction never changes the treating clinician.
  * - Golden scenario: seed `cel-03` — the receptionist typed Dr Minh's
  *   composite note on `ps-09`, and the record still names Dr Minh.
  *
@@ -25,6 +26,7 @@ import { createTestDatabase, type TestDatabase } from '../../../test/helpers/db.
 import { appendClinicalEntry } from './append-clinical-entry.js'
 import type { ClinicalEntityType } from './clinical-trail.repository.js'
 import { completeSession } from './complete-session.js'
+import { correctSession, type CorrectSessionInput } from './correct-session.js'
 import { getClinicalTrail } from './get-clinical-trail.js'
 import { markFindingEnteredInError } from './mark-finding-entered-in-error.js'
 import { recordFindings } from './record-findings.js'
@@ -71,6 +73,12 @@ const complete = (db: TestDatabase, ids?: Ids, dictatedBy: string | null = 'st-d
     input: { sessionId: 'ps-05', progressNote: 'Canals shaped and obturated. Temporary filling placed.', nextStepNote: null, dictatedBy },
     ...deps(db, ids),
   })
+const correct = (db: TestDatabase, input: Partial<CorrectSessionInput>, ids?: Ids) =>
+  correctSession({
+    input: { sessionId: 'ps-09', progressNote: 'MOD composite on 37. Shade A3.', nextStepNote: null, performedBy: null, reason: 'Dr Minh read it back: the shade was A3.', ...input },
+    ...deps(db, ids),
+  })
+
 describe('127 — every clinical write commits its trail row', () => {
   it('charting: one Created row per finding, typed by the principal at the server time', () => {
     const db = database()
@@ -151,6 +159,26 @@ describe('127 — every clinical write commits its trail row', () => {
     expect(refusal(() => complete(db, undefined, 'st-nobody'))).toMatchObject({ code: 'REFERENCED_ROW_MISSING', field: 'dictatedBy' })
   })
 
+  it('correcting: what it said, what it says now, and why', () => {
+    const db = database()
+    correct(db, {})
+    expect(entriesFor(db, 'ps-09').at(-1)).toEqual({
+      action: 'Corrected',
+      recorded_by: 'u-rec01',
+      recorded_at: '2026-09-04T10:00:00.000Z',
+      summary: 'Corrected the session 1 progress note.',
+      before_summary: 'MOD composite on 37. Shade A2.',
+      after_summary: 'MOD composite on 37. Shade A3.',
+      reason: 'Dr Minh read it back: the shade was A3.',
+    })
+    expect(session(db, 'ps-09')).toMatchObject({ progress_note: 'MOD composite on 37. Shade A3.', performed_by: 'st-doc01' })
+  })
+
+  it('correcting rolls back: a failed trail row leaves the note as it was', () => {
+    const db = database()
+    expect(() => correct(db, {}, queuedIds('cel-01'))).toThrow(/UNIQUE|PRIMARY KEY/i)
+    expect(session(db, 'ps-09')).toMatchObject({ progress_note: 'MOD composite on 37. Shade A2.' })
+  })
 })
 
 describe('128 — CLINICAL_LOG_ENTITY_OTHER_PATIENT', () => {
@@ -179,6 +207,38 @@ describe('128 — CLINICAL_LOG_ENTITY_OTHER_PATIENT', () => {
       ),
     )
     expect(error).toMatchObject({ code: 'REFERENCED_ROW_MISSING', field: 'entityId' })
+  })
+})
+
+describe('130 — CLINICAL_PERFORMER_IMMUTABLE', () => {
+  it('a correction naming another clinician is refused, and nothing is written', () => {
+    const db = database()
+    const before = trailCount(db)
+    expect(refusal(() => correct(db, { performedBy: 'st-doc04' }))).toMatchObject({ code: 'CLINICAL_PERFORMER_IMMUTABLE', field: 'performedBy' })
+    expect(session(db, 'ps-09')).toMatchObject({ performed_by: 'st-doc01', progress_note: 'MOD composite on 37. Shade A2.' })
+    expect(trailCount(db)).toBe(before)
+  })
+
+  it('naming the same clinician is no change to the performer, so the correction goes through', () => {
+    const db = database()
+    expect(correct(db, { performedBy: 'st-doc01' }).progressNote).toBe('MOD composite on 37. Shade A3.')
+  })
+})
+
+describe('correction refusals', () => {
+  it('an open session is completed, not corrected', () => {
+    const db = database()
+    expect(refusal(() => correct(db, { sessionId: 'ps-05' })).code).toBe('SESSION_NOT_COMPLETED')
+  })
+
+  it('a correction says why', () => {
+    const db = database()
+    expect(refusal(() => correct(db, { reason: '   ' }))).toMatchObject({ code: 'CLINICAL_CORRECTION_NEEDS_REASON', field: 'reason' })
+  })
+
+  it('a correction that changes nothing is refused', () => {
+    const db = database()
+    expect(refusal(() => correct(db, { progressNote: 'MOD composite on 37. Shade A2.' })).code).toBe('CLINICAL_CORRECTION_EMPTY')
   })
 })
 
