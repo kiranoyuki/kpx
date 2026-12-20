@@ -9,6 +9,8 @@ import { z } from 'zod'
 import { isCalendarDate, optionalId, optionalText } from '../../platform/http/fields.js'
 import { unprocessable } from '../../shared/errors/AppError.js'
 import { PERIODS } from './domain/request.js'
+import { bookAppointmentBody, toBookAppointmentInput } from '../scheduling/book-appointment.http.js'
+import type { BookFromRequestInput } from './book-from-request.js'
 import type { SubmitRequestInput } from './submit-request.js'
 
 const BOOKING_FIELDS: Readonly<Record<string, string>> = {
@@ -52,3 +54,17 @@ export const toSubmitRequestInput = (b: z.infer<typeof submitRequestBody>): Subm
 })
 
 export const referenceParam = z.object({ reference: z.string().trim().min(4).max(20) })
+
+// ---- Clinic side --------------------------------------------------------------
+
+export const queueQuery = z.object({ status: z.enum(['Pending', 'Booked', 'Declined', 'Withdrawn']).default('Pending') })
+
+/** The booking body, with the person optional: none means "make a Provisional person from the request". */
+export const bookFromRequestBody = bookAppointmentBody.extend({ personId: optionalId })
+
+export const toBookFromRequestInput = (b: z.infer<typeof bookFromRequestBody>): BookFromRequestInput => ({
+  ...toBookAppointmentInput({ ...b, personId: '' }),
+  personId: b.personId ?? null,
+})
+
+export const declineBody = z.object({ reason: z.string().max(500) })
