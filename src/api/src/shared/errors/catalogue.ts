@@ -307,6 +307,14 @@ export const CATALOGUE = {
   /** Rule 121 — money in says whether it was taken before or after the chair */
   PAYMENT_TIMING_REQUIRED: { rule: 121, en: 'record whether the money was taken before or after the chair', vi: 'ghi rõ tiền được thu trước hay sau khi lên ghế' },
 
+  // ---- Clinical audit trail rules 127-130 (module 12; slice S13) -------------
+  /** Rule 127 — every clinical write commits its trail row; kept by the write path, proved by `clinical-trail.api.test.ts` */
+  CLINICAL_ENTRY_LOG_REQUIRED: { rule: 127, en: 'clinical data entered by another user needs an audit entry', vi: 'dữ liệu lâm sàng do người khác nhập cần có một dòng nhật ký' },
+  /** Rule 128 — a trail row names the patient its record belongs to */
+  CLINICAL_LOG_ENTITY_OTHER_PATIENT: { rule: 128, en: 'that clinical record belongs to a different patient', vi: 'hồ sơ lâm sàng này thuộc về bệnh nhân khác' },
+  /** Rule 129 — append-only: no update or delete route exists for the trail */
+  CLINICAL_LOG_APPEND_ONLY: { rule: 129, en: 'the clinical audit trail is append-only', vi: 'nhật ký lâm sàng chỉ được ghi thêm, không được sửa hay xoá' },
+
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */
   CCCD_MUST_BE_12_DIGITS: { rule: null, en: 'national ID must be exactly 12 digits', vi: 'số CCCD phải gồm đúng 12 chữ số' },

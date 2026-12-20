@@ -11,6 +11,10 @@
  * happen. A wrong link is removed with DELETE, but only while the work has
  * not started (`domain/tooth-links.ts`); after that the teeth are part of the
  * record of work done.
+ *
+ * `clinical_entry_log` is read-only here (rule 129): one GET for a patient's
+ * trail, and no route that edits or removes a row. Every clinical write
+ * above appends its own row (rule 127).
  */
 
 import type { FastifyInstance } from 'fastify'
@@ -19,6 +23,7 @@ import { notFound, unauthorized } from '../../shared/errors/AppError.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { completeSession } from './complete-session.js'
+import { getClinicalTrail } from './get-clinical-trail.js'
 import { idParam } from '../../platform/http/fields.js'
 import { getClinicalOptions, getPatientChart } from './get-chart.js'
 import { procedureToothParams } from './fields.http.js'
@@ -41,6 +46,13 @@ export async function clinicalRoutes(app: FastifyInstance): Promise<void> {
     return chart
   })
 
+  app.get('/patients/:id/clinical-trail', async (request) => {
+    const { id } = parseRequest(idParam, request.params)
+    const trail = getClinicalTrail(app.tx, id)
+    if (trail === undefined) throw notFound('NOT_FOUND')
+    return trail
+  })
+
   app.post('/patients/:id/findings', async (request, reply) => {
     const principal = request.principal
     if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
@@ -57,9 +69,16 @@ export async function clinicalRoutes(app: FastifyInstance): Promise<void> {
   })
 
   app.post('/findings/:id/entered-in-error', async (request) => {
-    if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const principal = request.principal
+    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const { id } = parseRequest(idParam, request.params)
-    return markFindingEnteredInError({ input: { findingId: id }, tx: app.tx })
+    return markFindingEnteredInError({
+      input: { findingId: id },
+      tx: app.tx,
+      clock: app.clock,
+      ids: app.ids,
+      actingUserId: principal.userId,
+    })
   })
 
   app.post('/procedures/:id/teeth', async (request, reply) => {

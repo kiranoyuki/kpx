@@ -59,7 +59,7 @@ export function sessionAtChair(db: TestDatabase, procedureId: string, options: {
 /** Completes a session that already exists (the seed's pre-booked `ps-05`, say). */
 export function completeExisting(db: TestDatabase, sessionId: string): void {
   completeSession({
-    input: { sessionId, progressNote: null, nextStepNote: null },
+    input: { sessionId, progressNote: null, nextStepNote: null, dictatedBy: null },
     tx: db.tx,
     clock,
     ids: SeqIds(`d-${sessionId}-${next()}`),

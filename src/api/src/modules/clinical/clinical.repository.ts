@@ -42,6 +42,8 @@ export interface FindingHeadRow {
   id: string
   patient_id: string
   tooth_code: string
+  surfaces: string | null
+  condition_type: string
   status: string
 }
 
@@ -49,7 +51,7 @@ export function getFinding(tx: Tx, id: string): FindingHeadRow | undefined {
   return tx.get<FindingHeadRow>(
     tx.qb
       .selectFrom('tooth_condition')
-      .select(['id', 'patient_id', 'tooth_code', 'status'])
+      .select(['id', 'patient_id', 'tooth_code', 'surfaces', 'condition_type', 'status'])
       .where('id', '=', id),
   )
 }
@@ -91,13 +93,6 @@ export function procedureToothExists(tx: Tx, procedureId: string, toothCode: str
         .where('procedure_id', '=', procedureId)
         .where('tooth_code', '=', toothCode),
     ) !== undefined
-  )
-}
-
-export function staffExists(tx: Tx, id: string): boolean {
-  return (
-    tx.get<{ id: string }>(tx.qb.selectFrom('staff_profile').select('id').where('id', '=', id)) !==
-    undefined
   )
 }
 
@@ -286,6 +281,16 @@ export function completeSessionRow(tx: Tx, id: string, done: SessionCompletion):
   )
 }
 
+export function staffNameOf(tx: Tx, staffId: string): string | undefined {
+  return tx.get<{ full_name: string }>(
+    tx.qb
+      .selectFrom('staff_profile as sp')
+      .innerJoin('app_user as u', 'u.id', 'sp.user_id')
+      .select('u.full_name as full_name')
+      .where('sp.id', '=', staffId),
+  )?.full_name
+}
+
 export function deleteProcedureTooth(tx: Tx, id: string): void {
   tx.run(tx.qb.deleteFrom('procedure_tooth').where('id', '=', id))
 }
@@ -437,6 +442,7 @@ export interface SessionRow {
   procedure_id: string
   session_number: number
   status: string
+  performed_by: string
   performed_by_name: string
   assistant_name: string | null
   visit_id: string | null
@@ -459,6 +465,7 @@ export function sessionsFor(tx: Tx, procedureIds: readonly string[]): SessionRow
         's.procedure_id as procedure_id',
         's.session_number as session_number',
         's.status as status',
+        's.performed_by as performed_by',
         'du.full_name as performed_by_name',
         'au.full_name as assistant_name',
         's.visit_id as visit_id',

@@ -5,6 +5,10 @@
  * clinical range (15–20). Rule 15 is enforced by route absence
  * (`clinical.api.test.ts`); its code names the rule, the same way S3's 134 and
  * S4's 11/12 do.
+ *
+ * The audit trail (127–129, slice S13) is gated the same way. 127 and 129 are
+ * kept by structure — every write path logs, no route edits the trail — and
+ * their codes name the rules `clinical-trail.api.test.ts` proves.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -18,6 +22,12 @@ const CLINICAL_CODES: Record<string, number> = {
   FINDING_OTHER_TOOTH: 18,
   PROC_TOOTH_SURFACES_INVALID: 19,
   SESSION_NEEDS_ACCEPTED: 20,
+}
+
+const TRAIL_CODES: Record<string, number> = {
+  CLINICAL_ENTRY_LOG_REQUIRED: 127,
+  CLINICAL_LOG_ENTITY_OTHER_PATIENT: 128,
+  CLINICAL_LOG_APPEND_ONLY: 129,
 }
 
 const NON_RULE_CODES = [
@@ -44,6 +54,20 @@ describe('clinical catalogue coverage', () => {
       .sort((a, b) => a - b)
 
     expect(inRange).toEqual(Object.values(CLINICAL_CODES).sort((a, b) => a - b))
+  })
+
+  it.each(Object.entries(TRAIL_CODES))('%s is catalogued under rule %i, in both languages', (code, rule) => {
+    const entry = CATALOGUE[code as keyof typeof CATALOGUE]
+    expect(entry.rule).toBe(rule)
+    expect(entry.en.trim()).not.toBe('')
+    expect(entry.vi.trim()).not.toBe('')
+  })
+
+  it('carries each landed trail rule exactly once, and no other in 127-130', () => {
+    const inRange = Object.values(CATALOGUE)
+      .flatMap((entry) => (entry.rule !== null && entry.rule >= 127 && entry.rule <= 130 ? [entry.rule] : []))
+      .sort((a, b) => a - b)
+    expect(inRange).toEqual(Object.values(TRAIL_CODES))
   })
 
   it.each(NON_RULE_CODES)('the non-rule refusal %s is catalogued', (code) => {

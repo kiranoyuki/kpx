@@ -16,6 +16,9 @@
  * Every finding is validated before any is written, and the inserts share one
  * `write()`: an exam is never half-charted. `observed_at` is the server's
  * clock and `observed_by` the acting user (`conventions.md` §4).
+ *
+ * Each finding gets its trail row (rule 127, `append-clinical-entry.ts`) in
+ * the same `write()`, after every finding is in.
  */
 
 import type { Transactor } from '@kpx/db'
@@ -23,6 +26,7 @@ import type { Transactor } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import { notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
+import { appendClinicalEntry } from './append-clinical-entry.js'
 import { getTooth, insertFinding, patientOfPerson } from './clinical.repository.js'
 import { isWholeTooth, layerOf, type ChartLayer, type ConditionType, type Severity } from './domain/conditions.js'
 import { isCanonicalSurfaceSet, type ValidSurfaces } from './domain/surfaces.js'
@@ -80,7 +84,7 @@ export function recordFindings({ input, tx, clock, ids, actingUserId }: RecordFi
     })
 
     const observedAt = clock.now()
-    return input.findings.map((finding) => {
+    const recorded = input.findings.map((finding) => {
       const id = ids.next()
       insertFinding(t, {
         id,
@@ -103,5 +107,26 @@ export function recordFindings({ input, tx, clock, ids, actingUserId }: RecordFi
         observedAt,
       }
     })
+
+    for (const finding of recorded) {
+      appendClinicalEntry(t, {
+        patientId: patient.id,
+        entityType: 'ToothCondition',
+        entityId: finding.id,
+        action: 'Created',
+        recordedBy: actingUserId,
+        at: observedAt,
+        summary: `Charted ${describeFinding(finding)}.`,
+        afterSummary: finding.note,
+        ids,
+      })
+    }
+    return recorded
   })
+}
+
+/** "Caries on 37 (MO)" — the trail's plain-words name for a finding. */
+export function describeFinding(finding: { conditionType: string; toothCode: string; surfaces: string | null }): string {
+  const where = finding.surfaces === null ? finding.toothCode : `${finding.toothCode} (${finding.surfaces})`
+  return `${finding.conditionType} on ${where}`
 }

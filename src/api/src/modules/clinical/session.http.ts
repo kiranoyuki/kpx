@@ -27,6 +27,7 @@ export function toStartSessionInput(procedureId: string, body: z.infer<typeof st
 export const completeSessionBody = z.object({
   progressNote: optionalText(2000),
   nextStepNote: optionalText(1000),
+  dictatedBy: optionalId,
 })
 
 export function toCompleteSessionInput(
@@ -37,5 +38,7 @@ export function toCompleteSessionInput(
     sessionId,
     progressNote: body.progressNote ?? null,
     nextStepNote: body.nextStepNote ?? null,
+    dictatedBy: body.dictatedBy ?? null,
   }
 }
+
