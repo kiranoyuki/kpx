@@ -10,7 +10,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useActingUser } from './actingUser'
 import { apiFetch } from './client'
 
-export type RouteGroup = 'people' | 'scheduling' | 'visits' | 'followUps' | 'planning' | 'clinical' | 'billing' | 'inventory'
+export type RouteGroup = 'people' | 'scheduling' | 'visits' | 'followUps' | 'planning' | 'clinical' | 'billing' | 'inventory' | 'notifications'
 
 export interface Me {
   id: string

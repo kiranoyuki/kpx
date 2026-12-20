@@ -12,7 +12,7 @@ import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { idParam } from '../../platform/http/fields.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { unauthorized } from '../../shared/errors/AppError.js'
-import { getInbox, getPatientNotices } from './get-inbox.js'
+import { getInbox, getPatientNotices, getRecipients } from './get-inbox.js'
 import { markNotificationRead } from './mark-read.js'
 import { sendNotificationBody, toSendNotificationInput } from './notifications.http.js'
 import { sendNotification } from './send-notification.js'
@@ -28,6 +28,8 @@ async function registerNotifications(app: FastifyInstance): Promise<void> {
   })
 
   app.get('/patient-notices', async () => getPatientNotices(app.tx))
+
+  app.get('/notification-recipients', async () => getRecipients(app.tx))
 
   app.post('/notifications', async (request, reply) => {
     const principal = request.principal

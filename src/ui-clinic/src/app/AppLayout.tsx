@@ -2,6 +2,7 @@ import { Layout, Menu, Space, Typography } from 'antd'
 import type { MenuProps } from 'antd'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 
+import { InboxBadge } from '../features/notifications/InboxBadge'
 import { HealthWidget } from '../features/system/HealthWidget'
 import { useMe, type RouteGroup } from '../shared/api/access'
 import { LanguageSwitcher } from '../shared/components/LanguageSwitcher'
@@ -29,6 +30,7 @@ const NAV: ReadonlyArray<{ path: string; label: keyof typeof shellMessages.en; g
   { path: '/chart', label: 'nav.chart', group: 'clinical' },
   { path: '/billing', label: 'nav.billing', group: 'billing' },
   { path: '/inventory', label: 'nav.inventory', group: 'inventory' },
+  { path: '/inbox', label: 'nav.inbox', group: 'notifications' },
   { path: '/health', label: 'nav.health' },
   { path: '/settings', label: 'nav.settings' },
 ]
@@ -77,6 +79,7 @@ export function AppLayout() {
         >
           <Text strong>{t('header.title')}</Text>
           <Space size="large" align="center">
+            {reaches('notifications') && <InboxBadge />}
             <HealthWidget />
             <LanguageSwitcher />
             <MockUserSwitcher />
