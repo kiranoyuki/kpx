@@ -26,6 +26,8 @@ jobs:
             path: src/api
           - package: ui-clinic
             path: src/ui-clinic
+          - package: ui-patient
+            path: src/ui-patient
     steps:
       - uses: actions/checkout@v4
 
