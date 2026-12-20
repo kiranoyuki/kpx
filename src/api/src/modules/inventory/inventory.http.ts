@@ -1,0 +1,27 @@
+/** HTTP shapes for inventory (slice S15): Zod in, plain values out. Quantities are whole units; money is whole đồng. */
+
+import { z } from 'zod'
+
+import { optionalId, optionalText } from '../../platform/http/fields.js'
+import type { ReceiveStockInput } from './receive-stock.js'
+
+const calendarDate = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD')
+
+export const receiveStockBody = z.object({
+  lotNumber: z.string().trim().min(1).max(60),
+  expiryDate: calendarDate,
+  quantity: z.number().int().positive(),
+  unitCostVnd: z.number().int().nonnegative(),
+  vendorId: optionalId,
+  notes: optionalText(500),
+})
+
+export const toReceiveStockInput = (itemId: string, b: z.infer<typeof receiveStockBody>): ReceiveStockInput => ({
+  itemId,
+  lotNumber: b.lotNumber,
+  expiryDate: b.expiryDate,
+  quantity: b.quantity,
+  unitCostVnd: b.unitCostVnd,
+  vendorId: b.vendorId ?? null,
+  notes: b.notes ?? null,
+})

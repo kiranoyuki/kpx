@@ -325,6 +325,18 @@ export const CATALOGUE = {
   /** Only a completed session's record is corrected; an open one is completed instead */
   SESSION_NOT_COMPLETED: { rule: null, en: 'only a completed session can be corrected; complete it instead', vi: 'chỉ buổi điều trị đã hoàn tất mới được sửa; hãy hoàn tất buổi này' },
 
+  // ---- Inventory rules 35-42 (module 7; slice S15) ---------------------------
+  /** Rule 35 — `openBatch` is the one batch writer; a Restocked movement fills it */
+  BATCH_STARTS_EMPTY: { rule: 35, en: 'a new batch starts with quantity_remaining = 0; record a Restocked log to fill it', vi: 'lô hàng mới bắt đầu với số còn lại bằng 0; hãy ghi một lần nhập kho để làm đầy lô' },
+  /** Rule 37 — a movement's lot belongs to its item */
+  LOG_BATCH_WRONG_ITEM: { rule: 37, en: 'that batch belongs to a different item', vi: 'lô hàng này thuộc về một vật tư khác' },
+  /** Rule 38 — the on-hand snapshot chain; refused when on-hand has drifted from the lots */
+  LOG_QUANTITY_CHAIN: { rule: 38, en: 'quantity_after does not match quantity_on_hand + quantity_delta', vi: 'số lượng sau không khớp với tồn kho cộng số thay đổi' },
+  /** A lot cannot give more than it holds */
+  STOCK_INSUFFICIENT: { rule: null, en: 'that lot does not hold that many', vi: 'lô hàng này không còn đủ số lượng đó' },
+  /** One row per lot number printed on the box (`UNIQUE (inventory_item_id, lot_number)`) */
+  BATCH_LOT_DUPLICATE: { rule: null, en: 'that lot number has already been received for this item', vi: 'số lô này đã được nhập cho vật tư này' },
+
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */
   CCCD_MUST_BE_12_DIGITS: { rule: null, en: 'national ID must be exactly 12 digits', vi: 'số CCCD phải gồm đúng 12 chữ số' },

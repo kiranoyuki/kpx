@@ -1,0 +1,84 @@
+/**
+ * Stock through the real router (slice S15): the stock list as the seed
+ * leaves it on the test clock (2026-09-04), and receiving a delivery.
+ * Codes and fields only (§8).
+ */
+
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { createTestApi, type TestApi } from '../../../test/helpers/api.js'
+import type { Stock } from './get-stock.js'
+import { inventoryRoutes } from './inventory.routes.js'
+
+const open: TestApi[] = []
+function api(): TestApi {
+  const created = createTestApi({ routes: { clinic: [inventoryRoutes] } })
+  open.push(created)
+  return created
+}
+afterEach(async () => {
+  for (const c of open.splice(0)) await c.close()
+})
+
+const stock = async (t: TestApi): Promise<Stock> => (await t.inject({ method: 'GET', url: '/api/clinic/inventory', as: 'u-ast01' })).json()
+const itemOf = (s: Stock, id: string) => s.items.find((i) => i.id === id)
+
+describe('GET /inventory', () => {
+  it('on hand against the reorder threshold; lots in FEFO order with how near each is to expiry', async () => {
+    const s = await stock(api())
+
+    expect(s.today).toBe('2026-09-04')
+    expect(itemOf(s, 'it-comp-a2')).toMatchObject({
+      onHand: 28, reorderAt: 5, state: 'Ok',
+      lots: [
+        { id: 'b-a2-old', lotNumber: 'CA2-2405', remaining: 8, state: 'Ok', pickNext: true },
+        { id: 'b-a2-new', lotNumber: 'CA2-2508', remaining: 20, state: 'Ok', pickNext: false },
+      ],
+    })
+    // The written-off lot holds nothing and is gone; the next one expires within thirty days.
+    expect(itemOf(s, 'it-lido')?.lots.map((l) => [l.id, l.state, l.pickNext])).toEqual([
+      ['b-lido-s', 'ExpiringSoon', true],
+      ['b-lido-n', 'Ok', false],
+    ])
+    expect([itemOf(s, 'it-fixture')?.state, itemOf(s, 'it-zir')?.state]).toEqual(['Low', 'Out'])
+  })
+})
+
+describe('POST /inventory-items/:id/batches', () => {
+  it('receives a lot: 201, and the stock list shows it in its FEFO place', async () => {
+    const t = api()
+    const r = await t.inject({
+      method: 'POST', url: '/api/clinic/inventory-items/it-comp-a2/batches', as: 'u-ast01',
+      payload: { lotNumber: 'CA2-2609', expiryDate: '2027-03-31', quantity: 10, unitCostVnd: 205000, vendorId: 'v-03' },
+    })
+
+    expect(r.statusCode).toBe(201)
+    expect(r.json()).toMatchObject({ onHand: 38 })
+    expect(itemOf(await stock(t), 'it-comp-a2')?.lots.map((l) => l.lotNumber)).toEqual(['CA2-2405', 'CA2-2609', 'CA2-2508'])
+  })
+
+  it.each([
+    [{ lotNumber: 'X', expiryDate: '2026-09-04', quantity: 1, unitCostVnd: 1 }, 422, 'BATCH_ALREADY_EXPIRED', 'expiryDate'],
+    [{ lotNumber: 'CA2-2405', expiryDate: '2027-01-01', quantity: 1, unitCostVnd: 1 }, 409, 'BATCH_LOT_DUPLICATE', 'lotNumber'],
+    [{ lotNumber: 'X', expiryDate: '2027-01-01', quantity: 0, unitCostVnd: 1 }, 400, 'VALIDATION_FAILED', 'quantity'],
+    [{ lotNumber: 'X', expiryDate: '31/01/2027', quantity: 1, unitCostVnd: 1 }, 400, 'VALIDATION_FAILED', 'expiryDate'],
+  ])('%j → %s %s', async (payload, status, code, field) => {
+    const r = await api().inject({ method: 'POST', url: '/api/clinic/inventory-items/it-comp-a2/batches', as: 'u-ast01', payload })
+    expect([r.statusCode, r.json().error]).toEqual([status, expect.objectContaining({ code, field })])
+  })
+
+  it('an unknown item is 404', async () => {
+    const r = await api().inject({
+      method: 'POST', url: '/api/clinic/inventory-items/it-nope/batches', as: 'u-ast01',
+      payload: { lotNumber: 'X', expiryDate: '2027-01-01', quantity: 1, unitCostVnd: 1 },
+    })
+    expect([r.statusCode, r.json().error.code]).toEqual([404, 'NOT_FOUND'])
+  })
+
+  it('there is no route that edits or removes a movement', async () => {
+    const t = api()
+    for (const method of ['PUT', 'PATCH', 'DELETE'] as const) {
+      expect((await t.inject({ method, url: '/api/clinic/inventory-logs/lg-01', as: 'u-ast01' })).statusCode).toBe(404)
+    }
+  })
+})

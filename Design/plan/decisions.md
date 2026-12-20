@@ -20,6 +20,7 @@ role and groups, and the app draws its navigation from that.
 | people, follow-ups | ✓ | ✓ | ✓ | ✓ | ✓ |
 | scheduling, visits, planning, clinical | ✓ | ✓ | ✓ | ✓ | |
 | billing | ✓ | | ✓ | | ✓ |
+| inventory *(slice S15)* | ✓ | ✓ | ✓ | ✓ | |
 
 The manager reaches everything (ruling 1 above). The receptionist reaches the clinical
 record, and the trail records what they type (ruling 2, slice S13). Money stays with the
