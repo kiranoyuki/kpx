@@ -196,6 +196,11 @@ function queueColumns(
           <Link to={`/collect/${encodeURIComponent(e.visitId)}`}>
             <Button size="small">{t('collect.open')}</Button>
           </Link>
+          {e.status === 'Checkout' && (
+            <Link to={`/checkout/${encodeURIComponent(e.visitId)}`}>
+              <Button size="small" type="primary">{t('checkout.open')}</Button>
+            </Link>
+          )}
         </Space>
       ),
     },

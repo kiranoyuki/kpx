@@ -17,6 +17,7 @@ import { formatClinicTime, formatVnd } from '../billing/api'
 import { receptionApi, type QueueEntry } from '../reception/api'
 import { CHOICES, choicesApi, type ChairChoice, type Choice } from './api'
 import type { chairsMessages } from './messages'
+import { SendToDeskDialog } from './SendToDeskDialog'
 
 type ChairsText = typeof chairsMessages.en
 type T = Translate<ChairsText>
@@ -188,6 +189,8 @@ function ChoiceDrawer({ t, entry, onClose }: { t: T; entry: QueueEntry | null; o
 /** The patients at the chair (or just out of it, at checkout), each with the choices button. */
 export function ChairChoicePanel({ t }: { t: T }) {
   const [target, setTarget] = useState<QueueEntry | null>(null)
+  const [toDesk, setToDesk] = useState<QueueEntry | null>(null)
+  const [sent, setSent] = useState<Worded<ChairsText> | undefined>(undefined)
   const queue = useQuery({ queryKey: ['visit-queue'], queryFn: () => receptionApi.queue(), refetchInterval: 10_000 })
   const here = (queue.data?.queue ?? []).filter((e) => AT_THE_CHAIR.has(e.status))
 
@@ -213,12 +216,27 @@ export function ChairChoicePanel({ t }: { t: T }) {
                 <Button size="small" type="primary" onClick={() => setTarget(e)}>
                   {t('choice.open')}
                 </Button>
+                {e.status === 'InChair' && (
+                  <Button size="small" onClick={() => setToDesk(e)}>
+                    {t('desk.open')}
+                  </Button>
+                )}
               </Space>
             ),
           },
         ]}
       />
+      {sent !== undefined && <Alert type="success" showIcon message={sent.text(t)} style={{ marginTop: 16 }} />}
       <ChoiceDrawer t={t} entry={target} onClose={() => setTarget(null)} />
+      <SendToDeskDialog
+        t={t}
+        entry={toDesk}
+        onClose={() => setToDesk(null)}
+        onDone={(n) => {
+          setToDesk(null)
+          setSent(n)
+        }}
+      />
     </Card>
   )
 }
