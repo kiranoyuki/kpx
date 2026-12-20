@@ -25,18 +25,20 @@ import { collectMessages, type CollectText } from './messages'
 
 const { Title, Paragraph, Text } = Typography
 
-function InvoiceCollect({ invoice, visitId, onDone, onError }: {
+/** One invoice's owed items and the collect-now form; checkout (S11) reuses it, after the chair. */
+export function InvoiceCollect({ invoice, visitId, onDone, onError, defaultTiming = 'PreChair' }: {
   invoice: DueInvoice
   visitId: string
   onDone: (notice: Worded<CollectText>) => void
   onError: (text: string) => void
+  defaultTiming?: Timing
 }) {
   const t = useT(collectMessages)
   const tb = useT(billingMessages)
   const [amounts, setAmounts] = useState<Record<string, number>>(() =>
     Object.fromEntries(invoice.lines.map((l) => [l.id, l.outstandingVnd])),
   )
-  const [timing, setTiming] = useState<Timing>('PreChair')
+  const [timing, setTiming] = useState<Timing>(defaultTiming)
   const [method, setMethod] = useState<PaymentMethod>('Cash')
   const [reference, setReference] = useState('')
   const key = useRef<string | undefined>(undefined)
