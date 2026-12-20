@@ -351,6 +351,28 @@ export const CATALOGUE = {
   /** One row per lot number printed on the box (`UNIQUE (inventory_item_id, lot_number)`) */
   BATCH_LOT_DUPLICATE: { rule: null, en: 'that lot number has already been received for this item', vi: 'số lô này đã được nhập cho vật tư này' },
 
+  // ---- Notification rules 73-87 (module 9; slice S16) ------------------------
+  /** Rule 73 — kept by structure: `markRead` is the only update, and it touches only the read state */
+  NOTIF_CONTENT_IMMUTABLE: { rule: 73, en: 'a sent notification is a record of what was sent: only its read state may change', vi: 'thông báo đã gửi là bản ghi những gì đã gửi: chỉ trạng thái đã đọc được thay đổi' },
+  /** Rule 74 — no page or announcement to someone Departed or OnLeave */
+  NOTIF_TO_DEPARTED: { rule: 74, en: 'that staff member has left the clinic', vi: 'nhân viên này đã rời phòng khám' },
+  /** Rules 75–78 — a patient hears only about their own records (`modules/people/owner-of.ts`) */
+  NOTIF_APPOINTMENT_OTHER_PATIENT: { rule: 75, en: 'that appointment belongs to another patient', vi: 'lịch hẹn này thuộc về bệnh nhân khác' },
+  NOTIF_INVOICE_OTHER_PATIENT: { rule: 76, en: 'that invoice belongs to another patient', vi: 'hoá đơn này thuộc về bệnh nhân khác' },
+  NOTIF_PLAN_OTHER_PATIENT: { rule: 77, en: 'that treatment plan belongs to another patient', vi: 'kế hoạch điều trị này thuộc về bệnh nhân khác' },
+  NOTIF_PROCEDURE_OTHER_PATIENT: { rule: 78, en: 'that procedure belongs to another patient', vi: 'thủ thuật này thuộc về bệnh nhân khác' },
+  /** Rule 79 — kept by structure: no route un-reads, and `markRead` only ever sets read */
+  NOTIF_READ_ONE_WAY: { rule: 79, en: 'a notification cannot be un-read', vi: 'không thể đánh dấu thông báo là chưa đọc' },
+  /** Rules 80–87 — the polymorphic pointer names a row that exists, one code per target type */
+  NOTIF_TARGET_MISSING_APPOINTMENT: { rule: 80, en: 'the appointment this notification refers to does not exist', vi: 'lịch hẹn mà thông báo này nhắc tới không tồn tại' },
+  NOTIF_TARGET_MISSING_PLAN: { rule: 81, en: 'the treatment plan this notification refers to does not exist', vi: 'kế hoạch điều trị mà thông báo này nhắc tới không tồn tại' },
+  NOTIF_TARGET_MISSING_PROCEDURE: { rule: 82, en: 'the procedure this notification refers to does not exist', vi: 'thủ thuật mà thông báo này nhắc tới không tồn tại' },
+  NOTIF_TARGET_MISSING_INVOICE: { rule: 83, en: 'the invoice this notification refers to does not exist', vi: 'hoá đơn mà thông báo này nhắc tới không tồn tại' },
+  NOTIF_TARGET_MISSING_FAILURE: { rule: 84, en: 'the treatment failure this notification refers to does not exist', vi: 'ca điều trị thất bại mà thông báo này nhắc tới không tồn tại' },
+  NOTIF_TARGET_MISSING_INVENTORY_ITEM: { rule: 85, en: 'the inventory item this notification refers to does not exist', vi: 'vật tư mà thông báo này nhắc tới không tồn tại' },
+  NOTIF_TARGET_MISSING_EQUIPMENT: { rule: 86, en: 'the equipment this notification refers to does not exist', vi: 'thiết bị mà thông báo này nhắc tới không tồn tại' },
+  NOTIF_TARGET_MISSING_PAYROLL_RECORD: { rule: 87, en: 'the payroll record this notification refers to does not exist', vi: 'bảng lương mà thông báo này nhắc tới không tồn tại' },
+
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */
   CCCD_MUST_BE_12_DIGITS: { rule: null, en: 'national ID must be exactly 12 digits', vi: 'số CCCD phải gồm đúng 12 chữ số' },

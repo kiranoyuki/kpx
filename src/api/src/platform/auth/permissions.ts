@@ -18,6 +18,7 @@
  * | clinical    |    ✓    |   ✓    |      ✓       |     ✓     |            |
  * | billing     |    ✓    |        |      ✓       |           |     ✓      |
  * | inventory   |    ✓    |   ✓    |      ✓       |     ✓     |            |
+ * | notifications |  ✓    |   ✓    |      ✓       |     ✓     |     ✓      |
  *
  * - The manager may do every role's work (`decisions.md`, ruling 1).
  * - The receptionist reaches the clinical record: they transcribe for the
@@ -30,6 +31,7 @@
  * - Stock is the care team's (slice S15): the assistant receives deliveries
  *   and draws material at the chair, the doctor and the desk check what is
  *   left. The accountant does not count boxes.
+ * - Everyone has an inbox (slice S16), so every role reaches notifications.
  *
  * Not catalogue rules: the refusal is `ROLE_NOT_PERMITTED` with `rule: null`.
  */
@@ -41,7 +43,7 @@ import { forbidden } from '../../shared/errors/AppError.js'
 export const STAFF_ROLES = ['Manager', 'Doctor', 'Receptionist', 'Assistant', 'Accountant'] as const
 export type StaffRole = (typeof STAFF_ROLES)[number]
 
-export const ROUTE_GROUPS = ['people', 'scheduling', 'visits', 'followUps', 'planning', 'clinical', 'billing', 'inventory'] as const
+export const ROUTE_GROUPS = ['people', 'scheduling', 'visits', 'followUps', 'planning', 'clinical', 'billing', 'inventory', 'notifications'] as const
 export type RouteGroup = (typeof ROUTE_GROUPS)[number]
 
 const EVERYONE: readonly StaffRole[] = STAFF_ROLES
@@ -56,6 +58,7 @@ export const PERMISSIONS: Readonly<Record<RouteGroup, readonly StaffRole[]>> = {
   clinical: CARE_TEAM,
   billing: ['Manager', 'Receptionist', 'Accountant'],
   inventory: CARE_TEAM,
+  notifications: EVERYONE,
 }
 
 export const ROLE_NOT_PERMITTED = 'ROLE_NOT_PERMITTED'
