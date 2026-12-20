@@ -391,6 +391,16 @@ export const CATALOGUE = {
   WAITLIST_DATE_OUT_OF_RANGE: { rule: null, en: 'choose a day from today up to 90 days ahead', vi: 'hãy chọn một ngày từ hôm nay đến 90 ngày tới' },
   REQUEST_REFERENCE_UNKNOWN: { rule: null, en: 'no request has that reference', vi: 'không có yêu cầu nào mang mã này' },
   RATE_LIMITED: { rule: null, en: 'too many requests from here; please wait a few minutes', vi: 'quá nhiều yêu cầu từ đây; vui lòng đợi vài phút' },
+  // ---- Commission entries (slice S19): rules 53–61 -------------------------
+  CE_AMOUNT_NOT_PER_RULE: { rule: 53, en: 'commission amount does not match the rule it cites', vi: 'số tiền hoa hồng không khớp với quy tắc được áp dụng' },
+  CE_RULE_NOT_YET_IN_FORCE: { rule: 54, en: 'that rule was not yet in force when the commission was earned', vi: 'quy tắc đó chưa có hiệu lực vào lúc phát sinh hoa hồng' },
+  CE_BASE_NOT_SESSION_VALUE: { rule: 55, en: "the commission base must equal the session's billable amount", vi: 'cơ sở tính hoa hồng phải bằng giá trị tính tiền của buổi điều trị' },
+  CE_NOT_APPLICABLE_RULE: { rule: 56, en: 'that is not the rule that applies to this staff member and this work', vi: 'đó không phải quy tắc áp dụng cho nhân viên này và công việc này' },
+  CE_FACTS_IMMUTABLE: { rule: 57, en: 'a commission entry records work done: only its settlement may change', vi: 'bút toán hoa hồng ghi nhận công việc đã làm: chỉ được thay đổi phần quyết toán' },
+  CE_MUST_HAVE_WORKED: { rule: 58, en: 'that staff member did not work this session', vi: 'nhân viên này không tham gia buổi điều trị này' },
+  CE_MUST_HAVE_WORKED_COMPLETED: { rule: 59, en: 'commission is earned on completed work only', vi: 'hoa hồng chỉ phát sinh trên công việc đã hoàn thành' },
+  CE_MUST_HAVE_WORKED_NO_FREE_REWORK: { rule: 60, en: 'free rework earns no commission: the clinic was at fault', vi: 'làm lại miễn phí không có hoa hồng: lỗi thuộc về phòng khám' },
+  CE_NOT_OWN_TREATMENT: { rule: 61, en: 'no commission on your own treatment: the staff member is the patient', vi: 'không có hoa hồng trên việc điều trị cho chính mình: nhân viên là bệnh nhân' },
   // ---- Attendance (slice S18): rules 48–52 ---------------------------------
   ATT_HOURLY_ONLY: { rule: 48, en: 'attendance prices hourly wages: this staff member is not on one', vi: 'chấm công chỉ áp dụng cho lương theo giờ: nhân viên này không hưởng lương theo giờ' },
   ATT_LOCKED_ONCE_SETTLED: { rule: 49, en: 'this shift has already been paid: correct it with a payroll adjustment', vi: 'ca làm này đã được trả lương: hãy điều chỉnh qua bảng lương' },

@@ -49,6 +49,7 @@ const issue = (db: TestDatabase, input: Partial<IssueInvoiceInput> & { invoiceId
     input: { voucherCode: null, discountVnd: 0, idempotencyKey: `key-${String((keys += 1))}`, ...input },
     tx: db.tx,
     clock,
+    ids: SeqIds('ce-issue'),
   })
 
 function refusal(fn: () => unknown): AppError {
@@ -119,7 +120,7 @@ describe('issueInvoice — the discount', () => {
     }
 
     const input = { invoiceId: id, voucherCode: null, discountVnd: 600_000, idempotencyKey: 'order' }
-    const issued = issueInvoice({ input, tx: db.tx, clock: ticking })
+    const issued = issueInvoice({ input, tx: db.tx, clock: ticking, ids: SeqIds('ce-order') })
 
     expect(issued.lines.map((l) => l.sessionId)).toEqual(['ps-05', crown])
   })

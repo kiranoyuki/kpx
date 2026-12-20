@@ -21,6 +21,10 @@
  * the invoice as first issued rather than issuing twice. One `write()`: the
  * line discounts, the totals, the number and the key commit together or not
  * at all.
+ *
+ * Issuing binds the value of the sessions on its lines, so the completed ones
+ * earn their commission in the same write (slice S19,
+ * `commission/earn-session-commission.ts`).
  */
 
 import type { Transactor } from '@kpx/db'
@@ -28,6 +32,9 @@ import type { Transactor } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
 import { once } from '../../platform/idempotency.js'
+import type { Ids } from '../../shared/ids.js'
+import { sessionsBilledBy } from '../commission/commission.repository.js'
+import { earnSessionCommission } from '../commission/earn-session-commission.js'
 import { clinicDateOf } from '../../shared/time.js'
 import { getInvoice, lastNumberIn, setLineDiscount, stampIssued } from './billing.repository.js'
 import { getInvoiceDetail, retotal, type InvoiceDetail } from './get-invoice.js'
@@ -44,12 +51,13 @@ export interface IssueInvoiceDeps {
   input: IssueInvoiceInput
   tx: Transactor
   clock: Clock
+  ids: Ids
 }
 
 /** The legal serial for invoices issued in a year: form 1, coded, 2-digit year, TAA. */
 export const serialFor = (issueDate: string): string => `1C${issueDate.slice(2, 4)}TAA`
 
-export function issueInvoice({ input, tx, clock }: IssueInvoiceDeps): InvoiceDetail {
+export function issueInvoice({ input, tx, clock, ids }: IssueInvoiceDeps): InvoiceDetail {
   const at = clock.now()
   const { invoiceId, voucherCode, discountVnd } = input
   const call = { command: 'issue-invoice', key: input.idempotencyKey, request: { invoiceId, voucherCode, discountVnd }, at }
@@ -78,6 +86,7 @@ export function issueInvoice({ input, tx, clock }: IssueInvoiceDeps): InvoiceDet
         promotion: chosen?.kind === 'voucher' ? { id: chosen.id, code: chosen.code ?? '' } : null,
         proposalId: chosen?.kind === 'approved' ? chosen.id : null,
       })
+      for (const sessionId of sessionsBilledBy(t, invoice.id)) earnSessionCommission(t, { sessionId, at, ids })
 
       const detail = getInvoiceDetail(t, invoice.id)
       if (detail === undefined) throw notFound('NOT_FOUND')
