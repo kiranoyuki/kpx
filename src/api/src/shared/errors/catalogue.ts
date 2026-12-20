@@ -391,6 +391,8 @@ export const CATALOGUE = {
   WAITLIST_DATE_OUT_OF_RANGE: { rule: null, en: 'choose a day from today up to 90 days ahead', vi: 'hãy chọn một ngày từ hôm nay đến 90 ngày tới' },
   REQUEST_REFERENCE_UNKNOWN: { rule: null, en: 'no request has that reference', vi: 'không có yêu cầu nào mang mã này' },
   RATE_LIMITED: { rule: null, en: 'too many requests from here; please wait a few minutes', vi: 'quá nhiều yêu cầu từ đây; vui lòng đợi vài phút' },
+  /** Reception passes the reason on, so a decline without one is refused (slice S17) */
+  BOOKING_REQUEST_DECLINE_NEEDS_REASON: { rule: null, en: 'a declined request needs a reason', vi: 'yêu cầu bị từ chối cần có lý do' },
 
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */
