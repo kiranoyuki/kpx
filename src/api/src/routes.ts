@@ -8,6 +8,12 @@
  * clinic endpoint publicly: it would have to register it in the wrong group,
  * which is visible in one line of a diff.
  *
+ * Inside `/api/clinic`, each module's routes sit in their own scope behind
+ * their route group's role guard (`platform/auth/permissions.ts`, slice S14).
+ * `GET /api/clinic/me` is the one route outside every group: any staff member
+ * may ask who they are and which groups they reach, which is what the clinic
+ * app's navigation is drawn from.
+ *
  * `/api/patient/*` is deliberately absent. It needs real authentication, and
  * registering it now against the stub would put patient records behind a header
  * anyone can set. It arrives in Phase J with Phase P2.
@@ -16,6 +22,7 @@
 import type { SqliteDatabase } from '@kpx/db'
 import type { FastifyInstance } from 'fastify'
 
+import { groupsFor } from './platform/auth/permissions.js'
 import { allowAnonymous, requireStaff } from './platform/auth/principal.js'
 
 /** A module's routes. Modules start supplying these at step 16. */
@@ -38,6 +45,11 @@ export function registerRouteGroups(
   void app.register(
     async (clinic) => {
       clinic.addHook('onRequest', guardStaff)
+      clinic.get('/me', async (request) => {
+        const principal = request.principal
+        if (principal.kind !== 'staff') return undefined
+        return { id: principal.userId, name: principal.name, role: principal.role, groups: groupsFor(principal.role) }
+      })
       for (const plugin of groups.clinic ?? []) await plugin(clinic)
     },
     { prefix: '/api/clinic' },

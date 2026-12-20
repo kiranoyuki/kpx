@@ -6,6 +6,7 @@
 
 import type { FastifyInstance } from 'fastify'
 
+import { routeGroup } from '../../platform/auth/permissions.js'
 import { notFound, unauthorized } from '../../shared/errors/AppError.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
@@ -20,7 +21,10 @@ import { recordDecisionBody, toRecordDecisionInput } from './record-decision.htt
 import { quoteProposal } from './quote-proposal.js'
 import { quoteProposalQuery } from './quote-proposal.http.js'
 
-export async function planningRoutes(app: FastifyInstance): Promise<void> {
+/** Behind the planning group's role guard (`platform/auth/permissions.ts`, slice S14). */
+export const planningRoutes = routeGroup('planning', registerPlanning)
+
+async function registerPlanning(app: FastifyInstance): Promise<void> {
   app.get('/planning-options', async () => getPlanningOptions(app.tx))
 
   app.post('/plans', async (request, reply) => {

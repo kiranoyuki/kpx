@@ -6,6 +6,7 @@
 
 import type { FastifyInstance } from 'fastify'
 
+import { routeGroup } from '../../platform/auth/permissions.js'
 import { unauthorized } from '../../shared/errors/AppError.js'
 import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { parseRequest } from '../../platform/http/request.js'
@@ -37,7 +38,10 @@ import { setChairReadiness } from './set-chair-readiness.js'
 import { staffChangeBody, staffChangeDeclineBody, toRequestStaffChangeInput } from './staff-change.http.js'
 import { addWaitBody, resolveWaitBody, toAddVisitWaitInput } from './visit-waits.http.js'
 
-export async function visitRoutes(app: FastifyInstance): Promise<void> {
+/** Behind the visits group's role guard (`platform/auth/permissions.ts`, slice S14). */
+export const visitRoutes = routeGroup('visits', registerVisits)
+
+async function registerVisits(app: FastifyInstance): Promise<void> {
   const staffId = (request: { principal: { kind: string; userId?: string } }): string => {
     if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     return (request.principal as { userId: string }).userId

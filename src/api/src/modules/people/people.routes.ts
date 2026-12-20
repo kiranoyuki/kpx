@@ -9,6 +9,7 @@
 
 import type { FastifyInstance } from 'fastify'
 
+import { routeGroup } from '../../platform/auth/permissions.js'
 import { unauthorized } from '../../shared/errors/AppError.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
@@ -20,7 +21,10 @@ import {
 } from './register-patient.http.js'
 import { registerPatient } from './register-patient.js'
 
-export async function peopleRoutes(app: FastifyInstance): Promise<void> {
+/** Behind the people group's role guard (`platform/auth/permissions.ts`, slice S14). */
+export const peopleRoutes = routeGroup('people', registerPeople)
+
+async function registerPeople(app: FastifyInstance): Promise<void> {
   app.get('/patients', async (request) => {
     const query = parseRequest(getPatientsQuery, request.query)
     return { patients: getPatients({ tx: app.tx, ...toGetPatientsDeps(query) }) }

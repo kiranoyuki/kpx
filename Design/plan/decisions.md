@@ -5,6 +5,31 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-20 — Roles decide which parts of the clinic app a staff member reaches (slice S14)
+
+**Was.** Any staff member who passed the `v_portal_access` guard could call every
+`/api/clinic` route, and the app showed everyone the same navigation.
+
+**Now.** Each module's routes belong to one route group, and a role reaches a group or
+it doesn't (`src/api/src/platform/auth/permissions.ts`). A refused call answers **403
+`ROLE_NOT_PERMITTED`** (not a catalogue rule). `GET /api/clinic/me` returns the caller's
+role and groups, and the app draws its navigation from that.
+
+| Group | Manager | Doctor | Receptionist | Assistant | Accountant |
+|---|:-:|:-:|:-:|:-:|:-:|
+| people, follow-ups | ✓ | ✓ | ✓ | ✓ | ✓ |
+| scheduling, visits, planning, clinical | ✓ | ✓ | ✓ | ✓ | |
+| billing | ✓ | | ✓ | | ✓ |
+
+The manager reaches everything (ruling 1 above). The receptionist reaches the clinical
+record, and the trail records what they type (ruling 2, slice S13). Money stays with the
+desk and the accountant. Follow-ups are an owner's queue, and any role can own a task.
+
+**Unchanged.** Who is staff at all is still `v_portal_access` (401 before any 403).
+Field-level limits on what a receptionist may enter (`open-questions.md` 15) are still
+open. If the owner sets them, they become a guard on the clinical routes with no schema
+change. There are no payroll routes yet (ruling 7), so the matrix has no payroll group.
+
 ## 2026-12-17 — Vietnamese is brought forward from Phase J; the clinic app toggles languages
 
 **Was.** `checklist.md` parked Vietnamese in Phase J: `vi` null throughout `catalogue.ts`, and

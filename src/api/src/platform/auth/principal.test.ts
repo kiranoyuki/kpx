@@ -118,7 +118,7 @@ describe('a clinic route', () => {
     const response = await asUser('active')
 
     expect(response.statusCode).toBe(200)
-    expect(response.json()).toEqual({ principal: { kind: 'staff', userId: 'active' } })
+    expect(response.json()).toEqual({ principal: { kind: 'staff', userId: 'active', role: 'Doctor', name: 'Person active' } })
   })
 
   it('lets an Intern through — the difference from Active is terms, not access', async () => {
@@ -171,12 +171,12 @@ describe('lookupPortalAccess', () => {
       .prepare(`INSERT INTO patient_profile (id, user_id, created_by) VALUES ('pp-both','both','seed')`)
       .run()
 
-    expect(lookupPortalAccess(sqlite, 'both')).toEqual({ staff: true, patient: true })
+    expect(lookupPortalAccess(sqlite, 'both')).toMatchObject({ staff: true, patient: true, role: 'Doctor' })
   })
 
   it('keeps the patient portal for a departed doctor', () => {
     // Employment ends on staff_profile; the person continues on app_user.
-    expect(lookupPortalAccess(sqlite, 'departed')).toEqual({ staff: false, patient: true })
+    expect(lookupPortalAccess(sqlite, 'departed')).toMatchObject({ staff: false, patient: true, role: 'Doctor' })
   })
 
   it('returns undefined for someone who does not exist', () => {

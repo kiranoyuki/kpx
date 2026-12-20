@@ -6,6 +6,7 @@
 
 import type { FastifyInstance } from 'fastify'
 
+import { routeGroup } from '../../platform/auth/permissions.js'
 import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { unauthorized } from '../../shared/errors/AppError.js'
@@ -16,7 +17,10 @@ import { logContactAttempt } from './log-contact-attempt.js'
 import { openFollowUpTask } from './open-follow-up-task.js'
 import { transitionTask } from './transition-task.js'
 
-export async function followUpRoutes(app: FastifyInstance): Promise<void> {
+/** Behind the followUps group's role guard (`platform/auth/permissions.ts`, slice S14). */
+export const followUpRoutes = routeGroup('followUps', registerFollowUps)
+
+async function registerFollowUps(app: FastifyInstance): Promise<void> {
   const staffId = (request: { principal: { kind: string; userId?: string } }): string => {
     if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     return (request.principal as { userId: string }).userId
