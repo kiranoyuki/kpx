@@ -91,3 +91,36 @@ export function insertEntry(tx: Tx, e: { id: string; staffId: string; sessionId:
     commission_rule_id: e.ruleId, commission_base: e.baseVnd, amount: e.amountVnd, status: 'Pending', payroll_record_id: null, earned_at: e.earnedAt,
   }))
 }
+
+export interface EntryRow {
+  id: string
+  earned_at: string
+  session_id: string | null
+  work: string | null
+  commission_rule_id: string
+  commission_type: string
+  commission_value: number
+  staff_id: string | null
+  service_category_id: string | null
+  commission_base: number
+  amount: number
+  status: string
+}
+
+export function entriesOf(tx: Tx, staffId: string): { staff: { id: string; name: string } | undefined; rows: EntryRow[] } {
+  const staff = tx.get<{ id: string; name: string }>(
+    tx.qb.selectFrom('staff_profile as s').innerJoin('app_user as u', 'u.id', 's.user_id').select(['s.id', 'u.full_name as name']).where('s.id', '=', staffId),
+  )
+  const rows = tx.all<EntryRow>(
+    tx.qb.selectFrom('commission_entry as ce')
+      .innerJoin('commission_rule as r', 'r.id', 'ce.commission_rule_id')
+      .leftJoin('procedure_session as ps', 'ps.id', 'ce.session_id')
+      .leftJoin('treatment_procedure as pr', 'pr.id', 'ps.procedure_id')
+      .leftJoin('service_category as sc', 'sc.id', 'pr.service_category_id')
+      .select(['ce.id', 'ce.earned_at', 'ce.session_id', 'sc.name as work', 'ce.commission_rule_id', 'r.commission_type', 'r.commission_value',
+        'r.staff_id', 'r.service_category_id', 'ce.commission_base', 'ce.amount', 'ce.status'])
+      .where('ce.staff_id', '=', staffId)
+      .orderBy('ce.earned_at').orderBy('ce.id'),
+  )
+  return { staff, rows }
+}
