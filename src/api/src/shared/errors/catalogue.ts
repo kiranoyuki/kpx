@@ -503,12 +503,6 @@ export const CATALOGUE = {
   ADJUSTMENT_NEEDS_REASON: { rule: null, en: 'a payroll adjustment requires a reason', vi: 'điều chỉnh lương phải có lý do' },
   /** `ck_adj_settled` */
   ADJUSTMENT_SETTLEMENT_MISMATCH: { rule: null, en: 'a Pending adjustment has no payroll record; a settled one needs one', vi: 'khoản điều chỉnh Chờ xử lý chưa gắn bảng lương; khoản đã quyết toán phải có bảng lương' },
-  /** `ck_breq_booked_has_appointment` */
-  BOOKING_REQUEST_BOOKED_NEEDS_APPOINTMENT: { rule: null, en: 'a booked request points at its appointment, and only a booked one does', vi: 'yêu cầu đã đặt phải gắn với lịch hẹn, và chỉ yêu cầu đã đặt mới có' },
-  /** `ck_breq_declined_has_reason` */
-  BOOKING_REQUEST_DECLINE_NEEDS_REASON: { rule: null, en: 'a declined request needs a reason', vi: 'yêu cầu bị từ chối cần có lý do' },
-  /** `ck_breq_handled_together` */
-  BOOKING_REQUEST_HANDLED_STATE_MISMATCH: { rule: null, en: 'a handled request records who handled it and when; a pending one records neither', vi: 'yêu cầu đã xử lý phải ghi người xử lý và thời điểm; yêu cầu đang chờ thì không' },
   /** `ck_notif_title` */
   NOTIFICATION_NEEDS_TITLE: { rule: null, en: 'a notification requires a title', vi: 'thông báo phải có tiêu đề' },
   /** `ck_notif_body` */
