@@ -72,6 +72,13 @@ describe('127 — each clinical write route leaves exactly one trail row, typed 
     expect(trailOn(t, 'ps-05')).toEqual([{ action: 'Updated', recorded_by: RECEPTIONIST }])
   })
 
+  it('ProcedureSession: correcting its note', async () => {
+    const t = api()
+    const before = trailOn(t, 'ps-09').length
+    const response = await post(t, '/sessions/ps-09/corrections', { progressNote: 'MOD composite on 37. Shade A3.', reason: 'Shade read back as A3.' })
+    expect(response.statusCode).toBe(200)
+    expect(trailOn(t, 'ps-09').slice(before)).toEqual([{ action: 'Corrected', recorded_by: RECEPTIONIST }])
+  })
 })
 
 // ---- the inventory ---------------------------------------------------------
@@ -118,6 +125,7 @@ const WRITERS: Record<(typeof CLINICAL_TABLES)[number], Record<string, 'logged' 
   procedure_session: {
     'modules/clinical/clinical.repository.ts#insertSession': 'logged',
     'modules/clinical/clinical.repository.ts#completeSessionRow': 'logged',
+    'modules/clinical/clinical.repository.ts#correctSessionNotes': 'logged',
     'modules/billing/billing.repository.ts#setSessionWorth': 'price, not clinical data',
   },
 }
@@ -145,6 +153,7 @@ describe('127 — the write-path inventory', () => {
     )
     expect(callers.map((f) => relative(SRC, f)).sort()).toEqual([
       'modules/clinical/complete-session.ts',
+      'modules/clinical/correct-session.ts',
       'modules/clinical/mark-finding-entered-in-error.ts',
       'modules/clinical/record-findings.ts',
       'modules/clinical/start-session.ts',
@@ -198,5 +207,14 @@ describe('the trail read', () => {
   it('404 for a person who is not a patient', async () => {
     const t = api()
     expect((await t.inject({ method: 'GET', url: '/api/clinic/patients/u-nobody/clinical-trail', as: RECEPTIONIST })).statusCode).toBe(404)
+  })
+})
+
+describe('130 — at the HTTP edge', () => {
+  it('a correction that names another clinician is refused on performedBy', async () => {
+    const t = api()
+    const response = await post(t, '/sessions/ps-09/corrections', { performedBy: 'st-doc04', progressNote: 'x', reason: 'Wrong doctor' })
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({ error: { code: 'CLINICAL_PERFORMER_IMMUTABLE', field: 'performedBy' } })
   })
 })
