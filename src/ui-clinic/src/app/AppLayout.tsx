@@ -32,6 +32,7 @@ const NAV: ReadonlyArray<{ path: string; label: keyof typeof shellMessages.en; g
   { path: '/billing', label: 'nav.billing', group: 'billing' },
   { path: '/inventory', label: 'nav.inventory', group: 'inventory' },
   { path: '/inbox', label: 'nav.inbox', group: 'notifications' },
+  { path: '/attendance', label: 'nav.attendance', group: 'attendance' },
   { path: '/health', label: 'nav.health' },
   { path: '/settings', label: 'nav.settings' },
 ]
