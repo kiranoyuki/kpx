@@ -37,6 +37,8 @@ export interface NewAppointment {
   notes: string | null
   createdBy: string
   createdAt: string
+  /** FrontDesk unless said otherwise; a booked online request is Online (slice S17). */
+  bookingChannel?: 'FrontDesk' | 'Online' | 'Phone'
 }
 
 /**
@@ -111,7 +113,7 @@ export function insertAppointment(tx: Tx, appointment: NewAppointment): void {
       duration_minutes: appointment.durationMinutes,
       type: appointment.type,
       status: 'Scheduled',
-      booking_channel: 'FrontDesk',
+      booking_channel: appointment.bookingChannel ?? 'FrontDesk',
       assistant_id: appointment.assistantId,
       notes: appointment.notes,
       created_by: appointment.createdBy,
