@@ -32,6 +32,7 @@ import type { Transactor } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import { conflict, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
+import { recordAppointmentReminder } from '../notifications/appointment-reminder.js'
 import { intervalFor, intervalFromScheduledAt, intervalsOverlap } from './domain/chair-overlap.js'
 import {
   getChair,
@@ -176,6 +177,10 @@ export function bookAppointment({
       notes,
       createdBy: staffId,
       createdAt,
+    })
+    // The reminder is owed from the moment the booking exists: same write (slice S16).
+    recordAppointmentReminder(t, {
+      id: ids.next(), appointmentId: id, personId: input.personId, doctorUserId: doctor.user_id, date: input.date, time: input.time, at: createdAt,
     })
 
     return {
