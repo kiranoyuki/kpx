@@ -3,6 +3,7 @@ import type { MenuProps } from 'antd'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 
 import { HealthWidget } from '../features/system/HealthWidget'
+import { useMe, type RouteGroup } from '../shared/api/access'
 import { LanguageSwitcher } from '../shared/components/LanguageSwitcher'
 import { MockUserSwitcher } from '../shared/components/MockUserSwitcher'
 import { useT } from '../shared/i18n/messages'
@@ -11,25 +12,33 @@ import { shellMessages } from './messages'
 const { Sider, Content, Header } = Layout
 const { Text } = Typography
 
-const NAV = [
+/**
+ * Each page and the route group it calls (slice S14). The nav shows only the
+ * pages the signed-in role reaches, from `GET /api/clinic/me`; a page with no
+ * group (overview, health, settings) is everyone's.
+ */
+const NAV: ReadonlyArray<{ path: string; label: keyof typeof shellMessages.en; group?: RouteGroup }> = [
   { path: '/', label: 'nav.overview' },
-  { path: '/patients', label: 'nav.patients' },
-  { path: '/reception', label: 'nav.reception' },
-  { path: '/chairs', label: 'nav.chairs' },
-  { path: '/follow-ups', label: 'nav.followUps' },
-  { path: '/end-of-shift', label: 'nav.endOfShift' },
-  { path: '/appointments', label: 'nav.appointments' },
-  { path: '/plans', label: 'nav.plans' },
-  { path: '/chart', label: 'nav.chart' },
-  { path: '/billing', label: 'nav.billing' },
+  { path: '/patients', label: 'nav.patients', group: 'people' },
+  { path: '/reception', label: 'nav.reception', group: 'visits' },
+  { path: '/chairs', label: 'nav.chairs', group: 'visits' },
+  { path: '/follow-ups', label: 'nav.followUps', group: 'followUps' },
+  { path: '/end-of-shift', label: 'nav.endOfShift', group: 'followUps' },
+  { path: '/appointments', label: 'nav.appointments', group: 'scheduling' },
+  { path: '/plans', label: 'nav.plans', group: 'planning' },
+  { path: '/chart', label: 'nav.chart', group: 'clinical' },
+  { path: '/billing', label: 'nav.billing', group: 'billing' },
   { path: '/health', label: 'nav.health' },
   { path: '/settings', label: 'nav.settings' },
-] as const
+]
 
 export function AppLayout() {
   const { pathname } = useLocation()
   const t = useT(shellMessages)
-  const navItems: MenuProps['items'] = NAV.map(({ path, label }) => ({
+  const me = useMe()
+  // Until the API answers, show only the pages everyone has: nothing flashes in and out.
+  const reaches = (group: RouteGroup | undefined) => group === undefined || (me.data?.groups.includes(group) ?? false)
+  const navItems: MenuProps['items'] = NAV.filter(({ group }) => reaches(group)).map(({ path, label }) => ({
     key: path,
     label: <Link to={path}>{t(label)}</Link>,
   }))
