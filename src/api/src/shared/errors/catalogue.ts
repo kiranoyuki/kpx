@@ -391,6 +391,17 @@ export const CATALOGUE = {
   WAITLIST_DATE_OUT_OF_RANGE: { rule: null, en: 'choose a day from today up to 90 days ahead', vi: 'hãy chọn một ngày từ hôm nay đến 90 ngày tới' },
   REQUEST_REFERENCE_UNKNOWN: { rule: null, en: 'no request has that reference', vi: 'không có yêu cầu nào mang mã này' },
   RATE_LIMITED: { rule: null, en: 'too many requests from here; please wait a few minutes', vi: 'quá nhiều yêu cầu từ đây; vui lòng đợi vài phút' },
+  // ---- Attendance (slice S18): rules 48–52 ---------------------------------
+  ATT_HOURLY_ONLY: { rule: 48, en: 'attendance prices hourly wages: this staff member is not on one', vi: 'chấm công chỉ áp dụng cho lương theo giờ: nhân viên này không hưởng lương theo giờ' },
+  ATT_LOCKED_ONCE_SETTLED: { rule: 49, en: 'this shift has already been paid: correct it with a payroll adjustment', vi: 'ca làm này đã được trả lương: hãy điều chỉnh qua bảng lương' },
+  ATT_MINUTES_MATCH: { rule: 50, en: 'the total minutes do not match the clock-in and clock-out times', vi: 'tổng số phút không khớp với giờ vào và giờ ra' },
+  ATT_MINUTES_MATCH_ON_CORRECTION: { rule: 51, en: 'the corrected total minutes do not match the corrected clock times', vi: 'tổng số phút sau sửa không khớp với giờ vào và giờ ra sau sửa' },
+  ATT_NO_OVERLAP: { rule: 52, en: 'that shift overlaps one already logged for this staff member', vi: 'ca làm này trùng với một ca đã ghi của nhân viên này' },
+  ATT_NO_OPEN_SHIFT: { rule: null, en: 'there is no open shift to clock out of', vi: 'không có ca nào đang mở để chấm giờ ra' },
+  ATT_SHIFT_TOO_SHORT: { rule: null, en: 'a shift lasts at least a minute', vi: 'một ca làm phải dài ít nhất một phút' },
+  ATT_SHIFT_TOO_LONG: { rule: null, en: 'a shift over 16 hours is a forgotten clock-out: ask the manager to correct it', vi: 'ca làm dài hơn 16 giờ là do quên chấm giờ ra: hãy nhờ quản lý sửa lại' },
+  ATT_SHIFT_ENDS_BEFORE_START: { rule: null, en: 'the clock-out time must be after the clock-in time', vi: 'giờ ra phải sau giờ vào' },
+  ATT_CORRECTION_NEEDS_REASON: { rule: null, en: 'a correction needs a reason', vi: 'việc sửa ca làm cần có lý do' },
   /** Reception passes the reason on, so a decline without one is refused (slice S17) */
   BOOKING_REQUEST_DECLINE_NEEDS_REASON: { rule: null, en: 'a declined request needs a reason', vi: 'yêu cầu bị từ chối cần có lý do' },
 

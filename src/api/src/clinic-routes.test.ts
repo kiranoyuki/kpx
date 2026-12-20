@@ -47,6 +47,8 @@ const PROBE: Record<RouteGroup, string> = {
   billing: '/api/clinic/patients/u-pat03/deposits',
   inventory: '/api/clinic/inventory',
   notifications: '/api/clinic/inbox',
+  attendance: '/api/clinic/attendance/me',
+  payroll: '/api/clinic/attendance/hourly-staff',
 }
 
 const cases = STAFF_ROLES.flatMap((role) =>
