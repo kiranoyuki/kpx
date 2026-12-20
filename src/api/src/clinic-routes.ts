@@ -8,6 +8,7 @@
 import type { GroupedRoutes } from './platform/auth/permissions.js'
 import { attendanceRoutes, payrollAttendanceRoutes } from './modules/attendance/attendance.routes.js'
 import { billingRoutes } from './modules/billing/billing.routes.js'
+import { commissionRoutes } from './modules/commission/commission.routes.js'
 import { clinicalRoutes } from './modules/clinical/clinical.routes.js'
 import { inventoryRoutes } from './modules/inventory/inventory.routes.js'
 import { notificationRoutes } from './modules/notifications/notifications.routes.js'
@@ -31,4 +32,5 @@ export const CLINIC_ROUTES: readonly GroupedRoutes[] = [
   waitlistClinicRoutes,
   attendanceRoutes,
   payrollAttendanceRoutes,
+  commissionRoutes,
 ]
