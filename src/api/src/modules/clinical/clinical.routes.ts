@@ -19,6 +19,7 @@
 
 import type { FastifyInstance } from 'fastify'
 
+import { routeGroup } from '../../platform/auth/permissions.js'
 import { notFound, unauthorized } from '../../shared/errors/AppError.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
@@ -44,7 +45,10 @@ import {
 } from './session.http.js'
 import { startSession } from './start-session.js'
 
-export async function clinicalRoutes(app: FastifyInstance): Promise<void> {
+/** Behind the clinical group's role guard (`platform/auth/permissions.ts`, slice S14). */
+export const clinicalRoutes = routeGroup('clinical', registerClinical)
+
+async function registerClinical(app: FastifyInstance): Promise<void> {
   app.get('/clinical-options', async () => getClinicalOptions(app.tx))
 
   app.get('/patients/:id/chart', async (request) => {

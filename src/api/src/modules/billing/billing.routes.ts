@@ -8,6 +8,7 @@
 
 import type { FastifyInstance } from 'fastify'
 
+import { routeGroup } from '../../platform/auth/permissions.js'
 import { notFound, unauthorized } from '../../shared/errors/AppError.js'
 import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { idParam } from '../../platform/http/fields.js'
@@ -40,7 +41,10 @@ import { refundPayment } from './refund-payment.js'
 import { allocationsBody, paymentBody, toPaymentInput } from './record-payment.http.js'
 import { removeLine } from './remove-line.js'
 
-export async function billingRoutes(app: FastifyInstance): Promise<void> {
+/** Behind the billing group's role guard (`platform/auth/permissions.ts`, slice S14). */
+export const billingRoutes = routeGroup('billing', registerBilling)
+
+async function registerBilling(app: FastifyInstance): Promise<void> {
   app.get('/plans/:id/billing', async (request) => {
     const { id } = parseRequest(idParam, request.params)
     const billing = getPlanBilling(app.tx, id, app.clock)

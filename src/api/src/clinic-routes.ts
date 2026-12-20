@@ -1,0 +1,25 @@
+/**
+ * Every module's routes under `/api/clinic`, each already behind its route
+ * group's role guard (`platform/auth/permissions.ts`). One list, so the app
+ * and the role-matrix test (`clinic-routes.test.ts`) cannot disagree about
+ * what is registered.
+ */
+
+import type { GroupedRoutes } from './platform/auth/permissions.js'
+import { billingRoutes } from './modules/billing/billing.routes.js'
+import { clinicalRoutes } from './modules/clinical/clinical.routes.js'
+import { peopleRoutes } from './modules/people/people.routes.js'
+import { planningRoutes } from './modules/planning/planning.routes.js'
+import { schedulingRoutes } from './modules/scheduling/scheduling.routes.js'
+import { followUpRoutes } from './modules/visits/follow-ups.routes.js'
+import { visitRoutes } from './modules/visits/visits.routes.js'
+
+export const CLINIC_ROUTES: readonly GroupedRoutes[] = [
+  peopleRoutes,
+  schedulingRoutes,
+  planningRoutes,
+  clinicalRoutes,
+  billingRoutes,
+  visitRoutes,
+  followUpRoutes,
+]

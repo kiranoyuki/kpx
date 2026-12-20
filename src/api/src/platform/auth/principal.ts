@@ -45,7 +45,7 @@ export const ACTING_USER_HEADER = 'x-acting-user'
 export const STAFF_AUTH_REQUIRED = 'STAFF_AUTH_REQUIRED'
 
 export type Principal =
-  | { kind: 'staff'; userId: string }
+  | { kind: 'staff'; userId: string; role: string; name: string }
   | { kind: 'patient'; userId: string }
   | { kind: 'anonymous' }
 
@@ -58,11 +58,16 @@ declare module 'fastify' {
 export interface PortalAccess {
   staff: boolean
   patient: boolean
+  /** `app_user.role` — decides the route groups inside the staff portal (`permissions.ts`). */
+  role: string
+  name: string
 }
 
 interface PortalAccessRow {
   staff_portal: string
   patient_portal: string
+  role: string
+  full_name: string
 }
 
 /**
@@ -74,11 +79,11 @@ export function lookupPortalAccess(
   userId: string,
 ): PortalAccess | undefined {
   const row = sqlite
-    .prepare('SELECT staff_portal, patient_portal FROM v_portal_access WHERE id = ?')
+    .prepare('SELECT staff_portal, patient_portal, role, full_name FROM v_portal_access WHERE id = ?')
     .get(userId) as PortalAccessRow | undefined
 
   if (row === undefined) return undefined
-  return { staff: row.staff_portal === 'yes', patient: row.patient_portal === 'yes' }
+  return { staff: row.staff_portal === 'yes', patient: row.patient_portal === 'yes', role: row.role, name: row.full_name }
 }
 
 /**
@@ -115,7 +120,7 @@ export function requireStaff(sqlite: SqliteDatabase): onRequestHookHandler {
       refuse(request, 'that person does not reach the staff portal')
     }
 
-    request.principal = { kind: 'staff', userId }
+    request.principal = { kind: 'staff', userId, role: access.role, name: access.name }
     done()
   }
 }

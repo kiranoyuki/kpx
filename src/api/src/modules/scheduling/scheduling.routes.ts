@@ -9,6 +9,7 @@
 
 import type { FastifyInstance } from 'fastify'
 
+import { routeGroup } from '../../platform/auth/permissions.js'
 import { unauthorized } from '../../shared/errors/AppError.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
@@ -25,7 +26,10 @@ import {
   cancelBody, chairChangeBody, lateArrivalBody, noShowBody, rescheduleBody,
 } from './change-appointment.http.js'
 
-export async function schedulingRoutes(app: FastifyInstance): Promise<void> {
+/** Behind the scheduling group's role guard (`platform/auth/permissions.ts`, slice S14). */
+export const schedulingRoutes = routeGroup('scheduling', registerScheduling)
+
+async function registerScheduling(app: FastifyInstance): Promise<void> {
   app.get('/day-sheet', async (request) => {
     const query = parseRequest(getDaySheetQuery, request.query)
     return { appointments: getDaySheet({ tx: app.tx, ...toGetDaySheetDeps(query) }) }
