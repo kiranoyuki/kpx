@@ -3,6 +3,7 @@
 import { z } from 'zod'
 
 import { optionalId, optionalText } from '../../platform/http/fields.js'
+import type { ConsumeStockInput } from './consume-stock.js'
 import type { ReceiveStockInput } from './receive-stock.js'
 
 const calendarDate = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD')
@@ -15,6 +16,23 @@ export const receiveStockBody = z.object({
   vendorId: optionalId,
   notes: optionalText(500),
 })
+
+export const consumeStockBody = z.object({
+  batchId: optionalId,
+  quantity: z.number().int().positive(),
+  procedureId: optionalId,
+  notes: optionalText(500),
+})
+
+export const toConsumeStockInput = (itemId: string, b: z.infer<typeof consumeStockBody>): ConsumeStockInput => ({
+  itemId,
+  batchId: b.batchId ?? null,
+  quantity: b.quantity,
+  procedureId: b.procedureId ?? null,
+  notes: b.notes ?? null,
+})
+
+export const writeOffBody = z.object({ notes: optionalText(500) })
 
 export const toReceiveStockInput = (itemId: string, b: z.infer<typeof receiveStockBody>): ReceiveStockInput => ({
   itemId,

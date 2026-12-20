@@ -82,3 +82,38 @@ describe('POST /inventory-items/:id/batches', () => {
     }
   })
 })
+
+describe('POST /inventory-items/:id/consumptions', () => {
+  const consume = (t: TestApi, payload: Record<string, unknown>, item = 'it-comp-a2') =>
+    t.inject({ method: 'POST', url: `/api/clinic/inventory-items/${item}/consumptions`, as: 'u-ast01', payload })
+
+  it('draws by FEFO for a started procedure: 201, the lot and on-hand move, the procedure lists it', async () => {
+    const t = api()
+    const r = await consume(t, { quantity: 2, procedureId: 'pr-07' })
+    const used = await t.inject({ method: 'GET', url: '/api/clinic/procedures/pr-07/materials', as: 'u-doc01' })
+
+    expect([r.statusCode, r.json()]).toEqual([201, expect.objectContaining({ lotNumber: 'CA2-2405', onHand: 26 })])
+    expect(itemOf(await stock(t), 'it-comp-a2')?.lots[0]).toMatchObject({ lotNumber: 'CA2-2405', remaining: 6 })
+    expect(used.json().materials).toEqual([expect.objectContaining({ item: 'Composite A2', quantity: 2, by: 'Đỗ Văn Nam' })])
+  })
+
+  it.each([
+    [{ quantity: 1, batchId: 'b-a2-new' }, 409, 'FEFO_OLDER_LOT_OPEN', 'batchId'],
+    [{ quantity: 1, batchId: 'b-a3' }, 422, 'LOG_BATCH_WRONG_ITEM', 'batchId'],
+    [{ quantity: 1, procedureId: 'pr-04' }, 422, 'PROCEDURE_NOT_STARTED', 'procedureId'],
+    [{ quantity: 99 }, 422, 'STOCK_INSUFFICIENT', 'quantity'],
+    [{ quantity: -1 }, 400, 'VALIDATION_FAILED', 'quantity'],
+  ])('%j → %s %s', async (payload, status, code, field) => {
+    const r = await consume(api(), payload)
+    expect([r.statusCode, r.json().error]).toEqual([status, expect.objectContaining({ code, field })])
+  })
+})
+
+describe('POST /inventory-batches/:id/write-off', () => {
+  it('a lot still in date is refused; one already empty is refused', async () => {
+    const t = api()
+    const inDate = await t.inject({ method: 'POST', url: '/api/clinic/inventory-batches/b-lido-s/write-off', as: 'u-ast01', payload: {} })
+    const empty = await t.inject({ method: 'POST', url: '/api/clinic/inventory-batches/b-lido-x/write-off', as: 'u-ast01', payload: {} })
+    expect([inDate.statusCode, inDate.json().error.code, empty.json().error.code]).toEqual([409, 'LOT_NOT_EXPIRED', 'LOT_EMPTY'])
+  })
+})
