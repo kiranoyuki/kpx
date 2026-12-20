@@ -19,6 +19,12 @@ import { PlansPage } from '../features/planning/PlansPage'
 import { ClinicalRecordPage } from '../features/clinical/ClinicalRecordPage'
 import { BillingPage } from '../features/billing/BillingPage'
 import { SettingsPage } from '../features/system/SettingsPage'
+import type { RouteGroup } from '../shared/api/access'
+import { RequireGroup } from '../shared/components/RequireGroup'
+import type { ReactNode } from 'react'
+
+/** A page behind its route group: a role that does not reach it is told so (slice S14). */
+const behind = (group: RouteGroup, page: ReactNode) => <RequireGroup group={group}>{page}</RequireGroup>
 
 export function App() {
   const language = useLanguage()
@@ -30,17 +36,17 @@ export function App() {
           <Routes>
             <Route element={<AppLayout />}>
               <Route index element={<OverviewPage />} />
-              <Route path="patients" element={<PatientsPage />} />
-              <Route path="appointments" element={<AppointmentsPage />} />
-              <Route path="reception" element={<ReceptionPage />} />
-              <Route path="chairs" element={<ChairsPage />} />
-              <Route path="collect/:visitId" element={<CollectPage />} />
-              <Route path="checkout/:visitId" element={<CheckoutPage />} />
-              <Route path="follow-ups" element={<FollowUpsPage />} />
-              <Route path="end-of-shift" element={<EndOfShiftPage />} />
-              <Route path="plans" element={<PlansPage />} />
-              <Route path="chart" element={<ClinicalRecordPage />} />
-              <Route path="billing" element={<BillingPage />} />
+              <Route path="patients" element={behind('people', <PatientsPage />)} />
+              <Route path="appointments" element={behind('scheduling', <AppointmentsPage />)} />
+              <Route path="reception" element={behind('visits', <ReceptionPage />)} />
+              <Route path="chairs" element={behind('visits', <ChairsPage />)} />
+              <Route path="collect/:visitId" element={behind('billing', <CollectPage />)} />
+              <Route path="checkout/:visitId" element={behind('visits', <CheckoutPage />)} />
+              <Route path="follow-ups" element={behind('followUps', <FollowUpsPage />)} />
+              <Route path="end-of-shift" element={behind('followUps', <EndOfShiftPage />)} />
+              <Route path="plans" element={behind('planning', <PlansPage />)} />
+              <Route path="chart" element={behind('clinical', <ClinicalRecordPage />)} />
+              <Route path="billing" element={behind('billing', <BillingPage />)} />
               <Route path="health" element={<HealthPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
