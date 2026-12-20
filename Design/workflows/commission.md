@@ -35,11 +35,22 @@ Within a tier, the rate most recently in force wins. A percentage is rounded to 
 | 58–60 | The staff member worked a completed session that is not free rework. | `CE_MUST_HAVE_WORKED*` |
 | 61 | Not on their own treatment. | `CE_NOT_OWN_TREATMENT` |
 
+## Settling into a pay period (S19.2)
+
+A pay period is a calendar month for one staff member, and it starts as a **draft**. When the accountant opens one, every pending entry the person earned that month joins it, and the commission total and net pay follow. An entry earned while the period is still a draft joins as it is written. Hours, base pay and adjustments are gathered in S20, which also approves the period.
+
+| # | Rule | Code |
+|---|---|---|
+| 62 / 64 | An entry settles only into its own staff member's record (on insert / on update). | `CE_SETTLES_INTO_OWN_RECORD` / `_ON_UPDATE` |
+| 63 / 65 | It settles only into the period it was earned in. | `CE_SETTLES_WITHIN_PERIOD` / `_ON_UPDATE` |
+| 71 | A staff member's pay periods never overlap. | `PAYROLL_NO_OVERLAP` |
+
 ## Examples
 
 - **E1, the golden case (`ps-09`).** Dr Minh's three-surface filling is worth 2,400,000. He earns 15% (360,000) at the doctor catch-all, and the assistant 5% (120,000).
 - **E2, completed, then invoiced.** Dr Minh completes the root canal `ps-05`. Nothing is earned while it sits on a draft invoice. When the invoice is issued, both earn in the issue's transaction.
 - **E3, a contract rate.** On the implant fixture `ps-03`, Dr Minh's contract rate of 22% beats the doctor implant rate of 20% and the doctor catch-all of 15%.
+- **E5, the assistant's September.** Opening it gathers ce-08, ce-10, ce-12 and ce-14: 320,000. Dr Minh's ce-13 stays pending until his own period is opened.
 - **E4, free rework.** The removal of the retained fragment (`pr-13`, remedy for tf-01) earns nobody anything.
 
 ## Not decided yet
