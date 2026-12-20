@@ -8,7 +8,7 @@
 import type { Transactor } from '@kpx/db'
 
 import { canonicalStamp } from '../planning/domain/decision-chain.js'
-import { inboxOf, toPatients } from './notifications.repository.js'
+import { inboxOf, pageableStaff, toPatients } from './notifications.repository.js'
 
 export interface InboxEntry {
   id: string
@@ -46,6 +46,11 @@ export interface PatientNotice {
   sender: string
   about: { type: string; id: string } | null
   sent: string
+}
+
+/** Who can be paged: the staff at the clinic today, by name. */
+export function getRecipients(tx: Transactor): { recipients: { id: string; name: string; role: string }[] } {
+  return tx.read((t) => ({ recipients: pageableStaff(t).map((r) => ({ id: r.id, name: r.full_name, role: r.role })) }))
 }
 
 /** What is owed to patients — recorded here, delivered by a channel that does not exist yet. Newest first. */

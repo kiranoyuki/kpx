@@ -103,6 +103,24 @@ export function inboxOf(tx: Tx, userId: string): InboxRow[] {
   )
 }
 
+export interface RecipientRow {
+  id: string
+  full_name: string
+  role: string
+}
+
+/** Staff who can be paged now: at the clinic, not Departed or OnLeave (rule 74). */
+export function pageableStaff(tx: Tx): RecipientRow[] {
+  return tx.all<RecipientRow>(
+    tx.qb
+      .selectFrom('app_user as u')
+      .innerJoin('staff_profile as sp', 'sp.user_id', 'u.id')
+      .select(['u.id', 'u.full_name', 'u.role'])
+      .where('sp.employment_status', 'in', ['Intern', 'Active'])
+      .orderBy('u.full_name'),
+  )
+}
+
 export interface ToPatientRow {
   id: string
   patient: string

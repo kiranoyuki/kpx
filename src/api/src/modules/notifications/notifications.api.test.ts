@@ -72,6 +72,14 @@ describe('page → inbox → read once', () => {
     expect([other.statusCode, broadcast.statusCode, broadcast.json().error.code]).toEqual([404, 409, 'BROADCAST_CANNOT_BE_READ'])
   })
 
+  it('the recipients to page are the staff at the clinic: no one who left or is on leave', async () => {
+    const r = await api().inject({ method: 'GET', url: '/api/clinic/notification-recipients', as: 'u-acc01' })
+    const ids = r.json().recipients.map((p: { id: string }) => p.id)
+    expect(ids).toEqual(expect.arrayContaining(['u-mgr01', 'u-doc01', 'u-ast01']))
+    expect(ids).not.toEqual(expect.arrayContaining(['u-doc03']))
+    expect(ids.some((id: string) => id === 'u-doc02' || id.startsWith('u-pat'))).toBe(false)
+  })
+
   it('73 and 79: no route edits, un-reads or removes a notification', async () => {
     const t = api()
     for (const [method, url] of [['PUT', 'nt-06'], ['PATCH', 'nt-06'], ['DELETE', 'nt-06'], ['POST', 'nt-06/unread'], ['DELETE', 'nt-06/read']] as const) {
