@@ -22,6 +22,7 @@ export const bookAppointmentBody = z.object({
   durationMinutes: z.number().int().min(1).max(1440),
   type: z.enum(['Consultation', 'Procedure', 'Followup']).default('Consultation'),
   notes: optionalText(1000),
+  fromFollowUp: z.boolean().optional(),
 })
 
 export type BookAppointmentBody = z.infer<typeof bookAppointmentBody>
@@ -37,5 +38,6 @@ export function toBookAppointmentInput(body: BookAppointmentBody): BookAppointme
     durationMinutes: body.durationMinutes,
     type: body.type,
     notes: body.notes ?? null,
+    fromFollowUp: body.fromFollowUp ?? false,
   }
 }

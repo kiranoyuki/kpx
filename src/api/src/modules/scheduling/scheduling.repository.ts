@@ -39,6 +39,8 @@ export interface NewAppointment {
   createdAt: string
   /** FrontDesk unless said otherwise; a booked online request is Online (slice S17). */
   bookingChannel?: 'FrontDesk' | 'Online' | 'Phone'
+  /** The receptionist whose follow-up contact produced this booking: their KPI credit (slice S20.3). */
+  followedUpBy?: string | null
 }
 
 /**
@@ -116,6 +118,7 @@ export function insertAppointment(tx: Tx, appointment: NewAppointment): void {
       booking_channel: appointment.bookingChannel ?? 'FrontDesk',
       assistant_id: appointment.assistantId,
       notes: appointment.notes,
+      followed_up_by: appointment.followedUpBy ?? null,
       created_by: appointment.createdBy,
       created_at: appointment.createdAt,
     }),

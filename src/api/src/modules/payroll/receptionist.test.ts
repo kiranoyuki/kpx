@@ -18,6 +18,7 @@ import { toInstant, toLocalDate, toLocalTime } from '../../shared/time.js'
 import { TEST_NOW } from '../../../test/helpers/api.js'
 import { createTestDatabase, type TestDatabase } from '../../../test/helpers/db.js'
 import { creditReception, logReceptionistPerformance, type Bounty } from '../commission/reception-bounty.js'
+import { bookAppointment } from '../scheduling/book-appointment.js'
 import { acceptHandover } from '../visits/accept-handover.js'
 import { closeVisit } from '../visits/close-visit.js'
 import { openFollowUpTask } from '../visits/open-follow-up-task.js'
@@ -126,6 +127,19 @@ describe('logging a bounty — one refusal per rule', () => {
     const db = database()
     db.sqlite.prepare("INSERT INTO commission_rule (id, role, event_type, commission_type, commission_value, effective_from, set_by) VALUES ('cr-late', 'Receptionist', 'NewPatientRegistered', 'FixedAmount', 100000, '2026-12-01', 'u-mgr01')").run()
     expect(refusal(() => db.tx.write((t) => logReceptionistPerformance(t, { ...good, ...change })))).toBe(code)
+  })
+})
+
+describe('booking from a follow-up', () => {
+  it('the desk marks a booking as coming from its follow-up contact: the booker is credited, and it counts as booked', () => {
+    const db = database()
+    const book = (fromFollowUp: boolean, time: string) =>
+      bookAppointment({ input: { personId: 'u-pat03', doctorId: 'st-doc04', date: '2026-09-21', time, durationMinutes: 30, type: 'Followup', fromFollowUp }, tx: db.tx, clock, ids: SeqIds(`ap-${time}`), staffId: 'u-rec01' })
+    const recalled = book(true, '09:00')
+    const plain = book(false, '10:00')
+    const by = (id: string) => (db.sqlite.prepare('SELECT followed_up_by AS f FROM appointment WHERE id = ?').get(id) as { f: string | null }).f
+    expect([by(recalled.id), by(plain.id)]).toEqual(['u-rec01', null])
+    expect(getReceptionistKpi({ tx: db.tx, month: '2026-09' }).find((k) => k.staff.id === 'st-rec01')?.followUpsBooked).toBe(3)
   })
 })
 
