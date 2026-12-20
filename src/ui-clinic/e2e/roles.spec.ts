@@ -26,7 +26,7 @@ test('switch role: the nav follows the role, and a page outside it is refused', 
 
   // The manager reaches every part of the clinic.
   await expect(nav(page).getByRole('menuitem', { name: 'Billing' })).toBeVisible()
-  await expect(nav(page).getByRole('menuitem')).toHaveCount(16)
+  await expect(nav(page).getByRole('menuitem')).toHaveCount(17)
 
   // The assistant: chairs and the clinical record, but no billing.
   await actAs(page, 'Đỗ Văn Nam')

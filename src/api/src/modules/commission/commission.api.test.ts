@@ -20,6 +20,14 @@ function api(): TestApi {
   return t
 }
 
+describe('GET /commission/staff', () => {
+  it('lists who earns commission: doctors, the assistant and the receptionist, not the manager or accountant', async () => {
+    const r = await api().inject({ method: 'GET', url: '/api/clinic/commission/staff', as: 'u-acc01' })
+    const roles = new Set((r.json() as { staff: { role: string }[] }).staff.map((s) => s.role))
+    expect([...roles].sort()).toEqual(['Assistant', 'Doctor', 'Receptionist'])
+  })
+})
+
 describe('GET /commission', () => {
   it("the assistant's September: four pending entries at the catch-all 5%", async () => {
     const r = await api().inject({ method: 'GET', url: '/api/clinic/commission?staffId=st-ast01&month=2026-09', as: 'u-acc01' })

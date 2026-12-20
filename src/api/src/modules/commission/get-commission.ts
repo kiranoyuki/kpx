@@ -10,7 +10,7 @@ import type { Transactor } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import { notFound } from '../../shared/errors/AppError.js'
 import { clinicDateOf, instantOfStored } from '../../shared/time.js'
-import { entriesOf } from './commission.repository.js'
+import { earningStaff, entriesOf } from './commission.repository.js'
 
 export interface CommissionLine {
   id: string
@@ -53,3 +53,6 @@ export function getCommission({ tx, clock, staffId, month }: { tx: Transactor; c
     return { staff: found.staff, month: m, entries, totalVnd: entries.reduce((s, e) => s + e.amountVnd, 0) }
   })
 }
+
+/** Who earns commission (slice S19.3): the staff picker on the payroll side. */
+export const getEarningStaff = ({ tx }: { tx: Transactor }): { staff: { id: string; name: string; role: string }[] } => tx.read((t) => ({ staff: earningStaff(t) }))
