@@ -73,3 +73,28 @@ describe('/payroll/adjustments and re-gathering', () => {
     expect([locked.statusCode, locked.json().error.code]).toEqual([422, 'PAYROLL_LOCKED_ONCE_APPROVED'])
   })
 })
+
+describe('approving and paying through the router', () => {
+  const shown = { hoursWorked: 17, basePayVnd: 935_000, commissionVnd: 320_000, creditsVnd: 500_000, debitsVnd: 0 }
+
+  it('the accountant opens, the manager approves, the accountant marks it paid', async () => {
+    const t = api()
+    const run = (await t.inject({ method: 'POST', url: '/api/clinic/payroll/runs', as: 'u-acc01', payload: { staffId: 'st-ast01', month: '2026-09' } })).json() as PayRun
+    const byAccountant = await t.inject({ method: 'POST', url: `/api/clinic/payroll/runs/${run.id}/approve`, as: 'u-acc01', payload: shown })
+    expect([byAccountant.statusCode, byAccountant.json().error.code]).toEqual([403, 'ROLE_NOT_PERMITTED'])
+    const approved = await t.inject({ method: 'POST', url: `/api/clinic/payroll/runs/${run.id}/approve`, as: 'u-mgr01', payload: shown })
+    expect([approved.statusCode, (approved.json() as PayRun).status]).toEqual([200, 'Approved'])
+    const paid = await t.inject({ method: 'POST', url: `/api/clinic/payroll/runs/${run.id}/pay`, as: 'u-acc01' })
+    expect([paid.statusCode, (paid.json() as PayRun).status]).toEqual([200, 'Paid'])
+  })
+
+  it('a mismatch → 422 with the code on its field; a missing figure → 400', async () => {
+    const t = api()
+    const run = (await t.inject({ method: 'POST', url: '/api/clinic/payroll/runs', as: 'u-acc01', payload: { staffId: 'st-ast01', month: '2026-09' } })).json() as PayRun
+    const wrong = await t.inject({ method: 'POST', url: `/api/clinic/payroll/runs/${run.id}/approve`, as: 'u-mgr01', payload: { ...shown, commissionVnd: 0 } })
+    expect([wrong.statusCode, wrong.json().error.code, wrong.json().error.field]).toEqual([422, 'PAYROLL_COMMISSION_MISMATCH', 'commissionVnd'])
+    const missing = await t.inject({ method: 'POST', url: `/api/clinic/payroll/runs/${run.id}/approve`, as: 'u-mgr01', payload: { hoursWorked: 17 } })
+    expect(missing.statusCode).toBe(400)
+  })
+})
+

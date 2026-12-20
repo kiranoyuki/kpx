@@ -11,6 +11,9 @@ import { basePayOf, hoursOf, netOf, type Totals, type Wage } from './domain/pay.
 export interface RunRow extends PayPeriod {
   staff_name: string
   status: string
+  approved_by: string | null
+  approved_at: string | null
+  paid_at: string | null
   total_hours_worked: number
   base_pay: number
   commission_total: number
@@ -71,6 +74,16 @@ export function refreshTotals(tx: Tx, recordId: string): void {
   )
 }
 
+/** Draft → Approved: the totals are fixed from here on (rule 70). */
+export function markApproved(tx: Tx, id: string, by: string, at: string): void {
+  tx.run(tx.qb.updateTable('payroll_record').set({ status: 'Approved', approved_by: by, approved_at: at }).where('id', '=', id).where('status', '=', 'Draft'))
+}
+
+/** Approved → Paid. */
+export function markPaid(tx: Tx, id: string, at: string): void {
+  tx.run(tx.qb.updateTable('payroll_record').set({ status: 'Paid', paid_at: at }).where('id', '=', id).where('status', '=', 'Approved'))
+}
+
 export const runStatus = (tx: Tx, id: string): string | undefined =>
   tx.get<{ status: string }>(tx.qb.selectFrom('payroll_record').select('status').where('id', '=', id))?.status
 
@@ -122,7 +135,7 @@ export function settleAdjustmentRow(tx: Tx, adjustmentId: string, recordId: stri
 export const exists = (tx: Tx, table: 'commission_entry' | 'invoice' | 'treatment_failure', id: string): boolean =>
   tx.get(tx.qb.selectFrom(table).select('id').where('id', '=', id)) !== undefined
 
-const runColumns = ['r.id', 'r.staff_id', 'u.full_name as staff_name', 'r.period_start', 'r.period_end', 'r.status', 'r.total_hours_worked', 'r.base_pay',
+const runColumns = ['r.id', 'r.staff_id', 'u.full_name as staff_name', 'r.period_start', 'r.period_end', 'r.status', 'r.approved_by', 'r.approved_at', 'r.paid_at', 'r.total_hours_worked', 'r.base_pay',
   'r.commission_total', 'r.total_credits', 'r.total_debits', 'r.net_pay'] as const
 
 export const runById = (tx: Tx, id: string): RunRow | undefined =>
