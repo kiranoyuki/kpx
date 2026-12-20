@@ -38,6 +38,8 @@ export interface Checkout {
   visitId: string
   patient: string
   status: string
+  /** Who checked the patient in (slice S14). */
+  checkedInBy: string
   leftChair: ClinicMoment | null
   /** The latest desk ticket; earlier, declined ones are history. */
   handover: DeskHandover | null
@@ -61,6 +63,7 @@ export function getCheckout(tx: Transactor, visitId: string): Checkout {
       visitId,
       patient: visit.patient,
       status: visit.status,
+      checkedInBy: visit.checked_in_by,
       leftChair: leftChairAt === null ? null : moment(leftChairAt),
       handover: latest === undefined ? null : {
         id: latest.id,

@@ -24,6 +24,9 @@ export interface FollowUp {
   instructions: string | null
   ownerId: string
   owner: string
+  /** Who opened the task, and when: the actor badge (slice S14). */
+  openedBy: string
+  opened: ClinicMoment
   due: ClinicMoment
   status: string
   overdue: boolean
@@ -59,6 +62,8 @@ function toFollowUp(t: Tx, row: TaskRow, now: string): FollowUp {
     instructions: row.instructions,
     ownerId: row.owner_id,
     owner: row.owner,
+    openedBy: row.created_by,
+    opened: moment(row.created_at),
     due: moment(row.due_at),
     status: row.status,
     overdue: OPEN.has(row.status) && compare(instantOfStored(row.due_at), now) < 0,

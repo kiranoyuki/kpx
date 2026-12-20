@@ -14,6 +14,7 @@ import { useState } from 'react'
 
 import type { ApiError } from '../../shared/api/client'
 import { applyFieldError, errorText } from '../../shared/forms/fieldErrors'
+import { Actor } from '../../shared/components/Actor'
 import { useT, type Translate, type Worded } from '../../shared/i18n/messages'
 import type { ClinicMoment } from '../reception/api'
 import { CHANNELS, followUpsApi, NEEDS_NEXT, NEEDS_NOTE, OUTCOMES, type Channel, type FollowUp, type Outcome } from './api'
@@ -101,6 +102,7 @@ function TaskDrawer({ t, taskId, onClose }: { t: T; taskId: string | null; onClo
             <Descriptions.Item label={t('col.owner')}>{d.owner}</Descriptions.Item>
             <Descriptions.Item label={t('col.due')}>{when(d.due)} {d.overdue && <Tag color="red">{t('overdue')}</Tag>}</Descriptions.Item>
           </Descriptions>
+          <Actor>{t('drawer.openedBy', { name: d.openedBy, date: d.opened.date, time: d.opened.time })}</Actor>
           {d.instructions !== null && <Text italic>{d.instructions}</Text>}
           {d.outcome !== null && <Alert type="success" message={t('result.outcome', { text: d.outcome })} />}
           {d.cancelledReason !== null && <Alert type="info" message={t('result.reason', { text: d.cancelledReason })} />}
@@ -169,7 +171,7 @@ function TaskDrawer({ t, taskId, onClose }: { t: T; taskId: string | null; onClo
                   <br />
                   {a.note !== null && <Text italic>{a.note}</Text>}
                   <br />
-                  <Text type="secondary">{t('attempts.by', { by: a.by, date: a.at.date, time: a.at.time })}</Text>
+                  <Actor>{t('attempts.by', { by: a.by, date: a.at.date, time: a.at.time })}</Actor>
                 </div>
               </List.Item>
             )}

@@ -31,6 +31,7 @@ import { applyFieldError, fieldIn } from '../../shared/forms/fieldErrors'
 import { useT, type Worded } from '../../shared/i18n/messages'
 import { peopleApi } from '../people/api'
 import { planningApi, type PlanProcedure } from './api'
+import { DecisionHistory } from './DecisionHistory'
 import { planningMessages } from './messages'
 
 const { Title, Paragraph, Text } = Typography
@@ -253,6 +254,7 @@ export function PlansPage() {
             size="small"
             columns={columns}
             dataSource={plan.data.procedures}
+            expandable={{ expandedRowRender: (row) => <DecisionHistory procedureId={row.id} /> }}
             pagination={false}
             locale={{ emptyText: t('procedures.empty') }}
           />

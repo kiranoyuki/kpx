@@ -15,6 +15,7 @@ import { useParams } from 'react-router-dom'
 
 import type { ApiError } from '../../shared/api/client'
 import { errorText } from '../../shared/forms/fieldErrors'
+import { Actor } from '../../shared/components/Actor'
 import { useT, type Translate, type Worded } from '../../shared/i18n/messages'
 import { Vnd } from '../billing/Vnd'
 import { collectApi } from '../collect/api'
@@ -56,7 +57,7 @@ function HandoverCard({ t, c, onAccept, accepting }: { t: T; c: Checkout; onAcce
       <Space direction="vertical" style={{ marginTop: 12 }}>
         <Text type="secondary">{t('handover.sent', { from: h.from, time: h.sent.time })}</Text>
         {h.acceptedBy !== null && h.accepted !== null && (
-          <Text type="secondary">{t('handover.acceptedBy', { name: h.acceptedBy, time: h.accepted.time })}</Text>
+          <Actor>{t('handover.acceptedBy', { name: h.acceptedBy, time: h.accepted.time })}</Actor>
         )}
         {h.declinedReason !== null && <Text type="danger">{t('handover.declined', { reason: h.declinedReason })}</Text>}
         {h.status === 'Pending' && (
@@ -162,6 +163,7 @@ export function CheckoutPage() {
         <Paragraph>{t('intro')}</Paragraph>
         <Space>
           <Tag>{c.status}</Tag>
+          <Actor>{t('checkedInBy', { name: c.checkedInBy })}</Actor>
           {c.leftChair !== null && <Text type="secondary">{t('leftChair', { time: c.leftChair.time })}</Text>}
         </Space>
       </div>
