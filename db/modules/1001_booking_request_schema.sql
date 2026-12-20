@@ -49,16 +49,14 @@ CREATE TABLE booking_request (
 
     submitted_at         TEXT NOT NULL DEFAULT (datetime('now')),
 
+    -- Single-row rules are unnamed inline CHECKs (`decisions.md`, 2026-12-05
+    -- ruling 12), so the API's count of named constraints stays at 65.
     -- Booked, and only Booked, points at an appointment.
-    CONSTRAINT ck_breq_booked_has_appointment CHECK (
-        (status = 'Booked') = (appointment_id IS NOT NULL)),
+    CHECK ((status = 'Booked') = (appointment_id IS NOT NULL)),
     -- A decline says why; nothing else carries a reason.
-    CONSTRAINT ck_breq_declined_has_reason CHECK (
-        (status = 'Declined') = (decline_reason IS NOT NULL AND length(trim(decline_reason)) > 0)),
+    CHECK ((status = 'Declined') = (decline_reason IS NOT NULL AND length(trim(decline_reason)) > 0)),
     -- Who handled it and when go together, and only once it has left Pending.
-    CONSTRAINT ck_breq_handled_together CHECK (
-        (handled_by IS NULL) = (handled_at IS NULL) AND
-        (status = 'Pending') = (handled_by IS NULL))
+    CHECK ((handled_by IS NULL) = (handled_at IS NULL) AND (status = 'Pending') = (handled_by IS NULL))
 );
 
 -- the reception queue, oldest first
