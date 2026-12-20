@@ -9,6 +9,11 @@
  * 17–19). A session starts only on agreed work (rule 20) and completing it
  * moves the procedure along its trail. Refusals land on the field the API
  * names.
+ *
+ * Slice S13 adds the clinical trail: a drawer with every entry, an "entered
+ * by" badge where someone other than the clinician typed, a "dictated by"
+ * doctor when completing a session, and correcting a completed session's
+ * note with a reason.
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -33,6 +38,7 @@ import type { TableProps } from 'antd'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
+import { useActingUser } from '../../shared/api/actingUser'
 import type { ApiError } from '../../shared/api/client'
 import { applyFieldError, errorText, type FieldFor } from '../../shared/forms/fieldErrors'
 import { useLanguage } from '../../shared/i18n/language'
@@ -46,7 +52,11 @@ import {
   type ChartSession,
   type PatientChart,
 } from './api'
+import { CorrectSessionModal, type Correcting } from './CorrectSessionModal'
+import { EnteredBy } from './EnteredBy'
 import { clinicalMessages } from './messages'
+import { TrailDrawer } from './TrailDrawer'
+import { trailMessages } from './trailMessages'
 import { ChartLegend, ToothChart } from './ToothChart'
 
 type ClinicalText = typeof clinicalMessages.en
@@ -99,6 +109,7 @@ interface StartValues {
 interface CompleteValues {
   progressNote?: string
   nextStepNote?: string
+  dictatedBy?: string
 }
 
 /**
@@ -129,6 +140,8 @@ function findingLabel(t: T, f: ChartFinding): string {
 export function ClinicalRecordPage() {
   const queryClient = useQueryClient()
   const t = useT(clinicalMessages)
+  const tt = useT(trailMessages)
+  const actingUser = useActingUser()
   const language = useLanguage()
   const [params, setParams] = useSearchParams()
   const personId = params.get('person') ?? undefined
@@ -137,6 +150,8 @@ export function ClinicalRecordPage() {
   const [notice, setNotice] = useState<Worded<ClinicalText> | undefined>()
   const [pageError, setPageError] = useState<string | undefined>()
   const [completing, setCompleting] = useState<{ procedure: ChartProcedure; session: ChartSession } | undefined>()
+  const [correcting, setCorrecting] = useState<Correcting | undefined>()
+  const [trailOpen, setTrailOpen] = useState(false)
   const [findingForm] = Form.useForm<FindingValues>()
   const [linkForm] = Form.useForm<LinkValues>()
   const [startForm] = Form.useForm<StartValues>()
@@ -272,6 +287,7 @@ export function ClinicalRecordPage() {
       return clinicalApi.completeSession(completing.session.id, {
         progressNote: blank(values.progressNote),
         nextStepNote: blank(values.nextStepNote),
+        dictatedBy: values.dictatedBy ?? null,
       })
     },
     onSuccess: async (done) => {
@@ -330,7 +346,12 @@ export function ClinicalRecordPage() {
     {
       title: t('column.charted'),
       key: 'charted',
-      render: (_, f) => `${clinicTime.format(new Date(f.observedAt))} · ${f.observedByName}`,
+      render: (_, f) => (
+        <Space wrap size={4}>
+          {`${clinicTime.format(new Date(f.observedAt))} · ${f.observedByName}`}
+          <EnteredBy entry={f.lastEntry} />
+        </Space>
+      ),
     },
     { title: t('column.note'), dataIndex: 'note', key: 'note', ellipsis: true },
   ]
@@ -372,6 +393,9 @@ export function ClinicalRecordPage() {
               {s.visitId === null ? '' : ` · ${s.visitId}`}
             </Tag>
           ))}
+          {p.sessions.map((s) => (
+            <EnteredBy key={`by-${s.id}`} entry={s.lastEntry} clinician={s.performedByName} />
+          ))}
         </Space>
       ),
     },
@@ -380,7 +404,22 @@ export function ClinicalRecordPage() {
       key: 'actions',
       render: (_, p) => {
         const open = p.sessions.find((s) => s.status === 'Scheduled')
-        return open === undefined ? null : (
+        const corrections = p.sessions
+          .filter((s) => s.status === 'Completed')
+          .map((s) => (
+            <Button
+              key={s.id}
+              size="small"
+              aria-label={tt('correct.aria', { n: s.sessionNumber, service: p.service })}
+              onClick={() => setCorrecting({ procedure: p, session: s })}
+            >
+              {tt('correct.button', { n: s.sessionNumber })}
+            </Button>
+          ))
+        return (
+          <Space wrap size={4}>
+            {corrections}
+            {open !== undefined && (
           <Button
             size="small"
             type="primary"
@@ -393,6 +432,8 @@ export function ClinicalRecordPage() {
           >
             {t('session.complete', { n: open.sessionNumber })}
           </Button>
+            )}
+          </Space>
         )
       },
     },
@@ -439,6 +480,7 @@ export function ClinicalRecordPage() {
               </Descriptions.Item>
             </Descriptions>
           )}
+          {data !== undefined && <Button onClick={() => setTrailOpen(true)}>{tt('trail.open')}</Button>}
         </Space>
       </Card>
 
@@ -718,7 +760,24 @@ export function ClinicalRecordPage() {
             ? t('complete.last')
             : t('complete.notLast')}
         </Paragraph>
-        <Form<CompleteValues> form={completeForm} layout="vertical" onFinish={(values) => completeSession.mutate(values)}>
+        <Form<CompleteValues>
+          form={completeForm}
+          layout="vertical"
+          // Someone other than a doctor is typing the doctor's words: say whose.
+          initialValues={{ dictatedBy: actingUser.role === 'Doctor' ? undefined : completing?.session.performedBy }}
+          onFinish={(values) => completeSession.mutate(values)}
+        >
+          <Descriptions size="small" column={2} style={{ marginBottom: 12 }}>
+            <Descriptions.Item label={tt('dictation.performer')}>{completing?.session.performedByName}</Descriptions.Item>
+            <Descriptions.Item label={tt('dictation.typist')}>{actingUser.name}</Descriptions.Item>
+          </Descriptions>
+          <Form.Item label={tt('dictation.dictatedBy')} name="dictatedBy" extra={tt('dictation.dictatedByHelp')}>
+            <Select
+              aria-label={tt('dictation.dictatedBy')}
+              allowClear
+              options={doctors.map((d) => ({ value: d.id, label: d.fullName }))}
+            />
+          </Form.Item>
           <Form.Item label={t('complete.progress')} name="progressNote">
             <Input.TextArea rows={2} aria-label={t('complete.progress')} />
           </Form.Item>
@@ -730,6 +789,16 @@ export function ClinicalRecordPage() {
           <Alert type="error" showIcon title={`${completeSession.error.code}: ${completeSession.error.message}`} />
         )}
       </Modal>
+
+      <CorrectSessionModal
+        correcting={correcting}
+        onClose={() => setCorrecting(undefined)}
+        onCorrected={async (n) => {
+          setCorrecting(undefined)
+          await succeed((tr) => tr('notice.corrected', { n }))
+        }}
+      />
+      {personId !== undefined && <TrailDrawer personId={personId} open={trailOpen} onClose={() => setTrailOpen(false)} />}
     </Space>
   )
 }
