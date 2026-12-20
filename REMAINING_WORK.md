@@ -47,3 +47,6 @@ To deliver them:
 | S15.2 | A draw comes from one lot. Taking more than the FEFO lot holds is refused, not split across lots. | Let the API split a draw across lots in FEFO order. |
 | S15.2 | Write-off is for expiry only: no damage, loss or recall. | A reason on write-off, approved for non-expiry reasons. |
 | S16.1 | The patient portal will need the same ownership check as rules 75–78. | Reuse `modules/people/owner-of.ts`, not a copy. |
+| S17.3 | The patient app shows demo clinic details: no address is on record (the page says so), the hours follow the seed's "we close at 19:00", and the email is a guess at the clinic's domain. | Put the real address, map link, hours, phone and email in `src/ui-patient/src/clinic.ts`. |
+| S17.1 | Public requests are protected by a rate limit only; no phone verification. The limiter is in memory, so it is per API process. | An OTP before a request is kept (`open-questions.md` 7, step J); a shared store if the API ever runs as more than one process. |
+| S17 | Requests never expire, and a requester learns the outcome only by checking their reference or by the clinic phoning them. | `open-questions.md` 17 (expiry) and the delivery channel above. |
