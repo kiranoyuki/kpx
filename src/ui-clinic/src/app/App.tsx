@@ -14,6 +14,7 @@ import { ChairsPage } from '../features/chairs/ChairsPage'
 import { CollectPage } from '../features/collect/CollectPage'
 import { CheckoutPage } from '../features/checkout/CheckoutPage'
 import { FollowUpsPage } from '../features/followups/FollowUpsPage'
+import { EndOfShiftPage } from '../features/endofshift/EndOfShiftPage'
 import { PlansPage } from '../features/planning/PlansPage'
 import { ClinicalRecordPage } from '../features/clinical/ClinicalRecordPage'
 import { BillingPage } from '../features/billing/BillingPage'
@@ -36,6 +37,7 @@ export function App() {
               <Route path="collect/:visitId" element={<CollectPage />} />
               <Route path="checkout/:visitId" element={<CheckoutPage />} />
               <Route path="follow-ups" element={<FollowUpsPage />} />
+              <Route path="end-of-shift" element={<EndOfShiftPage />} />
               <Route path="plans" element={<PlansPage />} />
               <Route path="chart" element={<ClinicalRecordPage />} />
               <Route path="billing" element={<BillingPage />} />

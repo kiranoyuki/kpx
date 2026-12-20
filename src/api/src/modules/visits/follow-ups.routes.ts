@@ -1,7 +1,7 @@
 /**
  * Routes for follow-up tasks (module 12, slice S12), under `/api/clinic`:
  * the queue, one task with its attempts, opening a task, recording an
- * attempt, and moving a task on.
+ * attempt, moving a task on, and the end-of-shift sweep.
  */
 
 import type { FastifyInstance } from 'fastify'
@@ -10,6 +10,7 @@ import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { unauthorized } from '../../shared/errors/AppError.js'
 import { attemptBody, openTaskBody, queueQuery, toAttemptInput, toOpenTaskInput, transitionBody } from './follow-ups.http.js'
+import { getEndOfShift } from './get-end-of-shift.js'
 import { getFollowUp, getFollowUpQueue } from './get-follow-ups.js'
 import { logContactAttempt } from './log-contact-attempt.js'
 import { openFollowUpTask } from './open-follow-up-task.js'
@@ -26,6 +27,8 @@ export async function followUpRoutes(app: FastifyInstance): Promise<void> {
     getFollowUpQueue(app.tx, app.clock, parseRequest(queueQuery, request.query).all === '1'))
 
   app.get('/follow-up-tasks/:id', async (request) => getFollowUp(app.tx, app.clock, taskId(request)))
+
+  app.get('/end-of-shift', async () => getEndOfShift(app.tx, app.clock))
 
   app.post('/follow-up-tasks', async (request, reply) => {
     const body = parseRequest(openTaskBody, request.body)

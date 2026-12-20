@@ -49,3 +49,15 @@ describe('follow-up tasks (S12)', () => {
     expect(detail.json()).toMatchObject({ status: 'Done', owner: 'Đỗ Văn Nam', attempts: [{ outcome: 'Reached', by: 'Phạm Thu Hà' }, { outcome: 'NoAnswer' }] })
   })
 })
+
+describe('the end-of-shift sweep (S12)', () => {
+  it('answers the four piles, each row with an owner', async () => {
+    const r = await api().inject({ method: 'GET', url: '/api/clinic/end-of-shift', as: 'u-rec01' })
+
+    expect(r.statusCode).toBe(200)
+    const { sweeps } = r.json() as { sweeps: Record<string, Array<{ id: string; owner: string }>> }
+    expect(Object.keys(sweeps)).toEqual(['waits', 'payments', 'lab', 'calls'])
+    expect(sweeps.lab?.map((row) => row.id)).toEqual(['vw-07', 'ft-03'])
+    expect(Object.values(sweeps).flat().every((row) => row.owner !== '')).toBe(true)
+  })
+})
