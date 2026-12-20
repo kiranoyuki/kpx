@@ -71,6 +71,7 @@ jobs:
             db/package-lock.json
             src/api/package-lock.json
             src/ui-clinic/package-lock.json
+            src/ui-patient/package-lock.json
 
       # The API opens db/kpx.db and fails at startup if it is missing; the file
       # is a gitignored build artefact, so a fresh clone has to build it first.
@@ -82,6 +83,7 @@ jobs:
           npm ci --prefix db
           npm ci --prefix src/api
           npm ci --prefix src/ui-clinic
+          npm ci --prefix src/ui-patient
 
       - name: Build the database
         run: ./db/build.sh
