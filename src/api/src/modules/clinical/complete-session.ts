@@ -25,6 +25,10 @@
  * types it is the principal, `dictatedBy` names the clinician who spoke it,
  * and the trail row (rule 127) records both. `performed_by` is untouched —
  * the typist never becomes the performer (rule 130).
+ *
+ * Commission (slice S19): if an issued invoice already binds the session's
+ * value, the doctor and assistant earn in this same write
+ * (`commission/earn-session-commission.ts`); otherwise they earn when it is issued.
  */
 
 import type { Transactor } from '@kpx/db'
@@ -32,6 +36,7 @@ import type { Transactor } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
+import { earnSessionCommission } from '../commission/earn-session-commission.js'
 import { advanceProcedure } from '../planning/advance-procedure.js'
 import { appendClinicalEntry } from './append-clinical-entry.js'
 import {
@@ -119,6 +124,7 @@ export function completeSession({ input, tx, clock, ids, actingUserId }: Complet
       afterSummary: input.progressNote,
       ids,
     })
+    earnSessionCommission(t, { sessionId: session.id, at, ids })
 
     return {
       id: session.id,

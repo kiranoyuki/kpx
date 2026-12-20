@@ -67,7 +67,7 @@ function issuedRootCanal(): { db: TestDatabase; invoiceId: string; lineId: strin
   completeExisting(db, 'ps-05')
   const { id } = openInvoice({ input: { planId: 'tp-03' }, tx: db.tx, ids: SeqIds('inv-rc') })
   const added = addLine({ input: { invoiceId: id, sessionId: 'ps-05', procedureId: null }, tx: db.tx, clock, ids: SeqIds('il-rc') })
-  issueInvoice({ input: { invoiceId: id, voucherCode: null, discountVnd: 350_000, idempotencyKey: 'issue' }, tx: db.tx, clock })
+  issueInvoice({ input: { invoiceId: id, voucherCode: null, discountVnd: 350_000, idempotencyKey: 'issue' }, tx: db.tx, clock, ids: SeqIds('ce-credit') })
   return { db, invoiceId: id, lineId: added.addedLineId }
 }
 
