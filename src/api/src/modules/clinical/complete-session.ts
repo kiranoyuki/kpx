@@ -20,6 +20,11 @@
  *
  * A session with no visit yet picks up the patient's open visit, the same way
  * `start-session` does.
+ *
+ * This is also where a dictated note is transcribed (slice S13): whoever
+ * types it is the principal, `dictatedBy` names the clinician who spoke it,
+ * and the trail row (rule 127) records both. `performed_by` is untouched —
+ * the typist never becomes the performer (rule 130).
  */
 
 import type { Transactor } from '@kpx/db'
@@ -28,12 +33,14 @@ import type { Clock } from '../../shared/clock.js'
 import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
 import { advanceProcedure } from '../planning/advance-procedure.js'
+import { appendClinicalEntry } from './append-clinical-entry.js'
 import {
   completeSessionRow,
   completedSessionCount,
   getSession,
   openVisitOf,
   procedureContext,
+  staffNameOf,
 } from './clinical.repository.js'
 import { finishesProcedure, isAtLeastAccepted, stepsToward } from './domain/session-progress.js'
 
@@ -42,6 +49,8 @@ export interface CompleteSessionInput {
   progressNote: string | null
   /** Replaces the next step noted when the session opened; null keeps it. */
   nextStepNote: string | null
+  /** `staff_profile.id` of the clinician who dictated the note, when someone else types it. */
+  dictatedBy: string | null
 }
 
 export interface CompleteSessionDeps {
@@ -74,6 +83,8 @@ export function completeSession({ input, tx, clock, ids, actingUserId }: Complet
     if (procedure === undefined) throw notFound('NOT_FOUND')
     // Rule 20 — still agreed work.
     if (!isAtLeastAccepted(procedure.status)) throw unprocessable('SESSION_NEEDS_ACCEPTED')
+    const dictatedByName = input.dictatedBy === null ? null : staffNameOf(t, input.dictatedBy)
+    if (dictatedByName === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'dictatedBy')
 
     const at = clock.now()
     const visitId = session.visit_id ?? openVisitOf(t, procedure.person_id)?.id ?? null
@@ -94,6 +105,19 @@ export function completeSession({ input, tx, clock, ids, actingUserId }: Complet
       by: actingUserId,
       ids,
       note: `Session ${String(session.session_number)} of ${String(procedure.planned_sessions)} completed.`,
+    })
+
+    const dictation = dictatedByName === null ? '' : ` Note transcribed from ${dictatedByName}'s dictation.`
+    appendClinicalEntry(t, {
+      patientId: procedure.patient_id,
+      entityType: 'ProcedureSession',
+      entityId: session.id,
+      action: 'Updated',
+      recordedBy: actingUserId,
+      at,
+      summary: `Completed session ${String(session.session_number)}.${dictation}`,
+      afterSummary: input.progressNote,
+      ids,
     })
 
     return {

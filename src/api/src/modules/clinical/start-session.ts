@@ -19,7 +19,9 @@
  * The procedure moves to `InProgress` in the same `write()`, one legal step at
  * a time (`Accepted → Scheduled → InProgress`), each step its own decision on
  * the trail — planning's `advanceProcedure` keeps rules 7–10. The session is
- * written first, so the rollback test can make a decision insert fail.
+ * written first, so the rollback test can make a decision insert fail. Its
+ * clinical trail row (rule 127) is written last, naming who opened it and
+ * who treats: the two are different people when the desk records it.
  */
 
 import type { Transactor } from '@kpx/db'
@@ -28,13 +30,14 @@ import type { Clock } from '../../shared/clock.js'
 import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
 import { advanceProcedure } from '../planning/advance-procedure.js'
+import { appendClinicalEntry } from './append-clinical-entry.js'
 import {
   insertSession,
   nextSessionNumber,
   openSessionOf,
   openVisitOf,
   procedureContext,
-  staffExists,
+  staffNameOf,
 } from './clinical.repository.js'
 import { isAtLeastAccepted, stepsToward } from './domain/session-progress.js'
 
@@ -79,10 +82,11 @@ export function startSession({ input, tx, clock, ids, actingUserId }: StartSessi
     if (openSessionOf(t, procedure.id) !== undefined) {
       throw conflict('SESSION_ALREADY_OPEN', undefined, 'procedureId')
     }
-    if (!staffExists(t, input.performedBy)) {
+    const performer = staffNameOf(t, input.performedBy)
+    if (performer === undefined) {
       throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'performedBy')
     }
-    if (input.assistantId !== null && !staffExists(t, input.assistantId)) {
+    if (input.assistantId !== null && staffNameOf(t, input.assistantId) === undefined) {
       throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'assistantId')
     }
 
@@ -108,6 +112,18 @@ export function startSession({ input, tx, clock, ids, actingUserId }: StartSessi
       by: actingUserId,
       ids,
       note: `Session ${String(sessionNumber)} started at the chair.`,
+    })
+
+    appendClinicalEntry(t, {
+      patientId: procedure.patient_id,
+      entityType: 'ProcedureSession',
+      entityId: id,
+      action: 'Created',
+      recordedBy: actingUserId,
+      at,
+      summary: `Opened session ${String(sessionNumber)}; treating clinician ${performer}.`,
+      afterSummary: input.nextStepNote,
+      ids,
     })
 
     return {

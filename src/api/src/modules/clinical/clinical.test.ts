@@ -96,13 +96,15 @@ function start(db: TestDatabase, procedureId: string, deps: { ids?: Ids; clock?:
 
 function complete(db: TestDatabase, sessionId: string, deps: { ids?: Ids; clock?: Clock } = {}) {
   return completeSession({
-    input: { sessionId, progressNote: 'Done as planned.', nextStepNote: null },
+    input: { sessionId, progressNote: 'Done as planned.', nextStepNote: null, dictatedBy: null },
     tx: db.tx,
     clock: deps.clock ?? FixedClock(TEST_NOW),
     ids: deps.ids ?? SeqIds('d-new'),
     actingUserId: 'u-doc01',
   })
 }
+
+const marking = (db: TestDatabase) => ({ tx: db.tx, clock: FixedClock(TEST_NOW), ids: SeqIds('cel-new'), actingUserId: 'u-doc01' })
 
 const row = <T>(db: TestDatabase, sql: string, ...args: unknown[]): T => db.sqlite.prepare(sql).get(...args) as T
 const count = (db: TestDatabase, sql: string, ...args: unknown[]): number => row<{ n: number }>(db, sql, ...args).n
@@ -175,7 +177,7 @@ describe('15 — findings are append-only', () => {
     const db = database()
     const [mistake] = chart(db, [{ toothCode: '38' }])
 
-    markFindingEnteredInError({ input: { findingId: mistake?.id ?? '' }, tx: db.tx })
+    markFindingEnteredInError({ input: { findingId: mistake?.id ?? '' }, ...marking(db) })
 
     const finding = getPatientChart(db.tx, 'u-pat03')?.findings.find((f) => f.id === mistake?.id)
     expect(finding).toMatchObject({ toothCode: '38', status: 'EnteredInError' })
@@ -183,7 +185,7 @@ describe('15 — findings are append-only', () => {
 
   it('marking it twice is refused', () => {
     const db = database()
-    const error = refusal(() => markFindingEnteredInError({ input: { findingId: 'tc-10' }, tx: db.tx }))
+    const error = refusal(() => markFindingEnteredInError({ input: { findingId: 'tc-10' }, ...marking(db) }))
     expect(error.code).toBe('FINDING_ENTERED_IN_ERROR')
   })
 })

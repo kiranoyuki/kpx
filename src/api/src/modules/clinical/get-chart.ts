@@ -5,7 +5,8 @@
  *
  * Simple projections (`conventions.md` §2). The layer split is
  * `v_tooth_chart`'s, taken from `domain/conditions.ts` so the chart and the
- * view cannot drift.
+ * view cannot drift. Each finding and session carries its latest clinical
+ * trail entry (slice S13), so the page can say who entered it.
  */
 
 import type { Transactor } from '@kpx/db'
@@ -22,6 +23,7 @@ import {
   procedureTeethOf,
   sessionsFor,
 } from './clinical.repository.js'
+import { lastEntryByRecord, trailEntries, type LastEntry } from './get-clinical-trail.js'
 import {
   CHARTABLE_STATUSES,
   CONDITION_TYPES,
@@ -44,6 +46,8 @@ export interface ChartFinding {
   note: string | null
   observedByName: string
   observedAt: string
+  /** The latest trail entry on this finding; null for history from before the trail. */
+  lastEntry: LastEntry | null
 }
 
 export interface ChartProcedureTooth {
@@ -63,12 +67,15 @@ export interface ChartSession {
   id: string
   sessionNumber: number
   status: string
+  /** `staff_profile.id` of the treating clinician — fixed once the session opens (rule 130). */
+  performedBy: string
   performedByName: string
   assistantName: string | null
   visitId: string | null
   completedAt: string | null
   progressNote: string | null
   nextStepNote: string | null
+  lastEntry: LastEntry | null
 }
 
 export interface ChartProcedure {
@@ -109,6 +116,7 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
       t,
       procedures.map((p) => p.id),
     )
+    const lastEntry = lastEntryByRecord(trailEntries(t, patient.id))
 
     return {
       personId: patient.person_id,
@@ -126,6 +134,7 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
         note: row.note,
         observedByName: row.observed_by_name,
         observedAt: canonicalStamp(row.observed_at),
+        lastEntry: lastEntry.get(row.id) ?? null,
       })),
       procedureTeeth: procedureTeethOf(t, patient.id).map((row) => ({
         id: row.id,
@@ -156,12 +165,14 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
             id: s.id,
             sessionNumber: s.session_number,
             status: s.status,
+            performedBy: s.performed_by,
             performedByName: s.performed_by_name,
             assistantName: s.assistant_name,
             visitId: s.visit_id,
             completedAt: s.completed_at === null ? null : canonicalStamp(s.completed_at),
             progressNote: s.progress_note,
             nextStepNote: s.next_step_note,
+            lastEntry: lastEntry.get(s.id) ?? null,
           })),
       })),
     }
