@@ -17,6 +17,7 @@ const NAV = [
   { path: '/reception', label: 'nav.reception' },
   { path: '/chairs', label: 'nav.chairs' },
   { path: '/follow-ups', label: 'nav.followUps' },
+  { path: '/end-of-shift', label: 'nav.endOfShift' },
   { path: '/appointments', label: 'nav.appointments' },
   { path: '/plans', label: 'nav.plans' },
   { path: '/chart', label: 'nav.chart' },

@@ -165,3 +165,29 @@ export function hasConsideringWithContact(tx: Tx, visitId: string): boolean {
       .where('visit_id', '=', visitId).where('choice', '=', 'Considering').where('contact_agreed', '=', 1),
   ) !== undefined
 }
+
+// ---- The end-of-shift sweep (slice S12) -------------------------------------
+
+export interface SweepWaitRow {
+  id: string
+  visit_id: string
+  patient: string
+  reason: string
+  detail: string | null
+  owner: string
+  expected_ready_at: string | null
+}
+
+/** Every unresolved wait on an open visit, with the patient's name. */
+export function listSweepWaits(tx: Tx): SweepWaitRow[] {
+  return tx.all<SweepWaitRow>(
+    tx.qb
+      .selectFrom('visit_wait as w')
+      .innerJoin('visit as v', 'v.id', 'w.visit_id')
+      .innerJoin('app_user as p', 'p.id', 'v.person_id')
+      .innerJoin('app_user as o', 'o.id', 'w.owner_id')
+      .select(['w.id', 'w.visit_id', 'p.full_name as patient', 'w.reason', 'w.detail', 'o.full_name as owner', 'w.expected_ready_at'])
+      .where('w.resolved_at', 'is', null)
+      .where('v.status', 'not in', ['Closed', 'LeftWithoutBeingSeen']),
+  )
+}
