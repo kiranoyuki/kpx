@@ -8,7 +8,8 @@
  * (the handover is accepted — true by now) and 94 (any new issue assessed).
  * A refusal rolls the acceptance back and the ticket stays Pending.
  *
- * A ToDesk ticket is accepted the same way; what that does to the visit is S11.
+ * A ToDesk ticket (S11) is accepted the same way and leaves the visit at
+ * Checkout: accepting it is what lets the desk close the visit (rule 95).
  * Refusals: `domain/handover.ts` (100, 101, addressee), then `chair-entry.ts`.
  */
 

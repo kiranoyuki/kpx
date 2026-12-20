@@ -19,6 +19,10 @@ const VISIT_CODES = {
   VISIT_TO_CHAIR_NOT_ACCEPTED: 93,
   VISIT_NEW_ISSUE_NOT_ASSESSED: 94,
   VISIT_NOT_WAITING: null,
+  VISIT_CLOSE_BLOCKED: 95,
+  VISIT_CLOSE_BALANCE: 96,
+  VISIT_NOT_IN_CHAIR: null,
+  VISIT_NOT_AT_CHECKOUT: null,
   ASSESSOR_NOT_DOCTOR: null,
   READINESS_CHAIR_MISMATCH: 97,
   READINESS_APPOINTMENT_CLOSED: 98,
@@ -70,6 +74,6 @@ describe('visit operations catalogue coverage', () => {
       .flatMap((entry) => (entry.rule !== null && entry.rule >= 90 && entry.rule <= 121 ? [entry.rule] : []))
       .sort((a, b) => a - b)
 
-    expect(inRange).toEqual([90, 91, 92, 93, 94, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121])
+    expect(inRange).toEqual([90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121])
   })
 })
