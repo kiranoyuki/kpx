@@ -211,6 +211,22 @@ export const CATALOGUE = {
   /** A visit closes from checkout, once the patient has left the chair (slice S11) */
   VISIT_NOT_AT_CHECKOUT: { rule: null, en: 'the patient has not left the chair yet', vi: 'bệnh nhân chưa rời ghế' },
 
+  // ---- Follow-up rules 122-126 (module 12; slice S12) ------------------------
+  /** Rule 122 — a closed task takes no more attempts */
+  FOLLOW_UP_TASK_CLOSED: { rule: 122, en: 'that follow-up task is already closed', vi: 'việc theo dõi này đã đóng' },
+  /** Rule 123 — a task does not close while its next attempt is still scheduled */
+  FOLLOW_UP_NEXT_ATTEMPT_PENDING: { rule: 123, en: 'the next attempt is still scheduled; complete or cancel it first', vi: 'lần liên hệ tiếp theo vẫn đang được lên lịch; hãy hoàn tất hoặc huỷ nó trước' },
+  /** Rule 124 — a task on a visit is for that visit's patient */
+  FOLLOW_UP_PATIENT_MISMATCH: { rule: 124, en: 'that task belongs to a different patient than the visit', vi: 'việc này thuộc về một bệnh nhân khác với lượt khám' },
+  /** Rule 125 — a task is owned by someone working now */
+  FOLLOW_UP_OWNER_NOT_ACTIVE: { rule: 125, en: 'the task owner is not currently working', vi: 'người phụ trách việc này hiện không làm việc' },
+  /** Rule 126 — a still-considering task follows a recorded still-considering choice */
+  FOLLOW_UP_CONSIDERING_NO_CHOICE: { rule: 126, en: "record the patient's still-considering choice before opening the task", vi: 'hãy ghi nhận lựa chọn còn cân nhắc của bệnh nhân trước khi mở việc' },
+  /** The next attempt is planned for later than now (`contact_attempt` CHECK) */
+  FOLLOW_UP_NEXT_ATTEMPT_PAST: { rule: null, en: 'the next attempt must be later than now', vi: 'lần liên hệ tiếp theo phải sau thời điểm hiện tại' },
+  /** A task already started is not started again (slice S12) */
+  FOLLOW_UP_ALREADY_IN_PROGRESS: { rule: null, en: 'that task is already in progress', vi: 'việc này đang được thực hiện' },
+
   // ---- Chair readiness rules 97-99 (module 12; slice S8.1) ------------------
   /** Rule 97 — the readiness check is for the appointment's own chair */
   READINESS_CHAIR_MISMATCH: { rule: 97, en: 'the readiness check is for a different chair than the appointment', vi: 'việc kiểm tra sẵn sàng đang dành cho một ghế khác với ghế của lịch hẹn' },

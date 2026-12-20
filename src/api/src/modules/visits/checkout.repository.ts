@@ -59,19 +59,6 @@ export interface VisitTaskRow {
   status: string
 }
 
-export interface NewVisitTask {
-  id: string
-  patientId: string
-  visitId: string
-  taskType: string
-  title: string
-  instructions: string | null
-  ownerId: string
-  dueAt: string
-  createdBy: string
-  createdAt: string
-}
-
 export function insertDeskHandover(tx: Tx, h: NewDeskHandover): void {
   tx.run(
     tx.qb.insertInto('visit_handover').values({
@@ -156,24 +143,6 @@ export function listVisitTasks(tx: Tx, visitId: string): VisitTaskRow[] {
       .orderBy((eb) => eb.case().when('ft.status', 'in', ['Open', 'InProgress']).then(0).else(1).end())
       .orderBy('ft.due_at')
       .orderBy('ft.id'),
-  )
-}
-
-export function insertVisitTask(tx: Tx, task: NewVisitTask): void {
-  tx.run(
-    tx.qb.insertInto('follow_up_task').values({
-      id: task.id,
-      patient_id: task.patientId,
-      visit_id: task.visitId,
-      source: 'VisitClose',
-      task_type: task.taskType,
-      title: task.title,
-      instructions: task.instructions,
-      owner_id: task.ownerId,
-      due_at: task.dueAt,
-      created_by: task.createdBy,
-      created_at: task.createdAt,
-    }),
   )
 }
 
