@@ -162,3 +162,11 @@ export const entriesSettledInto = (tx: Tx, recordId: string): SettledEntry[] =>
   tx.all<SettledEntry>(
     tx.qb.selectFrom('commission_entry').select(['id', 'earned_at', 'session_id', 'source_type', 'amount']).where('payroll_record_id', '=', recordId).orderBy('earned_at').orderBy('id'),
   )
+
+/** Everyone with a wage in force on `date`: who a pay run can be opened for (slice S20.4). */
+export const paidStaff = (tx: Tx, date: string): { id: string; name: string; role: string }[] =>
+  tx.all<{ id: string; name: string; role: string }>(
+    tx.qb.selectFrom('staff_profile as s').innerJoin('app_user as u', 'u.id', 's.user_id').select(['s.id', 'u.full_name as name', 'u.role'])
+      .where((eb) => eb.exists(eb.selectFrom('wage_rate as w').select('w.id').whereRef('w.staff_id', '=', 's.id').where('w.effective_from', '<=', date)))
+      .orderBy('u.full_name'),
+  )
