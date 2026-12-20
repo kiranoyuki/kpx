@@ -11,6 +11,9 @@ export interface PayRunSummary {
   periodStart: string
   periodEnd: string
   status: string
+  approvedBy: string | null
+  approvedAt: string | null
+  paidAt: string | null
   hoursWorked: number
   basePayVnd: number
   commissionVnd: number
@@ -31,6 +34,9 @@ export const summaryOf = (r: RunRow): PayRunSummary => ({
   periodStart: r.period_start,
   periodEnd: r.period_end,
   status: r.status,
+  approvedBy: r.approved_by,
+  approvedAt: r.approved_at,
+  paidAt: r.paid_at,
   hoursWorked: Number(r.total_hours_worked),
   basePayVnd: Number(r.base_pay),
   commissionVnd: Number(r.commission_total),

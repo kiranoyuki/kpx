@@ -412,7 +412,12 @@ export const CATALOGUE = {
   CE_SETTLES_INTO_OWN_RECORD_ON_UPDATE: { rule: 64, en: 'that payroll record belongs to a different staff member', vi: 'bảng lương đó thuộc về một nhân viên khác' },
   CE_SETTLES_WITHIN_PERIOD_ON_UPDATE: { rule: 65, en: 'that commission was not earned inside this pay period', vi: 'khoản hoa hồng đó không phát sinh trong kỳ lương này' },
   // ---- Pay runs (slice S19.2): rule 71 --------------------------------------
+  PAYROLL_BASE_PAY_MISMATCH: { rule: 66, en: 'base_pay does not follow from the wage rate and the hours logged', vi: 'lương cơ bản không khớp với mức lương và số giờ đã ghi nhận' },
+  PAYROLL_HOURS_MISMATCH: { rule: 67, en: 'total_hours_worked does not match the attendance settled into this record', vi: 'tổng giờ công không khớp với chấm công đã quyết toán vào bảng lương này' },
+  PAYROLL_COMMISSION_MISMATCH: { rule: 68, en: 'commission_total does not equal the entries settled into this record', vi: 'tổng hoa hồng không bằng các khoản đã quyết toán vào bảng lương này' },
+  PAYROLL_ADJUSTMENTS_MISMATCH: { rule: 69, en: 'credits and debits do not equal the adjustments settled into this record', vi: 'các khoản cộng và trừ không bằng các khoản điều chỉnh đã quyết toán vào bảng lương này' },
   PAYROLL_LOCKED_ONCE_APPROVED: { rule: 70, en: 'an approved payroll record is immutable: raise a new adjustment instead', vi: 'bảng lương đã duyệt không thể sửa: hãy tạo một khoản điều chỉnh mới' },
+  PAYROLL_NOT_APPROVED: { rule: null, en: 'only an approved pay run can be paid', vi: 'chỉ kỳ lương đã duyệt mới được chi trả' },
   PAYROLL_NO_OVERLAP: { rule: 71, en: 'that pay period overlaps another already recorded for this staff member', vi: 'kỳ lương đó trùng với một kỳ lương khác đã ghi nhận cho nhân viên này' },
   // ---- Attendance (slice S18): rules 48–52 ---------------------------------
   ATT_HOURLY_ONLY: { rule: 48, en: 'attendance prices hourly wages: this staff member is not on one', vi: 'chấm công chỉ áp dụng cho lương theo giờ: nhân viên này không hưởng lương theo giờ' },
