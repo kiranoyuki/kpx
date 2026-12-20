@@ -144,3 +144,60 @@ export const earningStaff = (tx: Tx): { id: string; name: string; role: string }
       .where('u.role', 'in', (eb) => eb.selectFrom('commission_rule').select('role').distinct())
       .orderBy('u.full_name'),
   )
+
+// ---- Receptionist bounties (slice S20.3) ------------------------------------
+
+export type BountyEventType = 'NewPatientRegistered' | 'SuccessfulFollowUp'
+
+export const staffOfUserId = (tx: Tx, userId: string): { id: string; role: string } | undefined =>
+  tx.get<{ id: string; role: string }>(tx.qb.selectFrom('staff_profile as s').innerJoin('app_user as u', 'u.id', 's.user_id').select(['s.id', 'u.role']).where('s.user_id', '=', userId))
+
+/** The receptionist rule for an event, most recently in force on `date`. */
+export const eventRuleInForce = (tx: Tx, eventType: BountyEventType, date: string): RuleRow | undefined =>
+  tx.get<RuleRow>(
+    tx.qb.selectFrom('commission_rule').select(['id', 'role', 'staff_id', 'service_category_id', 'commission_type', 'commission_value', 'effective_from'])
+      .where('role', '=', 'Receptionist').where('event_type', '=', eventType).where('effective_from', '<=', date)
+      .orderBy('effective_from', 'desc').limit(1),
+  )
+
+/** The facts closing a visit needs: who the patient is, who registered them, who brought them back. */
+export interface VisitFacts {
+  person_id: string
+  appointment_id: string | null
+  patient_id: string | null
+  registered_by: string | null
+  followed_up_by: string | null
+}
+
+export const visitFacts = (tx: Tx, visitId: string): VisitFacts | undefined =>
+  tx.get<VisitFacts>(
+    tx.qb.selectFrom('visit as v')
+      .leftJoin('patient_profile as pp', 'pp.user_id', 'v.person_id')
+      .leftJoin('appointment as a', 'a.id', 'v.appointment_id')
+      .select(['v.person_id', 'v.appointment_id', 'pp.id as patient_id', 'pp.created_by as registered_by', 'a.followed_up_by'])
+      .where('v.id', '=', visitId),
+  )
+
+/** Has this person closed a visit before this one? */
+export const closedBefore = (tx: Tx, personId: string, visitId: string): boolean =>
+  tx.get(tx.qb.selectFrom('visit').select('id').where('person_id', '=', personId).where('status', '=', 'Closed').where('id', '<>', visitId).limit(1)) !== undefined
+
+export const bountyLogged = (tx: Tx, eventType: BountyEventType, key: { patientId?: string; appointmentId?: string }): boolean =>
+  tx.get(
+    tx.qb.selectFrom('receptionist_performance_log').select('id').where('event_type', '=', eventType)
+      .where(key.appointmentId !== undefined ? 'appointment_id' : 'patient_id', '=', key.appointmentId ?? key.patientId ?? ''),
+  ) !== undefined
+
+export function insertPerformanceLog(tx: Tx, e: { id: string; receptionistId: string; eventType: BountyEventType; patientId: string; appointmentId: string | null; occurredAt: string }): void {
+  tx.run(tx.qb.insertInto('receptionist_performance_log').values({
+    id: e.id, receptionist_id: e.receptionistId, event_type: e.eventType, patient_id: e.patientId, appointment_id: e.appointmentId, occurred_at: e.occurredAt,
+  }))
+}
+
+export function insertEventEntry(tx: Tx, e: { id: string; staffId: string; logId: string; ruleId: string; amountVnd: number; earnedAt: string; payrollRecordId: string | null }): void {
+  tx.run(tx.qb.insertInto('commission_entry').values({
+    id: e.id, staff_id: e.staffId, source_type: 'ReceptionistEvent', session_id: null, performance_log_id: e.logId,
+    commission_rule_id: e.ruleId, commission_base: 0, amount: e.amountVnd,
+    status: e.payrollRecordId === null ? 'Pending' : 'IncludedInPayroll', payroll_record_id: e.payrollRecordId, earned_at: e.earnedAt,
+  }))
+}

@@ -417,6 +417,8 @@ export const CATALOGUE = {
   PAYROLL_COMMISSION_MISMATCH: { rule: 68, en: 'commission_total does not equal the entries settled into this record', vi: 'tổng hoa hồng không bằng các khoản đã quyết toán vào bảng lương này' },
   PAYROLL_ADJUSTMENTS_MISMATCH: { rule: 69, en: 'credits and debits do not equal the adjustments settled into this record', vi: 'các khoản cộng và trừ không bằng các khoản điều chỉnh đã quyết toán vào bảng lương này' },
   PAYROLL_LOCKED_ONCE_APPROVED: { rule: 70, en: 'an approved payroll record is immutable: raise a new adjustment instead', vi: 'bảng lương đã duyệt không thể sửa: hãy tạo một khoản điều chỉnh mới' },
+  // ---- Receptionist bounties (slice S20.3): rule 72 -------------------------
+  RPL_NOT_A_RECEPTIONIST: { rule: 72, en: 'only a receptionist earns a receptionist performance bounty', vi: 'chỉ lễ tân mới được thưởng theo hiệu suất lễ tân' },
   PAYROLL_NOT_APPROVED: { rule: null, en: 'only an approved pay run can be paid', vi: 'chỉ kỳ lương đã duyệt mới được chi trả' },
   PAYROLL_NO_OVERLAP: { rule: 71, en: 'that pay period overlaps another already recorded for this staff member', vi: 'kỳ lương đó trùng với một kỳ lương khác đã ghi nhận cho nhân viên này' },
   // ---- Attendance (slice S18): rules 48–52 ---------------------------------

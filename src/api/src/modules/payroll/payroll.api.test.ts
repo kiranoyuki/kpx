@@ -98,3 +98,13 @@ describe('approving and paying through the router', () => {
   })
 })
 
+describe('GET /payroll/receptionist-kpi', () => {
+  it('September for the desk: one follow-up kept so far, 50,000; the receptionist cannot read it', async () => {
+    const t = api()
+    const kpi = (await t.inject({ method: 'GET', url: '/api/clinic/payroll/receptionist-kpi?month=2026-09', as: 'u-acc01' })).json() as Array<{ staff: { id: string }; followUpsBooked: number; followUpsCompleted: number; bountiesVnd: number }>
+    expect(kpi.map((k) => [k.staff.id, k.followUpsBooked, k.followUpsCompleted, k.bountiesVnd])).toEqual([['st-rec01', 2, 1, 50_000]])
+    const own = await t.inject({ method: 'GET', url: '/api/clinic/payroll/receptionist-kpi?month=2026-09', as: 'u-rec01' })
+    expect([own.statusCode, own.json().error.code]).toEqual([403, 'ROLE_NOT_PERMITTED'])
+  })
+})
+
