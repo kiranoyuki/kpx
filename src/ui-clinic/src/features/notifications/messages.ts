@@ -70,4 +70,4 @@ export const notificationMessages = defineMessages({
   },
 })
 
-export type NotificationText = keyof typeof notificationMessages.en
+export type NotificationText = typeof notificationMessages.en
