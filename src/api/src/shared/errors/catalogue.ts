@@ -401,6 +401,12 @@ export const CATALOGUE = {
   CE_MUST_HAVE_WORKED_COMPLETED: { rule: 59, en: 'commission is earned on completed work only', vi: 'hoa hồng chỉ phát sinh trên công việc đã hoàn thành' },
   CE_MUST_HAVE_WORKED_NO_FREE_REWORK: { rule: 60, en: 'free rework earns no commission: the clinic was at fault', vi: 'làm lại miễn phí không có hoa hồng: lỗi thuộc về phòng khám' },
   CE_NOT_OWN_TREATMENT: { rule: 61, en: 'no commission on your own treatment: the staff member is the patient', vi: 'không có hoa hồng trên việc điều trị cho chính mình: nhân viên là bệnh nhân' },
+  CE_SETTLES_INTO_OWN_RECORD: { rule: 62, en: 'that payroll record belongs to a different staff member', vi: 'bảng lương đó thuộc về một nhân viên khác' },
+  CE_SETTLES_WITHIN_PERIOD: { rule: 63, en: 'that commission was not earned inside this pay period', vi: 'khoản hoa hồng đó không phát sinh trong kỳ lương này' },
+  CE_SETTLES_INTO_OWN_RECORD_ON_UPDATE: { rule: 64, en: 'that payroll record belongs to a different staff member', vi: 'bảng lương đó thuộc về một nhân viên khác' },
+  CE_SETTLES_WITHIN_PERIOD_ON_UPDATE: { rule: 65, en: 'that commission was not earned inside this pay period', vi: 'khoản hoa hồng đó không phát sinh trong kỳ lương này' },
+  // ---- Pay runs (slice S19.2): rule 71 --------------------------------------
+  PAYROLL_NO_OVERLAP: { rule: 71, en: 'that pay period overlaps another already recorded for this staff member', vi: 'kỳ lương đó trùng với một kỳ lương khác đã ghi nhận cho nhân viên này' },
   // ---- Attendance (slice S18): rules 48–52 ---------------------------------
   ATT_HOURLY_ONLY: { rule: 48, en: 'attendance prices hourly wages: this staff member is not on one', vi: 'chấm công chỉ áp dụng cho lương theo giờ: nhân viên này không hưởng lương theo giờ' },
   ATT_LOCKED_ONCE_SETTLED: { rule: 49, en: 'this shift has already been paid: correct it with a payroll adjustment', vi: 'ca làm này đã được trả lương: hãy điều chỉnh qua bảng lương' },

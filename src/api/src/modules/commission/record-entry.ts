@@ -13,6 +13,7 @@
  * | 59   | `CE_MUST_HAVE_WORKED_COMPLETED`      | the session is completed |
  * | 60   | `CE_MUST_HAVE_WORKED_NO_FREE_REWORK` | free rework earns nothing: the clinic was at fault |
  * | 61   | `CE_NOT_OWN_TREATMENT`               | the staff member is not the patient |
+ * | 62–63 | `CE_SETTLES_*`                      | written straight into a pay period: the staff member's own, covering the day (`settle-entry.ts`) |
  *
  * Rule 57 (an entry's facts never change) holds by structure: the only update
  * to `commission_entry` is its settlement (`commission-entry-writes.test.ts`).
@@ -24,6 +25,8 @@ import { notFound, unprocessable } from '../../shared/errors/AppError.js'
 import { clinicDateOf, instantOfStored } from '../../shared/time.js'
 import { getRule, insertEntry, rulesInForce, sessionWork, staffRole } from './commission.repository.js'
 import { amountFor, applicableRule } from './domain/commission.js'
+import { checkSettlement } from './settle-entry.js'
+import { payPeriod } from '../payroll/payroll.repository.js'
 
 export interface EntryToRecord {
   id: string
@@ -34,6 +37,8 @@ export interface EntryToRecord {
   amountVnd: number
   /** When it was earned, as the API's clock read it. */
   earnedAt: string
+  /** A draft pay period already open for that day, which the entry joins as it is written. */
+  payrollRecordId?: string | null
 }
 
 export function recordCommissionEntry(t: Tx, e: EntryToRecord): void {
@@ -53,6 +58,11 @@ export function recordCommissionEntry(t: Tx, e: EntryToRecord): void {
   if (work.status !== 'Completed') throw unprocessable('CE_MUST_HAVE_WORKED_COMPLETED')
   if (work.free_rework === 1) throw unprocessable('CE_MUST_HAVE_WORKED_NO_FREE_REWORK')
   if (staff?.user_id === work.patient_user_id) throw unprocessable('CE_NOT_OWN_TREATMENT')
+  if ((e.payrollRecordId ?? null) !== null) {
+    const record = payPeriod(t, e.payrollRecordId as string)
+    if (record === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'payrollRecordId')
+    checkSettlement(e, record, 'insert')
+  }
 
   insertEntry(t, e)
 }
