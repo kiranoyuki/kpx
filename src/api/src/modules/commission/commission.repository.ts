@@ -135,3 +135,12 @@ export function settleEntryRow(tx: Tx, entryId: string, payrollRecordId: string)
 /** A staff member's unsettled entries, oldest first. */
 export const pendingEntriesOf = (tx: Tx, staffId: string): { id: string; staff_id: string; earned_at: string }[] =>
   tx.all<{ id: string; staff_id: string; earned_at: string }>(tx.qb.selectFrom('commission_entry').select(['id', 'staff_id', 'earned_at']).where('staff_id', '=', staffId).where('status', '=', 'Pending').orderBy('earned_at').orderBy('id'))
+
+/** Staff whose role carries a commission rate, by name: who the payroll side looks up. */
+export const earningStaff = (tx: Tx): { id: string; name: string; role: string }[] =>
+  tx.all<{ id: string; name: string; role: string }>(
+    tx.qb.selectFrom('staff_profile as s').innerJoin('app_user as u', 'u.id', 's.user_id')
+      .select(['s.id', 'u.full_name as name', 'u.role'])
+      .where('u.role', 'in', (eb) => eb.selectFrom('commission_rule').select('role').distinct())
+      .orderBy('u.full_name'),
+  )
