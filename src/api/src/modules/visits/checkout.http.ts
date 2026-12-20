@@ -43,6 +43,8 @@ export const followUpTaskBody = z.object({
 export function toOpenFollowUpTaskInput(visitId: string, body: z.infer<typeof followUpTaskBody>): OpenFollowUpTaskInput {
   return {
     visitId,
+    personId: null,
+    source: 'VisitClose',
     taskType: body.taskType,
     title: body.title,
     instructions: body.instructions ?? null,

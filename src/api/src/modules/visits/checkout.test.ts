@@ -67,7 +67,7 @@ const toDesk = (db: TestDatabase, visitId: string, actualWorkNote = 'Scale and p
 const task = (db: TestDatabase, taskType: TaskType, visitId = 'v-06') =>
   openFollowUpTask({
     input: {
-      visitId, taskType, title: 'Collect the rest of the filling', instructions: null, ownerId: 'u-rec01',
+      visitId, personId: null, source: 'VisitClose', taskType, title: 'Collect the rest of the filling', instructions: null, ownerId: 'u-rec01',
       dueDate: toLocalDate('2026-09-07'), dueTime: toLocalTime('09:00'),
     },
     tx: db.tx, clock, ids: SeqIds('ft-new'), staffId: 'u-rec01',
@@ -139,11 +139,11 @@ describe('closeVisit — rule 96, money still owed', () => {
     expect(
       refusal(() =>
         openFollowUpTask({
-          input: { visitId: 'v-06', taskType: 'Other', title: 'x', instructions: null, ownerId: 'u-pat01', dueDate: toLocalDate('2026-09-07'), dueTime: toLocalTime('09:00') },
+          input: { visitId: 'v-06', personId: null, source: 'VisitClose', taskType: 'Other', title: 'x', instructions: null, ownerId: 'u-pat01', dueDate: toLocalDate('2026-09-07'), dueTime: toLocalTime('09:00') },
           tx: db.tx, clock, ids: SeqIds('ft-new'), staffId: 'u-rec01',
         }),
       ),
-    ).toMatchObject({ code: 'REFERENCED_ROW_MISSING', field: 'ownerId' })
+    ).toMatchObject({ code: 'FOLLOW_UP_OWNER_NOT_ACTIVE', field: 'ownerId' })
   })
 })
 
