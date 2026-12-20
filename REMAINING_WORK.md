@@ -1,0 +1,49 @@
+# Remaining work
+
+Work deliberately left out of the slices so far, to come back to. Each item
+says where it was deferred and what it would take. Rulings in force live in
+`Design/plan/decisions.md`; this file is only the to-do list.
+
+## Notification delivery: SMS and email (deferred from S16)
+
+Notifications are **recorded, not delivered** (`decisions.md`, ruling 6).
+Every notification is a row; nothing is sent. Reception sees what is owed in
+**Inbox → Owed to patients** and phones the patient when it matters.
+
+To deliver them:
+
+- **Schema.** `notification` has no delivery state. Add a status
+  (Pending / Sent / Failed) or a `notification_delivery` table with one row per
+  attempt: channel, time, provider reference, error. Prefer the table, since
+  `notification` content is immutable (rule 73).
+- **Dispatcher.** A worker reads undelivered rows (the outbox that S16 already
+  writes inside each command's transaction), sends them, and records the
+  outcome. It must retry safely: one notification, one message.
+- **Channels.** An SMS provider for Vietnamese numbers and an email provider.
+  Choosing between SMS, email, both, or neither depends on what the patient has
+  on file (`app_user.phone`, `email`) and on their consent.
+- **Wording.** Booking reminders are recorded in English
+  (`notifications/appointment-reminder.ts`). Patients need their own language,
+  probably from a preferred-language field on the person.
+- **Timing.** The reminder is recorded at booking, so it is "owed" from that
+  moment. Real reminders go out shortly before the visit (for example the day
+  before), which needs a send-after time on the delivery.
+- **Changes to the booking.** Rescheduling or cancelling doesn't touch the
+  reminder already recorded. Once delivery exists, a change should cancel the
+  pending send and record a new one.
+- **Staff push.** Pages and alerts reach staff only when they open the inbox
+  (the header count refreshes every 30 s). Real-time push to staff is part of
+  the same channel work.
+
+## Smaller gaps flagged in this stack
+
+| From | Gap | What it would take |
+|---|---|---|
+| S14.1 | The role matrix is a proposal awaiting the owner's ruling. Permissions are per route group, not per action, and there is no payroll group yet. | Owner review of the `decisions.md` table; split a group if an action needs its own rule. |
+| S14.3 | Two actions still have no actor recorded: who raised a visit wait (`visit_wait` has no `raised_by`), and who issued an invoice (`invoice` has no `issued_by`). | A column each (schema change), then a badge like the others. |
+| S10 | Receipt printing. | A printable receipt view. |
+| S15.1 | Rule 38 refuses a movement when on-hand doesn't match the sum of the lots, but there is no tool to fix a drift. | A stock-count correction (an adjustment movement, approved). |
+| S15.1 | Stock movements have no idempotency key, so a retried request could record twice. | An idempotency key on receive, consume and write-off. |
+| S15.2 | A draw comes from one lot. Taking more than the FEFO lot holds is refused, not split across lots. | Let the API split a draw across lots in FEFO order. |
+| S15.2 | Write-off is for expiry only: no damage, loss or recall. | A reason on write-off, approved for non-expiry reasons. |
+| S16.1 | The patient portal will need the same ownership check as rules 75–78. | Reuse `modules/people/owner-of.ts`, not a copy. |
