@@ -60,7 +60,7 @@ export function CommissionPage() {
         ) : (
           <Space orientation="vertical">
             <Text data-testid="pay-run">
-              {t('run.summary', { status: t(`status.${run.status}` as 'status.Draft'), from: run.periodStart, to: run.periodEnd, commission: formatVnd(run.commissionVnd), net: formatVnd(run.netPayVnd) })}
+              {t(run.status === 'Draft' ? 'run.summary' : 'run.summaryFinal', { status: t(`status.${run.status}` as 'status.Draft'), from: run.periodStart, to: run.periodEnd, commission: formatVnd(run.commissionVnd), net: formatVnd(run.netPayVnd) })}
             </Text>
             {run.status === 'Draft' && <Text type="secondary">{t('run.later')}</Text>}
           </Space>
