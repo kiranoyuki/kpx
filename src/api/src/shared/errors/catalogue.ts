@@ -373,6 +373,25 @@ export const CATALOGUE = {
   NOTIF_TARGET_MISSING_EQUIPMENT: { rule: 86, en: 'the equipment this notification refers to does not exist', vi: 'thiết bị mà thông báo này nhắc tới không tồn tại' },
   NOTIF_TARGET_MISSING_PAYROLL_RECORD: { rule: 87, en: 'the payroll record this notification refers to does not exist', vi: 'bảng lương mà thông báo này nhắc tới không tồn tại' },
 
+  // ---- Booking requests: rules 88, 89, 135-139 (module 10; slice S17) -------
+  /** Rule 88 — a request is booked or declined once */
+  BOOKING_REQUEST_ALREADY_HANDLED: { rule: 88, en: 'this booking request has already been handled', vi: 'yêu cầu đặt lịch này đã được xử lý' },
+  /** Rule 89 — atomicity, not a refusal: the appointment and the request's new status commit together */
+  BOOKING_REQUEST_BOOKED_TOGETHER: { rule: 89, en: 'the appointment and the request it came from are saved together, or not at all', vi: 'lịch hẹn và yêu cầu tạo ra nó được lưu cùng nhau, hoặc không lưu gì cả' },
+  /** Rule 135 — a request names a window, never a slot */
+  WAITLIST_NOT_APPOINTMENT: { rule: 135, en: 'a booking request is a waitlist entry: the clinic chooses the doctor and the time', vi: 'yêu cầu đặt lịch là danh sách chờ: phòng khám sẽ chọn bác sĩ và giờ khám' },
+  /** Rule 136 */
+  WAITLIST_NO_CAPACITY_HOLD: { rule: 136, en: 'a booking request cannot reserve a chair', vi: 'yêu cầu đặt lịch không thể giữ ghế' },
+  /** Rule 137 — the alerts to the assistant and manager are recorded with the request */
+  WAITLIST_NOTIFY_STAFF: { rule: 137, en: 'the clinic could not be told about this request, so it was not kept; please try again', vi: 'không thể báo cho phòng khám về yêu cầu này nên yêu cầu chưa được lưu; vui lòng thử lại' },
+  /** Rule 138 */
+  WAITLIST_NO_PAYMENT: { rule: 138, en: 'a booking request cannot take a deposit or payment', vi: 'yêu cầu đặt lịch không thể nhận tiền cọc hay thanh toán' },
+  /** Rule 139 */
+  WAITLIST_DUPLICATE: { rule: 139, en: 'there is already an open request for this phone on that day and time of day', vi: 'đã có một yêu cầu đang chờ cho số điện thoại này vào buổi đó' },
+  WAITLIST_DATE_OUT_OF_RANGE: { rule: null, en: 'choose a day from today up to 90 days ahead', vi: 'hãy chọn một ngày từ hôm nay đến 90 ngày tới' },
+  REQUEST_REFERENCE_UNKNOWN: { rule: null, en: 'no request has that reference', vi: 'không có yêu cầu nào mang mã này' },
+  RATE_LIMITED: { rule: null, en: 'too many requests from here; please wait a few minutes', vi: 'quá nhiều yêu cầu từ đây; vui lòng đợi vài phút' },
+
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */
   CCCD_MUST_BE_12_DIGITS: { rule: null, en: 'national ID must be exactly 12 digits', vi: 'số CCCD phải gồm đúng 12 chữ số' },
@@ -484,6 +503,12 @@ export const CATALOGUE = {
   ADJUSTMENT_NEEDS_REASON: { rule: null, en: 'a payroll adjustment requires a reason', vi: 'điều chỉnh lương phải có lý do' },
   /** `ck_adj_settled` */
   ADJUSTMENT_SETTLEMENT_MISMATCH: { rule: null, en: 'a Pending adjustment has no payroll record; a settled one needs one', vi: 'khoản điều chỉnh Chờ xử lý chưa gắn bảng lương; khoản đã quyết toán phải có bảng lương' },
+  /** `ck_breq_booked_has_appointment` */
+  BOOKING_REQUEST_BOOKED_NEEDS_APPOINTMENT: { rule: null, en: 'a booked request points at its appointment, and only a booked one does', vi: 'yêu cầu đã đặt phải gắn với lịch hẹn, và chỉ yêu cầu đã đặt mới có' },
+  /** `ck_breq_declined_has_reason` */
+  BOOKING_REQUEST_DECLINE_NEEDS_REASON: { rule: null, en: 'a declined request needs a reason', vi: 'yêu cầu bị từ chối cần có lý do' },
+  /** `ck_breq_handled_together` */
+  BOOKING_REQUEST_HANDLED_STATE_MISMATCH: { rule: null, en: 'a handled request records who handled it and when; a pending one records neither', vi: 'yêu cầu đã xử lý phải ghi người xử lý và thời điểm; yêu cầu đang chờ thì không' },
   /** `ck_notif_title` */
   NOTIFICATION_NEEDS_TITLE: { rule: null, en: 'a notification requires a title', vi: 'thông báo phải có tiêu đề' },
   /** `ck_notif_body` */

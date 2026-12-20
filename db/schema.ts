@@ -69,6 +69,24 @@ export interface AttendanceLog {
   total_minutes: number | null;
 }
 
+export interface BookingRequest {
+  appointment_id: string | null;
+  decline_reason: string | null;
+  email: string | null;
+  full_name: string;
+  handled_at: string | null;
+  handled_by: string | null;
+  id: string | null;
+  note: string | null;
+  phone: string;
+  preferred_date: string;
+  preferred_period: string;
+  reference_code: string;
+  service_category_id: string | null;
+  status: Generated<string>;
+  submitted_at: Generated<string>;
+}
+
 export interface Chair {
   chair_type_id: string;
   code: string;
@@ -1303,6 +1321,7 @@ export interface DB {
   appointment: Appointment;
   appointment_change: AppointmentChange;
   attendance_log: AttendanceLog;
+  booking_request: BookingRequest;
   chair: Chair;
   chair_choice: ChairChoice;
   chair_readiness: ChairReadiness;
