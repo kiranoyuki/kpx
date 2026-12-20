@@ -26,6 +26,7 @@ const NAV: ReadonlyArray<{ path: string; label: keyof typeof shellMessages.en; g
   { path: '/follow-ups', label: 'nav.followUps', group: 'followUps' },
   { path: '/end-of-shift', label: 'nav.endOfShift', group: 'followUps' },
   { path: '/appointments', label: 'nav.appointments', group: 'scheduling' },
+  { path: '/requests', label: 'nav.requests', group: 'scheduling' },
   { path: '/plans', label: 'nav.plans', group: 'planning' },
   { path: '/chart', label: 'nav.chart', group: 'clinical' },
   { path: '/billing', label: 'nav.billing', group: 'billing' },

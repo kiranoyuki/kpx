@@ -4,16 +4,20 @@ import { fileURLToPath } from 'node:url'
 
 const uiDir = fileURLToPath(new URL('.', import.meta.url))
 const apiDir = fileURLToPath(new URL('../api', import.meta.url))
+const patientDir = fileURLToPath(new URL('../ui-patient', import.meta.url))
 
 // Defaults match `npm run dev`. The overrides exist so two checkouts can run
 // their smoke tests at once without one binding the other's port.
 const uiPort = Number(process.env.KPX_UI_PORT ?? 5173)
 const apiPort = Number(process.env.KPX_API_PORT ?? 3000)
+// The patient app (slice S17), for the spec that crosses both apps.
+const patientPort = Number(process.env.KPX_PATIENT_PORT ?? 5174)
 const uiUrl = `http://localhost:${String(uiPort)}`
 const apiUrl = `http://localhost:${String(apiPort)}`
 
 /**
- * Starts **both** dev servers (`checklist.md` step 12), because the smoke test
+ * Starts the API and the clinic app, and the patient app for the one spec
+ * that crosses both apps (slice S17). Starts **both** core dev servers (`checklist.md` step 12), because the smoke test
  * asserts the health widget is green — a UI-only server would prove the page
  * renders and nothing about the toolchain.
  *
@@ -64,6 +68,14 @@ export default defineConfig({
       cwd: uiDir,
       env: { KPX_UI_PORT: String(uiPort), KPX_API_URL: apiUrl },
       url: uiUrl,
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+    {
+      command: 'npm run dev',
+      cwd: patientDir,
+      env: { KPX_PATIENT_PORT: String(patientPort), KPX_API_URL: apiUrl },
+      url: `http://localhost:${String(patientPort)}`,
       reuseExistingServer: false,
       timeout: 120_000,
     },
