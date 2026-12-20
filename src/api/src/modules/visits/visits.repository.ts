@@ -50,6 +50,8 @@ export interface QueueRow {
   blocking_reason: string | null
   blocking_owner: string | null
   expected_ready_at: string | null
+  /** Who checked the patient in (`visit.opened_by`), by name (slice S14). */
+  checked_in_by: string
 }
 
 export function getPerson(tx: Tx, id: string): PersonRow | undefined {
@@ -98,9 +100,17 @@ export function insertVisit(tx: Tx, v: NewVisit): void {
   )
 }
 
-/** The reception queue, oldest arrival first (`v_visit_queue`). */
+/** The reception queue, oldest arrival first (`v_visit_queue`), with who checked each patient in. */
 export function listQueue(tx: Tx): QueueRow[] {
-  return tx.all<QueueRow>(tx.qb.selectFrom('v_visit_queue').selectAll())
+  return tx.all<QueueRow>(
+    tx.qb
+      .selectFrom('v_visit_queue as q')
+      .innerJoin('visit as v', 'v.id', 'q.visit_id')
+      .innerJoin('app_user as ob', 'ob.id', 'v.opened_by')
+      .selectAll('q')
+      .select('ob.full_name as checked_in_by')
+      .orderBy('q.queue_position'),
+  )
 }
 
 // ---- Waits (slice S7.3) -----------------------------------------------------
@@ -651,6 +661,7 @@ export interface ChoiceVisitRow {
   status: string
   patient_id: string | null
   patient: string
+  checked_in_by: string
 }
 
 export interface NewChairChoice {
@@ -695,7 +706,8 @@ export function getChoiceVisit(tx: Tx, visitId: string): ChoiceVisitRow | undefi
       .selectFrom('visit as v')
       .innerJoin('app_user as u', 'u.id', 'v.person_id')
       .leftJoin('patient_profile as pp', 'pp.user_id', 'v.person_id')
-      .select(['v.id', 'v.status', 'pp.id as patient_id', 'u.full_name as patient'])
+      .innerJoin('app_user as ob', 'ob.id', 'v.opened_by')
+      .select(['v.id', 'v.status', 'pp.id as patient_id', 'u.full_name as patient', 'ob.full_name as checked_in_by'])
       .where('v.id', '=', visitId),
   )
 }

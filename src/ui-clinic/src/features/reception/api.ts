@@ -19,6 +19,7 @@ export interface QueueEntry {
   path: string | null
   waitingArea: string | null
   arrived: ClinicMoment
+  checkedInBy: string
   appointmentId: string | null
   scheduledAt: string | null
   chair: string | null

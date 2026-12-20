@@ -22,6 +22,7 @@ export interface TaskRow {
   owner: string
   due_at: string
   status: string
+  created_by: string
   created_at: string
   completed_at: string | null
   outcome: string | null
@@ -70,7 +71,9 @@ const tasks = (tx: Tx) =>
     .innerJoin('patient_profile as pp', 'pp.id', 'ft.patient_id')
     .innerJoin('app_user as p', 'p.id', 'pp.user_id')
     .innerJoin('app_user as o', 'o.id', 'ft.owner_id')
+    .innerJoin('app_user as cb', 'cb.id', 'ft.created_by')
     .select([
+      'cb.full_name as created_by',
       'ft.id', 'ft.patient_id', 'pp.user_id as person_id', 'p.full_name as patient', 'ft.visit_id', 'ft.source',
       'ft.task_type', 'ft.title', 'ft.instructions', 'ft.owner_id', 'o.full_name as owner', 'ft.due_at', 'ft.status',
       'ft.created_at', 'ft.completed_at', 'ft.outcome', 'ft.cancelled_reason',

@@ -28,6 +28,7 @@ export interface Checkout {
   visitId: string
   patient: string
   status: string
+  checkedInBy: string
   leftChair: ClinicMoment | null
   handover: DeskHandover | null
   balance: { chargedVnd: number; paidVnd: number; depositAppliedVnd: number; balanceVnd: number }

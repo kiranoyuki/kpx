@@ -13,6 +13,7 @@ import { useRef, useState } from 'react'
 
 import type { ApiError } from '../../shared/api/client'
 import { errorText } from '../../shared/forms/fieldErrors'
+import { Actor } from '../../shared/components/Actor'
 import { useT, type Worded } from '../../shared/i18n/messages'
 import { formatClinicTime, formatVnd, PAYMENT_METHODS, type PaymentMethod } from '../billing/api'
 import { billingMessages } from '../billing/messages'
@@ -95,6 +96,7 @@ export function DepositsPanel({ personId, lines, onDone, onError }: {
 
   const columns: TableProps<Deposit>['columns'] = [
     { title: t('deposits.received'), key: 'at', render: (_v, d) => formatClinicTime(d.receivedAt) },
+    { title: t('deposits.receivedBy'), key: 'by', render: (_v, d) => <Actor>{d.receivedBy}</Actor> },
     { title: t('deposits.plan'), key: 'plan', render: (_v, d) => d.plan ?? '—' },
     { title: t('deposits.held'), key: 'held', align: 'right', render: (_v, d) => <Vnd amount={d.amountVnd} /> },
     { title: t('deposits.applied'), key: 'applied', align: 'right', render: (_v, d) => <Vnd amount={d.allocatedVnd} /> },

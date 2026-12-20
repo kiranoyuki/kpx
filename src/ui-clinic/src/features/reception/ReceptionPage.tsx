@@ -15,6 +15,7 @@ import { Link } from 'react-router-dom'
 
 import type { ApiError } from '../../shared/api/client'
 import { applyFieldError, errorText, fieldIn } from '../../shared/forms/fieldErrors'
+import { Actor } from '../../shared/components/Actor'
 import { useT, type Translate, type Worded } from '../../shared/i18n/messages'
 import { peopleApi, type Patient, type RegisterPatientBody } from '../people/api'
 import { schedulingApi } from '../scheduling/api'
@@ -98,9 +99,10 @@ function queueColumns(
       title: t('queue.patient'),
       key: 'patient',
       render: (_v: unknown, e: QueueEntry) => (
-        <span>
-          {e.patient} <Text type="secondary">{e.phone}</Text>
-        </span>
+        <Space direction="vertical" size={0}>
+          <span>{e.patient} <Text type="secondary">{e.phone}</Text></span>
+          <Actor>{t('queue.checkedInBy', { name: e.checkedInBy })}</Actor>
+        </Space>
       ),
     },
     {

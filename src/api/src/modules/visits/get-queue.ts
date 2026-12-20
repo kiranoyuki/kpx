@@ -40,6 +40,8 @@ export interface QueueEntry {
   path: string | null
   waitingArea: string | null
   arrived: ClinicMoment
+  /** Who checked the patient in: the actor badge on the queue row (slice S14). */
+  checkedInBy: string
   appointmentId: string | null
   /** The appointment's clinic wall time, as booked: `2026-09-03 09:45:00`. */
   scheduledAt: string | null
@@ -130,6 +132,7 @@ function toEntry(
     path: row.path,
     waitingArea: row.waiting_area,
     arrived: moment(row.arrived_at),
+    checkedInBy: row.checked_in_by,
     appointmentId: row.appointment_id,
     scheduledAt: row.scheduled_at,
     chair: row.chair,

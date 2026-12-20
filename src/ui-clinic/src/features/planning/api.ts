@@ -46,11 +46,22 @@ export interface PlanningOptions {
   doctors: Array<{ id: string; fullName: string; employmentStatus: string }>
 }
 
+export interface Decision {
+  id: string
+  fromStatus: string | null
+  toStatus: string
+  decidedByName: string
+  decidedAt: string
+  reason: string | null
+}
+
 export const planningApi = {
   options: () => apiFetch<PlanningOptions>('/api/clinic/planning-options'),
   plans: (personId: string) =>
     apiFetch<{ plans: PlanSummary[] }>(`/api/clinic/patients/${encodeURIComponent(personId)}/plans`),
   plan: (planId: string) => apiFetch<PlanDetail>(`/api/clinic/plans/${encodeURIComponent(planId)}`),
+  decisions: (procedureId: string) =>
+    apiFetch<{ decisions: Decision[] }>(`/api/clinic/procedures/${encodeURIComponent(procedureId)}/decisions`),
   createPlan: (body: { personId: string; doctorId: string; title: string; paymentMode: string }) =>
     apiFetch<{ id: string }>('/api/clinic/plans', jsonBody(body)),
   propose: (
