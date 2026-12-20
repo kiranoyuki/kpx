@@ -20,6 +20,7 @@ import { ClinicalRecordPage } from '../features/clinical/ClinicalRecordPage'
 import { BillingPage } from '../features/billing/BillingPage'
 import { InventoryPage } from '../features/inventory/InventoryPage'
 import { InboxPage } from '../features/notifications/InboxPage'
+import { RequestsPage } from '../features/requests/RequestsPage'
 import { SettingsPage } from '../features/system/SettingsPage'
 import type { RouteGroup } from '../shared/api/access'
 import { RequireGroup } from '../shared/components/RequireGroup'
@@ -51,6 +52,7 @@ export function App() {
               <Route path="billing" element={behind('billing', <BillingPage />)} />
           <Route path="inventory" element={behind('inventory', <InventoryPage />)} />
           <Route path="inbox" element={behind('notifications', <InboxPage />)} />
+          <Route path="requests" element={behind('scheduling', <RequestsPage />)} />
               <Route path="health" element={<HealthPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
