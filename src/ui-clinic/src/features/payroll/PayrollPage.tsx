@@ -85,6 +85,7 @@ export function PayrollPage() {
 function RunDetail({ runId, onDone }: { runId: string | undefined; onDone: (n: Notice) => Promise<void> }) {
   const t = useT(payrollMessages)
   const me = useMe()
+  const queryClient = useQueryClient()
   const run = useQuery({ queryKey: ['payroll', 'run', runId], queryFn: () => payrollApi.run(runId ?? ''), enabled: runId !== undefined })
   const act = useMutation<PayRun, ApiError, 'gather' | 'approve' | 'pay'>({
     mutationFn: (what) => {
@@ -92,8 +93,12 @@ function RunDetail({ runId, onDone }: { runId: string | undefined; onDone: (n: N
       return what === 'gather' ? payrollApi.gather(r.id) : what === 'approve' ? payrollApi.approve(r.id, figuresOf(r)) : payrollApi.pay(r.id)
     },
     onSuccess: (r, what) => onDone({ text: (tr) => (what === 'gather' ? tr('done.gathered') : what === 'approve' ? tr('done.approved', { net: formatVnd(r.netPayVnd) }) : tr('done.paid')) }),
-    // A refused approval means the figures moved: show the run as it is now.
-    onError: () => void run.refetch(),
+    // A refused approval means the figures moved. The refusal undid its own gathering, so
+    // gather again (the run is still a draft) and show the figures as they are now.
+    onError: async (e, what) => {
+      if (what === 'approve' && e.code.endsWith('_MISMATCH') && run.data !== undefined) await payrollApi.gather(run.data.id).catch(() => undefined)
+      await queryClient.invalidateQueries({ queryKey: ['payroll'] })
+    },
   })
   if (runId === undefined) return <Paragraph type="secondary" style={{ marginTop: 16 }}>{t('run.pick')}</Paragraph>
   const r = run.data
@@ -124,7 +129,7 @@ function RunDetail({ runId, onDone }: { runId: string | undefined; onDone: (n: N
         <Descriptions.Item label={t('col.debits')}>{formatVnd(r.debitsVnd)}</Descriptions.Item>
         <Descriptions.Item label={t('col.net')}><Text strong data-testid="net-pay">{formatVnd(r.netPayVnd)}</Text></Descriptions.Item>
       </Descriptions>
-      {r.approvedAt !== null && <Paragraph type="secondary" style={{ marginTop: 8 }}>{t('run.approvedBy', { by: r.approvedBy ?? '', at: formatClinicTime(r.approvedAt) })}{r.paidAt !== null && ` · ${t('run.paidAt', { at: formatClinicTime(r.paidAt) })}`}</Paragraph>}
+      {r.approvedAt !== null && <Paragraph type="secondary" style={{ marginTop: 8 }}>{t('run.approvedBy', { by: r.approvedByName ?? r.approvedBy ?? '', at: formatClinicTime(r.approvedAt) })}{r.paidAt !== null && ` · ${t('run.paidAt', { at: formatClinicTime(r.paidAt) })}`}</Paragraph>}
       <Row gutter={16} style={{ marginTop: 12 }}>
         <Col xs={24} md={6}>
           <Title level={5}>{t('run.shifts', { count: String(r.shifts.length) })}</Title>

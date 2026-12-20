@@ -17,6 +17,7 @@ export interface PayRunSummary extends Figures {
   periodEnd: string
   status: 'Draft' | 'Approved' | 'Paid'
   approvedBy: string | null
+  approvedByName: string | null
   approvedAt: string | null
   paidAt: string | null
   netPayVnd: number

@@ -12,6 +12,7 @@ export interface RunRow extends PayPeriod {
   staff_name: string
   status: string
   approved_by: string | null
+  approved_by_name: string | null
   approved_at: string | null
   paid_at: string | null
   total_hours_worked: number
@@ -135,18 +136,20 @@ export function settleAdjustmentRow(tx: Tx, adjustmentId: string, recordId: stri
 export const exists = (tx: Tx, table: 'commission_entry' | 'invoice' | 'treatment_failure', id: string): boolean =>
   tx.get(tx.qb.selectFrom(table).select('id').where('id', '=', id)) !== undefined
 
-const runColumns = ['r.id', 'r.staff_id', 'u.full_name as staff_name', 'r.period_start', 'r.period_end', 'r.status', 'r.approved_by', 'r.approved_at', 'r.paid_at', 'r.total_hours_worked', 'r.base_pay',
+const runColumns = ['r.id', 'r.staff_id', 'u.full_name as staff_name', 'r.period_start', 'r.period_end', 'r.status', 'r.approved_by', 'au.full_name as approved_by_name', 'r.approved_at', 'r.paid_at', 'r.total_hours_worked', 'r.base_pay',
   'r.commission_total', 'r.total_credits', 'r.total_debits', 'r.net_pay'] as const
 
 export const runById = (tx: Tx, id: string): RunRow | undefined =>
   tx.get<RunRow>(
     tx.qb.selectFrom('payroll_record as r').innerJoin('staff_profile as s', 's.id', 'r.staff_id').innerJoin('app_user as u', 'u.id', 's.user_id')
+      .leftJoin('app_user as au', 'au.id', 'r.approved_by')
       .select([...runColumns]).where('r.id', '=', id),
   )
 
 export const runsStarting = (tx: Tx, start: string): RunRow[] =>
   tx.all<RunRow>(
     tx.qb.selectFrom('payroll_record as r').innerJoin('staff_profile as s', 's.id', 'r.staff_id').innerJoin('app_user as u', 'u.id', 's.user_id')
+      .leftJoin('app_user as au', 'au.id', 'r.approved_by')
       .select([...runColumns]).where('r.period_start', '=', start).orderBy('u.full_name'),
   )
 
