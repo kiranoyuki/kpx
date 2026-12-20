@@ -21,6 +21,8 @@ role and groups, and the app draws its navigation from that.
 | scheduling, visits, planning, clinical | ✓ | ✓ | ✓ | ✓ | |
 | billing | ✓ | | ✓ | | ✓ |
 | inventory *(slice S15)* | ✓ | ✓ | ✓ | ✓ | |
+| notifications, attendance *(slices S16, S18)* | ✓ | ✓ | ✓ | ✓ | ✓ |
+| payroll *(slice S18 onward)* | ✓ | | | | ✓ |
 
 The manager reaches everything (ruling 1 above). The receptionist reaches the clinical
 record, and the trail records what they type (ruling 2, slice S13). Money stays with the
@@ -29,7 +31,11 @@ desk and the accountant. Follow-ups are an owner's queue, and any role can own a
 **Unchanged.** Who is staff at all is still `v_portal_access` (401 before any 403).
 Field-level limits on what a receptionist may enter (`open-questions.md` 15) are still
 open. If the owner sets them, they become a guard on the clinical routes with no schema
-change. There are no payroll routes yet (ruling 7), so the matrix has no payroll group.
+change. ~~There are no payroll routes yet (ruling 7), so the matrix has no payroll group.~~
+**2026-12-20, slice S18:** the owner asked for the remaining slices, S18–S20, so payroll
+routes now exist. `attendance` lets everyone read their own month and clock in (only an
+hourly wage can). `payroll` (the manager and accountant) reads anyone's month and logs and
+corrects timesheets. Ruling 7 below is therefore out of date and should be revisited.
 
 ## 2026-12-17 — Vietnamese is brought forward from Phase J; the clinic app toggles languages
 
