@@ -5,7 +5,7 @@ import { queryClient } from '../src/app/queryClient'
 import { getLanguage, setLanguage } from '../src/shared/i18n/language'
 
 const healthy = { status: 'ok', foreignKeys: true, journalMode: 'wal' }
-const ALL_GROUPS = ['people', 'scheduling', 'visits', 'followUps', 'planning', 'clinical', 'billing']
+const ALL_GROUPS = ['people', 'scheduling', 'visits', 'followUps', 'planning', 'clinical', 'billing', 'inventory']
 const manager = { id: 'u-mgr01', name: 'Nguyễn Thị Hương', role: 'Manager', groups: ALL_GROUPS }
 
 /** `body` answers every call but `GET /api/clinic/me`, which answers `me` (slice S14). */

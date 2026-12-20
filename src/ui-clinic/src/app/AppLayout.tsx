@@ -28,6 +28,7 @@ const NAV: ReadonlyArray<{ path: string; label: keyof typeof shellMessages.en; g
   { path: '/plans', label: 'nav.plans', group: 'planning' },
   { path: '/chart', label: 'nav.chart', group: 'clinical' },
   { path: '/billing', label: 'nav.billing', group: 'billing' },
+  { path: '/inventory', label: 'nav.inventory', group: 'inventory' },
   { path: '/health', label: 'nav.health' },
   { path: '/settings', label: 'nav.settings' },
 ]

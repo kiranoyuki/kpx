@@ -18,6 +18,7 @@ import { EndOfShiftPage } from '../features/endofshift/EndOfShiftPage'
 import { PlansPage } from '../features/planning/PlansPage'
 import { ClinicalRecordPage } from '../features/clinical/ClinicalRecordPage'
 import { BillingPage } from '../features/billing/BillingPage'
+import { InventoryPage } from '../features/inventory/InventoryPage'
 import { SettingsPage } from '../features/system/SettingsPage'
 import type { RouteGroup } from '../shared/api/access'
 import { RequireGroup } from '../shared/components/RequireGroup'
@@ -47,6 +48,7 @@ export function App() {
               <Route path="plans" element={behind('planning', <PlansPage />)} />
               <Route path="chart" element={behind('clinical', <ClinicalRecordPage />)} />
               <Route path="billing" element={behind('billing', <BillingPage />)} />
+          <Route path="inventory" element={behind('inventory', <InventoryPage />)} />
               <Route path="health" element={<HealthPage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>

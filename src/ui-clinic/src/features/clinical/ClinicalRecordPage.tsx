@@ -52,6 +52,8 @@ import {
   type ChartSession,
   type PatientChart,
 } from './api'
+import { MaterialsModal, type ForProcedure } from '../inventory/MaterialsModal'
+import { inventoryMessages } from '../inventory/messages'
 import { CorrectSessionModal, type Correcting } from './CorrectSessionModal'
 import { EnteredBy } from './EnteredBy'
 import { clinicalMessages } from './messages'
@@ -124,6 +126,9 @@ const inForm =
   }
 
 /** Seed ids are short (`tc-08`); API ids are UUIDs — show their first 8 characters. */
+/** A procedure has started once it is Scheduled: from then on it can draw material (rule 41). */
+const STARTED: ReadonlySet<string> = new Set(['Scheduled', 'InProgress', 'Completed'])
+
 const shortId = (id: string): string => (id.length > 12 ? id.slice(0, 8) : id)
 
 const blank = (value: string | undefined): string | null => (value?.trim() ? value.trim() : null)
@@ -151,6 +156,8 @@ export function ClinicalRecordPage() {
   const [pageError, setPageError] = useState<string | undefined>()
   const [completing, setCompleting] = useState<{ procedure: ChartProcedure; session: ChartSession } | undefined>()
   const [correcting, setCorrecting] = useState<Correcting | undefined>()
+  const [drawingFor, setDrawingFor] = useState<ForProcedure | undefined>()
+  const ti = useT(inventoryMessages)
   const [trailOpen, setTrailOpen] = useState(false)
   const [findingForm] = Form.useForm<FindingValues>()
   const [linkForm] = Form.useForm<LinkValues>()
@@ -418,6 +425,11 @@ export function ClinicalRecordPage() {
           ))
         return (
           <Space wrap size={4}>
+            {STARTED.has(p.status) && (
+              <Button size="small" aria-label={ti('materials.aria', { service: p.service })} onClick={() => setDrawingFor({ id: p.id, service: p.service })}>
+                {ti('materials.button')}
+              </Button>
+            )}
             {corrections}
             {open !== undefined && (
           <Button
@@ -798,6 +810,7 @@ export function ClinicalRecordPage() {
           await succeed((tr) => tr('notice.corrected', { n }))
         }}
       />
+      <MaterialsModal procedure={drawingFor} onClose={() => setDrawingFor(undefined)} />
       {personId !== undefined && <TrailDrawer personId={personId} open={trailOpen} onClose={() => setTrailOpen(false)} />}
     </Space>
   )
