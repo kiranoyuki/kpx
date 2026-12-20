@@ -76,6 +76,37 @@ export function lotNumberTaken(tx: Tx, itemId: string, lotNumber: string): boole
   ) !== undefined
 }
 
+export function procedureStatus(tx: Tx, id: string): string | undefined {
+  return tx.get<{ status: string }>(tx.qb.selectFrom('treatment_procedure').select('status').where('id', '=', id))?.status
+}
+
+export interface MaterialRow {
+  id: string
+  item: string
+  unit: string
+  lot_number: string
+  quantity_delta: number
+  logged_by: string
+  logged_at: string
+  notes: string | null
+}
+
+/** What was drawn for a procedure, oldest first. */
+export function materialsOf(tx: Tx, procedureId: string): MaterialRow[] {
+  return tx.all<MaterialRow>(
+    tx.qb
+      .selectFrom('inventory_log as l')
+      .innerJoin('inventory_item as i', 'i.id', 'l.inventory_item_id')
+      .innerJoin('inventory_batch as b', 'b.id', 'l.batch_id')
+      .innerJoin('app_user as u', 'u.id', 'l.logged_by')
+      .select(['l.id', 'i.name as item', 'i.unit', 'b.lot_number', 'l.quantity_delta', 'u.full_name as logged_by', 'l.logged_at', 'l.notes'])
+      .where('l.related_procedure_id', '=', procedureId)
+      .where('l.change_type', '=', 'Consumed')
+      .orderBy('l.logged_at')
+      .orderBy('l.id'),
+  )
+}
+
 export function vendorExists(tx: Tx, id: string): boolean {
   return tx.get(tx.qb.selectFrom('vendor').select('id').where('id', '=', id)) !== undefined
 }

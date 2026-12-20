@@ -332,6 +332,20 @@ export const CATALOGUE = {
   LOG_BATCH_WRONG_ITEM: { rule: 37, en: 'that batch belongs to a different item', vi: 'lô hàng này thuộc về một vật tư khác' },
   /** Rule 38 — the on-hand snapshot chain; refused when on-hand has drifted from the lots */
   LOG_QUANTITY_CHAIN: { rule: 38, en: 'quantity_after does not match quantity_on_hand + quantity_delta', vi: 'số lượng sau không khớp với tồn kho cộng số thay đổi' },
+  /** Rule 39 — `trg_log_fefo`; the predicate is `domain/stock.ts` `fefoBlocker` */
+  FEFO_OLDER_LOT_OPEN: { rule: 39, en: 'an older unexpired lot still has stock: FEFO requires opening that one first', vi: 'một lô cũ hơn còn hạn vẫn còn hàng: theo FEFO phải dùng lô đó trước' },
+  /** Rule 40 — `trg_log_no_expired_consumption` */
+  LOT_EXPIRED: { rule: 40, en: 'that lot has expired: it must be written off, not used', vi: 'lô này đã hết hạn: phải xuất huỷ, không được sử dụng' },
+  /** Rule 41 — checked on the one movement writer, `recordMovement` */
+  PROCEDURE_NOT_STARTED: { rule: 41, en: 'that procedure has not started: it cannot have consumed anything', vi: 'thủ thuật này chưa bắt đầu: không thể đã tiêu hao vật tư' },
+  /** Rule 42 — kept by structure: no code updates `inventory_log`, so the link set at rule 41 never changes */
+  LOG_PROCEDURE_LINK_FIXED: { rule: 42, en: 'a movement names its procedure when it is recorded; the link is not changed afterwards', vi: 'một lần xuất kho ghi thủ thuật ngay khi ghi nhận; liên kết này không được thay đổi sau đó' },
+  /** FEFO found nothing to pick: every lot is empty or expired */
+  NO_USABLE_LOT: { rule: null, en: 'no lot of this item is in date and in stock', vi: 'không có lô nào của vật tư này còn hạn và còn hàng' },
+  /** Only a lot past its date is written off as expired */
+  LOT_NOT_EXPIRED: { rule: null, en: 'that lot is still in date: use it, do not write it off', vi: 'lô này vẫn còn hạn: hãy sử dụng, không xuất huỷ' },
+  /** Nothing left to write off */
+  LOT_EMPTY: { rule: null, en: 'that lot holds nothing', vi: 'lô này không còn gì' },
   /** A lot cannot give more than it holds */
   STOCK_INSUFFICIENT: { rule: null, en: 'that lot does not hold that many', vi: 'lô hàng này không còn đủ số lượng đó' },
   /** One row per lot number printed on the box (`UNIQUE (inventory_item_id, lot_number)`) */

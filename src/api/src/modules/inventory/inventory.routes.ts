@@ -11,9 +11,12 @@ import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { idParam } from '../../platform/http/fields.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { unauthorized } from '../../shared/errors/AppError.js'
+import { consumeStock } from './consume-stock.js'
+import { getMaterials } from './get-materials.js'
 import { getStock } from './get-stock.js'
-import { receiveStockBody, toReceiveStockInput } from './inventory.http.js'
+import { consumeStockBody, receiveStockBody, toConsumeStockInput, toReceiveStockInput, writeOffBody } from './inventory.http.js'
 import { receiveStock } from './receive-stock.js'
+import { writeOffLot } from './write-off-lot.js'
 
 /** Behind the inventory group's role guard (`platform/auth/permissions.ts`). */
 export const inventoryRoutes = routeGroup('inventory', registerInventory)
@@ -30,5 +33,32 @@ async function registerInventory(app: FastifyInstance): Promise<void> {
       input: toReceiveStockInput(id, body), tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: principal.userId,
     })
     return reply.status(201).send(received)
+  })
+
+  app.post('/inventory-items/:id/consumptions', async (request, reply) => {
+    const principal = request.principal
+    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    const body = parseRequest(consumeStockBody, request.body)
+    const consumed = consumeStock({
+      input: toConsumeStockInput(id, body), tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: principal.userId,
+    })
+    return reply.status(201).send(consumed)
+  })
+
+  app.post('/inventory-batches/:id/write-off', async (request, reply) => {
+    const principal = request.principal
+    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id } = parseRequest(idParam, request.params)
+    const body = parseRequest(writeOffBody, request.body ?? {})
+    const written = writeOffLot({
+      batchId: id, notes: body.notes ?? null, tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: principal.userId,
+    })
+    return reply.status(201).send(written)
+  })
+
+  app.get('/procedures/:id/materials', async (request) => {
+    const { id } = parseRequest(idParam, request.params)
+    return getMaterials(app.tx, id)
   })
 }
