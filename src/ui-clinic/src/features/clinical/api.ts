@@ -26,6 +26,33 @@ export interface ClinicalOptions {
   staff: Array<{ id: string; fullName: string; role: 'Doctor' | 'Assistant'; employmentStatus: string }>
 }
 
+/** The latest clinical-trail entry on a record (slice S13): who last typed into it. */
+export interface LastEntry {
+  name: string
+  role: string
+  action: 'Created' | 'Updated' | 'EnteredInError' | 'Corrected'
+  at: string
+}
+
+export interface ClinicalTrailEntry {
+  id: string
+  entityType: 'HealthRecord' | 'ToothCondition' | 'ProcedureSession' | 'PatientMedia'
+  entityId: string
+  action: LastEntry['action']
+  recordedBy: { id: string; name: string; role: string }
+  recordedAt: string
+  summary: string
+  beforeSummary: string | null
+  afterSummary: string | null
+  reason: string | null
+}
+
+export interface ClinicalTrail {
+  personId: string
+  patientName: string
+  entries: ClinicalTrailEntry[]
+}
+
 export interface ChartFinding {
   id: string
   toothCode: string
@@ -37,6 +64,7 @@ export interface ChartFinding {
   note: string | null
   observedByName: string
   observedAt: string
+  lastEntry: LastEntry | null
 }
 
 export interface ChartProcedureTooth {
@@ -55,12 +83,15 @@ export interface ChartSession {
   id: string
   sessionNumber: number
   status: 'Scheduled' | 'Completed' | 'Cancelled'
+  /** `staff_profile.id` of the treating clinician — never changed by whoever types. */
+  performedBy: string
   performedByName: string
   assistantName: string | null
   visitId: string | null
   completedAt: string | null
   progressNote: string | null
   nextStepNote: string | null
+  lastEntry: LastEntry | null
 }
 
 export interface ChartProcedure {
@@ -121,9 +152,18 @@ export const clinicalApi = {
       `/api/clinic/procedures/${enc(procedureId)}/sessions`,
       jsonBody(body),
     ),
-  completeSession: (sessionId: string, body: { progressNote: string | null; nextStepNote: string | null }) =>
+  trail: (personId: string) => apiFetch<ClinicalTrail>(`/api/clinic/patients/${enc(personId)}/clinical-trail`),
+  completeSession: (
+    sessionId: string,
+    body: { progressNote: string | null; nextStepNote: string | null; dictatedBy: string | null },
+  ) =>
     apiFetch<{ id: string; sessionNumber: number; procedureStatus: string; completedSessions: number; plannedSessions: number }>(
       `/api/clinic/sessions/${enc(sessionId)}/complete`,
+      jsonBody(body),
+    ),
+  correctSession: (sessionId: string, body: { progressNote: string | null; nextStepNote: string | null; reason: string }) =>
+    apiFetch<{ id: string; progressNote: string | null; nextStepNote: string | null }>(
+      `/api/clinic/sessions/${enc(sessionId)}/corrections`,
       jsonBody(body),
     ),
   unlinkTooth: (procedureId: string, linkId: string) =>

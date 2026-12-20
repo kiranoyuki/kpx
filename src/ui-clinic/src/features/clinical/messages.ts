@@ -38,6 +38,7 @@ export const clinicalMessages = defineMessages({
     'notice.enteredInError': '{id} marked as entered in error — it stays on the record',
     'notice.linked': 'Planned work linked to the tooth ({id})',
     'notice.unlinked': 'Work taken off tooth {tooth} ({id})',
+    'notice.corrected': 'Session {n} corrected — the trail keeps the earlier note',
     'notice.started': 'Session {n} started — procedure is {status}',
     'notice.startedOnVisit': 'Session {n} started on visit {visit} — procedure is {status}',
     'notice.completed': 'Session {n} completed ({done} of {planned}) — procedure is {status}',
@@ -184,6 +185,7 @@ export const clinicalMessages = defineMessages({
     'notice.enteredInError': '{id} đã được đánh dấu ghi nhầm — mục này vẫn nằm trong hồ sơ',
     'notice.linked': 'Đã gắn công việc dự kiến vào răng ({id})',
     'notice.unlinked': 'Đã gỡ công việc khỏi răng {tooth} ({id})',
+    'notice.corrected': 'Đã sửa buổi {n} — nhật ký giữ lại ghi chú trước đó',
     'notice.started': 'Đã bắt đầu buổi {n} — thủ thuật đang ở trạng thái {status}',
     'notice.startedOnVisit':
       'Đã bắt đầu buổi {n} trong lượt khám {visit} — thủ thuật đang ở trạng thái {status}',
