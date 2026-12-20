@@ -49,7 +49,9 @@ describe('opening a pay run', () => {
     const r = run(db, 'st-ast01', '2026-09')
     expect([r.periodStart, r.periodEnd, r.status]).toEqual(['2026-09-01', '2026-09-30', 'Draft'])
     expect(r.commission.map((e) => [e.id, e.amountVnd])).toEqual([['ce-08', 150_000], ['ce-10', 25_000], ['ce-12', 25_000], ['ce-14', 120_000]])
-    expect([r.commissionVnd, r.netPayVnd]).toEqual([320_000, 320_000])
+    // 540 + 480 minutes at 55,000/h, the 500,000 credit adj-02, and the commission; at-11 is still open, so not yet.
+    expect([r.hoursWorked, r.basePayVnd, r.commissionVnd, r.creditsVnd, r.debitsVnd, r.netPayVnd]).toEqual([17, 935_000, 320_000, 500_000, 0, 1_755_000])
+    expect(r.shifts.map((s) => s.id)).toEqual(['at-09', 'at-10'])
     expect(status(db, 'ce-14')).toEqual({ status: 'IncludedInPayroll', record: r.id })
   })
 
@@ -87,7 +89,7 @@ describe('opening a pay run', () => {
     db.sqlite.prepare("INSERT INTO invoice_line (id, invoice_id, session_id, description, unit_price, quantity, discount_amount, vat_rate, vat_amount, line_total) VALUES ('il-x', 'inv-x', 'ps-new', 'RCT review', 1000000, 1, 0, 0, 0, 1000000)").run()
     const [earned] = db.tx.write((t) => earnSessionCommission(t, { sessionId: 'ps-new', at: toInstant(TEST_NOW), ids: SeqIds('ce-new') }))
     expect(status(db, earned?.id ?? '')).toEqual({ status: 'IncludedInPayroll', record: r.id })
-    expect(db.sqlite.prepare('SELECT commission_total AS c, net_pay AS n FROM payroll_record WHERE id = ?').get(r.id)).toEqual({ c: 510_000, n: 510_000 })
+    expect(db.sqlite.prepare('SELECT commission_total AS c, net_pay AS n FROM payroll_record WHERE id = ?').get(r.id)).toEqual({ c: 510_000, n: 40_000_000 + 510_000 - 1_500_000 })
   })
 })
 

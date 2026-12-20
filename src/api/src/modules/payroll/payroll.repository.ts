@@ -1,11 +1,12 @@
 /**
- * Payroll records (slice S19.2). S19 opens a draft run and keeps its
- * commission total; gathering attendance and adjustments, and approval, are S20.
+ * Payroll records (slices S19.2, S20): a draft run, the rows settled into it
+ * (commission, shifts, adjustments), and the totals that follow from them.
  */
 
 import type { Tx } from '@kpx/db'
 
 import type { PayPeriod } from '../commission/settle-entry.js'
+import { basePayOf, hoursOf, netOf, type Totals, type Wage } from './domain/pay.js'
 
 export interface RunRow extends PayPeriod {
   staff_name: string
@@ -35,17 +36,91 @@ export function insertRun(tx: Tx, r: { id: string; staffId: string; start: strin
   tx.run(tx.qb.insertInto('payroll_record').values({ id: r.id, staff_id: r.staffId, period_start: r.start, period_end: r.end }))
 }
 
-/** Bring a draft's commission total, and so its net pay, up to the entries settled into it (one update: `ck_pay_net`). */
+/** The wage in force on `date`. */
+export const wageOn = (tx: Tx, staffId: string, date: string): Wage | undefined =>
+  tx.get<Wage>(tx.qb.selectFrom('wage_rate').select(['wage_type', 'rate']).where('staff_id', '=', staffId).where('effective_from', '<=', date).orderBy('effective_from', 'desc').limit(1))
+
+/** What the rows settled into a record add up to (rules 66–69 check these on approval). */
+export function totalsOf(tx: Tx, record: PayPeriod): Totals {
+  const shifts = tx.all<{ date: string; minutes: number }>(
+    tx.qb.selectFrom('attendance_log').select(['date', 'total_minutes as minutes']).where('payroll_record_id', '=', record.id).where('total_minutes', 'is not', null),
+  ).map((s) => ({ minutes: Number(s.minutes), rate: Number(wageOn(tx, record.staff_id, s.date)?.rate ?? 0) }))
+  const commission = tx.get<{ t: number | null }>(tx.qb.selectFrom('commission_entry').select((s) => s.fn.sum<number>('amount').as('t')).where('payroll_record_id', '=', record.id))?.t
+  const adjusted = (direction: 'Credit' | 'Debit') =>
+    Number(tx.get<{ t: number | null }>(
+      tx.qb.selectFrom('payroll_adjustment').select((s) => s.fn.sum<number>('amount').as('t')).where('payroll_record_id', '=', record.id).where('direction', '=', direction),
+    )?.t ?? 0)
+  return {
+    hoursWorked: hoursOf(shifts),
+    basePayVnd: basePayOf(wageOn(tx, record.staff_id, record.period_end), shifts),
+    commissionVnd: Number(commission ?? 0),
+    creditsVnd: adjusted('Credit'),
+    debitsVnd: adjusted('Debit'),
+  }
+}
+
+/** Bring a draft's totals up to the rows settled into it, in one update (`ck_pay_net`). An approved run is never touched (rule 70). */
 export function refreshTotals(tx: Tx, recordId: string): void {
-  const total = Number(
-    tx.get<{ t: number | null }>(tx.qb.selectFrom('commission_entry').select((s) => s.fn.sum<number>('amount').as('t')).where('payroll_record_id', '=', recordId))?.t ?? 0,
-  )
+  const record = payPeriod(tx, recordId)
+  if (record === undefined) return
+  const t = totalsOf(tx, record)
   tx.run(
     tx.qb.updateTable('payroll_record')
-      .set((eb) => ({ commission_total: total, net_pay: eb(eb('base_pay', '+', total), '+', eb('total_credits', '-', eb.ref('total_debits'))) }))
+      .set({ total_hours_worked: t.hoursWorked, base_pay: t.basePayVnd, commission_total: t.commissionVnd, total_credits: t.creditsVnd, total_debits: t.debitsVnd, net_pay: netOf(t) })
       .where('id', '=', recordId).where('status', '=', 'Draft'),
   )
 }
+
+export const runStatus = (tx: Tx, id: string): string | undefined =>
+  tx.get<{ status: string }>(tx.qb.selectFrom('payroll_record').select('status').where('id', '=', id))?.status
+
+/** Closed shifts in the period not yet paid by any run. */
+export const pendingShiftsIn = (tx: Tx, record: PayPeriod): string[] =>
+  tx.all<{ id: string }>(
+    tx.qb.selectFrom('attendance_log').select('id').where('staff_id', '=', record.staff_id).where('payroll_record_id', 'is', null)
+      .where('total_minutes', 'is not', null).where('date', '>=', record.period_start).where('date', '<=', record.period_end).orderBy('clock_in'),
+  ).map((r) => r.id)
+
+export function settleShift(tx: Tx, shiftId: string, recordId: string): void {
+  tx.run(tx.qb.updateTable('attendance_log').set({ payroll_record_id: recordId }).where('id', '=', shiftId).where('payroll_record_id', 'is', null))
+}
+
+export interface AdjustmentRow {
+  id: string
+  staff_id: string
+  direction: string
+  amount: number
+  reason: string
+  status: string
+  payroll_record_id: string | null
+  created_at: string
+}
+
+const adjustments = (tx: Tx) =>
+  tx.qb.selectFrom('payroll_adjustment').select(['id', 'staff_id', 'direction', 'amount', 'reason', 'status', 'payroll_record_id', 'created_at'])
+
+export const pendingAdjustmentsOf = (tx: Tx, staffId: string): AdjustmentRow[] =>
+  tx.all<AdjustmentRow>(adjustments(tx).where('staff_id', '=', staffId).where('status', '=', 'Pending').orderBy('created_at').orderBy('id'))
+
+export const adjustmentsSettledInto = (tx: Tx, recordId: string): AdjustmentRow[] =>
+  tx.all<AdjustmentRow>(adjustments(tx).where('payroll_record_id', '=', recordId).orderBy('created_at').orderBy('id'))
+
+export function insertAdjustment(tx: Tx, a: { id: string; staffId: string; direction: string; amountVnd: number; reason: string; relatedCommissionEntryId: string | null; relatedInvoiceId: string | null; relatedFailureId: string | null; payrollRecordId: string | null; createdBy: string; createdAt: string }): void {
+  tx.run(tx.qb.insertInto('payroll_adjustment').values({
+    id: a.id, staff_id: a.staffId, direction: a.direction, amount: a.amountVnd, reason: a.reason,
+    related_commission_entry_id: a.relatedCommissionEntryId, related_invoice_id: a.relatedInvoiceId, related_failure_id: a.relatedFailureId,
+    payroll_record_id: a.payrollRecordId, status: a.payrollRecordId === null ? 'Pending' : 'IncludedInPayroll', created_by: a.createdBy, created_at: a.createdAt,
+  }))
+}
+
+/** Settlement only: the one update an adjustment ever takes (rule 43). */
+export function settleAdjustmentRow(tx: Tx, adjustmentId: string, recordId: string): void {
+  tx.run(tx.qb.updateTable('payroll_adjustment').set({ status: 'IncludedInPayroll', payroll_record_id: recordId }).where('id', '=', adjustmentId).where('status', '=', 'Pending'))
+}
+
+/** Does a row with this id exist in this table? For the optional links on an adjustment. */
+export const exists = (tx: Tx, table: 'commission_entry' | 'invoice' | 'treatment_failure', id: string): boolean =>
+  tx.get(tx.qb.selectFrom(table).select('id').where('id', '=', id)) !== undefined
 
 const runColumns = ['r.id', 'r.staff_id', 'u.full_name as staff_name', 'r.period_start', 'r.period_end', 'r.status', 'r.total_hours_worked', 'r.base_pay',
   'r.commission_total', 'r.total_credits', 'r.total_debits', 'r.net_pay'] as const

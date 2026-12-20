@@ -27,7 +27,7 @@ describe('/payroll/runs', () => {
     const read = (await t.inject({ method: 'GET', url: `/api/clinic/payroll/runs/${run.id}`, as: 'u-mgr01' })).json() as PayRun
     expect(read.commission.map((e) => e.id)).toEqual(['ce-08', 'ce-10', 'ce-12', 'ce-14'])
     const list = (await t.inject({ method: 'GET', url: '/api/clinic/payroll/runs?month=2026-09', as: 'u-mgr01' })).json() as PayRunSummary[]
-    expect(list.map((r) => [r.staff.id, r.status, r.netPayVnd])).toEqual([['st-ast01', 'Draft', 320_000]])
+    expect(list.map((r) => [r.staff.id, r.status, r.netPayVnd])).toEqual([['st-ast01', 'Draft', 1_755_000]])
   })
 
   it('August, paid, is listed as recorded', async () => {
@@ -49,5 +49,27 @@ describe('/payroll/runs', () => {
   it.each(['u-rec01', 'u-doc01'])('%s is not in the payroll group → 403', async (as) => {
     const r = await api().inject({ method: 'POST', url: '/api/clinic/payroll/runs', as, payload: { staffId: 'st-ast01', month: '2026-09' } })
     expect([r.statusCode, r.json().error.code]).toEqual([403, 'ROLE_NOT_PERMITTED'])
+  })
+})
+
+describe('/payroll/adjustments and re-gathering', () => {
+  it('the manager raises a credit; it waits for the next run, which gathers it', async () => {
+    const t = api()
+    const raised = await t.inject({ method: 'POST', url: '/api/clinic/payroll/adjustments', as: 'u-mgr01', payload: { staffId: 'st-doc04', direction: 'Credit', amountVnd: 250_000, reason: 'Weekend cover.', relatedInvoiceId: '' } })
+    expect([raised.statusCode, raised.json().payRunId]).toEqual([201, null])
+    const run = (await t.inject({ method: 'POST', url: '/api/clinic/payroll/runs', as: 'u-acc01', payload: { staffId: 'st-doc04', month: '2026-09' } })).json() as PayRun
+    expect([run.creditsVnd, run.adjustments.map((a) => a.reason)]).toEqual([250_000, ['Weekend cover.']])
+    const again = await t.inject({ method: 'POST', url: `/api/clinic/payroll/runs/${run.id}/gather`, as: 'u-acc01' })
+    expect([again.statusCode, (again.json() as PayRun).netPayVnd]).toEqual([200, run.netPayVnd])
+  })
+
+  it('a blank reason or a zero amount → 400; the receptionist → 403; a paid run re-gathered → 422 PAYROLL_LOCKED_ONCE_APPROVED', async () => {
+    const t = api()
+    const post = (payload: object, as = 'u-acc01') => t.inject({ method: 'POST', url: '/api/clinic/payroll/adjustments', as, payload })
+    expect((await post({ staffId: 'st-doc04', direction: 'Credit', amountVnd: 1000, reason: '  ' })).statusCode).toBe(400)
+    expect((await post({ staffId: 'st-doc04', direction: 'Debit', amountVnd: 0, reason: 'x' })).statusCode).toBe(400)
+    expect((await post({ staffId: 'st-doc04', direction: 'Credit', amountVnd: 1000, reason: 'x' }, 'u-rec01')).statusCode).toBe(403)
+    const locked = await t.inject({ method: 'POST', url: '/api/clinic/payroll/runs/pay-2608-ast01/gather', as: 'u-acc01' })
+    expect([locked.statusCode, locked.json().error.code]).toEqual([422, 'PAYROLL_LOCKED_ONCE_APPROVED'])
   })
 })
