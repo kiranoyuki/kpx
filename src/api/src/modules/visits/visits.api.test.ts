@@ -273,3 +273,27 @@ describe('the at-chair choices (S9)', () => {
     expect(read.json().choices.at(-1)).toMatchObject({ choice: 'AddNow', quotedAmountVnd: 500000, patientConsent: true })
   })
 })
+
+describe('the end of the visit (S11)', () => {
+  it('the chair sends v-05 to the desk; the desk accepts, opens a payment follow-up, and closes', async () => {
+    const testApi = api()
+    const post = (url: string, as: string, payload?: Record<string, unknown>) =>
+      testApi.inject({ method: 'POST', url: `/api/clinic${url}`, as, ...(payload === undefined ? {} : { payload }) })
+
+    const noNote = await post('/visits/v-05/send-to-desk', 'u-ast01', {})
+    const sent = await post('/visits/v-05/send-to-desk', 'u-ast01', { actualWorkNote: 'Consultation; plan reviewed.', toUserId: '' })
+    const early = await post('/visits/v-05/close', 'u-rec01')
+    const accepted = await post(`/handovers/${(sent.json() as { id: string }).id}/accept`, 'u-rec01')
+    const badDate = await post('/visits/v-05/follow-up-tasks', 'u-rec01', { taskType: 'PaymentFollowUp', title: 'x', ownerId: 'u-rec01', dueDate: '2026-02-30', dueTime: '09:00' })
+    const closed = await post('/visits/v-05/close', 'u-rec01')
+    const checkout = await testApi.inject({ method: 'GET', url: '/api/clinic/visits/v-05/checkout', as: 'u-rec01' })
+
+    expect([noNote.statusCode, noNote.json().error]).toEqual([400, expect.objectContaining({ code: 'VALIDATION_FAILED', field: 'actualWorkNote' })])
+    expect([sent.statusCode, sent.json().visitStatus]).toEqual([201, 'Checkout'])
+    expect([early.statusCode, early.json().error]).toEqual([409, expect.objectContaining({ code: 'VISIT_CLOSE_BLOCKED', field: 'visitId' })])
+    expect(accepted.statusCode).toBe(200)
+    expect([badDate.statusCode, badDate.json().error.field]).toEqual([400, 'dueDate'])
+    expect([closed.statusCode, closed.json().status]).toEqual([200, 'Closed'])
+    expect(checkout.json()).toMatchObject({ status: 'Closed', blockers: ['VISIT_NOT_OPEN'], handover: { status: 'Accepted', acceptedBy: 'Phạm Thu Hà' } })
+  })
+})

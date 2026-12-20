@@ -1,5 +1,5 @@
 /**
- * Routes for visit operations (module 12, slices S7 and S8). Registered under
+ * Routes for visit operations (module 12, slices S7–S11). Registered under
  * `/api/clinic`, whose `onRequest` hook has already refused anyone who is not
  * staff; the principal check below is for the type system.
  */
@@ -12,7 +12,10 @@ import { parseRequest } from '../../platform/http/request.js'
 import { acceptHandover } from './accept-handover.js'
 import { addVisitWait } from './add-visit-wait.js'
 import { chairChoiceBody, toRecordChairChoiceInput } from './chair-choice.http.js'
+import { followUpTaskBody, sendToDeskBody, toOpenFollowUpTaskInput, toSendToDeskInput } from './checkout.http.js'
+import { closeVisit } from './close-visit.js'
 import { getChairChoices } from './get-chair-choices.js'
+import { getCheckout } from './get-checkout.js'
 import { acceptStaffChange, declineStaffChange } from './answer-staff-change.js'
 import { readinessBody, readinessBoardQuery, toSetChairReadinessInput } from './chair-readiness.http.js'
 import { declineHandover } from './decline-handover.js'
@@ -20,6 +23,7 @@ import { getPendingHandovers } from './get-pending-handovers.js'
 import { getQueue } from './get-queue.js'
 import { getReadinessBoard } from './get-readiness-board.js'
 import { getVisitOptions } from './get-visit-options.js'
+import { openFollowUpTask } from './open-follow-up-task.js'
 import { openVisit } from './open-visit.js'
 import { openVisitBody, toOpenVisitInput } from './open-visit.http.js'
 import { declineHandoverBody, newIssueBody, sendToChairBody } from './handovers.http.js'
@@ -28,6 +32,7 @@ import { recordChairChoice } from './record-chair-choice.js'
 import { requestStaffChange } from './request-staff-change.js'
 import { resolveVisitWait } from './resolve-visit-wait.js'
 import { sendToChair } from './send-to-chair.js'
+import { sendToDesk } from './send-to-desk.js'
 import { setChairReadiness } from './set-chair-readiness.js'
 import { staffChangeBody, staffChangeDeclineBody, toRequestStaffChangeInput } from './staff-change.http.js'
 import { addWaitBody, resolveWaitBody, toAddVisitWaitInput } from './visit-waits.http.js'
@@ -162,5 +167,40 @@ export async function visitRoutes(app: FastifyInstance): Promise<void> {
       staffId: staffId(request),
     })
     return reply.status(201).send(recorded)
+  })
+
+  // ---- The end of the visit (S11) ----
+
+  app.post('/visits/:id/send-to-desk', async (request, reply) => {
+    const visitId = (request.params as { id: string }).id
+    const body = parseRequest(sendToDeskBody, request.body)
+    const sent = sendToDesk({
+      input: toSendToDeskInput(visitId, body),
+      tx: app.tx,
+      clock: app.clock,
+      ids: app.ids,
+      staffId: staffId(request),
+    })
+    return reply.status(201).send(sent)
+  })
+
+  app.get('/visits/:id/checkout', async (request) => getCheckout(app.tx, (request.params as { id: string }).id))
+
+  app.post('/visits/:id/follow-up-tasks', async (request, reply) => {
+    const visitId = (request.params as { id: string }).id
+    const body = parseRequest(followUpTaskBody, request.body)
+    const task = openFollowUpTask({
+      input: toOpenFollowUpTaskInput(visitId, body),
+      tx: app.tx,
+      clock: app.clock,
+      ids: app.ids,
+      staffId: staffId(request),
+    })
+    return reply.status(201).send(task)
+  })
+
+  app.post('/visits/:id/close', async (request) => {
+    const visitId = (request.params as { id: string }).id
+    return closeVisit({ visitId, tx: app.tx, clock: app.clock, staffId: staffId(request) })
   })
 }

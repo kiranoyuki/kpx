@@ -201,6 +201,16 @@ export const CATALOGUE = {
   /** A new issue is assessed by a working doctor (slice S8.3) */
   ASSESSOR_NOT_DOCTOR: { rule: null, en: 'the assessment must be owned by a doctor who is working now', vi: 'việc đánh giá phải do một bác sĩ đang làm việc phụ trách' },
 
+  // ---- Closing the visit, rules 95-96 (module 12; slice S11) ----------------
+  /** Rule 95 — nothing still waiting, and the desk has accepted the chair's handover */
+  VISIT_CLOSE_BLOCKED: { rule: 95, en: 'the visit still has an open blocker or an unaccepted desk handover', vi: 'lượt khám vẫn còn việc đang chờ hoặc phiếu bàn giao về quầy chưa được nhận' },
+  /** Rule 96 — money still owed needs someone owning its collection */
+  VISIT_CLOSE_BALANCE: { rule: 96, en: 'the visit still has an unpaid balance and no agreed follow-up', vi: 'lượt khám vẫn còn số dư chưa thanh toán và chưa có việc theo dõi đã thống nhất' },
+  /** Only a patient still in the chair is handed back to the desk (slice S11) */
+  VISIT_NOT_IN_CHAIR: { rule: null, en: 'that patient is not in the chair', vi: 'bệnh nhân này không ở trên ghế' },
+  /** A visit closes from checkout, once the patient has left the chair (slice S11) */
+  VISIT_NOT_AT_CHECKOUT: { rule: null, en: 'the patient has not left the chair yet', vi: 'bệnh nhân chưa rời ghế' },
+
   // ---- Chair readiness rules 97-99 (module 12; slice S8.1) ------------------
   /** Rule 97 — the readiness check is for the appointment's own chair */
   READINESS_CHAIR_MISMATCH: { rule: 97, en: 'the readiness check is for a different chair than the appointment', vi: 'việc kiểm tra sẵn sàng đang dành cho một ghế khác với ghế của lịch hẹn' },
