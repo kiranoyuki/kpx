@@ -29,6 +29,9 @@ export interface FollowUp {
   nextAttempt: ClinicMoment | null
   outcome: string | null
   cancelledReason: string | null
+  /** Who opened the task, and when (slice S14). */
+  openedBy: string
+  opened: ClinicMoment
 }
 
 export interface Attempt {
