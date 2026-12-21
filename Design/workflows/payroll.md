@@ -1,6 +1,6 @@
 # A pay run
 
-**Status:** Draft · **Slice:** S20 (opened in S19.2) · **Rules:** 43–47, 66–72 · **Ruling:** `decisions.md` 7 is out of date (see `attendance.md`)
+**Status:** Draft · **Slice:** S20 (opened in S19.2) · **Rules:** 43–47, 66–72 (72: S20.3) · **Ruling:** `decisions.md` 7 is out of date (see `attendance.md`)
 
 ## In one paragraph
 
@@ -49,6 +49,21 @@ every total from the settled rows, and refuses on the first figure that no
 longer matches (rules 66–69, in that order). A refusal undoes the gathering
 too. Once approved, the run is fixed. Either the accountant or the manager
 then marks it **paid**, which only an approved run can be.
+
+## Receptionist bounties (S20.3)
+
+The desk earns a fixed bounty when the desk **closes a visit** that completes one of these:
+
+- **A new patient's first visit.** The receptionist who registered them earns it (cr-05, 100,000).
+- **A follow-up they booked** (`appointment.followed_up_by`). The patient came back (cr-06, 50,000).
+
+Each is a performance-log row plus the commission entry that pays it, written in the close's own transaction. If a draft run is open for that day, the entry joins it. A patient's registration and a follow-up appointment each pay once. Only a receptionist earns one (rule 72, `RPL_NOT_A_RECEPTIONIST`): a follow-up booked by a doctor earns nothing, and the visit still closes.
+
+The **receptionist KPI** (`GET /payroll/receptionist-kpi?month`) shows, per receptionist:
+
+- follow-ups booked and follow-ups kept;
+- patients registered and first visits completed;
+- the bounties those earned.
 
 ## Examples
 

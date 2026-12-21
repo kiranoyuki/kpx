@@ -59,6 +59,8 @@ export interface BookAppointmentInput {
   durationMinutes: number
   type: AppointmentType
   notes?: string | null
+  /** The booking came from the desk's follow-up contact: the booker is credited when the patient comes back (slice S20.3). */
+  fromFollowUp?: boolean
 }
 
 export interface BookAppointmentDeps {
@@ -193,6 +195,7 @@ export function bookWithin(t: Tx, { input, ids, staffId, createdAt, channel = 'F
     createdBy: staffId,
     createdAt,
     bookingChannel: channel,
+    followedUpBy: input.fromFollowUp === true ? staffId : null,
   })
   // The reminder is owed from the moment the booking exists: same write (slice S16).
   recordAppointmentReminder(t, {

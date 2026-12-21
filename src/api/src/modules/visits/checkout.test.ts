@@ -51,7 +51,7 @@ function refusal(fn: () => unknown): AppError {
   throw new Error('expected a refusal, but the command succeeded')
 }
 
-const close = (db: TestDatabase, visitId = 'v-06') => closeVisit({ visitId, tx: db.tx, clock, staffId: 'u-rec01' })
+const close = (db: TestDatabase, visitId = 'v-06') => closeVisit({ visitId, tx: db.tx, clock, ids: SeqIds('rpl-close'), staffId: 'u-rec01' })
 const accept = (db: TestDatabase, handoverId = 'h-08') => acceptHandover({ handoverId, tx: db.tx, clock, staffId: 'u-rec01' })
 const blockers = (db: TestDatabase, visitId = 'v-06') => getCheckout(db.tx, visitId).blockers
 

@@ -10,6 +10,7 @@ import { parseRequest } from '../../platform/http/request.js'
 import { forbidden, unauthorized } from '../../shared/errors/AppError.js'
 import { approvePayrollRun, payPayrollRun } from './approve-payroll-run.js'
 import { getPayrollRun, getPayrollRuns, regatherPayrollRun } from './get-payroll-runs.js'
+import { getReceptionistKpi } from './get-receptionist-kpi.js'
 import { openPayrollRun } from './open-payroll-run.js'
 import { raiseAdjustment } from './raise-adjustment.js'
 
@@ -32,6 +33,8 @@ const adjustmentBody = z.object({
 
 export const payrollRoutes = routeGroup('payroll', async (app: FastifyInstance) => {
   app.get('/payroll/runs', async (request) => getPayrollRuns({ tx: app.tx, month: parseRequest(runsQuery, request.query).month }))
+
+  app.get('/payroll/receptionist-kpi', async (request) => getReceptionistKpi({ tx: app.tx, month: parseRequest(runsQuery, request.query).month }))
 
   app.get('/payroll/runs/:id', async (request) => getPayrollRun({ tx: app.tx, id: parseRequest(idParam, request.params).id }))
 

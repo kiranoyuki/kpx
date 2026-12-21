@@ -205,6 +205,6 @@ async function registerVisits(app: FastifyInstance): Promise<void> {
 
   app.post('/visits/:id/close', async (request) => {
     const visitId = (request.params as { id: string }).id
-    return closeVisit({ visitId, tx: app.tx, clock: app.clock, staffId: staffId(request) })
+    return closeVisit({ visitId, tx: app.tx, clock: app.clock, ids: app.ids, staffId: staffId(request) })
   })
 }
