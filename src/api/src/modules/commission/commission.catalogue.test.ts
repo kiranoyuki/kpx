@@ -1,4 +1,4 @@
-/** The coverage gate for commission-entry codes (`conventions.md` §8): rules 53–65, once each, in both languages. */
+/** The coverage gate for commission-entry codes (`conventions.md` §8): rules 43–47, 53–65, 70 and 71, once each, in both languages. */
 
 import { describe, expect, it } from 'vitest'
 
@@ -19,6 +19,12 @@ const CODES: Record<string, number> = {
   CE_SETTLES_INTO_OWN_RECORD_ON_UPDATE: 64,
   CE_SETTLES_WITHIN_PERIOD_ON_UPDATE: 65,
   PAYROLL_NO_OVERLAP: 71,
+  ADJ_LOCKED_ONCE_SETTLED: 43,
+  ADJ_SETTLES_INTO_OWN_RECORD: 44,
+  ADJ_SETTLES_NOT_BEFORE_RAISED: 45,
+  ADJ_SETTLES_INTO_OWN_RECORD_ON_UPDATE: 46,
+  ADJ_SETTLES_NOT_BEFORE_RAISED_ON_UPDATE: 47,
+  PAYROLL_LOCKED_ONCE_APPROVED: 70,
 }
 
 describe('commission catalogue coverage', () => {
@@ -28,8 +34,9 @@ describe('commission catalogue coverage', () => {
     expect([entry.rule, entry.en.trim() !== '', entry.vi.trim() !== '']).toEqual([rule, true, true])
   })
 
-  it('carries rules 53–65 and 71 once each, and no other code claims one', () => {
-    const claimed = Object.values(CATALOGUE).flatMap((e) => (e.rule !== null && ((e.rule >= 53 && e.rule <= 65) || e.rule === 71) ? [e.rule] : [])).sort((a, b) => a - b)
-    expect(claimed).toEqual([53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 71])
+  it('carries the payroll rules 43–47, 53–65, 70 and 71 once each, and no other code claims one', () => {
+    const ours = (r: number) => (r >= 43 && r <= 47) || (r >= 53 && r <= 65) || r === 70 || r === 71
+    const claimed = Object.values(CATALOGUE).flatMap((e) => (e.rule !== null && ours(e.rule) ? [e.rule] : [])).sort((a, b) => a - b)
+    expect(claimed).toEqual([43, 44, 45, 46, 47, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 70, 71])
   })
 })

@@ -3,7 +3,7 @@
 import type { Tx } from '@kpx/db'
 
 import { clinicDateOf, instantOfStored } from '../../shared/time.js'
-import { entriesSettledInto, type RunRow } from './payroll.repository.js'
+import { adjustmentsSettledInto, entriesSettledInto, type RunRow } from './payroll.repository.js'
 
 export interface PayRunSummary {
   id: string
@@ -21,6 +21,8 @@ export interface PayRunSummary {
 
 export interface PayRun extends PayRunSummary {
   commission: { id: string; earnedOn: string; sessionId: string | null; source: string; amountVnd: number }[]
+  shifts: { id: string; date: string; minutes: number }[]
+  adjustments: { id: string; raisedOn: string; direction: string; amountVnd: number; reason: string }[]
 }
 
 export const summaryOf = (r: RunRow): PayRunSummary => ({
@@ -41,5 +43,11 @@ export const runOf = (t: Tx, r: RunRow): PayRun => ({
   ...summaryOf(r),
   commission: entriesSettledInto(t, r.id).map((e) => ({
     id: e.id, earnedOn: clinicDateOf(instantOfStored(e.earned_at)), sessionId: e.session_id, source: e.source_type, amountVnd: Number(e.amount),
+  })),
+  shifts: t.all<{ id: string; date: string; minutes: number }>(
+    t.qb.selectFrom('attendance_log').select(['id', 'date', 'total_minutes as minutes']).where('payroll_record_id', '=', r.id).orderBy('clock_in'),
+  ).map((s) => ({ id: s.id, date: s.date, minutes: Number(s.minutes) })),
+  adjustments: adjustmentsSettledInto(t, r.id).map((a) => ({
+    id: a.id, raisedOn: clinicDateOf(instantOfStored(a.created_at)), direction: a.direction, amountVnd: Number(a.amount), reason: a.reason,
   })),
 })

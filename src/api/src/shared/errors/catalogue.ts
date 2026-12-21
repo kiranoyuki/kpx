@@ -391,6 +391,12 @@ export const CATALOGUE = {
   WAITLIST_DATE_OUT_OF_RANGE: { rule: null, en: 'choose a day from today up to 90 days ahead', vi: 'hãy chọn một ngày từ hôm nay đến 90 ngày tới' },
   REQUEST_REFERENCE_UNKNOWN: { rule: null, en: 'no request has that reference', vi: 'không có yêu cầu nào mang mã này' },
   RATE_LIMITED: { rule: null, en: 'too many requests from here; please wait a few minutes', vi: 'quá nhiều yêu cầu từ đây; vui lòng đợi vài phút' },
+  // ---- Pay adjustments (slice S20): rules 43–47 -----------------------------
+  ADJ_LOCKED_ONCE_SETTLED: { rule: 43, en: 'a settled adjustment is immutable: raise an offsetting one instead', vi: 'khoản điều chỉnh đã quyết toán không thể sửa: hãy tạo một khoản bù trừ' },
+  ADJ_SETTLES_INTO_OWN_RECORD: { rule: 44, en: 'that payroll record belongs to a different staff member', vi: 'bảng lương đó thuộc về một nhân viên khác' },
+  ADJ_SETTLES_NOT_BEFORE_RAISED: { rule: 45, en: 'that adjustment was raised after this pay period closed', vi: 'khoản điều chỉnh đó được tạo sau khi kỳ lương này đã kết thúc' },
+  ADJ_SETTLES_INTO_OWN_RECORD_ON_UPDATE: { rule: 46, en: 'that payroll record belongs to a different staff member', vi: 'bảng lương đó thuộc về một nhân viên khác' },
+  ADJ_SETTLES_NOT_BEFORE_RAISED_ON_UPDATE: { rule: 47, en: 'that adjustment was raised after this pay period closed', vi: 'khoản điều chỉnh đó được tạo sau khi kỳ lương này đã kết thúc' },
   // ---- Commission entries (slice S19): rules 53–61 -------------------------
   CE_AMOUNT_NOT_PER_RULE: { rule: 53, en: 'commission amount does not match the rule it cites', vi: 'số tiền hoa hồng không khớp với quy tắc được áp dụng' },
   CE_RULE_NOT_YET_IN_FORCE: { rule: 54, en: 'that rule was not yet in force when the commission was earned', vi: 'quy tắc đó chưa có hiệu lực vào lúc phát sinh hoa hồng' },
@@ -406,6 +412,7 @@ export const CATALOGUE = {
   CE_SETTLES_INTO_OWN_RECORD_ON_UPDATE: { rule: 64, en: 'that payroll record belongs to a different staff member', vi: 'bảng lương đó thuộc về một nhân viên khác' },
   CE_SETTLES_WITHIN_PERIOD_ON_UPDATE: { rule: 65, en: 'that commission was not earned inside this pay period', vi: 'khoản hoa hồng đó không phát sinh trong kỳ lương này' },
   // ---- Pay runs (slice S19.2): rule 71 --------------------------------------
+  PAYROLL_LOCKED_ONCE_APPROVED: { rule: 70, en: 'an approved payroll record is immutable: raise a new adjustment instead', vi: 'bảng lương đã duyệt không thể sửa: hãy tạo một khoản điều chỉnh mới' },
   PAYROLL_NO_OVERLAP: { rule: 71, en: 'that pay period overlaps another already recorded for this staff member', vi: 'kỳ lương đó trùng với một kỳ lương khác đã ghi nhận cho nhân viên này' },
   // ---- Attendance (slice S18): rules 48–52 ---------------------------------
   ATT_HOURLY_ONLY: { rule: 48, en: 'attendance prices hourly wages: this staff member is not on one', vi: 'chấm công chỉ áp dụng cho lương theo giờ: nhân viên này không hưởng lương theo giờ' },
