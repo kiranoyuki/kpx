@@ -27,21 +27,35 @@ paid by a later run.
 | Credits, debits | the settled adjustments |
 | Net pay | base + commission + credits − debits |
 
-## Rules so far
+## Rules
 
 | # | Rule | Code |
 |---|---|---|
 | 43 | A settled adjustment never changes. A wrong one is offset by its opposite. | no update path |
 | 44 / 46 | An adjustment settles only into its own staff member's run (on insert / on update). | `ADJ_SETTLES_INTO_OWN_RECORD` / `_ON_UPDATE` |
 | 45 / 47 | An adjustment is never paid by a run that closed before it was raised. | `ADJ_SETTLES_NOT_BEFORE_RAISED` / `_ON_UPDATE` |
-| 70 | An approved run is fixed, and is not re-gathered. | `PAYROLL_LOCKED_ONCE_APPROVED` |
+| 66 | Approved base pay follows from the wage and the hours. | `PAYROLL_BASE_PAY_MISMATCH` |
+| 67 | Approved hours match the shifts settled in. | `PAYROLL_HOURS_MISMATCH` |
+| 68 | Approved commission matches the entries settled in. | `PAYROLL_COMMISSION_MISMATCH` |
+| 69 | Approved credits and debits match the adjustments settled in. | `PAYROLL_ADJUSTMENTS_MISMATCH` |
+| 70 | An approved run is fixed, and is neither re-gathered nor approved again. | `PAYROLL_LOCKED_ONCE_APPROVED` |
 | 71 | A staff member's pay periods never overlap. | `PAYROLL_NO_OVERLAP` |
+
+## Approving and paying (S20.2)
+
+The **manager** approves the figures they were shown. In the same write,
+approval first gathers anything that has arrived since. It then recomputes
+every total from the settled rows, and refuses on the first figure that no
+longer matches (rules 66–69, in that order). A refusal undoes the gathering
+too. Once approved, the run is fixed. Either the accountant or the manager
+then marks it **paid**, which only an approved run can be.
 
 ## Examples
 
 - **E1, the golden case.** The assistant's paid August run recomputes to the seed: 63.5 hours, each day at the rate in force then (45,000/h, then 55,000/h from 16 August). That is 3,252,500 base and 60,000 commission.
 - **E2, the assistant's September.** Shifts at-09 and at-10 (17 hours, 935,000) are gathered. at-11 is still open, so it is not gathered yet. Add 320,000 commission and the 500,000 credit adj-02: 1,755,000 net.
 - **E3, Dr Minh's September.** 40,000,000 salary, plus 360,000 commission, minus the 1,500,000 charge-back adj-01 for tf-01: 38,860,000.
+- **E5, stale figures.** The manager looks at the assistant's September (500,000 credits), and a 100,000 credit is raised before they approve. Approving on 500,000 is refused (`PAYROLL_ADJUSTMENTS_MISMATCH`), and approving on 600,000 succeeds.
 - **E4, an offset.** A 300,000 credit raised by mistake and its 300,000 debit leave net pay unchanged. Both stay on the record.
 
 ## Not decided yet
