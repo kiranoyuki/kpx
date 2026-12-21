@@ -55,7 +55,7 @@ gcloud artifacts repositories add-iam-policy-binding kpx --location=us-west1 \
 
 # ...used only by GitHub Actions runs of kiranoyuki/kpx on main.
 gcloud iam workload-identity-pools create github --location=global --display-name=GitHub
-gcloud iam workload-identity-pools providers create-oidc kpx --location=global \
+gcloud iam workload-identity-pools providers create-oidc kpx-github --location=global \
   --workload-identity-pool=github --issuer-uri=https://token.actions.githubusercontent.com \
   --attribute-mapping=google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref \
   --attribute-condition="assertion.repository=='kiranoyuki/kpx' && assertion.ref=='refs/heads/main'"
@@ -78,7 +78,7 @@ variables → Actions → Variables:
 | Variable | Value |
 |---|---|
 | `GCP_PROJECT_ID` | the project ID |
-| `GCP_WIF_PROVIDER` | `projects/<project-number>/locations/global/workloadIdentityPools/github/providers/kpx` |
+| `GCP_WIF_PROVIDER` | `projects/<project-number>/locations/global/workloadIdentityPools/github/providers/kpx-github` |
 | `GCP_DEPLOY_SA` | `kpx-deployer@<project-id>.iam.gserviceaccount.com` |
 
 Until they are set, runs on `main` still build and smoke-test the images, and
