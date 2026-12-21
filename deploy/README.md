@@ -13,8 +13,12 @@ internet ── Caddy (web image) ──┬─ <ip>.sslip.io          patient ap
 
 - **Images.** `.github/workflows/images.yml` builds both images from
   `deploy/Dockerfile`, smoke-tests the stack (`deploy/smoke.sh`), and on every
-  push to `main` publishes `ghcr.io/kiranoyuki/kpx-api:main` and `kpx-web:main`.
-  The VM only pulls them; it is too small to build.
+  push to `main` publishes `kpx-api:main` and `kpx-web:main` to the project's
+  **private** Artifact Registry. The VM only pulls them; it is too small to build.
+- **No stored keys.** GitHub Actions signs in to Google with Workload Identity
+  Federation, which trusts only `kiranoyuki/kpx` on `main`, as a service account
+  that may only upload images. The VM pulls as its own service account, which may
+  only read them.
 - **Host names.** [sslip.io](https://sslip.io) turns the VM's IP address into a
   host name (`34-82-10-5.sslip.io` resolves to `34.82.10.5`), and Caddy gets an
   HTTPS certificate for it. No domain needed; a real one can replace it later.
@@ -25,15 +29,66 @@ internet ── Caddy (web image) ──┬─ <ip>.sslip.io          patient ap
   are within Google's free tier. The public IPv4 address is not: about
   US$0.005 an hour, roughly US$3.65 a month, static or ephemeral alike. A static
   address left unattached costs more, so release it if you delete the VM.
+  Artifact Registry stores about 0.5 GB free, then about US$0.10 per GB a month;
+  `registry-cleanup.json` keeps the last five versions.
+
+## Set up the registry and publishing (once)
+
+From a machine with `gcloud` signed in as a project owner. `P` is the project ID.
+
+```sh
+P=<project-id>
+N=$(gcloud projects describe $P --format='value(projectNumber)')
+gcloud config set project $P
+gcloud services enable compute.googleapis.com artifactregistry.googleapis.com \
+  iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
+
+# The private registry, pruned to the last five versions.
+gcloud artifacts repositories create kpx --repository-format=docker --location=us-west1
+gcloud artifacts repositories set-cleanup-policies kpx --location=us-west1 \
+  --policy=deploy/registry-cleanup.json
+
+# Who uploads: a service account that may only write to that registry...
+gcloud iam service-accounts create kpx-deployer --display-name='kpx image publisher'
+gcloud artifacts repositories add-iam-policy-binding kpx --location=us-west1 \
+  --member=serviceAccount:kpx-deployer@$P.iam.gserviceaccount.com --role=roles/artifactregistry.writer
+
+# ...used only by GitHub Actions runs of kiranoyuki/kpx on main.
+gcloud iam workload-identity-pools create github --location=global --display-name=GitHub
+gcloud iam workload-identity-pools providers create-oidc kpx-github --location=global \
+  --workload-identity-pool=github --issuer-uri=https://token.actions.githubusercontent.com \
+  --attribute-mapping=google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref \
+  --attribute-condition="assertion.repository=='kiranoyuki/kpx' && assertion.ref=='refs/heads/main'"
+gcloud iam service-accounts add-iam-policy-binding kpx-deployer@$P.iam.gserviceaccount.com \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/$N/locations/global/workloadIdentityPools/github/attribute.repository/kiranoyuki/kpx"
+
+# Who downloads: the VM's own service account, which may only read images and write logs.
+gcloud iam service-accounts create kpx-vm --display-name='kpx staging VM'
+gcloud artifacts repositories add-iam-policy-binding kpx --location=us-west1 \
+  --member=serviceAccount:kpx-vm@$P.iam.gserviceaccount.com --role=roles/artifactregistry.reader
+gcloud projects add-iam-policy-binding $P \
+  --member=serviceAccount:kpx-vm@$P.iam.gserviceaccount.com --role=roles/logging.logWriter
+```
+
+Then tell the workflow where to publish, as **repository variables** (not secrets:
+none of these grants anything on its own), in GitHub under Settings → Secrets and
+variables → Actions → Variables:
+
+| Variable | Value |
+|---|---|
+| `GCP_PROJECT_ID` | the project ID |
+| `GCP_WIF_PROVIDER` | `projects/<project-number>/locations/global/workloadIdentityPools/github/providers/kpx-github` |
+| `GCP_DEPLOY_SA` | `kpx-deployer@<project-id>.iam.gserviceaccount.com` |
+
+Until they are set, runs on `main` still build and smoke-test the images, and
+say they did not publish. Re-run the latest **Images** run on `main` once they are.
 
 ## Create the VM (once)
 
-From a machine with `gcloud` signed in to the project:
+In the same shell, with `P` set as above:
 
 ```sh
-gcloud config set project <project-id>
-gcloud services enable compute.googleapis.com
-
 # A fixed address, so the URL survives stops and restarts.
 gcloud compute addresses create kpx-staging --region=us-west1
 
@@ -46,11 +101,13 @@ gcloud compute instances create kpx-staging \
   --image-family=debian-12 --image-project=debian-cloud \
   --boot-disk-size=30GB --boot-disk-type=pd-standard \
   --address=kpx-staging --tags=kpx-web \
+  --service-account=kpx-vm@$P.iam.gserviceaccount.com --scopes=cloud-platform \
   --metadata-from-file=startup-script=deploy/vm-startup.sh
 ```
 
 `deploy/vm-startup.sh` runs on every boot. It installs Docker the first time,
-writes `/opt/kpx/.env` from the VM's address, and starts the latest images. The
+lets Docker pull from the registry as the VM's service account, writes
+`/opt/kpx/.env` from the VM's project and address, and starts the latest images. The
 first boot takes a few minutes. The address to open:
 
 ```sh

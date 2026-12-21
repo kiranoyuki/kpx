@@ -1,7 +1,11 @@
 # The staging images (deploy/Dockerfile). Every run builds both images and
 # smoke-tests the real stack (deploy/compose.yml, deploy/smoke.sh). A push to
-# main then publishes them to GitHub's container registry, where the staging VM
-# pulls them from. Pull requests run this only when they touch the build.
+# main then publishes them to the project's private Artifact Registry, where the
+# staging VM pulls them from. Pull requests run this only when they touch the build.
+#
+# Publishing signs in to Google with no stored key: Workload Identity Federation
+# trusts this repo's main branch only (deploy/README.md). The three repository
+# variables say where: GCP_PROJECT_ID, GCP_WIF_PROVIDER, GCP_DEPLOY_SA.
 name: Images
 
 on:
@@ -22,13 +26,13 @@ concurrency:
 
 permissions:
   contents: read
-  packages: write
+  id-token: write
 
 jobs:
   images:
     runs-on: ubuntu-latest
     env:
-      REGISTRY: ghcr.io/${{ github.repository_owner }}
+      REGISTRY: us-west1-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/kpx
     steps:
       - uses: actions/checkout@v4
 
@@ -68,10 +72,23 @@ jobs:
           deploy/smoke.sh || { docker compose -f deploy/compose.yml logs; exit 1; }
           docker compose -f deploy/compose.yml down -v
 
+      - name: Say so when publishing is not set up yet
+        if: github.event_name != 'pull_request' && vars.GCP_PROJECT_ID == ''
+        run: echo "::warning::Images built and smoke-tested, not published; set GCP_PROJECT_ID, GCP_WIF_PROVIDER and GCP_DEPLOY_SA (deploy/README.md)."
+
+      - name: Sign in to Google Cloud
+        id: gcp
+        if: github.event_name != 'pull_request' && vars.GCP_PROJECT_ID != ''
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+          token_format: access_token
+
       - name: Publish
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && vars.GCP_PROJECT_ID != ''
         run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          echo "${{ steps.gcp.outputs.access_token }}" | docker login us-west1-docker.pkg.dev -u oauth2accesstoken --password-stdin
           for t in api web; do
             for tag in main "${{ github.sha }}"; do
               docker tag "kpx-$t:ci" "$REGISTRY/kpx-$t:$tag"

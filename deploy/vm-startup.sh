@@ -28,14 +28,22 @@ if [ ! -f /etc/docker/daemon.json ]; then
   systemctl restart docker
 fi
 
-# The compose file from main, and host names from this VM's external address:
-# 34.82.10.5 becomes 34-82-10-5.sslip.io (patient) and clinic.34-82-10-5.sslip.io.
+# The images are private, in this project's Artifact Registry. Docker signs in
+# as the VM's own service account (it may only read them); nothing is stored here.
+gcloud auth configure-docker us-west1-docker.pkg.dev --quiet
+
+# The compose file from main; image names from this VM's project, and host names
+# from its external address: 34.82.10.5 becomes 34-82-10-5.sslip.io (patient)
+# and clinic.34-82-10-5.sslip.io.
 mkdir -p /opt/kpx
 curl -fsSL https://raw.githubusercontent.com/kiranoyuki/kpx/main/deploy/compose.yml -o /opt/kpx/compose.yml
-ip=$(curl -fsS -H 'Metadata-Flavor: Google' \
-  http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip)
+metadata() { curl -fsS -H 'Metadata-Flavor: Google' "http://metadata.google.internal/computeMetadata/v1/$1"; }
+project=$(metadata project/project-id)
+ip=$(metadata instance/network-interfaces/0/access-configs/0/external-ip)
 host="${ip//./-}.sslip.io"
-printf 'KPX_PATIENT_HOST=%s\nKPX_CLINIC_HOST=clinic.%s\n' "$host" "$host" > /opt/kpx/.env
+registry="us-west1-docker.pkg.dev/$project/kpx"
+printf 'KPX_API_IMAGE=%s\nKPX_WEB_IMAGE=%s\nKPX_PATIENT_HOST=%s\nKPX_CLINIC_HOST=clinic.%s\n' \
+  "$registry/kpx-api:main" "$registry/kpx-web:main" "$host" "$host" > /opt/kpx/.env
 
 cd /opt/kpx
 docker compose pull

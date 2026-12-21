@@ -1,14 +1,16 @@
-# The staging server: the API and Caddy, from the images CI publishes.
+# The staging server: the API and Caddy, from the images CI publishes to the
+# project's private Artifact Registry.
 #
 #   docker compose -f deploy/compose.yml up -d
 #
-# Host names come from deploy/.env (see .env.example). The database lives in
+# Image names and host names come from .env (see .env.example); on the VM,
+# deploy/vm-startup.sh writes it. The database lives in
 # the kpx-data volume and survives restarts and upgrades.
 name: kpx-staging
 
 services:
   api:
-    image: ${KPX_API_IMAGE:-ghcr.io/kiranoyuki/kpx-api:main}
+    image: ${KPX_API_IMAGE:?set KPX_API_IMAGE in .env}
     restart: unless-stopped
     environment:
       # Seed data, no real people: stub auth stays on until real login exists.
@@ -20,7 +22,7 @@ services:
     networks: [kpx]
 
   web:
-    image: ${KPX_WEB_IMAGE:-ghcr.io/kiranoyuki/kpx-web:main}
+    image: ${KPX_WEB_IMAGE:?set KPX_WEB_IMAGE in .env}
     restart: unless-stopped
     environment:
       KPX_PATIENT_HOST: ${KPX_PATIENT_HOST:?set KPX_PATIENT_HOST in .env}

@@ -1,0 +1,12 @@
+[
+  {
+    "name": "keep-the-last-five",
+    "action": { "type": "Keep" },
+    "mostRecentVersions": { "keepCount": 5 }
+  },
+  {
+    "name": "delete-the-rest-after-a-week",
+    "action": { "type": "Delete" },
+    "condition": { "tagState": "any", "olderThan": "7d" }
+  }
+]
