@@ -108,3 +108,13 @@ describe('GET /payroll/receptionist-kpi', () => {
   })
 })
 
+describe('GET /payroll/staff', () => {
+  it('everyone with a wage by the month’s end — the assistant not before they started in July 2026', async () => {
+    const t = api()
+    const names = async (month: string) => ((await t.inject({ method: 'GET', url: `/api/clinic/payroll/staff?month=${month}`, as: 'u-acc01' })).json() as { staff: { id: string }[] }).staff.map((s) => s.id)
+    expect(await names('2026-09')).toContain('st-ast01')
+    expect(await names('2026-06')).not.toContain('st-ast01')
+    expect((await names('2026-09')).length).toBe(8)
+  })
+})
+

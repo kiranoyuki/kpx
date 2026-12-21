@@ -5,7 +5,7 @@ import type { Transactor } from '@kpx/db'
 import { notFound } from '../../shared/errors/AppError.js'
 import { gather } from './gather.js'
 import { monthBounds } from './domain/period.js'
-import { payPeriod, runById, runsStarting } from './payroll.repository.js'
+import { paidStaff, payPeriod, runById, runsStarting } from './payroll.repository.js'
 import { runOf, summaryOf, type PayRun, type PayRunSummary } from './run-view.js'
 
 export const getPayrollRuns = ({ tx, month }: { tx: Transactor; month: string }): PayRunSummary[] =>
@@ -28,3 +28,7 @@ export function regatherPayrollRun({ tx, id }: { tx: Transactor; id: string }): 
     return runOf(t, runById(t, id) as NonNullable<ReturnType<typeof runById>>)
   })
 }
+
+/** Who a run can be opened for in `month`: staff with a wage in force by its last day (slice S20.4). */
+export const getPaidStaff = ({ tx, month }: { tx: Transactor; month: string }): { staff: { id: string; name: string; role: string }[] } =>
+  tx.read((t) => ({ staff: paidStaff(t, monthBounds(month).end) }))

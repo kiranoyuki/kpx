@@ -50,7 +50,7 @@ describe('approving', () => {
   it('the figures shown match the rows: approved by the manager, then paid', () => {
     const { db, id } = september()
     const approved = approve(db, id)
-    expect([approved.status, approved.approvedBy, approved.netPayVnd]).toEqual(['Approved', 'u-mgr01', 1_755_000])
+    expect([approved.status, approved.approvedBy, approved.approvedByName, approved.netPayVnd]).toEqual(['Approved', 'u-mgr01', 'Nguyễn Thị Hương', 1_755_000])
     const paid = payPayrollRun({ id, tx: db.tx, clock })
     expect([paid.status, Date.parse(paid.paidAt ?? '')]).toEqual(['Paid', Date.parse(TEST_NOW)])
   })
