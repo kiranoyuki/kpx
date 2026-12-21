@@ -6,8 +6,8 @@
 
 import type { FastifyInstance } from 'fastify'
 
-import { routeGroup } from '../../platform/auth/permissions.js'
-import { notFound, unauthorized } from '../../shared/errors/AppError.js'
+import { ROLE_NOT_PERMITTED, routeGroup } from '../../platform/auth/permissions.js'
+import { forbidden, notFound, unauthorized } from '../../shared/errors/AppError.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { createPlan } from './create-plan.js'
@@ -20,6 +20,9 @@ import { recordDecision } from './record-decision.js'
 import { recordDecisionBody, toRecordDecisionInput } from './record-decision.http.js'
 import { quoteProposal } from './quote-proposal.js'
 import { quoteProposalQuery } from './quote-proposal.http.js'
+import { reviewPlanInput, submitPlanInput } from './plan-approval.http.js'
+import { submitPlan } from './submit-plan.js'
+import { reviewPlan } from './review-plan.js'
 
 /** Behind the planning group's role guard (`platform/auth/permissions.ts`, slice S14). */
 export const planningRoutes = routeGroup('planning', registerPlanning)
@@ -50,6 +53,32 @@ async function registerPlanning(app: FastifyInstance): Promise<void> {
     const { id } = parseRequest(idParam, request.params)
     const { today } = parseRequest(quoteProposalQuery, request.query)
     return quoteProposal({ input: { planId: id, today }, tx: app.tx, clock: app.clock })
+  })
+
+  app.post('/plans/:id/submit', async (request) => {
+    const principal = request.principal
+    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    if (!['Manager', 'Doctor'].includes(principal.role)) throw forbidden(ROLE_NOT_PERMITTED)
+    return submitPlan({
+      input: submitPlanInput(request.params, request.body),
+      tx: app.tx,
+      clock: app.clock,
+      ids: app.ids,
+      actingUserId: principal.userId,
+      mayActForOthers: principal.role === 'Manager',
+    })
+  })
+
+  app.post('/plans/:id/review', async (request) => {
+    const principal = request.principal
+    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    if (principal.role !== 'Manager') throw forbidden(ROLE_NOT_PERMITTED)
+    return reviewPlan({
+      input: reviewPlanInput(request.params, request.body),
+      tx: app.tx,
+      clock: app.clock,
+      actingUserId: principal.userId,
+    })
   })
 
   app.post('/plans/:id/procedures', async (request, reply) => {

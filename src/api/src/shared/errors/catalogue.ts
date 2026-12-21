@@ -470,6 +470,13 @@ export const CATALOGUE = {
   SCHEDULE_NEEDS_ONE_MODE: { rule: null, en: 'a schedule block is either a recurring weekday or a one-off date, never both', vi: 'khung lịch làm việc hoặc lặp lại theo thứ trong tuần, hoặc là một ngày riêng lẻ, không thể là cả hai' },
   /** `ck_appt_selfbooked_is_online` */
   SELF_BOOKED_MUST_BE_ONLINE: { rule: null, en: 'an appointment with no creator must be an online self-booking', vi: 'lịch hẹn không có người tạo phải là lịch bệnh nhân tự đặt trực tuyến' },
+  PLAN_NOT_DRAFT: { rule: null, en: 'only a Draft treatment plan can be submitted', vi: 'chỉ có thể gửi duyệt kế hoạch điều trị ở trạng thái Bản nháp' },
+  PLAN_EMPTY: { rule: null, en: 'add at least one procedure before submitting the plan', vi: 'hãy thêm ít nhất một thủ thuật trước khi gửi duyệt kế hoạch' },
+  PLAN_NOT_LEAD_DOCTOR: { rule: null, en: 'only the lead doctor or a manager can submit this plan', vi: 'chỉ bác sĩ phụ trách hoặc quản lý mới có thể gửi duyệt kế hoạch này' },
+  PLAN_SPECIAL_JUSTIFICATION_REQUIRED: { rule: null, en: 'a special procedure needs a clinical justification', vi: 'thủ thuật đặc biệt cần có căn cứ lâm sàng' },
+  PLAN_NOT_PENDING_APPROVAL: { rule: null, en: 'this treatment plan is not waiting for approval', vi: 'kế hoạch điều trị này không đang chờ duyệt' },
+  PLAN_REVIEW_NOTE_REQUIRED: { rule: null, en: 'rejecting a plan requires a review note', vi: 'từ chối kế hoạch cần có ghi chú của người duyệt' },
+  PLAN_SPECIAL_APPROVAL_MISSING: { rule: null, en: 'this plan has no pending special-procedure proposal', vi: 'kế hoạch này không có đề xuất thủ thuật đặc biệt đang chờ duyệt' },
   /** `ck_plan_dates` */
   PLAN_END_BEFORE_START: { rule: null, en: 'a treatment plan cannot be estimated to end before it starts', vi: 'kế hoạch điều trị không thể dự kiến kết thúc trước khi bắt đầu' },
   /** `ck_proc_completed_has_date` */
