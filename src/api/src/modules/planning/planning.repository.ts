@@ -23,12 +23,19 @@ export function staffExists(tx: Tx, id: string): boolean {
   )
 }
 
+export function staffIdOfUser(tx: Tx, userId: string): string | undefined {
+  return tx.get<{ id: string }>(
+    tx.qb.selectFrom('staff_profile').select('id').where('user_id', '=', userId),
+  )?.id
+}
+
 export interface PlanRow {
   id: string
   patient_id: string
   person_id: string
   patient_name: string
   doctor_id: string
+  doctor_user_id: string
   doctor_name: string
   title: string
   status: string
@@ -36,6 +43,7 @@ export interface PlanRow {
   start_date: string | null
   notes: string | null
   created_at: string
+  updated_at: string
 }
 
 function planQuery(tx: Tx) {
@@ -51,6 +59,7 @@ function planQuery(tx: Tx) {
       'pp.user_id as person_id',
       'pu.full_name as patient_name',
       'tp.doctor_id as doctor_id',
+      'sd.user_id as doctor_user_id',
       'du.full_name as doctor_name',
       'tp.title as title',
       'tp.status as status',
@@ -58,6 +67,7 @@ function planQuery(tx: Tx) {
       'tp.start_date as start_date',
       'tp.notes as notes',
       'tp.created_at as created_at',
+      'tp.updated_at as updated_at',
     ])
 }
 
@@ -99,6 +109,17 @@ export function insertPlan(tx: Tx, plan: NewPlan): void {
     }),
   )
 }
+
+export function setPlanStatus(tx: Tx, id: string, status: string, isSpecial: boolean, updatedAt: string): void {
+  tx.run(
+    tx.qb.updateTable('treatment_plan').set({
+      status,
+      is_special: isSpecial ? 1 : 0,
+      updated_at: updatedAt,
+    }).where('id', '=', id),
+  )
+}
+
 // ---- projections ----------------------------------------------------------
 
 export interface ProcedureRow {
@@ -108,6 +129,7 @@ export interface ProcedureRow {
   service: string
   pricing_basis: string
   vat_rate: number
+  is_special: number
   material_option_id: string | null
   material: string | null
   status: string
@@ -130,6 +152,7 @@ export function proceduresOf(tx: Tx, planId: string): ProcedureRow[] {
         'sc.name as service',
         'sc.pricing_basis as pricing_basis',
         'sc.vat_rate as vat_rate',
+        'sc.is_special as is_special',
         'pr.material_option_id as material_option_id',
         'mo.name as material',
         'pr.status as status',
@@ -229,6 +252,47 @@ export function insertDecision(tx: Tx, decision: NewDecision): void {
       note: decision.note,
     }),
   )
+}
+
+// ---- special-procedure approval ------------------------------------------
+
+export function insertSpecialProposal(tx: Tx, proposal: {
+  id: string
+  planId: string
+  proposedBy: string
+  serviceCategoryId: string
+  clinicalJustification: string
+}): void {
+  tx.run(tx.qb.insertInto('special_procedure_proposal').values({
+    id: proposal.id,
+    treatment_plan_id: proposal.planId,
+    proposed_by: proposal.proposedBy,
+    service_category_id: proposal.serviceCategoryId,
+    clinical_justification: proposal.clinicalJustification,
+    status: 'Pending',
+  }))
+}
+
+export function pendingSpecialProposalsOf(tx: Tx, planId: string): Array<{ id: string }> {
+  return tx.all<{ id: string }>(
+    tx.qb.selectFrom('special_procedure_proposal').select('id')
+      .where('treatment_plan_id', '=', planId).where('status', '=', 'Pending').orderBy('id'),
+  )
+}
+
+export function reviewPendingSpecialProposals(tx: Tx, review: {
+  planId: string
+  decision: 'Approved' | 'Rejected'
+  reviewedBy: string
+  reviewedAt: string
+  reviewNote: string | null
+}): void {
+  tx.run(tx.qb.updateTable('special_procedure_proposal').set({
+    status: review.decision,
+    reviewed_by: review.reviewedBy,
+    reviewed_at: review.reviewedAt,
+    review_note: review.reviewNote,
+  }).where('treatment_plan_id', '=', review.planId).where('status', '=', 'Pending'))
 }
 
 // ---- option lists ---------------------------------------------------------

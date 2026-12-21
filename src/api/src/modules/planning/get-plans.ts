@@ -27,6 +27,7 @@ export interface PlanSummary {
   personId: string
   patientName: string
   doctorId: string
+  doctorUserId: string
   doctorName: string
   title: string
   status: string
@@ -34,6 +35,7 @@ export interface PlanSummary {
   startDate: string | null
   notes: string | null
   createdAt: string
+  updatedAt: string
 }
 
 function toSummary(row: PlanRow): PlanSummary {
@@ -43,6 +45,7 @@ function toSummary(row: PlanRow): PlanSummary {
     personId: row.person_id,
     patientName: row.patient_name,
     doctorId: row.doctor_id,
+    doctorUserId: row.doctor_user_id,
     doctorName: row.doctor_name,
     title: row.title,
     status: row.status,
@@ -50,6 +53,7 @@ function toSummary(row: PlanRow): PlanSummary {
     startDate: row.start_date,
     notes: row.notes,
     createdAt: row.created_at,
+    updatedAt: row.updated_at,
   }
 }
 
@@ -64,6 +68,7 @@ export interface PlanProcedure {
   service: string
   materialOptionId: string | null
   material: string | null
+  isSpecial: boolean
   status: ProcedureStatus
   plannedSessions: number
   doctorNote: string | null
@@ -90,6 +95,7 @@ export function getPlanDetail(tx: Transactor, planId: string): PlanDetail | unde
         service: row.service,
         materialOptionId: row.material_option_id,
         material: row.material,
+        isSpecial: row.is_special === 1,
         status: row.status as ProcedureStatus,
         plannedSessions: row.planned_sessions,
         doctorNote: row.doctor_note,

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="330" viewBox="0 0 1000 330" role="img" aria-label="Real Vitest run: 2 plan approval test files and 10 tests passed">
+  <rect width="1000" height="330" rx="14" fill="#111827"/>
+  <rect x="0" y="0" width="1000" height="48" rx="14" fill="#1f2937"/>
+  <circle cx="26" cy="24" r="6" fill="#ef4444"/><circle cx="48" cy="24" r="6" fill="#f59e0b"/><circle cx="70" cy="24" r="6" fill="#22c55e"/>
+  <text x="94" y="29" fill="#d1d5db" font-family="monospace" font-size="15">@kpx/api — recorded 2026-12-21 16:06:57</text>
+  <g font-family="monospace" font-size="17">
+    <text x="28" y="82" fill="#93c5fd">npx vitest run src/modules/planning/plan-approval.test.ts src/modules/planning/plan-approval.api.test.ts</text>
+    <text x="28" y="122" fill="#e5e7eb"> RUN  v5.1.2 /home/khoa_le/workspace/kpx-clinic/kpx/src/api</text>
+    <text x="28" y="172" fill="#4ade80"> Test Files  2 passed (2)</text>
+    <text x="28" y="204" fill="#4ade80">      Tests  10 passed (10)</text>
+    <text x="28" y="240" fill="#d1d5db">   Start at  16:06:57</text>
+    <text x="28" y="272" fill="#d1d5db">   Duration  1.98s (import 50%, transform 27%, tests 22%, worker 1%)</text>
+  </g>
+  <text x="28" y="310" fill="#9ca3af" font-family="sans-serif" font-size="13">Source: /tmp/opencode/plan-approval-api-tests.txt (actual command output)</text>
+</svg>

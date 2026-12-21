@@ -4,7 +4,8 @@
  * "Mở đúng phiên bản kế hoạch bác sĩ đã duyệt" — the desk must know it is
  * quoting the plan the doctor approved. The plan's status travels with the
  * quote and `approved` says whether it is `Active`; the panel refuses to look
- * like a final figure when it is not. Approving a plan is not an S4 command.
+ * like a final figure when it is not. Submission and review live in
+ * `submit-plan.ts` and `review-plan.ts`; this read only reports their result.
  *
  * A read that makes a financial decision ("what is due today?") goes through
  * domain code, not SQL (`conventions.md` §2): prices, quantities and
