@@ -18,11 +18,13 @@ export interface PlanSummary {
   id: string
   personId: string
   patientName: string
+  doctorUserId: string
   doctorName: string
   title: string
   status: string
   paymentMode: 'Upfront' | 'PerSession'
   createdAt: string
+  updatedAt: string
 }
 
 export interface PlanProcedure {
@@ -30,6 +32,7 @@ export interface PlanProcedure {
   sequence: number
   service: string
   material: string | null
+  isSpecial: boolean
   status: ProcedureStatus
   plannedSessions: number
   doctorNote: string | null
@@ -68,4 +71,8 @@ export const planningApi = {
     planId: string,
     body: { serviceCategoryId: string; materialOptionId: string | null; plannedSessions: number; doctorNote: string | null },
   ) => apiFetch<{ id: string }>(`/api/clinic/plans/${encodeURIComponent(planId)}/procedures`, jsonBody(body)),
+  submit: (planId: string, clinicalJustification: string | null) =>
+    apiFetch<{ id: string; status: string }>(`/api/clinic/plans/${encodeURIComponent(planId)}/submit`, jsonBody({ clinicalJustification })),
+  review: (planId: string, decision: 'Approved' | 'Rejected', reviewNote: string | null) =>
+    apiFetch<{ id: string; status: string }>(`/api/clinic/plans/${encodeURIComponent(planId)}/review`, jsonBody({ decision, reviewNote })),
 }

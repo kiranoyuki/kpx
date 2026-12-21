@@ -28,6 +28,7 @@ import { useSearchParams } from 'react-router-dom'
 
 import type { ApiError } from '../../shared/api/client'
 import { applyFieldError, fieldIn } from '../../shared/forms/fieldErrors'
+import { useMe } from '../../shared/api/access'
 import { useT, type Worded } from '../../shared/i18n/messages'
 import { peopleApi } from '../people/api'
 import { planningApi, type PlanProcedure } from './api'
@@ -62,12 +63,15 @@ interface PlanValues {
 export function PlansPage() {
   const queryClient = useQueryClient()
   const t = useT(planningMessages)
+  const me = useMe()
   const [params, setParams] = useSearchParams()
   const personId = params.get('person') ?? undefined
   const planId = params.get('plan') ?? undefined
 
   const [notice, setNotice] = useState<Worded<typeof planningMessages.en> | undefined>()
   const [pageError, setPageError] = useState<string | undefined>()
+  const [clinicalJustification, setClinicalJustification] = useState('')
+  const [reviewNote, setReviewNote] = useState('')
   const [proposeForm] = Form.useForm<ProposeValues>()
   const [planForm] = Form.useForm<PlanValues>()
   const chosenService = Form.useWatch('serviceCategoryId', proposeForm)
@@ -133,12 +137,39 @@ export function PlansPage() {
     },
   })
 
+  const approvalChanged = async (result: { status: string }) => {
+    setPageError(undefined)
+    setClinicalJustification('')
+    setReviewNote('')
+    setNotice({ text: (tr) => tr('plan.approvalChanged', { status: tr.value('planStatus', result.status) }) })
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['plan'] }),
+      queryClient.invalidateQueries({ queryKey: ['plans'] }),
+    ])
+  }
+  const approvalError = (error: ApiError) => setPageError(`${error.code}: ${error.message}`)
+  const submit = useMutation<{ id: string; status: string }, ApiError, void>({
+    mutationFn: () => planningApi.submit(planId ?? '', clinicalJustification.trim() || null),
+    onSuccess: approvalChanged,
+    onError: approvalError,
+  })
+  const review = useMutation<{ id: string; status: string }, ApiError, 'Approved' | 'Rejected'>({
+    mutationFn: (decision) => planningApi.review(planId ?? '', decision, reviewNote.trim() || null),
+    onSuccess: approvalChanged,
+    onError: approvalError,
+  })
+
   const columns: TableProps<PlanProcedure>['columns'] = [
     { title: '#', dataIndex: 'sequence', key: 'sequence', width: 48 },
     {
       title: t('column.procedure'),
       key: 'procedure',
-      render: (_, row) => (row.material === null ? row.service : `${row.service} — ${row.material}`),
+      render: (_, row) => (
+        <Space size={4} wrap>
+          <span>{row.material === null ? row.service : `${row.service} — ${row.material}`}</span>
+          {row.isSpecial && <Tag color="purple">{t('procedure.special')}</Tag>}
+        </Space>
+      ),
     },
     {
       title: t('column.status'),
@@ -151,6 +182,11 @@ export function PlansPage() {
   ]
 
   const materials = (options.data?.materials ?? []).filter((m) => m.serviceCategoryId === chosenService)
+  const hasSpecial = plan.data?.procedures.some((procedure) => procedure.isSpecial) ?? false
+  const maySubmit = plan.data?.status === 'Draft' && (
+    me.data?.role === 'Manager' || (me.data?.role === 'Doctor' && me.data.id === plan.data.doctorUserId)
+  )
+  const mayReview = plan.data?.status === 'PendingApproval' && me.data?.role === 'Manager'
 
   return (
     <Space orientation="vertical" size="large" style={{ width: '100%' }}>
@@ -249,6 +285,42 @@ export function PlansPage() {
             <Descriptions.Item label={t('plan.leadDoctor')}>{plan.data.doctorName}</Descriptions.Item>
             <Descriptions.Item label={t('plan.payment')}>{t.value('payment', plan.data.paymentMode)}</Descriptions.Item>
           </Descriptions>
+          {maySubmit && (
+            <Space orientation="vertical" style={{ width: '100%', marginBottom: 16 }}>
+              {hasSpecial && (
+                <Input.TextArea
+                  aria-label={t('plan.clinicalJustification')}
+                  placeholder={t('plan.clinicalJustification')}
+                  value={clinicalJustification}
+                  onChange={(event) => setClinicalJustification(event.target.value)}
+                  rows={2}
+                />
+              )}
+              <Button type="primary" loading={submit.isPending} onClick={() => submit.mutate()}>
+                {hasSpecial ? t('plan.submitForApproval') : t('plan.approveActivate')}
+              </Button>
+            </Space>
+          )}
+          {mayReview && (
+            <Space orientation="vertical" style={{ width: '100%', marginBottom: 16 }}>
+              <Text strong>{t('plan.managerReview')}</Text>
+              <Input.TextArea
+                aria-label={t('plan.reviewNote')}
+                placeholder={t('plan.reviewNotePlaceholder')}
+                value={reviewNote}
+                onChange={(event) => setReviewNote(event.target.value)}
+                rows={2}
+              />
+              <Space>
+                <Button type="primary" loading={review.isPending} onClick={() => review.mutate('Approved')}>
+                  {t('plan.approve')}
+                </Button>
+                <Button danger loading={review.isPending} onClick={() => review.mutate('Rejected')}>
+                  {t('plan.reject')}
+                </Button>
+              </Space>
+            </Space>
+          )}
           <Table<PlanProcedure>
             rowKey="id"
             size="small"
