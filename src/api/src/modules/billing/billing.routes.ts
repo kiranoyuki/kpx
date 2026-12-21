@@ -96,7 +96,7 @@ async function registerBilling(app: FastifyInstance): Promise<void> {
     const { id } = parseRequest(idParam, request.params)
     const key = idempotencyKeyOf(request.headers)
     const body = parseRequest(issueBody, request.body)
-    return issueInvoice({ input: toIssueInput(id, body, key), tx: app.tx, clock: app.clock })
+    return issueInvoice({ input: toIssueInput(id, body, key), tx: app.tx, clock: app.clock, ids: app.ids })
   })
 
   // Money-changing: an Idempotency-Key header is required (conventions.md §7).
