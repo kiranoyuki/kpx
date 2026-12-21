@@ -10,11 +10,13 @@ import { z } from 'zod'
 import { routeGroup } from '../../platform/auth/permissions.js'
 import { id } from '../../platform/http/fields.js'
 import { parseRequest } from '../../platform/http/request.js'
-import { getCommission } from './get-commission.js'
+import { getCommission, getEarningStaff } from './get-commission.js'
 
 const commissionQuery = z.object({ staffId: id, month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'month must be YYYY-MM').optional() })
 
 export const commissionRoutes = routeGroup('payroll', async (app: FastifyInstance) => {
+  app.get('/commission/staff', async () => getEarningStaff({ tx: app.tx }))
+
   app.get('/commission', async (request) => {
     const { staffId, month } = parseRequest(commissionQuery, request.query)
     return getCommission({ tx: app.tx, clock: app.clock, staffId, month: month ?? null })
