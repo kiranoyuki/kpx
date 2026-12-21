@@ -1,0 +1,37 @@
+# Two sites on one server. Caddy gets an HTTPS certificate for each host name
+# on its own; KPX_PATIENT_HOST and KPX_CLINIC_HOST come from deploy/.env.
+#
+# The patient site reaches only the public API; the clinic site reaches all of it.
+
+(spa) {
+	encode zstd gzip
+	# Staging: keep it out of search engines.
+	header X-Robots-Tag "noindex, nofollow"
+	# Built assets have content hashes in their names, so they never change.
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	handle {
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+{$KPX_PATIENT_HOST} {
+	handle /api/public/* {
+		reverse_proxy api:3000
+	}
+	handle /api/* {
+		respond 404
+	}
+	root * /srv/patient
+	import spa
+}
+
+{$KPX_CLINIC_HOST} {
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+	root * /srv/clinic
+	import spa
+}

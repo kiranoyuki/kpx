@@ -98,5 +98,9 @@ export function actingUserHeaders(): Record<string, string> {
  * The switcher is development-only: it is not rendered in a production build.
  * The header itself is harmless there — the API refuses stub auth outright in
  * production — but offering a "mock login" button to staff would not be.
+ *
+ * The one exception is the staging build (`deploy/`), which runs on seed data
+ * with stub auth deliberately on: it is built with `VITE_KPX_MOCK_AUTH=true` so
+ * testers can act as each role. A real deployment never sets it.
  */
-export const MOCK_USER_SWITCHER_ENABLED = import.meta.env.DEV
+export const MOCK_USER_SWITCHER_ENABLED: boolean = import.meta.env.DEV || import.meta.env.VITE_KPX_MOCK_AUTH === 'true'

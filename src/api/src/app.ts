@@ -35,6 +35,8 @@ export interface AppDeps {
   clock?: Clock
   /** Defaults to UuidIds. Tests pass SeqIds. */
   ids?: Ids
+  /** Proxies trusted to name the caller (`TRUST_PROXY`); absent trusts none. */
+  trustProxy?: string
 }
 
 /**
@@ -58,7 +60,7 @@ declare module 'fastify' {
 // is what makes it testable via fastify.inject() (see app.test.ts) and keeps
 // main.ts the only place that binds a port.
 export function buildApp(deps: AppDeps): FastifyInstance {
-  const app = Fastify({ logger: deps.logger ?? true })
+  const app = Fastify({ logger: deps.logger ?? true, trustProxy: deps.trustProxy ?? false })
 
   // Before anything else: a server that starts while trusting a header anyone
   // can set is worse than one that does not start.

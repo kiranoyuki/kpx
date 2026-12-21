@@ -5,6 +5,27 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-21 — A public staging server runs stub auth on seed data
+
+**Was.** The app ran only on developers' machines. `NODE_ENV=production` turns stub auth
+off and the production clinic build hides the mock-user switcher, so a production build
+had no way to sign anyone in.
+
+**Now.** The owner wants a server on the internet to try every feature before real login
+is built, and accepts that it has no login. `deploy/` runs one on a Google Cloud VM:
+seed data, `ALLOW_STUB_AUTH=true` set explicitly, and a clinic app built with
+`VITE_KPX_MOCK_AUTH=true` so the switcher shows. Anyone with the URL can act as any staff
+member, so it must never hold real patients. The API learns to trust a reverse proxy's
+`X-Forwarded-For` (`TRUST_PROXY`, off by default) so the public rate limit still counts
+callers one by one behind Caddy.
+
+**Unchanged.** Without either flag, a production build behaves as before: no stub auth,
+no switcher. One API process is still the only writer (`conventions.md` §3): the server
+runs a single API container. Real data waits for real login and for a production
+database that is not the seed (`REMAINING_WORK.md`).
+
+---
+
 ## 2026-12-20 — Roles decide which parts of the clinic app a staff member reaches (slice S14)
 
 **Was.** Any staff member who passed the `v_portal_access` guard could call every

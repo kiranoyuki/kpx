@@ -19,3 +19,6 @@ db/*.db-shm
 .gitignore
 .vscode
 .idea
+
+# Local env files hold host names and secrets; never bake them into an image.
+**/.env

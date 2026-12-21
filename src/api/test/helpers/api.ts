@@ -53,6 +53,8 @@ export interface TestApiOptions extends TestDatabaseOptions {
   clock?: Clock
   /** Defaults to SeqIds('test'). */
   ids?: Ids
+  /** Default none: `X-Forwarded-For` is ignored. */
+  trustProxy?: string
 }
 
 function idFromView(db: TestDatabase, where: string): string {
@@ -74,6 +76,7 @@ export function createTestApi(options: TestApiOptions = {}): TestApi {
     allowStubAuth: options.allowStubAuth ?? true,
     routes: options.routes,
     logger: options.logger ?? false,
+    trustProxy: options.trustProxy,
     clock,
     ids,
   })

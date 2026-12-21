@@ -11,8 +11,8 @@ import { createTestApi, TEST_NOW, type TestApi } from '../../../test/helpers/api
 import { waitlistPublicRoutes } from './waitlist.routes.js'
 
 const open: TestApi[] = []
-function api(clock = FixedClock(TEST_NOW)): TestApi {
-  const created = createTestApi({ routes: { public: [waitlistPublicRoutes] }, clock })
+function api(clock = FixedClock(TEST_NOW), trustProxy?: string): TestApi {
+  const created = createTestApi({ routes: { public: [waitlistPublicRoutes] }, clock, trustProxy })
   open.push(created)
   return created
 }
@@ -83,5 +83,26 @@ describe('rate limit', () => {
     expect(statuses).toEqual([201, 201, 201, 201, 201, 429])
     expect(sixth.json().error.code).toBe('RATE_LIMITED')
     expect(later.statusCode).toBe(201)
+  })
+})
+
+describe('rate limit behind a reverse proxy', () => {
+  // inject() connects from 127.0.0.1, which stands in for the proxy here.
+  const from = (t: TestApi, ip: string, i: number) =>
+    t.inject({ method: 'POST', url: '/api/public/booking-requests', payload: { ...ASK, phone: `09035552${String(i).padStart(2, '0')}` }, headers: { 'x-forwarded-for': ip } })
+
+  it('behind a trusted proxy, each caller it names has its own allowance', async () => {
+    const t = api(FixedClock(TEST_NOW), 'loopback')
+    const statuses: number[] = []
+    for (let i = 0; i < 6; i += 1) statuses.push((await from(t, '203.0.113.7', i)).statusCode)
+    const other = await from(t, '198.51.100.20', 9)
+    expect([...statuses, other.statusCode]).toEqual([201, 201, 201, 201, 201, 429, 201])
+  })
+
+  it('with no trusted proxy, a caller cannot dodge the limit by setting X-Forwarded-For', async () => {
+    const t = api()
+    const statuses: number[] = []
+    for (let i = 0; i < 6; i += 1) statuses.push((await from(t, `203.0.113.${String(i)}`, i)).statusCode)
+    expect(statuses).toEqual([201, 201, 201, 201, 201, 429])
   })
 })
