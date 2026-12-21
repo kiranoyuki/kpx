@@ -3,6 +3,7 @@ import { config } from './config.js'
 import { openDatabase } from '@kpx/db'
 import { CLINIC_ROUTES } from './clinic-routes.js'
 import { waitlistPublicRoutes } from './modules/waitlist/waitlist.routes.js'
+import { mockPatientRoutes, patientPlanningRoutes } from './modules/planning/patient.routes.js'
 
 // The one long-lived handle for this process. Opened before the app so a bad
 // DATABASE_PATH fails here, at startup, rather than on the first request.
@@ -12,7 +13,11 @@ const app = buildApp({
   sqlite,
   allowStubAuth: config.allowStubAuth,
   trustProxy: config.trustProxy,
-  routes: { clinic: [...CLINIC_ROUTES], public: [waitlistPublicRoutes] },
+  routes: {
+    clinic: [...CLINIC_ROUTES],
+    public: [waitlistPublicRoutes, mockPatientRoutes],
+    patient: [patientPlanningRoutes],
+  },
 })
 
 async function start(): Promise<void> {

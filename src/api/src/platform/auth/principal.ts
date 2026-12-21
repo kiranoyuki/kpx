@@ -43,10 +43,11 @@ export const ACTING_USER_HEADER = 'x-acting-user'
 
 /** The single code for every refusal below — see `refuse` for why. */
 export const STAFF_AUTH_REQUIRED = 'STAFF_AUTH_REQUIRED'
+export const PATIENT_AUTH_REQUIRED = 'PATIENT_AUTH_REQUIRED'
 
 export type Principal =
   | { kind: 'staff'; userId: string; role: string; name: string }
-  | { kind: 'patient'; userId: string }
+  | { kind: 'patient'; userId: string; name: string }
   | { kind: 'anonymous' }
 
 declare module 'fastify' {
@@ -121,6 +122,25 @@ export function requireStaff(sqlite: SqliteDatabase): onRequestHookHandler {
     }
 
     request.principal = { kind: 'staff', userId, role: access.role, name: access.name }
+    done()
+  }
+}
+
+/**
+ * Mock patient sign-in uses the same explicitly enabled stub as staff auth.
+ * The portal is for seed/demo data only; real authentication replaces this
+ * guard before real patient records are exposed.
+ */
+export function requirePatient(sqlite: SqliteDatabase): onRequestHookHandler {
+  return function patientGuard(request, _reply, done) {
+    const header = request.headers[ACTING_USER_HEADER]
+    const userId = Array.isArray(header) ? header[0] : header
+    const access = userId === undefined || userId.trim() === '' ? undefined : lookupPortalAccess(sqlite, userId)
+    if (userId === undefined || access === undefined || !access.patient) {
+      request.log.warn({ reason: 'a valid patient principal is required' }, 'patient authorisation refused')
+      throw unauthorized(PATIENT_AUTH_REQUIRED)
+    }
+    request.principal = { kind: 'patient', userId, name: access.name }
     done()
   }
 }

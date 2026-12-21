@@ -1,9 +1,10 @@
 /**
- * The patient app's one way to the API (slice S17): its own small wrapper, no
- * sign-in, the chosen language sent so refusals come back worded in it. The
- * error shape is the API's one shape; `code` is the contract.
+ * The patient app's one way to the API: public requests and the explicitly
+ * mocked patient portal share error handling, but only patient requests carry
+ * the acting-user header. The error shape is the API's one shape; `code` is the contract.
  */
 
+import { getActingPatientId } from './actingPatient'
 import { savedLang } from './i18n'
 
 export class ApiError extends Error {
@@ -15,13 +16,13 @@ export class ApiError extends Error {
 /** The API could not be reached at all — shown as "call us", not a blank page. */
 export class Unreachable extends Error {}
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function request<T>(path: string, init: RequestInit = {}, prefix = '/api/public'): Promise<T> {
+  const headers = new Headers(init.headers)
+  headers.set('Accept-Language', savedLang())
+  if (init.body !== undefined) headers.set('Content-Type', 'application/json')
   let response: Response
   try {
-    response = await fetch(`/api/public${path}`, {
-      ...init,
-      headers: { 'Accept-Language': savedLang(), ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }) },
-    })
+    response = await fetch(`${prefix}${path}`, { ...init, headers })
   } catch {
     throw new Unreachable()
   }
@@ -38,11 +39,35 @@ export interface NewRequest {
   fullName: string; phone: string; email?: string; preferredDate: string; preferredPeriod: Period; serviceCategoryId?: string; note?: string
 }
 export type RequestStatus = 'Pending' | 'Booked' | 'Declined' | 'Withdrawn'
+export interface MockPatient { id: string; name: string }
+export type PlanStatus = 'Draft' | 'PendingApproval' | 'Active' | 'Completed' | 'Cancelled'
+export type ApprovalStatus = 'Pending' | 'Approved' | 'Rejected'
+export interface PlanApproval {
+  id: string; kind: 'SpecialProcedure' | 'Discount'; title: string; status: ApprovalStatus
+  reason: string; reviewNote: string | null; reviewedByName: string | null; reviewedAt: string | null
+}
+export interface TreatmentPlan {
+  id: string; title: string; status: PlanStatus; doctorName: string; paymentMode: 'Upfront' | 'PerSession'; updatedAt: string
+  procedures: Array<{ id: string; sequence: number; service: string; material: string | null; status: string }>
+  approvals: PlanApproval[]
+}
 
 export const publicApi = {
   services: () => request<{ services: Service[] }>('/services'),
   submit: (body: NewRequest) => request<{ reference: string; status: RequestStatus }>('/booking-requests', { method: 'POST', body: JSON.stringify(body) }),
   status: (reference: string) => request<{ reference: string; status: RequestStatus }>(`/booking-requests/${encodeURIComponent(reference)}`),
+  mockPatients: () => request<{ patients: MockPatient[] }>('/mock-patients'),
+}
+
+function patientRequest<T>(path: string): Promise<T> {
+  const id = getActingPatientId()
+  return request<T>(path, { headers: id === null ? {} : { 'X-Acting-User': id } }, '/api/patient')
+}
+
+/** Ownership is resolved by the API from this header; callers supply no patient or plan id. */
+export const patientApi = {
+  me: () => patientRequest<{ id: string; name: string }>('/me'),
+  plans: () => patientRequest<{ plans: TreatmentPlan[] }>('/plans'),
 }
 
 export const formatVnd = (n: number): string => `${n.toLocaleString('vi-VN')} ₫`

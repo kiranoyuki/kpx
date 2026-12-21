@@ -7,6 +7,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { LangContext, savedLang, saveLang, type Lang } from './i18n'
 import { PublicLayout } from './Layout'
 import { Contact, Home, Services, Visit } from './pages/Info'
+import { Portal } from './pages/Portal'
 import { Book, Check } from './pages/Requests'
 
 export function App() {
@@ -27,6 +28,7 @@ export function App() {
               <Route path="check" element={<Check />} />
               <Route path="visit" element={<Visit />} />
               <Route path="contact" element={<Contact />} />
+              <Route path="portal" element={<Portal />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

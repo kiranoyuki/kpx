@@ -30,7 +30,9 @@ import {
   ACTING_USER_HEADER,
   assertStubAuthAllowed,
   lookupPortalAccess,
+  requirePatient,
   requireStaff,
+  PATIENT_AUTH_REQUIRED,
   STAFF_AUTH_REQUIRED,
 } from './principal.js'
 
@@ -98,6 +100,13 @@ beforeEach(() => {
     },
     { prefix: '/api/clinic' },
   )
+  void app.register(
+    async (patient) => {
+      patient.addHook('onRequest', requirePatient(sqlite))
+      patient.get('/thing', (request) => ({ principal: request.principal }))
+    },
+    { prefix: '/api/patient' },
+  )
 })
 
 afterEach(async () => {
@@ -161,6 +170,29 @@ describe('a clinic route', () => {
 
   it('refuses a blank header rather than treating it as absent-but-fine', async () => {
     expect((await asUser('   ')).statusCode).toBe(401)
+  })
+})
+
+describe('a patient route', () => {
+  const asPatient = (id?: string) => app.inject({
+    method: 'GET', url: '/api/patient/thing',
+    headers: id === undefined ? {} : { [ACTING_USER_HEADER]: id },
+  })
+
+  it('lets an Active patient through and names them', async () => {
+    const response = await asPatient('patient')
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ principal: { kind: 'patient', userId: 'patient', name: 'Person patient' } })
+  })
+
+  it('keeps patient access after staff employment ends', async () => {
+    expect((await asPatient('departed')).statusCode).toBe(200)
+  })
+
+  it.each([undefined, 'nobody', 'active'])('refuses missing, unknown, or staff-only identity: %s', async (id) => {
+    const response = await asPatient(id)
+    expect(response.statusCode).toBe(401)
+    expect(response.json().error.code).toBe(PATIENT_AUTH_REQUIRED)
   })
 })
 

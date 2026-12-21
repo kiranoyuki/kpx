@@ -5,6 +5,32 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-21 — Treatment-plan approval and a demo-only patient approval portal
+
+**Was.** A new treatment plan stayed `Draft`: no command or screen submitted or activated it.
+Special-procedure proposals existed only as seeded rows, and the patient app had no signed-in
+records area.
+
+**Now.** The lead doctor (or a manager) submits a non-empty Draft plan. An ordinary plan becomes
+`Active` directly. A plan containing special services becomes `PendingApproval` and creates one
+pending `SpecialProcedureProposal` per special procedure, with the doctor's clinical justification.
+Only a manager reviews it: approval activates the plan; rejection requires a note and returns the
+plan to `Draft`, retaining rejected proposals as history. Submission, proposal writes and plan state
+changes are transactional, including rollback tests.
+
+The patient app has a read-only `/portal` page showing the signed-in patient's plans, procedure
+states, overall plan approval state, and every special-procedure and discount proposal with review
+details. `/api/patient/plans` derives ownership from the patient principal; the client supplies no
+patient id.
+
+**Mock authentication is not real authentication.** By owner request, the demo patient portal uses
+`X-Acting-User`, like the clinic demo. It is available only in development or an explicitly enabled
+mock-auth staging build, while the API has `ALLOW_STUB_AUTH=true`. `/api/public/mock-patients`
+provides the demo choices. This remains suitable only for seed/test data, never real patients; the
+Phase J real-auth requirement is unchanged and must replace this guard before real records go live.
+
+---
+
 ## 2026-12-21 — A public staging server runs stub auth on seed data
 
 **Was.** The app ran only on developers' machines. `NODE_ENV=production` turns stub auth

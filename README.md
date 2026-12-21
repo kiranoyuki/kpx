@@ -21,9 +21,14 @@ Node 26 is required; every package declares it under `engines`. Each package
 installs and runs on its own. `@kpx/api` builds `@kpx/db` for you.
 
 ```sh
-cd src/api      && npm ci && npm run dev     # http://localhost:3000/api/health
-cd src/ui-clinic && npm ci && npm run dev    # http://localhost:5173
+cd src/api       && npm ci && npm run dev     # http://localhost:3000/api/health
+cd src/ui-clinic  && npm ci && npm run dev    # http://localhost:5173
+cd src/ui-patient && npm ci && npm run dev    # http://localhost:5174/portal
 ```
+
+The patient portal's mock sign-in lists demo patients and shows their treatment-plan
+and approval states. It is for seed/test data only; real patient records require the
+Phase J authentication work.
 
 Every package has the same four scripts:
 

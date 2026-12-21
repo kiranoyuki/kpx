@@ -11,7 +11,7 @@ import { CLINIC } from './clinic'
 import { useLang, useWords, type Key } from './i18n'
 
 const NAV: ReadonlyArray<[string, Key]> = [
-  ['/', 'nav.home'], ['/services', 'nav.services'], ['/book', 'nav.book'], ['/check', 'nav.check'], ['/visit', 'nav.visit'], ['/contact', 'nav.contact'],
+  ['/', 'nav.home'], ['/services', 'nav.services'], ['/book', 'nav.book'], ['/check', 'nav.check'], ['/visit', 'nav.visit'], ['/contact', 'nav.contact'], ['/portal', 'nav.portal'],
 ]
 
 export function PublicLayout() {
