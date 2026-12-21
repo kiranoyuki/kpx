@@ -12,6 +12,10 @@
  * (rule 60) or on their own treatment (rule 61), and a role with no rate (a
  * manager at the chair) earns nothing. Each entry still passes the full
  * check in `recordCommissionEntry`.
+ *
+ * If a draft pay period is already open for that staff member and that day
+ * (slice S19.2), the entry joins it as it is written and the period's
+ * commission total is brought up to date.
  */
 
 import type { Tx } from '@kpx/db'
@@ -21,6 +25,7 @@ import { clinicDateOf, type Instant } from '../../shared/time.js'
 import { entryExists, pricedByIssuedInvoice, rulesInForce, sessionWork, staffRole } from './commission.repository.js'
 import { amountFor, applicableRule } from './domain/commission.js'
 import { recordCommissionEntry, type EntryToRecord } from './record-entry.js'
+import { draftPeriodCovering, refreshTotals } from '../payroll/payroll.repository.js'
 
 export function earnSessionCommission(t: Tx, { sessionId, at, ids }: { sessionId: string; at: Instant; ids: Ids }): EntryToRecord[] {
   const work = sessionWork(t, sessionId)
@@ -37,8 +42,10 @@ export function earnSessionCommission(t: Tx, { sessionId, at, ids }: { sessionId
     const rule = applicableRule(rulesInForce(t, staff.role, earnedOn), staffId, work.service_category_id)
     if (rule === undefined) continue
     const baseVnd = Number(work.billable_amount)
-    const entry = { id: ids.next(), staffId, sessionId, ruleId: rule.id, baseVnd, amountVnd: amountFor(rule, baseVnd), earnedAt: at }
+    const open = draftPeriodCovering(t, staffId, earnedOn)
+    const entry = { id: ids.next(), staffId, sessionId, ruleId: rule.id, baseVnd, amountVnd: amountFor(rule, baseVnd), earnedAt: at, payrollRecordId: open?.id ?? null }
     recordCommissionEntry(t, entry)
+    if (open !== undefined) refreshTotals(t, open.id)
     earned.push(entry)
   }
   return earned

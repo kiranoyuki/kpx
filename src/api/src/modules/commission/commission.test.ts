@@ -158,7 +158,7 @@ describe('recording an entry — one refusal per rule', () => {
 })
 
 describe('rule 57 — an entry records work done', () => {
-  it('no source file updates or deletes a commission entry (settlement arrives in S19.2)', () => {
+  it('the one update to a commission entry is its settlement, which sets only the status and the record; nothing deletes one', () => {
     const files: string[] = []
     const walk = (dir: string) => {
       for (const name of readdirSync(dir)) {
@@ -168,7 +168,9 @@ describe('rule 57 — an entry records work done', () => {
       }
     }
     walk(join(import.meta.dirname, '../..'))
-    const touching = files.filter((f) => /(updateTable|deleteFrom)\('commission_entry'\)/.test(readFileSync(f, 'utf8')))
-    expect(touching).toEqual([])
+    const writes = files.flatMap((f) =>
+      [...readFileSync(f, 'utf8').matchAll(/(updateTable|deleteFrom)\('commission_entry'\)(\.set\(\{([^}]*)\}\))?/g)].map((m) => [f.split('/src/').at(-1), m[1], m[3]?.trim()]),
+    )
+    expect(writes).toEqual([['modules/commission/commission.repository.ts', 'updateTable', "status: 'IncludedInPayroll', payroll_record_id: payrollRecordId"]])
   })
 })

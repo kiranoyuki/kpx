@@ -85,10 +85,12 @@ export const getRule = (tx: Tx, id: string): RuleRow | undefined =>
 export const entryExists = (tx: Tx, staffId: string, sessionId: string): boolean =>
   tx.get(tx.qb.selectFrom('commission_entry').select('id').where('staff_id', '=', staffId).where('session_id', '=', sessionId)) !== undefined
 
-export function insertEntry(tx: Tx, e: { id: string; staffId: string; sessionId: string; ruleId: string; baseVnd: number; amountVnd: number; earnedAt: string }): void {
+export function insertEntry(tx: Tx, e: { id: string; staffId: string; sessionId: string; ruleId: string; baseVnd: number; amountVnd: number; earnedAt: string; payrollRecordId?: string | null }): void {
+  const settled = (e.payrollRecordId ?? null) !== null
   tx.run(tx.qb.insertInto('commission_entry').values({
     id: e.id, staff_id: e.staffId, source_type: 'SessionCompleted', session_id: e.sessionId, performance_log_id: null,
-    commission_rule_id: e.ruleId, commission_base: e.baseVnd, amount: e.amountVnd, status: 'Pending', payroll_record_id: null, earned_at: e.earnedAt,
+    commission_rule_id: e.ruleId, commission_base: e.baseVnd, amount: e.amountVnd,
+    status: settled ? 'IncludedInPayroll' : 'Pending', payroll_record_id: e.payrollRecordId ?? null, earned_at: e.earnedAt,
   }))
 }
 
@@ -124,3 +126,12 @@ export function entriesOf(tx: Tx, staffId: string): { staff: { id: string; name:
   )
   return { staff, rows }
 }
+
+/** Settlement only: the status and the record, never the facts (rule 57). */
+export function settleEntryRow(tx: Tx, entryId: string, payrollRecordId: string): void {
+  tx.run(tx.qb.updateTable('commission_entry').set({ status: 'IncludedInPayroll', payroll_record_id: payrollRecordId }).where('id', '=', entryId).where('status', '=', 'Pending'))
+}
+
+/** A staff member's unsettled entries, oldest first. */
+export const pendingEntriesOf = (tx: Tx, staffId: string): { id: string; staff_id: string; earned_at: string }[] =>
+  tx.all<{ id: string; staff_id: string; earned_at: string }>(tx.qb.selectFrom('commission_entry').select(['id', 'staff_id', 'earned_at']).where('staff_id', '=', staffId).where('status', '=', 'Pending').orderBy('earned_at').orderBy('id'))
