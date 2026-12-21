@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { __parseAllowStubAuthForTest as parseAllowStubAuth } from './config.js'
+import { __parseAllowStubAuthForTest as parseAllowStubAuth, __parseTrustProxyForTest as parseTrustProxy } from './config.js'
 
 describe('ALLOW_STUB_AUTH', () => {
   it('is on by default outside production, so a clean clone runs', () => {
@@ -28,5 +28,19 @@ describe('ALLOW_STUB_AUTH', () => {
     expect(parseAllowStubAuth('TRUE', 'development')).toBe(false)
     expect(parseAllowStubAuth('1', 'development')).toBe(false)
     expect(parseAllowStubAuth('yes', 'development')).toBe(false)
+  })
+})
+
+describe('TRUST_PROXY', () => {
+  it('trusts no proxy by default, so X-Forwarded-For is ignored', () => {
+    expect(parseTrustProxy(undefined)).toBeUndefined()
+  })
+
+  it('takes addresses, ranges and presets, comma-separated', () => {
+    expect(parseTrustProxy('172.30.0.0/24, loopback')).toBe('172.30.0.0/24,loopback')
+  })
+
+  it('refuses an empty entry at startup rather than guessing', () => {
+    for (const bad of ['', ' ', '10.0.0.1,,loopback']) expect(() => parseTrustProxy(bad)).toThrow(/TRUST_PROXY/)
   })
 })

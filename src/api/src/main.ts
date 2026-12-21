@@ -11,6 +11,7 @@ const sqlite = openDatabase(config.databasePath)
 const app = buildApp({
   sqlite,
   allowStubAuth: config.allowStubAuth,
+  trustProxy: config.trustProxy,
   routes: { clinic: [...CLINIC_ROUTES], public: [waitlistPublicRoutes] },
 })
 

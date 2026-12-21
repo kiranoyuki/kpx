@@ -22,6 +22,14 @@ export interface Config {
   databasePath: string
   /** TODO(auth): removed in Phase J, with the stub it guards. */
   allowStubAuth: boolean
+  /**
+   * The reverse proxies allowed to name the caller in `X-Forwarded-For`: addresses,
+   * CIDR ranges or `proxy-addr` presets (`loopback`, `uniquelocal`), comma-separated.
+   * Behind Caddy on the staging server every request comes from Caddy, so without
+   * this the public rate limit would count every caller as one. Unset, the header
+   * is ignored, so a caller can't set it to dodge the limit.
+   */
+  trustProxy: string | undefined
 }
 
 /**
@@ -69,6 +77,15 @@ function parseAllowStubAuth(raw: string | undefined, nodeEnv: NodeEnv): boolean 
   return nodeEnv !== 'production'
 }
 
+function parseTrustProxy(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined
+  const entries = raw.split(',').map((e) => e.trim())
+  if (entries.some((e) => e === '')) {
+    throw new Error(`Invalid TRUST_PROXY: "${raw}" (expected addresses, CIDR ranges or presets, comma-separated)`)
+  }
+  return entries.join(',')
+}
+
 function parseConfig(env: NodeJS.ProcessEnv): Config {
   const nodeEnv = parseNodeEnv(env.NODE_ENV)
   return {
@@ -77,6 +94,7 @@ function parseConfig(env: NodeJS.ProcessEnv): Config {
     host: env.HOST ?? '0.0.0.0',
     databasePath: parseDatabasePath(env.DATABASE_PATH),
     allowStubAuth: parseAllowStubAuth(env.ALLOW_STUB_AUTH, nodeEnv),
+    trustProxy: parseTrustProxy(env.TRUST_PROXY),
   }
 }
 
@@ -84,3 +102,4 @@ export const config: Config = parseConfig(process.env)
 
 /** Exported for tests only: the default above is a security decision worth pinning. */
 export const __parseAllowStubAuthForTest = parseAllowStubAuth
+export const __parseTrustProxyForTest = parseTrustProxy
