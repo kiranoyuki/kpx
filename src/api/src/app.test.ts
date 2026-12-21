@@ -64,12 +64,13 @@ describe('route groups', () => {
     expect(response.json()).toEqual({ principal: { kind: 'anonymous' } })
   })
 
-  it('does not register /api/patient — it needs real auth, not the stub', async () => {
+  it('requires a patient principal for /api/patient even without patient modules', async () => {
     api = createTestApi()
 
     const response = await api.inject({ method: 'GET', url: '/api/patient/me' })
 
-    expect(response.statusCode).toBe(404)
+    expect(response.statusCode).toBe(401)
+    expect(response.json()).toMatchObject({ error: { code: 'PATIENT_AUTH_REQUIRED' } })
   })
 })
 

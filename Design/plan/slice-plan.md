@@ -213,10 +213,13 @@ Sizes: **S** small (1–2 dispatches) · **M** medium (2–4) · **L** large (4�
 - **Backend:** `create-plan`, `propose-procedure`, `record-decision` (rules 8, 9, 10 —
   chain: from-status match, decided_at ordering, legal transitions; rule 7 derives
   `treatment_procedure.status`), material rules 13/14
-  (`PROC_MATERIAL_REQUIRED`, `PROC_MATERIAL_WRONG_CATEGORY`); `quote-proposal`
-  (computes, stores nothing); declining requires reason (schema CHECK).
+  (`PROC_MATERIAL_REQUIRED`, `PROC_MATERIAL_WRONG_CATEGORY`); `submit-plan` and
+  manager-only `review-plan` (ordinary plans activate directly; special plans wait
+  for approval, rejection returns to Draft); `quote-proposal` (computes, stores
+  nothing); declining requires reason (schema CHECK).
 - **Frontend:** plan detail (from `v_plan_detail`), decision trail
-  (`v_procedure_trail`), quote panel with per-item amounts and due-today arithmetic.
+  (`v_procedure_trail`), role-aware submit/review controls, quote panel with per-item
+  amounts and due-today arithmetic. The patient portal shows the same approval states.
 - **Rule traceability:** 7–14.
 - **Test gate:** per-rule codes; decision chain ordering tests (FixedClock). Golden
   scenario: TT04 "Mở đúng phiên bản kế hoạch bác sĩ đã duyệt… ghi từng phần khách đồng

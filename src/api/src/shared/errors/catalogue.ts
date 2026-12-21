@@ -50,6 +50,7 @@ export const CATALOGUE = {
   NOT_FOUND: { rule: null, en: 'no such route', vi: 'không có đường dẫn này' },
   INTERNAL: { rule: null, en: 'internal server error', vi: 'lỗi máy chủ nội bộ' },
   STAFF_AUTH_REQUIRED: { rule: null, en: 'this endpoint is for clinic staff', vi: 'chức năng này chỉ dành cho nhân viên phòng khám' },
+  PATIENT_AUTH_REQUIRED: { rule: null, en: 'sign in to view your treatment plans', vi: 'vui lòng đăng nhập để xem kế hoạch điều trị của bạn' },
   /** Slice S14 — the caller is staff, but their role does not work in this part of the clinic (`platform/auth/permissions.ts`) */
   ROLE_NOT_PERMITTED: { rule: null, en: 'your role does not have access to this part of the clinic', vi: 'vai trò của bạn không được truy cập phần này của phòng khám' },
 

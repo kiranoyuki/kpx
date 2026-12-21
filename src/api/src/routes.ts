@@ -14,16 +14,16 @@
  * may ask who they are and which groups they reach, which is what the clinic
  * app's navigation is drawn from.
  *
- * `/api/patient/*` is deliberately absent. It needs real authentication, and
- * registering it now against the stub would put patient records behind a header
- * anyone can set. It arrives in Phase J with Phase P2.
+ * `/api/patient/*` uses the same explicitly enabled mock header as the clinic
+ * demo, scoped to the patient's own records. It is for seed/demo data only;
+ * Phase J must replace the stub before real patient data is exposed.
  */
 
 import type { SqliteDatabase } from '@kpx/db'
 import type { FastifyInstance } from 'fastify'
 
 import { groupsFor } from './platform/auth/permissions.js'
-import { allowAnonymous, requireStaff } from './platform/auth/principal.js'
+import { allowAnonymous, requirePatient, requireStaff } from './platform/auth/principal.js'
 
 /** A module's routes. Modules start supplying these at step 16. */
 export type RoutePlugin = (app: FastifyInstance) => void | Promise<void>
@@ -33,6 +33,8 @@ export interface RouteGroups {
   clinic?: RoutePlugin[]
   /** Unauthenticated, rate-limited. The only public write surface. */
   public?: RoutePlugin[]
+  /** The signed-in patient's own records; demo auth only until Phase J. */
+  patient?: RoutePlugin[]
 }
 
 export function registerRouteGroups(
@@ -61,5 +63,18 @@ export function registerRouteGroups(
       for (const plugin of groups.public ?? []) await plugin(pub)
     },
     { prefix: '/api/public' },
+  )
+
+  void app.register(
+    async (patient) => {
+      patient.addHook('onRequest', requirePatient(sqlite))
+      patient.get('/me', async (request) => {
+        const principal = request.principal
+        if (principal.kind !== 'patient') return undefined
+        return { id: principal.userId, name: principal.name }
+      })
+      for (const plugin of groups.patient ?? []) await plugin(patient)
+    },
+    { prefix: '/api/patient' },
   )
 }
