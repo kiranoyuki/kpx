@@ -60,3 +60,6 @@ To deliver them:
 | S20.3 | "Booked from a follow-up" is the desk's word, a flag at booking, not a link to the follow-up task or contact attempt. A receptionist cannot see their own KPI. | A booking link on `contact_attempt` (module 12 is open); a KPI read for the receptionist. |
 | S20.3 | The API never sets an appointment to Completed, so bounties count a **closed visit** instead. | Set the appointment's status when its visit closes, if the status should mean "attended". |
 | Staging | The staging server (`deploy/`) runs the seed with stub auth: anyone with the URL is any staff member. Before real data: real login, a production database that is not the seed (and a way to apply schema changes without a rebuild), backups (Litestream to Cloud Storage), and a ruling on where patient data may live (Decree 13/2023). | The auth step; a migration path for `db/modules`; a backup sidecar in `deploy/compose.yml`. |
+- **The old chart page.** `/chart?person=` (`ClinicalRecordPage.tsx`) still works, but nothing links
+  to it since the record moved into the treatment plan. Removing it means moving what its browser
+  specs check over to the new screen.

@@ -43,8 +43,8 @@ export interface ProposeProcedureInput {
   materialOptionId: string | null
   plannedSessions: number
   doctorNote: string | null
-  /** The teeth worked on, with surfaces where the service is priced by surface. */
-  teeth?: ReadonlyArray<{ toothCode: string; surfaces: string | null }>
+  /** The teeth worked on, with surfaces where the service is priced by surface, and the finding each is for. */
+  teeth?: ReadonlyArray<{ toothCode: string; surfaces: string | null; addressesConditionId?: string | null }>
   clinicalJustification?: string | null
 }
 
@@ -118,7 +118,7 @@ export function proposeProcedure({
 
     for (const tooth of input.teeth ?? []) {
       linkToothWithin(t, {
-        input: { procedureId: id, toothCode: tooth.toothCode, surfaces: tooth.surfaces, addressesConditionId: null, role: null, note: null },
+        input: { procedureId: id, toothCode: tooth.toothCode, surfaces: tooth.surfaces, addressesConditionId: tooth.addressesConditionId ?? null, role: null, note: null },
         ids,
       })
     }

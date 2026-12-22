@@ -6,10 +6,13 @@
 
 import { z } from 'zod'
 
-import { blankToUndefined, id } from '../../platform/http/fields.js'
+import { blankToUndefined, id, optionalText } from '../../platform/http/fields.js'
 
 /** `/procedures/:id/teeth/:linkId`: a procedure and one of its tooth links. */
 export const procedureToothParams = z.object({ id, linkId: id })
+
+/** Marking a finding as a mistake may say what was wrong. */
+export const markFindingBody = z.object({ reason: optionalText(500) })
 
 /** A tooth code as charted: FDI, two digits. Whether it exists is the use case's question. */
 export const toothCode = z.string().trim().regex(/^[1-8][1-8]$/, 'an FDI tooth code, e.g. 37')

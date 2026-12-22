@@ -19,7 +19,8 @@ import { getFinding, markFindingEnteredInError as markRow } from './clinical.rep
 import { describeFinding } from './record-findings.js'
 
 export interface MarkFindingDeps {
-  input: { findingId: string }
+  /** `reason`: what was wrong, kept on the trail row. Optional. */
+  input: { findingId: string; reason?: string | null }
   tx: Transactor
   clock: Clock
   ids: Ids
@@ -49,6 +50,7 @@ export function markFindingEnteredInError({
       summary: `Marked ${describeFinding({ conditionType: finding.condition_type, toothCode: finding.tooth_code, surfaces: finding.surfaces })} as entered in error.`,
       beforeSummary: finding.status,
       afterSummary: 'EnteredInError',
+      reason: input.reason ?? null,
       ids,
     })
     return { id: finding.id, status: 'EnteredInError' }

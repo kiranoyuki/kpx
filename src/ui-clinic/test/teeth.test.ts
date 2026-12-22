@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest'
+
+import type { ChartFinding, ChartProcedure, ChartProcedureTooth, PatientChart } from '../src/features/clinical/api'
+import { itemsFor, toothLook, unplanned } from '../src/features/clinical/teeth'
+
+const finding = (over: Partial<ChartFinding> = {}): ChartFinding => ({
+  id: 'f1', toothCode: '26', surfaces: 'O', conditionType: 'Caries', layer: 'finding', status: 'Active', severity: null, note: null,
+  observedByName: 'Minh', observedByRole: 'Doctor', observedAt: '2026-09-04T03:00:00.000Z', lastEntry: null, ...over,
+})
+const item = (id: string, status: string, planStatus = 'Active'): ChartProcedure => ({
+  id, planId: 'p', planTitle: 'Plan', planStatus, sequence: 1, service: 'Filling', serviceVi: null, material: null, status, plannedSessions: 1, linkable: true, unlinkable: true, sessions: [], materials: [],
+})
+const link = (procedureId: string, addressesConditionId: string | null, toothCode = '26'): ChartProcedureTooth => ({
+  id: `l-${procedureId}`, procedureId, toothCode, surfaces: null, addressesConditionId, role: null, service: 'Filling', procedureStatus: '', planned: true,
+})
+const chart = (findings: ChartFinding[], procedures: ChartProcedure[] = [], procedureTeeth: ChartProcedureTooth[] = []): PatientChart => ({
+  personId: 'u', patientId: 'pp', patientName: 'Ngọc', openVisit: null, findings, procedures, procedureTeeth,
+})
+const missing = (c: PatientChart) => unplanned(c).map((f) => f.id)
+
+describe('what no plan covers yet', () => {
+  it('a problem with no item, but not one only watched, treated, mistaken or already restored', () => {
+    expect(missing(chart([
+      finding(), finding({ id: 'watched', status: 'Monitoring' }), finding({ id: 'treated', status: 'Resolved' }), finding({ id: 'wrong', status: 'EnteredInError' }),
+      finding({ id: 'filled', conditionType: 'Filling', layer: 'existing' }), finding({ id: 'gone', conditionType: 'Missing', surfaces: null }),
+    ]))).toEqual(['f1'])
+  })
+
+  it('an item covers the finding it names, or any on its tooth when it names none', () => {
+    expect(missing(chart([finding()], [item('a', 'Accepted')], [link('a', 'f1')]))).toEqual([])
+    expect(missing(chart([finding()], [item('a', 'Accepted')], [link('a', null)]))).toEqual([])
+    expect(missing(chart([finding()], [item('a', 'Accepted')], [link('a', 'another')]))).toEqual(['f1'])
+    expect(missing(chart([finding()], [item('a', 'Accepted')], [link('a', null, '27')]))).toEqual(['f1'])
+  })
+
+  it('a skipped item or a cancelled plan covers nothing; a declined item still stands in an open plan', () => {
+    expect(missing(chart([finding()], [item('a', 'Skipped')], [link('a', 'f1')]))).toEqual(['f1'])
+    expect(missing(chart([finding()], [item('a', 'Accepted', 'Cancelled')], [link('a', 'f1')]))).toEqual(['f1'])
+    expect(missing(chart([finding()], [item('a', 'Declined')], [link('a', 'f1')]))).toEqual([])
+    expect(missing(chart([finding()], [item('a', 'Declined', 'Completed')], [link('a', 'f1')]))).toEqual(['f1'])
+  })
+
+  it('finished work on the tooth does not cover a new problem it never named', () => {
+    expect(itemsFor(chart([finding()], [item('a', 'Completed')], [link('a', null)]), finding())).toEqual([])
+  })
+})
+
+describe('how a tooth is drawn', () => {
+  it('red while it needs work, and no longer once everything planned against it is done', () => {
+    const done = item('a', 'Completed')
+    expect(toothLook(chart([finding()], [done, item('b', 'Accepted')], [link('a', 'f1'), link('b', 'f1')]), '26')).toBe('k-care')
+    expect(toothLook(chart([finding()], [done], [link('a', 'f1')]), '26')).toBe('k-fixed')
+  })
+
+  it('watched, missing, replaced, and nothing recorded', () => {
+    const gone = finding({ conditionType: 'Missing', surfaces: null })
+    expect(toothLook(chart([finding({ status: 'Monitoring' })]), '26')).toBe('k-watch')
+    expect(toothLook(chart([gone]), '26')).toBe('k-gone')
+    expect(toothLook(chart([gone, finding({ id: 'i', conditionType: 'Implant', layer: 'existing' })]), '26')).toBe('k-fixed')
+    expect(toothLook(chart([finding()]), '27')).toBe('')
+  })
+})

@@ -1,4 +1,8 @@
-/** One patient: plans, teeth, money, medical history, appointments and the latest entries. */
+/**
+ * One patient: plans, what is on their teeth, money, medical history,
+ * appointments and the latest entries. The clinical record itself is read and
+ * written in their open plan; this page lists it and leads there.
+ */
 
 import { Button } from 'antd'
 import { Link, useParams } from 'react-router-dom'
@@ -11,15 +15,19 @@ import { useT } from '../../shared/i18n/messages'
 import { InvoiceTable } from '../cashier/InvoiceTable'
 import { UnbilledList } from '../cashier/CashierPage'
 import { useMoneyForms } from '../cashier/useMoneyForms'
-import type { ChartFinding } from '../clinical/api'
-import { clinicalMessages } from '../clinical/messages'
+import type { PatientChart } from '../clinical/api'
+import { recordMessages } from '../clinical/recordMessages'
+import { isCurrent, isTreated, unplanned } from '../clinical/teeth'
+import { useFindingWords } from '../clinical/useFindingWords'
 import { LedgerList } from '../ledger/LedgerList'
+import { openPlanOf } from '../planning/openPlan'
 import { PlanTable } from '../planning/PlanTable'
 import { usePlanForms } from '../planning/usePlanForms'
 import { useAppointmentForms } from '../scheduling/useAppointmentForms'
 import { useBooking } from '../scheduling/useBooking'
 import { patientMessages } from './deskMessages'
-import { usePatientForms, type PatientPageData } from './usePatientForms'
+import { HealthSheet } from './HealthSheet'
+import type { PatientPageData } from './usePatientForms'
 
 interface Patient extends PatientPageData {
   dateOfBirth: string | null
@@ -32,28 +40,16 @@ interface Patient extends PatientPageData {
   depositVnd: number
 }
 
-const ONE_TO_EIGHT = [1, 2, 3, 4, 5, 6, 7, 8]
-const row = (right: number, left: number): string[] => [...[...ONE_TO_EIGHT].reverse().map((n) => `${String(right)}${String(n)}`), ...ONE_TO_EIGHT.map((n) => `${String(left)}${String(n)}`)]
-const JAWS = [row(1, 2), row(4, 3)]
-
-function look(found: readonly ChartFinding[]): string {
-  if (found.length === 0) return ''
-  if (found.some((f) => f.conditionType === 'Missing')) return 'k-gone'
-  if (found.some((f) => f.layer === 'finding' && f.status === 'Active')) return 'k-care'
-  if (found.some((f) => f.status === 'Monitoring')) return 'k-watch'
-  return 'k-fixed'
-}
-
 export function PatientPage() {
   const { personId = '' } = useParams()
   const t = useT(patientMessages)
   const d = useT(deskMessages)
-  const c = useT(clinicalMessages)
+  const r = useT(recordMessages)
+  const words = useFindingWords()
   const query = useClinic<Patient>(`/desk/patients/${personId}`)
   const plans = useClinic<{ plans: PlanEntry[] }>(`/patients/${personId}/plans`)
-  const chart = useClinic<{ findings: ChartFinding[] }>(`/patients/${personId}/chart`)
+  const chart = useClinic<PatientChart>(`/patients/${personId}/chart`)
   const recent = useClinic<{ entries: LedgerEntry[] }>(`/ledger?personId=${personId}&limit=6`)
-  const forms = usePatientForms()
   const planForms = usePlanForms()
   const cash = useMoneyForms()
   const appointments = useAppointmentForms()
@@ -62,9 +58,10 @@ export function PatientPage() {
 
   const p = query.data
   const allergy = allergyOf(p.allergies)
-  const found = (chart.data?.findings ?? []).filter((f) => f.status === 'Active' || f.status === 'Monitoring')
-  const on = (code: string) => found.filter((f) => f.toothCode === code)
-  const fact = (label: string, value: string | null) => <div>{label}: <b>{value === null || value === '' ? t('notRecorded') : value}</b></div>
+  const found = (chart.data?.findings ?? []).filter(isCurrent)
+  const open = new Set(chart.data === undefined ? [] : unplanned(chart.data).map((f) => f.id))
+  const plan = openPlanOf(plans.data?.plans ?? [])
+  const record = plan === undefined ? `/patients/${p.id}/record` : `/plans/${plan.id}/record`
   return (
     <>
       <PageHead
@@ -78,24 +75,14 @@ export function PatientPage() {
       <div className="k-split">
         <div className="k-stack">
           <Sheet title={t('plans')}>{plans.data === undefined ? <div className="k-pad"><Waiting query={plans} /></div> : <PlanTable plans={plans.data.plans} />}</Sheet>
-          <Sheet title={t('chart')} extra={<span className="k-sub">{t('chartHint')}</span>}>
-            <div className="k-pad k-stack">
-              <div className="k-scroll">
-                {JAWS.map((jaw) => (
-                  <div key={jaw[0]} className="k-jaw">
-                    {jaw.map((code) => {
-                      const here = on(code)
-                      return <button key={code} type="button" className={look(here)} aria-label={[t('tooth', { code }), ...here.map((f) => c.value('condition', f.conditionType))].join(', ')} onClick={() => void forms.tooth(p.id, code, here)}>{code}</button>
-                    })}
-                  </div>
-                ))}
-              </div>
-              <Link className="k-sub" to={`/chart?person=${p.id}`}>{t('fullChart')}</Link>
-            </div>
-            {found.length > 0 && (
-              <ul className="k-list" style={{ borderTop: '1px solid var(--line)' }}>
-                {[...found].sort((a, b) => a.toothCode.localeCompare(b.toothCode)).map((f) => (
-                  <li key={f.id} data-testid="finding"><div><b className="k-num">{f.toothCode}</b> {c.value('condition', f.conditionType)} {f.surfaces !== null && <span className="k-dim">{f.surfaces}</span>} {f.status === 'Monitoring' && <span className="k-flag">{t('watching')}</span>}</div><span className="k-sub">{f.note}</span></li>
+          <Sheet title={r('title')} extra={<Link className="k-btn" to={record}>{r('open')}</Link>}>
+            {chart.data === undefined ? <div className="k-pad"><Waiting query={chart} /></div> : found.length === 0 ? <Empty>{r('none')}</Empty> : (
+              <ul className="k-list">
+                {found.map((f) => (
+                  <li key={f.id} data-testid="finding">
+                    <div><Link to={`${record}/${f.toothCode}`}><b className="k-num">{f.toothCode}</b></Link> {words.state(f)} {chart.data !== undefined && isTreated(chart.data, f) ? <span className="k-flag">{r('resolved')}</span> : f.status === 'Monitoring' && <span className="k-flag">{r('watching')}</span>} {open.has(f.id) && <span className="k-flag k-red">{r('unplanned')}</span>}</div>
+                    <span className="k-sub">{f.note}</span>
+                  </li>
                 ))}
               </ul>
             )}
@@ -109,9 +96,7 @@ export function PatientPage() {
           </Sheet>
         </div>
         <aside className="k-stack">
-          <Sheet title={t('history')} extra={<button type="button" className="k-link k-sub" onClick={() => forms.health(p)}>{t('edit')}</button>}>
-            <div className="k-pad k-sub k-stack" style={{ gap: 8 }}>{fact(t('allergy'), p.allergies)}{fact(t('medication'), p.medications)}{fact(t('conditions'), p.conditions)}</div>
-          </Sheet>
+          <HealthSheet personId={p.id} />
           <Sheet title={t('appointments')}>
             {p.appointments.length === 0 ? <Empty>{t('noAppointments')}</Empty> : (
               <ul className="k-list">

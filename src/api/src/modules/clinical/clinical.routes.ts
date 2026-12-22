@@ -29,7 +29,7 @@ import { correctSession } from './correct-session.js'
 import { getClinicalTrail } from './get-clinical-trail.js'
 import { idParam } from '../../platform/http/fields.js'
 import { getClinicalOptions, getPatientChart } from './get-chart.js'
-import { procedureToothParams } from './fields.http.js'
+import { markFindingBody, procedureToothParams } from './fields.http.js'
 import { linkProcedureTooth } from './link-procedure-tooth.js'
 import { linkProcedureToothBody, toLinkProcedureToothInput } from './link-procedure-tooth.http.js'
 import { markFindingEnteredInError } from './mark-finding-entered-in-error.js'
@@ -83,8 +83,9 @@ async function registerClinical(app: FastifyInstance): Promise<void> {
 
   app.post('/findings/:id/entered-in-error', async (request) => {
     const { id } = parseRequest(idParam, request.params)
+    const { reason } = parseRequest(markFindingBody, request.body ?? {})
     return markFindingEnteredInError({
-      input: { findingId: id },
+      input: { findingId: id, reason: reason ?? null },
       tx: app.tx,
       clock: app.clock,
       ids: app.ids,

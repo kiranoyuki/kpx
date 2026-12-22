@@ -80,4 +80,24 @@ describe('the entry dialog', () => {
     expect(await screen.findByText('The plan is closed.')).toBeInTheDocument()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
+
+  it('letters are kept in the order offered, whatever order they were ticked in', async () => {
+    const submit = vi.fn(async () => undefined)
+    show({ title: 'Entry', ok: 'Save it', fields: [{ kind: 'letters', name: 'surfaces', label: 'Surfaces', options: [...'MOD'].map((value) => ({ value, label: `side ${value}` })) }], submit })
+    for (const x of ['D', 'M', 'O', 'O']) fireEvent.click(await screen.findByRole('checkbox', { name: new RegExp(`side ${x}`) }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save it' }))
+    await waitFor(() => expect(submit).toHaveBeenCalledWith({ surfaces: 'MD' }))
+  })
+
+  it('a choice filled in from the start brings its own fields, filled in too', async () => {
+    const submit = vi.fn(async () => undefined)
+    const seen: unknown[] = []
+    show({
+      title: 'Entry', ok: 'Save it', submit,
+      fields: (v) => { seen.push(v['material']); return [{ kind: 'text', name: 'service', label: 'Service', value: 'filling' }, v['service'] === 'filling' && { kind: 'text', name: 'material', label: 'Material', value: 'composite' }] },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Save it' }))
+    await waitFor(() => expect(submit).toHaveBeenCalledWith({ service: 'filling', material: 'composite' }))
+    expect(seen.at(-1)).toBe('composite')
+  })
 })

@@ -130,6 +130,7 @@ const WRITERS: Record<(typeof CLINICAL_TABLES)[number], Record<string, 'logged' 
   tooth_condition: {
     'modules/clinical/clinical.repository.ts#insertFinding': 'logged',
     'modules/clinical/clinical.repository.ts#markFindingEnteredInError': 'logged',
+    'modules/clinical/clinical.repository.ts#resolveFinding': 'logged',
   },
   procedure_session: {
     'modules/clinical/clinical.repository.ts#insertSession': 'logged',
@@ -163,6 +164,7 @@ describe('127 — the write-path inventory', () => {
       ),
     )
     expect(callers.map((f) => relative(SRC, f)).sort()).toEqual([
+      'modules/clinical/chart-finished-work.ts',
       'modules/clinical/complete-session.ts',
       'modules/clinical/correct-session.ts',
       'modules/clinical/mark-finding-entered-in-error.ts',

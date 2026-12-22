@@ -12,6 +12,9 @@ import { money, todayHere } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
+import type { ChartFinding } from '../clinical/api'
+import { USUAL_RESULT } from '../clinical/teeth'
+import { useFindingWords } from '../clinical/useFindingWords'
 import { useBooking } from '../scheduling/useBooking'
 import { planMessages } from './messages'
 
@@ -36,6 +39,7 @@ export function usePlanForms() {
   const people = usePeople()
   const nameOf = useServiceName()
   const book = useBooking()
+  const words = useFindingWords()
 
   const itemName = (i: PlanItem): string =>
     [nameOf(i.service, i.serviceVi), i.material, i.teeth.length > 0 ? `#${i.teeth.map((x) => x.toothCode).join(', ')}` : null].filter(Boolean).join(', ')
@@ -117,22 +121,27 @@ export function usePlanForms() {
       submit: (v) => send(`/plans/${p.id}/discount`, v),
     }),
 
-    add: async (p: PlanPageData) => {
+    /** `on`: the finding it treats, or only its tooth, when it is added from the clinical record. */
+    add: async (p: PlanPageData, on: { finding?: ChartFinding; toothCode?: string } = {}) => {
+      const { finding } = on
+      const toothCode = finding?.toothCode ?? on.toothCode
       const options = await read<PlanningOptions>('/planning-options')
       const serviceOf = (v: Values) => options.services.find((s) => s.id === v['serviceCategoryId'])
       const materialsOf = (v: Values) => options.materials.filter((m) => m.serviceCategoryId === v['serviceCategoryId'])
+      const usual = finding === undefined ? undefined : options.services.find((s) => s.resultingConditionType === USUAL_RESULT[finding.conditionType] && s.resultingConditionType !== null)
       ask({
-        title: t('addItem'), ok: t('addOk'), done: t('addDone'),
+        title: toothCode === undefined ? t('addItem') : t('addFor', { code: toothCode }), ok: t('addOk'), done: t('addDone'),
+        ...(finding === undefined ? {} : { intro: `${t('treats', { what: words.onTooth(finding) })}${usual === undefined ? '' : ` ${t('usual')}`}` }),
         fields: (v) => {
           const service = serviceOf(v)
           const materials = materialsOf(v)
           const unit = (materials.length > 0 ? materials.find((m) => m.id === v['materialOptionId'])?.unitPriceVnd : service?.unitPriceVnd) ?? null
           const n = unitsOf(service?.pricingBasis, v)
           return [
-            { kind: 'select', name: 'serviceCategoryId', label: t('service'), blank: t('service'), options: options.services.map((s) => { const name = nameOf(s.name, s.nameVi); return { value: s.id, label: s.isSpecial ? t('specialMark', { name }) : name } }) },
-            materials.length > 0 && { kind: 'select', name: 'materialOptionId', label: t('material'), optional: !service?.requiresMaterialChoice, options: materials.map((m) => ({ value: m.id, label: m.unitPriceVnd === null ? m.name : `${m.name}, ${money(m.unitPriceVnd)}` })) },
-            { kind: 'text', name: 'teeth', label: t('teeth'), optional: true, half: true },
-            service?.pricingBasis === 'PerSurface' && { kind: 'text', name: 'surfaces', label: t('surfaces'), optional: true, half: true },
+            { kind: 'select', name: 'serviceCategoryId', label: t('service'), blank: t('service'), value: usual?.id, options: options.services.map((s) => { const name = nameOf(s.name, s.nameVi); return { value: s.id, label: s.isSpecial ? t('specialMark', { name }) : name } }) },
+            materials.length > 0 && { kind: 'select', name: 'materialOptionId', label: t('material'), optional: !service?.requiresMaterialChoice, value: service?.requiresMaterialChoice === true ? materials[0]?.id : undefined, options: materials.map((m) => ({ value: m.id, label: m.unitPriceVnd === null ? m.name : `${m.name}, ${money(m.unitPriceVnd)}` })) },
+            { kind: 'text', name: 'teeth', label: t('teeth'), optional: true, half: true, value: toothCode },
+            service?.pricingBasis === 'PerSurface' && { kind: 'text', name: 'surfaces', label: t('surfaces'), optional: true, half: true, value: finding?.surfaces },
             { kind: 'number', name: 'plannedSessions', label: t('plannedSessions'), value: 1, half: true },
             unit !== null && { kind: 'node', node: <output className="k-sub">{n > 1 ? t('quoteMany', { amount: money(unit * n), n, unit: money(unit) }) : t('quote', { amount: money(unit) })}</output> },
             service?.isSpecial === true && p.status === 'Active' && p.justification === null && { kind: 'area', name: 'clinicalJustification', label: t('justification') },
@@ -142,7 +151,7 @@ export function usePlanForms() {
         onChange: (changed, v, set) => {
           if ('serviceCategoryId' in changed) set({ materialOptionId: serviceOf(v)?.requiresMaterialChoice === true ? materialsOf(v)[0]?.id : undefined })
         },
-        submit: ({ teeth, surfaces, note: doctorNote, ...v }) => send(`/plans/${p.id}/procedures`, { ...v, doctorNote, teeth: teethOf(teeth).map((toothCode) => ({ toothCode, ...(surfacesOf(surfaces) === '' ? {} : { surfaces: surfacesOf(surfaces) }) })) }),
+        submit: ({ teeth, surfaces, note: doctorNote, ...v }) => send(`/plans/${p.id}/procedures`, { ...v, doctorNote, teeth: teethOf(teeth).map((code) => ({ toothCode: code, ...(surfacesOf(surfaces) === '' ? {} : { surfaces: surfacesOf(surfaces) }), ...(code === finding?.toothCode ? { addressesConditionId: finding.id } : {}) })) }),
       })
     },
 

@@ -64,7 +64,11 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const listOf = (values: Values): Field[] => (typeof spec.fields === 'function' ? spec.fields(values) : spec.fields).filter((f): f is Field => Boolean(f))
-  const [values, setValues] = useState<Values>(() => Object.fromEntries(listOf({}).filter(isInput).map((f) => [f.name, startValue(f, people)])))
+  const [values, setValues] = useState<Values>(() => {
+    // Twice: a value filled in from the start (a service) can bring fields of its own (its material).
+    const start = (so: Values): Values => ({ ...Object.fromEntries(listOf(so).filter(isInput).map((f) => [f.name, startValue(f, people)])), ...so })
+    return start(start({}))
+  })
   const fields = listOf(values)
   const set = (patch: Values) => {
     form.setFieldsValue(patch)
@@ -116,6 +120,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
       )
       case 'who': return <Select options={choices(people, f, t('dialog.manager'))} allowClear placeholder={t('dialog.none')} />
       case 'check': return <Checkbox>{f.label}</Checkbox>
+      case 'letters': return <Checkbox.Group className="k-letters" options={f.options.map((o) => ({ value: o.value, label: <>{o.label} <span className="k-dim">{o.value}</span></> }))} />
       default: return <Input autoComplete="off" />
     }
   }
@@ -138,6 +143,10 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
         {...(date === undefined ? {} : {
           getValueProps: (v: string | undefined) => ({ value: v === undefined || v === '' ? null : date === 'HH:mm' ? dayjs(`2000-01-01T${v}`) : dayjs(v) }),
           normalize: (v: dayjs.Dayjs | null) => v?.format(date),
+        })}
+        {...(f.kind !== 'letters' ? {} : {
+          getValueProps: (v: string | undefined) => ({ value: [...(v ?? '')] }),
+          normalize: (v: string[]) => f.options.filter((o) => v.includes(o.value)).map((o) => o.value).join('') || undefined,
         })}
       >
         {control(f)}

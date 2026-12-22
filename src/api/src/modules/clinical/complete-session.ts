@@ -26,6 +26,9 @@
  * and the trail row (rule 127) records both. `performed_by` is untouched —
  * the typist never becomes the performer (rule 130).
  *
+ * The session that finishes the item also updates the tooth chart
+ * (`chart-finished-work.ts`).
+ *
  * Commission (slice S19): if an issued invoice already binds the session's
  * value, the doctor and assistant earn in this same write
  * (`commission/earn-session-commission.ts`); otherwise they earn when it is issued.
@@ -40,6 +43,7 @@ import type { Instant } from '../../shared/time.js'
 import { earnSessionCommission } from '../commission/earn-session-commission.js'
 import { advanceProcedure } from '../planning/advance-procedure.js'
 import { appendClinicalEntry } from './append-clinical-entry.js'
+import { chartFinishedWork } from './chart-finished-work.js'
 import {
   completeSessionRow,
   completedSessionCount,
@@ -128,6 +132,9 @@ export function completeSessionWithin(t: Tx, { input, at, ids, actingUserId }: {
     afterSummary: input.progressNote,
     ids,
   })
+  if (target === 'Completed' && procedure.status !== 'Completed') {
+    chartFinishedWork(t, { procedureId: procedure.id, patientId: procedure.patient_id, at, ids, actingUserId })
+  }
   earnSessionCommission(t, { sessionId: session.id, at, ids })
 
   return {
