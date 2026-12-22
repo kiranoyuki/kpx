@@ -26,7 +26,8 @@ import type { Ids } from '../../shared/ids.js'
 import { getInvoice, linesOf } from './billing.repository.js'
 import { depositUse, heldDepositsOf, lineFunded } from './deposits.repository.js'
 import { applyDepositWithin } from './deposits.js'
-import { depositRemaining, lineCharge } from './domain/funding.js'
+import { depositRemaining } from './domain/funding.js'
+import { chargeLeftOn } from './line-charge.js'
 import { balanceDue } from './domain/settlement.js'
 import { getInvoiceDetail, settlementFor, type InvoiceDetail } from './get-invoice.js'
 import { recordPaymentWithin } from './record-payment.js'
@@ -49,7 +50,7 @@ function spread(t: Tx, invoiceId: string, amountVnd: number): Array<{ invoiceLin
   let left = amountVnd
   for (const line of linesOf(t, invoiceId)) {
     const funded = lineFunded(t, line.id)
-    const charge = lineCharge({ lineTotalVnd: line.line_total, discountVnd: line.discount_amount, vatVnd: line.vat_amount })
+    const charge = chargeLeftOn(t, line)
     const part = Math.min(left, charge - funded.paid - funded.deposit)
     if (part <= 0) continue
     parts.push({ invoiceLineId: line.id, amountVnd: part })

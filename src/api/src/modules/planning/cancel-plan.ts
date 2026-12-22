@@ -5,7 +5,8 @@
  * Every open item is closed with the same reason and the same person: one the
  * patient never agreed to is Declined, the rest are Skipped, each as its own
  * decision (rules 8–10), and its future bookings are released. Work already
- * done and money already taken stay as they are. All of it is one `write()`.
+ * done stays charged and money already taken stays recorded; what was billed up
+ * front for the rest is credited (`credit-removed-work.ts`). All of it is one `write()`.
  */
 
 import type { Transactor } from '@kpx/db'

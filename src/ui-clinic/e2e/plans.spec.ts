@@ -99,3 +99,31 @@ test('a refused item is offered again, and a cancelled plan says why', async ({ 
   await expect(page.getByRole('main')).toContainText('Moved to another city')
   await expect(button(page, 'Approve and start')).toHaveCount(0)
 })
+
+test('removing an invoiced item takes it off the invoice, and says so first', async ({ page }) => {
+  const headers = { 'X-Acting-User': 'u-mgr01' }
+  const post = async (path: string, data: object) => (await (await page.request.post(`/api/clinic${path}`, { headers: { ...headers, 'Idempotency-Key': `${path}-e2e` }, data })).json()) as { id: string }
+  const plan = await post('/plans', { personId: 'u-pat02', doctorId: 'st-doc04', title: `Up front ${String(Date.now())}`, paymentMode: 'Upfront' })
+  const procedureIds: string[] = []
+  for (const serviceCategoryId of ['sc-01', 'sc-02']) procedureIds.push((await post(`/plans/${plan.id}/procedures`, { serviceCategoryId })).id)
+  await post(`/plans/${plan.id}/acceptances`, { procedureIds })
+  await post(`/plans/${plan.id}/start`, {})
+
+  await page.goto(`/plans/${plan.id}`)
+  await button(page, 'Create invoice').click()
+  await save(page, 'Create invoice')
+  await expect(page.getByTestId('invoice-row')).toContainText('770.000')
+  await button(page, 'Collect').click()
+  await save(page, 'Collect')
+
+  await page.getByTestId('plan-item').filter({ hasText: 'Scaling' }).getByRole('button', { name: 'Skip' }).click()
+  await expect(page.getByTestId('removal')).toContainText('To give back to the patient: 550.000')
+  await dialog(page).getByLabel('Reason').fill('Cleaned elsewhere')
+  await save(page, 'Skip')
+  await expect(page.getByTestId('invoice-row')).toContainText('220.000')
+  await expect(page.getByTestId('invoice-row')).toContainText('-550.000')
+
+  await button(page, 'Refund').click()
+  await save(page, 'Refund')
+  await expect(page.getByTestId('invoice-row')).toContainText('Settled')
+})

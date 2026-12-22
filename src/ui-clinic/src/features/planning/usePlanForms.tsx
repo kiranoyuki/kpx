@@ -6,7 +6,7 @@
 
 import { useNavigate } from 'react-router-dom'
 
-import { read, send, usePatientList, usePeople, type PlanItem, type PlanningOptions, type PlanPageData } from '../../shared/desk/api'
+import { read, send, usePatientList, usePeople, type PlanItem, type PlanningOptions, type PlanPageData, type Removal } from '../../shared/desk/api'
 import { text, useAsk, type Field, type Values } from '../../shared/desk/entry'
 import { money, todayHere } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
@@ -49,6 +49,17 @@ export function usePlanForms() {
   const performer = (staffId: string): Field => ({ kind: 'who', role: 'Doctor', name: 'performedBy', as: 'staff', value: staffId })
   const helper = (staffId?: string | null): Field => ({ kind: 'who', role: 'Assistant', name: 'assistantId', as: 'staff', ...(staffId === undefined || staffId === null ? {} : { value: staffId }) })
 
+  /** Said before saving: what comes off an invoice already issued, and any money to give back. */
+  const removal = async (p: PlanPageData, i?: PlanItem) => {
+    const { invoices } = await read<Removal>(`/plans/${p.id}/removal${i === undefined ? '' : `?procedureId=${i.id}`}`)
+    return invoices.map((v) => (
+      <div key={v.id} className="k-notice" style={{ marginTop: 10 }} data-testid="removal">
+        {t('removeCredit', { number: v.number ?? '', amount: money(v.creditVnd), total: money(v.totalVnd) })}{' '}
+        {v.leftVnd < 0 ? <b>{t('removeOwed', { amount: money(-v.leftVnd) })}</b> : t('removeLeft', { amount: money(v.leftVnd) })}
+      </div>
+    ))
+  }
+
   const decide = (i: PlanItem, toStatus: string, body: object) => send(`/procedures/${i.id}/decisions`, { fromStatus: i.status, toStatus, ...body })
 
   return {
@@ -85,14 +96,17 @@ export function usePlanForms() {
     complete: (p: PlanPageData) => ask({
       title: t('complete'), ok: t('completeOk'), done: t('completeDone'), intro: t('completeIntro'), fields: [note, doctor(p)], submit: (v) => send(`/plans/${p.id}/complete`, v),
     }),
-    cancel: (p: PlanPageData) => ask({
-      title: t('cancel'), ok: t('cancel'), danger: true, done: t('cancelDone'), intro: t('cancelIntro'),
-      fields: [reason(), {
-        kind: 'select', name: 'doneBy', label: t('cancelBy'), value: p.personId, optional: true,
-        options: [{ value: p.personId, label: t('by.patient') }, { value: p.doctorUserId, label: t('by.doctor') }, { value: 'manager', label: t('by.manager') }],
-      }],
-      submit: (v) => send(`/plans/${p.id}/cancel`, { ...v, doneBy: v['doneBy'] === 'manager' ? undefined : v['doneBy'] }),
-    }),
+    cancel: async (p: PlanPageData) => {
+      const credits = await removal(p)
+      ask({
+        title: t('cancel'), ok: t('cancel'), danger: true, done: t('cancelDone'), intro: <>{t('cancelIntro')}{credits}</>,
+        fields: [reason(), {
+          kind: 'select', name: 'doneBy', label: t('cancelBy'), value: p.personId, optional: true,
+          options: [{ value: p.personId, label: t('by.patient') }, { value: p.doctorUserId, label: t('by.doctor') }, { value: 'manager', label: t('by.manager') }],
+        }],
+        submit: (v) => send(`/plans/${p.id}/cancel`, { ...v, doneBy: v['doneBy'] === 'manager' ? undefined : v['doneBy'] }),
+      })
+    },
     discount: (p: PlanPageData) => ask({
       title: t('discountTitle'), ok: t('discountOk'), done: t('discountDone'), intro: t('discountIntro'),
       fields: [
@@ -145,11 +159,14 @@ export function usePlanForms() {
     repropose: (p: PlanPageData, i: PlanItem) => ask({
       title: t('repropose'), ok: t('repropose'), done: t('reproposeDone'), intro: itemName(i), fields: [note, doctor(p)], submit: (v) => decide(i, 'Proposed', v),
     }),
-    skip: (p: PlanPageData, i: PlanItem) => ask({
-      title: t('skipTitle'), ok: t('skip'), danger: true, done: t('skipDone'), intro: t('skipIntro', { item: itemName(i) }),
-      fields: [reason(), { kind: 'select', name: 'doneBy', label: t('cancelBy'), value: p.doctorUserId, optional: true, options: [{ value: p.doctorUserId, label: t('by.doctor') }, { value: p.personId, label: t('by.patient') }] }],
-      submit: (v) => decide(i, 'Skipped', v),
-    }),
+    skip: async (p: PlanPageData, i: PlanItem) => {
+      const credits = await removal(p, i)
+      ask({
+        title: t('skipTitle'), ok: t('skip'), danger: true, done: t('skipDone'), intro: <>{t('skipIntro', { item: itemName(i) })}{credits}</>,
+        fields: [reason(), { kind: 'select', name: 'doneBy', label: t('cancelBy'), value: p.doctorUserId, optional: true, options: [{ value: p.doctorUserId, label: t('by.doctor') }, { value: p.personId, label: t('by.patient') }] }],
+        submit: (v) => decide(i, 'Skipped', v),
+      })
+    },
     book: (p: PlanPageData, i: PlanItem) => void book({
       procedureId: i.id, personId: p.personId, patient: p.patientName, doctorId: p.doctorId, minutes: i.isSpecial ? 90 : 60,
       about: itemName(i) + (i.plannedSessions > 1 ? ` (${t('nthSession', { n: i.sessionsDone + 1 })})` : ''),

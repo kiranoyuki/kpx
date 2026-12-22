@@ -21,7 +21,7 @@ export function InvoiceTable({ invoices, own = false }: { invoices: readonly Inv
             <tr key={i.id} data-testid="invoice-row">
               <td>{!own && <PatientLink id={i.personId} name={i.patient} />}<div className="k-sub k-num">{i.number ?? i.id}, {dayMonth(i.date)}</div></td>
               <td>
-                {i.lines.map((l, n) => <div key={n}>{l.description} <span className="k-dim k-num">{money(l.amountVnd)}</span></div>)}
+                {i.lines.map((l, n) => <div key={n}>{l.amountVnd < 0 ? t('credit', { what: l.description.replace(/^Credit — /, '') }) : l.description} <span className="k-dim k-num">{money(l.amountVnd)}</span></div>)}
                 <div className="k-sub">{[i.discountVnd > 0 && t('off', { amount: money(i.discountVnd) }), i.vatVnd > 0 && t('vat', { amount: money(i.vatVnd) })].filter(Boolean).join(', ')}</div>
               </td>
               <td className="k-r k-num">{money(i.totalVnd)}</td>

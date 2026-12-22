@@ -79,7 +79,7 @@ function Plan({ plan }: { plan: PlanPageData }) {
                 {plan.status === 'PendingApproval' && <Button onClick={() => forms.giveBack(plan)}>{t('return')}</Button>}
                 {plan.status === 'Active' && <Button type={plan.open === 0 ? 'primary' : 'default'} disabled={plan.open > 0} onClick={() => forms.complete(plan)}>{t('complete')}</Button>}
                 {plan.status === 'Active' && plan.open > 0 && <span className="k-sub">{t('left', { n: plan.open })}</span>}
-                <Button danger style={{ marginLeft: 'auto' }} onClick={() => forms.cancel(plan)}>{t('cancel')}</Button>
+                <Button danger style={{ marginLeft: 'auto' }} onClick={() => void forms.cancel(plan)}>{t('cancel')}</Button>
               </div>
             )}
           </Sheet>
@@ -172,7 +172,7 @@ function Item({ plan, item, live, forms }: { plan: PlanPageData; item: PlanItem;
               {item.plannedSessions > 1 && visit === null && <Button onClick={() => forms.book(plan, item)}>{t('bookNext')}</Button>}
             </>
           )}
-          {item.status === 'Declined' ? <Button onClick={() => forms.repropose(plan, item)}>{t('repropose')}</Button> : <button type="button" className="k-link k-sub" onClick={() => forms.skip(plan, item)}>{t('skip')}</button>}
+          {item.status === 'Declined' ? <Button onClick={() => forms.repropose(plan, item)}>{t('repropose')}</Button> : <button type="button" className="k-link k-sub" onClick={() => void forms.skip(plan, item)}>{t('skip')}</button>}
         </div>
       )}
     </li>

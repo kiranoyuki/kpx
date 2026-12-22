@@ -20,6 +20,7 @@ import { allocatePayment } from './allocate-payment.js'
 import { billPlan } from './bill-plan.js'
 import { collectInvoice } from './collect-invoice.js'
 import { creditLine } from './credit-line.js'
+import { getRemoval } from './credit-removed-work.js'
 import { applyDeposit, refundDeposit, takeDeposit } from './deposits.js'
 import {
   applyDepositBody,
@@ -31,7 +32,7 @@ import {
 } from './deposits.http.js'
 import { getPatientDeposits } from './get-deposits.js'
 import { getDueToday } from './get-due-today.js'
-import { creditBody, toCreditInput } from './credit-line.http.js'
+import { creditBody, removalQuery, toCreditInput } from './credit-line.http.js'
 import { addLineBody, invoiceLineParams, toAddLineInput } from './add-line.http.js'
 import { getInvoiceDetail } from './get-invoice.js'
 import { getPlanBilling } from './get-plan-billing.js'
@@ -53,6 +54,13 @@ async function registerBilling(app: FastifyInstance): Promise<void> {
     const billing = getPlanBilling(app.tx, id, app.clock)
     if (billing === undefined) throw notFound('NOT_FOUND')
     return billing
+  })
+
+  // What removing an item, or cancelling the plan, would take off its invoices.
+  app.get('/plans/:id/removal', async (request) => {
+    const { id } = parseRequest(idParam, request.params)
+    const { procedureId } = parseRequest(removalQuery, request.query)
+    return getRemoval(app.tx, { planId: id, procedureId: procedureId ?? null })
   })
 
   app.post('/plans/:id/invoices', async (request, reply) => {

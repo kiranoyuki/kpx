@@ -16,7 +16,7 @@
  * (rule 25).
  */
 
-import type { Transactor } from '@kpx/db'
+import type { Transactor, Tx } from '@kpx/db'
 
 import { notFound, unprocessable } from '../../shared/errors/AppError.js'
 import {
@@ -37,26 +37,29 @@ export interface RemoveLineDeps {
 }
 
 export function removeLine({ input, tx }: RemoveLineDeps): InvoiceDetail {
-  return tx.write((t) => {
-    const invoice = getInvoice(t, input.invoiceId)
-    if (invoice === undefined) throw notFound('NOT_FOUND')
-    const line = linesOf(t, invoice.id).find((l) => l.id === input.lineId)
-    if (line === undefined) throw notFound('NOT_FOUND')
-    // Rule 30.
-    if (invoice.status !== 'Draft') throw unprocessable('LINE_IMMUTABLE_ONCE_ISSUED')
+  return tx.write((t) => removeLineWithin(t, input))
+}
 
-    deleteLine(t, line.id)
+/** The same, inside the caller's write (`credit-removed-work.ts`). */
+export function removeLineWithin(t: Tx, input: RemoveLineDeps['input']): InvoiceDetail {
+  const invoice = getInvoice(t, input.invoiceId)
+  if (invoice === undefined) throw notFound('NOT_FOUND')
+  const line = linesOf(t, invoice.id).find((l) => l.id === input.lineId)
+  if (line === undefined) throw notFound('NOT_FOUND')
+  // Rule 30.
+  if (invoice.status !== 'Draft') throw unprocessable('LINE_IMMUTABLE_ONCE_ISSUED')
 
-    const procedureId = line.procedure_id ?? (line.session_id === null ? undefined : getSession(t, line.session_id)?.procedure_id)
-    if (line.session_id !== null) setSessionWorth(t, line.session_id, null)
-    if (line.procedure_id !== null) {
-      for (const s of sessionIdsOf(t, line.procedure_id)) setSessionWorth(t, s.id, null)
-    }
-    if (procedureId !== undefined && chargesFor(t, procedureId).length === 0) releaseProcedurePrice(t, procedureId)
+  deleteLine(t, line.id)
 
-    retotal(t, invoice.id)
-    const detail = getInvoiceDetail(t, invoice.id)
-    if (detail === undefined) throw notFound('NOT_FOUND')
-    return detail
-  })
+  const procedureId = line.procedure_id ?? (line.session_id === null ? undefined : getSession(t, line.session_id)?.procedure_id)
+  if (line.session_id !== null) setSessionWorth(t, line.session_id, null)
+  if (line.procedure_id !== null) {
+    for (const s of sessionIdsOf(t, line.procedure_id)) setSessionWorth(t, s.id, null)
+  }
+  if (procedureId !== undefined && chargesFor(t, procedureId).length === 0) releaseProcedurePrice(t, procedureId)
+
+  retotal(t, invoice.id)
+  const detail = getInvoiceDetail(t, invoice.id)
+  if (detail === undefined) throw notFound('NOT_FOUND')
+  return detail
 }

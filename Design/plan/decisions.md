@@ -37,6 +37,10 @@ an entry**.
   (`STAFF_CHANGE_ROLE_MISMATCH`). Removed codes: `PLAN_NOT_DRAFT`, `PLAN_NOT_LEAD_DOCTOR`,
   `PLAN_NOT_PENDING_APPROVAL`, `PLAN_REVIEW_NOTE_REQUIRED`, `PLAN_SPECIAL_APPROVAL_MISSING`,
   `HANDOVER_NOT_ADDRESSEE`, `HANDOVER_SELF_ACCEPT`, `STAFF_CHANGE_NOT_INCOMING`.
+- **Removing invoiced work.** Skipping an item that was billed up front, or cancelling its plan,
+  credits the issued invoice in the same write (`billing/credit-removed-work.ts`). Sessions already
+  done stay charged, the original line stays (rule 30), and money paid beyond the new total shows
+  as owed to the patient.
 - **Names.** The stored roles `Assistant` and `Accountant` read Điều dưỡng and Thu ngân. This is
   an assumption: the owner has not confirmed that they are the same jobs.
 - **Staff hours.** Nobody else signs in, so nobody clocks in from the app; the manager enters

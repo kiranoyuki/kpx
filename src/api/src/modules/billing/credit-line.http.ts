@@ -10,6 +10,9 @@ import type { CreditLineInput } from './credit-line.js'
 
 export const creditBody = z.object({ lineId: id, reason: z.string().trim().min(3).max(200) })
 
+/** Without an item: the whole plan. */
+export const removalQuery = z.object({ procedureId: id.optional() })
+
 export const toCreditInput = (invoiceId: string, body: z.infer<typeof creditBody>): CreditLineInput => ({
   invoiceId,
   lineId: body.lineId,

@@ -78,6 +78,11 @@ export interface InvoiceSummary {
   leftVnd: number
 }
 
+/** What removing an item, or cancelling a plan, takes off its invoices. */
+export interface Removal {
+  invoices: Array<{ id: string; number: string | null; creditVnd: number; totalVnd: number; leftVnd: number }>
+}
+
 export interface UnbilledPlan {
   planId: string
   plan: string

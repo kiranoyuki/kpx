@@ -36,7 +36,8 @@ import {
   patientOfPerson,
   patientOfPlan,
 } from './deposits.repository.js'
-import { depositRemaining, lineCharge, lineOutstanding } from './domain/funding.js'
+import { depositRemaining, lineOutstanding } from './domain/funding.js'
+import { chargeLeftOn } from './line-charge.js'
 import { balanceDue, settledStatus } from './domain/settlement.js'
 import { settlementFor } from './get-invoice.js'
 import { PAYMENT_METHODS } from './record-payment.js'
@@ -168,7 +169,7 @@ export function applyDepositWithin(t: Tx, { input, at, ids, actingUserId }: {
 
   const settlement = settlementFor(t, line.invoice_id)
   const funded = lineFunded(t, line.id)
-  const charge = lineCharge({ lineTotalVnd: line.line_total, discountVnd: line.discount_amount, vatVnd: line.vat_amount })
+  const charge = chargeLeftOn(t, line)
   // Rule 114.
   if (input.amountVnd > lineOutstanding({ chargeVnd: charge, paidVnd: funded.paid, depositVnd: funded.deposit }, balanceDue(line.invoice_total, settlement))) {
     throw unprocessable('DEPOSIT_ALLOCATION_EXCEEDS_LINE', undefined, 'amountVnd')

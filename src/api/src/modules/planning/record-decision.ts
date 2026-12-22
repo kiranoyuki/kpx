@@ -24,7 +24,8 @@
  *
  * A closed plan's items are history (`PLAN_CLOSED`). Leaving the calendar has
  * consequences there, in the same `write()`: skipping an item releases its
- * future bookings and drops an unfinished session, and taking it back from
+ * future bookings and drops an unfinished session, and takes work that was
+ * billed up front off its invoice (`credit-removed-work.ts`); taking it back from
  * Scheduled to Accepted releases its bookings.
  *
  * Two writes in one `write()` — the decision and the cached status — so the
@@ -38,6 +39,7 @@ import type { Clock } from '../../shared/clock.js'
 import { conflict, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
 import { clinicDateOf, type Instant } from '../../shared/time.js'
+import { creditRemovedWork } from '../billing/credit-removed-work.js'
 import { appendClinicalEntry } from '../clinical/append-clinical-entry.js'
 import { releaseBookingsOf } from '../scheduling/change-appointment.js'
 import {
@@ -155,6 +157,7 @@ export function decideWithin(t: Tx, { input, at: decidedAt, ids, actingUserId }:
         summary: `Cancelled session ${String(session.session_number)}: the item was skipped.`, reason, ids,
       })
     }
+    creditRemovedWork(t, { procedureId: procedure.id, reason: reason ?? '', at: decidedAt, ids })
   }
 
   const id = ids.next()

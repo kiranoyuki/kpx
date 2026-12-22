@@ -14,7 +14,8 @@ import type { Transactor } from '@kpx/db'
 import { notFound } from '../../shared/errors/AppError.js'
 import { sum } from '../../shared/money.js'
 import { depositUse, linesForDue, lineFunded, listDepositsOf, payableInvoicesOf, visitBalance, visitPatient } from './deposits.repository.js'
-import { depositRemaining, lineCharge, lineOutstanding } from './domain/funding.js'
+import { depositRemaining, lineOutstanding } from './domain/funding.js'
+import { chargeLeftOn } from './line-charge.js'
 import { balanceDue } from './domain/settlement.js'
 import { legalNumber, settlementFor } from './get-invoice.js'
 
@@ -52,7 +53,7 @@ export function getDueToday(tx: Transactor, visitId: string): DueToday {
       let room = balance
       const lines = linesForDue(t, invoice.id).flatMap((l): DueLine[] => {
         const funded = lineFunded(t, l.id)
-        const charge = lineCharge({ lineTotalVnd: l.line_total, discountVnd: l.discount_amount, vatVnd: l.vat_amount })
+        const charge = chargeLeftOn(t, l)
         const outstanding = lineOutstanding({ chargeVnd: charge, paidVnd: funded.paid, depositVnd: funded.deposit }, room)
         room -= outstanding
         if (outstanding === 0) return []
