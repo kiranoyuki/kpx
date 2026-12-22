@@ -14,12 +14,12 @@ export function InvoiceTable({ invoices, own = false }: { invoices: readonly Inv
   if (invoices.length === 0) return <Empty>{t('none')}</Empty>
   return (
     <div className="k-scroll">
-      <table>
+      <table className={own ? 'k-tight' : undefined}>
         <thead><tr><th>{t('col.invoice')}</th><th>{t('col.what')}</th><th className="k-r">{t('col.total')}</th><th className="k-r">{t('col.paid')}</th><th className="k-r">{t('col.left')}</th><th /></tr></thead>
         <tbody>
           {invoices.map((i) => (
             <tr key={i.id} data-testid="invoice-row">
-              <td>{!own && <PatientLink id={i.personId} name={i.patient} />}<div className="k-sub k-num">{i.number ?? i.id}, {dayMonth(i.date)}</div></td>
+              <td>{!own && <PatientLink id={i.personId} name={i.patient} />}<div className="k-sub k-num">{i.number ?? i.id}{own ? <br /> : ', '}{dayMonth(i.date)}</div></td>
               <td>
                 {i.lines.map((l, n) => <div key={n}>{l.amountVnd < 0 ? t('credit', { what: l.description.replace(/^Credit — /, '') }) : l.description} <span className="k-dim k-num">{money(l.amountVnd)}</span></div>)}
                 <div className="k-sub">{[i.discountVnd > 0 && t('off', { amount: money(i.discountVnd) }), i.vatVnd > 0 && t('vat', { amount: money(i.vatVnd) })].filter(Boolean).join(', ')}</div>

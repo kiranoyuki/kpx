@@ -123,6 +123,10 @@ test('removing an invoiced item takes it off the invoice, and says so first', as
   await expect(page.getByTestId('invoice-row')).toContainText('220.000')
   await expect(page.getByTestId('invoice-row')).toContainText('-550.000')
 
+  // The button at the end of the row is not cut off by the edge of its table.
+  const refund = await button(page, 'Refund').boundingBox()
+  const table = await page.locator('.k-scroll').filter({ has: page.getByTestId('invoice-row') }).boundingBox()
+  expect((refund?.x ?? Infinity) + (refund?.width ?? 0)).toBeLessThanOrEqual((table?.x ?? 0) + (table?.width ?? 0))
   await button(page, 'Refund').click()
   await save(page, 'Refund')
   await expect(page.getByTestId('invoice-row')).toContainText('Settled')

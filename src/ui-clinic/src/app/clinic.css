@@ -157,3 +157,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 @media (max-width: 560px) { .k-dialog .k-grid2 { grid-template-columns: minmax(0, 1fr); } }
 .k-pay li { flex-wrap: nowrap; }
 .k-older h2 { font-size: 22px; }
+/* A table in the plan's narrower column: the button at its end must stay in sight. */
+.k table.k-tight th, .k table.k-tight td { padding-inline: 6px; }
+.k table.k-tight :is(th, td):first-child { padding-left: 16px; }
+.k table.k-tight :is(th, td):last-child { padding-right: 16px; }
