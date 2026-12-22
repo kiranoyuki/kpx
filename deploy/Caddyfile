@@ -1,7 +1,8 @@
 # Two sites on one server. Caddy gets an HTTPS certificate for each host name
 # on its own; KPX_PATIENT_HOST and KPX_CLINIC_HOST come from deploy/.env.
 #
-# The patient site reaches only the public API; the clinic site reaches all of it.
+# The patient site reaches the public API and its own patient portal API;
+# the clinic site reaches all of it.
 
 (spa) {
 	encode zstd gzip
@@ -19,6 +20,9 @@
 
 {$KPX_PATIENT_HOST} {
 	handle /api/public/* {
+		reverse_proxy api:3000
+	}
+	handle /api/patient/* {
 		reverse_proxy api:3000
 	}
 	handle /api/* {
