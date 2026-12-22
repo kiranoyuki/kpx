@@ -58,6 +58,15 @@ export function insertItem(tx: Tx, item: { id: string; name: string; unit: strin
   )
 }
 
+/** What the item is called and when to reorder it; never what is on hand (rule 36). */
+export function updateItem(tx: Tx, id: string, item: { name: string; unit: string; category: string; reorderAt: number }): void {
+  tx.run(
+    tx.qb.updateTable('inventory_item')
+      .set({ name: item.name, unit: item.unit, category: item.category, reorder_threshold: item.reorderAt })
+      .where('id', '=', id),
+  )
+}
+
 const lots = (tx: Tx) =>
   tx.qb
     .selectFrom('inventory_batch as b')

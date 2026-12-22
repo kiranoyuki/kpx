@@ -82,6 +82,36 @@ describe('POST /inventory-items', () => {
   })
 })
 
+describe('POST /inventory-items/:id', () => {
+  const change = (t: TestApi, payload: Record<string, unknown>, id = 'it-comp-a2') => t.inject({ method: 'POST', url: `/api/clinic/inventory-items/${id}`, as: 'u-mgr01', payload })
+  const details = { name: 'Composite A2 (3M)', unit: 'ống', category: 'Lab', reorderAt: 30 }
+
+  it('changes what the item is called and its minimum; the stock and lots stay', async () => {
+    const t = api()
+    const before = itemOf(await stock(t), 'it-comp-a2')
+    expect((await change(t, details)).statusCode).toBe(200)
+    expect(itemOf(await stock(t), 'it-comp-a2')).toEqual({ ...before, ...details, state: 'Low' })
+  })
+
+  it('its own name in other capitals is not a duplicate', async () => {
+    const t = api()
+    expect((await change(t, { ...details, name: 'COMPOSITE A2' })).statusCode).toBe(200)
+    expect(itemOf(await stock(t), 'it-comp-a2')?.name).toBe('COMPOSITE A2')
+  })
+
+  it.each([
+    [{ ...details, name: 'composite a3' }, 'it-comp-a2', 409, 'ITEM_NAME_TAKEN'],
+    [details, 'it-nope', 404, 'NOT_FOUND'],
+    [{ name: 'X', unit: 'y' }, 'it-comp-a2', 400, 'VALIDATION_FAILED'],
+  ])('%j on %s → %s %s, and nothing changes', async (payload, id, status, code) => {
+    const t = api()
+    const before = await stock(t)
+    const r = await change(t, payload, id)
+    expect([r.statusCode, r.json().error.code]).toEqual([status, code])
+    expect(await stock(t)).toEqual(before)
+  })
+})
+
 describe('POST /inventory-items/:id/batches', () => {
   it('receives a lot: 201, and the stock list shows it in its FEFO place', async () => {
     const t = api()

@@ -4,18 +4,22 @@ import { useT } from '../../shared/i18n/messages'
 import { stockMessages } from './deskMessages'
 
 interface Item { id: string; name: string; unit: string }
+interface Details extends Item { category: string; reorderAt: number }
 
 export function useStockForms() {
   const t = useT(stockMessages)
   const ask = useAsk()
+  const details = (i?: Details): Field[] => [
+    { kind: 'text', name: 'name', label: t('name'), value: i?.name },
+    { kind: 'text', name: 'unit', label: t('unit'), half: true, value: i?.unit }, { kind: 'number', name: 'reorderAt', label: t('reorderAt'), half: true, min: 0, value: i?.reorderAt ?? 0 },
+    { kind: 'select', name: 'category', label: t('category'), value: i?.category ?? 'Consumable', options: (['Consumable', 'Medication', 'Lab'] as const).map((c) => ({ value: c, label: t(`category.${c}`) })) },
+  ]
   return {
     receiveLabel: t('receive'),
     add: () => ask({
       title: t('add'), ok: t('add'), done: t('added'),
       fields: (v) => [
-        { kind: 'text', name: 'name', label: t('name') },
-        { kind: 'text', name: 'unit', label: t('unit'), half: true }, { kind: 'number', name: 'reorderAt', label: t('reorderAt'), half: true, min: 0, value: 0 },
-        { kind: 'select', name: 'category', label: t('category'), value: 'Consumable', options: (['Consumable', 'Medication', 'Lab'] as const).map((c) => ({ value: c, label: t(`category.${c}`) })) },
+        ...details(),
         { kind: 'check', name: 'withLot', label: t('withLot') },
         // Named as the API names them, so a refusal lands on its field.
         ...(v['withLot'] === true ? [
@@ -31,6 +35,7 @@ export function useStockForms() {
         } : {}),
       }),
     }),
+    edit: (i: Details) => ask({ title: t('editTitle', { name: i.name }), ok: t('save'), done: t('saved'), fields: details(i), submit: (v) => send(`/inventory-items/${i.id}`, v) }),
     receive: (i: Item) => ask({
       title: t('receiveTitle', { name: i.name }), ok: t('receive'), done: t('received'),
       fields: [

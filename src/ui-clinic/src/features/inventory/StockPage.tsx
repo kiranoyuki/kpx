@@ -12,7 +12,7 @@ import { useStockForms } from './useStockForms'
 
 interface Stock {
   today: string
-  items: Array<{ id: string; name: string; unit: string; onHand: number; reorderAt: number; lots: Array<{ id: string; lotNumber: string; expiryDate: string; remaining: number }> }>
+  items: Array<{ id: string; name: string; unit: string; category: string; onHand: number; reorderAt: number; lots: Array<{ id: string; lotNumber: string; expiryDate: string; remaining: number }> }>
 }
 
 export function StockPage() {
@@ -39,7 +39,7 @@ export function StockPage() {
                       <div key={l.id} className="k-sub k-num">{t('lot', { lot: l.lotNumber, n: l.remaining, date: fullDate(l.expiryDate) })} {l.expiryDate < today ? <span className="k-flag k-red">{t('expired')}</span> : l.expiryDate < shiftDay(today, 30) && <span className="k-flag">{t('soon')}</span>}</div>
                     ))}
                   </td>
-                  <td className="k-r"><div className="k-row" style={{ justifyContent: 'flex-end' }}>{i.onHand > 0 && <Button onClick={() => forms.use(i)}>{t('use')}</Button>}<Button onClick={() => forms.receive(i)}>{t('receive')}</Button></div></td>
+                  <td className="k-r"><div className="k-row" style={{ justifyContent: 'flex-end' }}>{i.onHand > 0 && <Button onClick={() => forms.use(i)}>{t('use')}</Button>}<Button onClick={() => forms.receive(i)}>{t('receive')}</Button><Button onClick={() => forms.edit(i)}>{t('edit')}</Button></div></td>
                 </tr>
               ))}
             </tbody>

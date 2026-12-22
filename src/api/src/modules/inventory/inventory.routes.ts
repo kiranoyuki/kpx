@@ -11,10 +11,11 @@ import { routeGroup } from '../../platform/auth/permissions.js'
 import { idParam } from '../../platform/http/fields.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { addItem } from './add-item.js'
+import { changeItem } from './change-item.js'
 import { consumeStock } from './consume-stock.js'
 import { getMaterials } from './get-materials.js'
 import { getStock } from './get-stock.js'
-import { addItemBody, consumeStockBody, receiveStockBody, toAddItemInput, toConsumeStockInput, toReceiveStockInput, writeOffBody } from './inventory.http.js'
+import { addItemBody, changeItemBody, consumeStockBody, receiveStockBody, toAddItemInput, toConsumeStockInput, toReceiveStockInput, writeOffBody } from './inventory.http.js'
 import { receiveStock } from './receive-stock.js'
 import { writeOffLot } from './write-off-lot.js'
 
@@ -28,6 +29,11 @@ async function registerInventory(app: FastifyInstance): Promise<void> {
     const body = parseRequest(addItemBody, request.body)
     const added = addItem({ input: toAddItemInput(body), tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: attributedTo(request) })
     return reply.status(201).send(added)
+  })
+
+  app.post('/inventory-items/:id', async (request) => {
+    const { id } = parseRequest(idParam, request.params)
+    return changeItem({ itemId: id, input: parseRequest(changeItemBody, request.body), tx: app.tx })
   })
 
   app.post('/inventory-items/:id/batches', async (request, reply) => {

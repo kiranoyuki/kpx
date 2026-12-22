@@ -18,9 +18,15 @@ export const receiveStockBody = z.object({
   notes: optionalText(500),
 })
 
-export const addItemBody = z.object({
+/** Changing an item sends all of it: a missing field is refused, never reset. */
+export const changeItemBody = z.object({
   name: z.string().trim().min(1).max(120),
   unit: z.string().trim().min(1).max(30),
+  category: z.enum(ITEM_CATEGORIES),
+  reorderAt: z.number().int().nonnegative(),
+})
+
+export const addItemBody = changeItemBody.extend({
   category: z.enum(ITEM_CATEGORIES).default('Consumable'),
   reorderAt: z.number().int().nonnegative().default(0),
   firstLot: receiveStockBody.nullish(),

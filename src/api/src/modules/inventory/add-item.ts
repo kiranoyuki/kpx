@@ -9,7 +9,7 @@
  * | —    | `BATCH_ALREADY_EXPIRED` | `firstLot.expiryDate` | 422 |
  */
 
-import type { Transactor } from '@kpx/db'
+import type { Transactor, Tx } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
 import { conflict } from '../../shared/errors/AppError.js'
@@ -19,17 +19,24 @@ import { receiveLot, type ReceiveStockInput } from './receive-stock.js'
 
 export const ITEM_CATEGORIES = ['Consumable', 'Medication', 'Lab'] as const
 
-export interface AddItemInput {
+export interface ItemDetails {
   name: string
   unit: string
   category: (typeof ITEM_CATEGORIES)[number]
   /** At this many or fewer, the item is on the reorder list. */
   reorderAt: number
+}
+
+export interface AddItemInput extends ItemDetails {
   firstLot: Omit<ReceiveStockInput, 'itemId'> | null
 }
 
 /** "composite  a2" is Composite A2. */
 const sameName = (name: string): string => name.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('vi')
+
+/** Another item already goes by this name; `self` is the one being changed. */
+export const itemNameTaken = (t: Tx, name: string, self?: string): boolean =>
+  listItems(t).some((i) => i.id !== self && sameName(i.name) === sameName(name))
 
 export function addItem({ input, tx, clock, ids, actingUserId }: {
   input: AddItemInput
@@ -39,7 +46,7 @@ export function addItem({ input, tx, clock, ids, actingUserId }: {
   actingUserId: string
 }): { id: string; onHand: number } {
   return tx.write((t) => {
-    if (listItems(t).some((i) => sameName(i.name) === sameName(input.name))) throw conflict('ITEM_NAME_TAKEN', undefined, 'name')
+    if (itemNameTaken(t, input.name)) throw conflict('ITEM_NAME_TAKEN', undefined, 'name')
     const id = ids.next()
     insertItem(t, { id, name: input.name, unit: input.unit, category: input.category, reorderAt: input.reorderAt })
     if (input.firstLot === null) return { id, onHand: 0 }
