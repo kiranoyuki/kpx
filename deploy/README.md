@@ -5,7 +5,7 @@ anyone with the URL can act as any staff member. It is for trying the app,
 never for real patients. Real data waits for real login (`REMAINING_WORK.md`).
 
 ```
-internet ── Caddy (web image) ──┬─ <ip>.sslip.io          patient app + /api/public
+internet ── Caddy (web image) ──┬─ <ip>.sslip.io          patient app + /api/public + /api/patient
            HTTPS, both UIs      └─ clinic.<ip>.sslip.io   clinic app  + /api
                     │
                     └── API (api image) ── /data/kpx.db  (kpx-data volume)

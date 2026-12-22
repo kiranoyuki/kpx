@@ -33,6 +33,9 @@ grep -q 'Manager' "$body"
 check "an unknown user is refused" 401 "${clinic[@]}" -H 'X-Acting-User: u-nobody' "$base/api/clinic/me"
 check "the patient app is served" 200 "${patient[@]}" "$base/"
 check "the public API answers through the patient site" 200 "${patient[@]}" "$base/api/public/services"
+check "the patient portal API requires sign-in" 401 "${patient[@]}" "$base/api/patient/plans"
+check "a patient reads their own plan approvals through the patient site" 200 "${patient[@]}" -H 'X-Acting-User: u-pat02' "$base/api/patient/plans"
+grep -q '"id":"tp-02"' "$body"
 check "the clinic API is not reachable from the patient site" 404 "${patient[@]}" -H 'X-Acting-User: u-mgr01' "$base/api/clinic/me"
 
 # A booking request survives an API restart: the database lives in the volume
