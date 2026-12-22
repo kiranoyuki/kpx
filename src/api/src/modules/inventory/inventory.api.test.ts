@@ -20,7 +20,7 @@ afterEach(async () => {
   for (const c of open.splice(0)) await c.close()
 })
 
-const stock = async (t: TestApi): Promise<Stock> => (await t.inject({ method: 'GET', url: '/api/clinic/inventory', as: 'u-ast01' })).json()
+const stock = async (t: TestApi): Promise<Stock> => (await t.inject({ method: 'GET', url: '/api/clinic/inventory', as: 'u-mgr01' })).json()
 const itemOf = (s: Stock, id: string) => s.items.find((i) => i.id === id)
 
 describe('GET /inventory', () => {
@@ -48,7 +48,7 @@ describe('POST /inventory-items/:id/batches', () => {
   it('receives a lot: 201, and the stock list shows it in its FEFO place', async () => {
     const t = api()
     const r = await t.inject({
-      method: 'POST', url: '/api/clinic/inventory-items/it-comp-a2/batches', as: 'u-ast01',
+      method: 'POST', url: '/api/clinic/inventory-items/it-comp-a2/batches', as: 'u-mgr01',
       payload: { lotNumber: 'CA2-2609', expiryDate: '2027-03-31', quantity: 10, unitCostVnd: 205000, vendorId: 'v-03' },
     })
 
@@ -63,13 +63,13 @@ describe('POST /inventory-items/:id/batches', () => {
     [{ lotNumber: 'X', expiryDate: '2027-01-01', quantity: 0, unitCostVnd: 1 }, 400, 'VALIDATION_FAILED', 'quantity'],
     [{ lotNumber: 'X', expiryDate: '31/01/2027', quantity: 1, unitCostVnd: 1 }, 400, 'VALIDATION_FAILED', 'expiryDate'],
   ])('%j → %s %s', async (payload, status, code, field) => {
-    const r = await api().inject({ method: 'POST', url: '/api/clinic/inventory-items/it-comp-a2/batches', as: 'u-ast01', payload })
+    const r = await api().inject({ method: 'POST', url: '/api/clinic/inventory-items/it-comp-a2/batches', as: 'u-mgr01', payload })
     expect([r.statusCode, r.json().error]).toEqual([status, expect.objectContaining({ code, field })])
   })
 
   it('an unknown item is 404', async () => {
     const r = await api().inject({
-      method: 'POST', url: '/api/clinic/inventory-items/it-nope/batches', as: 'u-ast01',
+      method: 'POST', url: '/api/clinic/inventory-items/it-nope/batches', as: 'u-mgr01',
       payload: { lotNumber: 'X', expiryDate: '2027-01-01', quantity: 1, unitCostVnd: 1 },
     })
     expect([r.statusCode, r.json().error.code]).toEqual([404, 'NOT_FOUND'])
@@ -78,19 +78,19 @@ describe('POST /inventory-items/:id/batches', () => {
   it('there is no route that edits or removes a movement', async () => {
     const t = api()
     for (const method of ['PUT', 'PATCH', 'DELETE'] as const) {
-      expect((await t.inject({ method, url: '/api/clinic/inventory-logs/lg-01', as: 'u-ast01' })).statusCode).toBe(404)
+      expect((await t.inject({ method, url: '/api/clinic/inventory-logs/lg-01', as: 'u-mgr01' })).statusCode).toBe(404)
     }
   })
 })
 
 describe('POST /inventory-items/:id/consumptions', () => {
   const consume = (t: TestApi, payload: Record<string, unknown>, item = 'it-comp-a2') =>
-    t.inject({ method: 'POST', url: `/api/clinic/inventory-items/${item}/consumptions`, as: 'u-ast01', payload })
+    t.inject({ method: 'POST', url: `/api/clinic/inventory-items/${item}/consumptions`, as: 'u-mgr01', payload })
 
   it('draws by FEFO for a started procedure: 201, the lot and on-hand move, the procedure lists it', async () => {
     const t = api()
-    const r = await consume(t, { quantity: 2, procedureId: 'pr-07' })
-    const used = await t.inject({ method: 'GET', url: '/api/clinic/procedures/pr-07/materials', as: 'u-doc01' })
+    const r = await consume(t, { quantity: 2, procedureId: 'pr-07', doneBy: 'u-ast01' })
+    const used = await t.inject({ method: 'GET', url: '/api/clinic/procedures/pr-07/materials', as: 'u-mgr01' })
 
     expect([r.statusCode, r.json()]).toEqual([201, expect.objectContaining({ lotNumber: 'CA2-2405', onHand: 26 })])
     expect(itemOf(await stock(t), 'it-comp-a2')?.lots[0]).toMatchObject({ lotNumber: 'CA2-2405', remaining: 6 })
@@ -112,8 +112,8 @@ describe('POST /inventory-items/:id/consumptions', () => {
 describe('POST /inventory-batches/:id/write-off', () => {
   it('a lot still in date is refused; one already empty is refused', async () => {
     const t = api()
-    const inDate = await t.inject({ method: 'POST', url: '/api/clinic/inventory-batches/b-lido-s/write-off', as: 'u-ast01', payload: {} })
-    const empty = await t.inject({ method: 'POST', url: '/api/clinic/inventory-batches/b-lido-x/write-off', as: 'u-ast01', payload: {} })
+    const inDate = await t.inject({ method: 'POST', url: '/api/clinic/inventory-batches/b-lido-s/write-off', as: 'u-mgr01', payload: {} })
+    const empty = await t.inject({ method: 'POST', url: '/api/clinic/inventory-batches/b-lido-x/write-off', as: 'u-mgr01', payload: {} })
     expect([inDate.statusCode, inDate.json().error.code, empty.json().error.code]).toEqual([409, 'LOT_NOT_EXPIRED', 'LOT_EMPTY'])
   })
 })

@@ -65,16 +65,14 @@ describe('requestStaffChange', () => {
       expect.objectContaining({ id: 'sc-new-1', role: 'Doctor', from: 'Trần Văn Minh', to: 'Lâm Thị Quỳnh', toUserId: 'u-doc04' }),
     ])
 
-    expect(acceptStaffChange({ id: 'sc-new-1', tx: db.tx, clock, staffId: 'u-doc04' })).toMatchObject({ status: 'Accepted' })
+    expect(acceptStaffChange({ id: 'sc-new-1', tx: db.tx, clock })).toMatchObject({ status: 'Accepted' })
     expect(row(db, 'sc-new-1')).toEqual({ status: 'Accepted', accepted_at: '2026-09-04T10:00:00.000Z', declined_reason: null })
     expect(getQueue(db.tx, clock).queue.find((e) => e.visitId === 'v-05')?.staffChanges).toEqual([])
   })
 
-  it('102 — both people must hold the role being handed over', () => {
+  it('a role is a label: the incoming person need not hold the one written down', () => {
     const db = database()
-
-    expect(refusal(() => request(db, { toStaffId: 'st-ast01' }))).toMatchObject({ code: 'STAFF_CHANGE_ROLE_MISMATCH', status: 422, field: 'toStaffId' })
-    expect(refusal(() => request(db, { fromStaffId: 'st-rec01' }))).toMatchObject({ code: 'STAFF_CHANGE_ROLE_MISMATCH', field: 'fromStaffId' })
+    expect(request(db, { toStaffId: 'st-ast01' })).toMatchObject({ status: 'Pending' })
   })
 
   it('103 — the incoming doctor must be working now', () => {
@@ -94,22 +92,21 @@ describe('requestStaffChange', () => {
 })
 
 describe('answering a staff change', () => {
-  it('only the incoming person answers', () => {
+  it('it is recorded, not asked: accepting names nobody', () => {
     const db = database()
     request(db)
 
-    expect(refusal(() => acceptStaffChange({ id: 'sc-new-1', tx: db.tx, clock, staffId: 'u-doc01' })))
-      .toMatchObject({ code: 'STAFF_CHANGE_NOT_INCOMING', status: 409 })
+    expect(acceptStaffChange({ id: 'sc-new-1', tx: db.tx, clock })).toMatchObject({ status: 'Accepted' })
   })
 
   it('a decline keeps the row with its reason; it cannot be answered again', () => {
     const db = database()
     request(db)
 
-    declineStaffChange({ id: 'sc-new-1', reason: 'Still with the ortho patient', tx: db.tx, staffId: 'u-doc04' })
+    declineStaffChange({ id: 'sc-new-1', reason: 'Still with the ortho patient', tx: db.tx })
 
     expect(row(db, 'sc-new-1')).toEqual({ status: 'Declined', accepted_at: null, declined_reason: 'Still with the ortho patient' })
-    expect(refusal(() => acceptStaffChange({ id: 'sc-new-1', tx: db.tx, clock, staffId: 'u-doc04' })))
+    expect(refusal(() => acceptStaffChange({ id: 'sc-new-1', tx: db.tx, clock })))
       .toMatchObject({ code: 'STAFF_CHANGE_NOT_PENDING' })
   })
 
@@ -121,9 +118,9 @@ describe('answering a staff change', () => {
                 closed_at = '2026-09-04 09:55:00', closed_by = 'u-rec01' WHERE id = 'v-05'`)
       .run()
 
-    expect(refusal(() => acceptStaffChange({ id: 'sc-new-1', tx: db.tx, clock, staffId: 'u-doc04' })))
+    expect(refusal(() => acceptStaffChange({ id: 'sc-new-1', tx: db.tx, clock })))
       .toMatchObject({ code: 'STAFF_CHANGE_VISIT_CLOSED', status: 409 })
-    expect(refusal(() => declineStaffChange({ id: 'sc-new-1', reason: 'x', tx: db.tx, staffId: 'u-doc04' })))
+    expect(refusal(() => declineStaffChange({ id: 'sc-new-1', reason: 'x', tx: db.tx })))
       .toMatchObject({ code: 'STAFF_CHANGE_VISIT_CLOSED' })
   })
 })

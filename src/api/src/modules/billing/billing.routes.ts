@@ -8,6 +8,7 @@
 
 import type { FastifyInstance } from 'fastify'
 
+import { attributedTo } from '../../platform/auth/attribution.js'
 import { routeGroup } from '../../platform/auth/permissions.js'
 import { notFound, unauthorized } from '../../shared/errors/AppError.js'
 import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
@@ -16,6 +17,8 @@ import { parseRequest } from '../../platform/http/request.js'
 import { clinicDateOf } from '../../shared/time.js'
 import { addLine } from './add-line.js'
 import { allocatePayment } from './allocate-payment.js'
+import { billPlan } from './bill-plan.js'
+import { collectInvoice } from './collect-invoice.js'
 import { creditLine } from './credit-line.js'
 import { applyDeposit, refundDeposit, takeDeposit } from './deposits.js'
 import {
@@ -38,7 +41,7 @@ import { previewIssue } from './issue-terms.js'
 import { openInvoice } from './open-invoice.js'
 import { recordPayment } from './record-payment.js'
 import { refundPayment } from './refund-payment.js'
-import { allocationsBody, paymentBody, toPaymentInput } from './record-payment.http.js'
+import { allocationsBody, collectBody, paymentBody, toPaymentInput } from './record-payment.http.js'
 import { removeLine } from './remove-line.js'
 
 /** Behind the billing group's role guard (`platform/auth/permissions.ts`, slice S14). */
@@ -56,6 +59,13 @@ async function registerBilling(app: FastifyInstance): Promise<void> {
     if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const { id } = parseRequest(idParam, request.params)
     return reply.status(201).send(openInvoice({ input: { planId: id }, tx: app.tx, ids: app.ids }))
+  })
+
+  // Money-changing: an Idempotency-Key header is required (conventions.md §7).
+  app.post('/plans/:id/bill', async (request, reply) => {
+    const { id } = parseRequest(idParam, request.params)
+    const idempotencyKey = idempotencyKeyOf(request.headers)
+    return reply.status(201).send(billPlan({ input: { planId: id, idempotencyKey }, tx: app.tx, clock: app.clock, ids: app.ids }))
   })
 
   app.get('/invoices/:id', async (request) => {
@@ -100,9 +110,19 @@ async function registerBilling(app: FastifyInstance): Promise<void> {
   })
 
   // Money-changing: an Idempotency-Key header is required (conventions.md §7).
+  app.post('/invoices/:id/collect', async (request, reply) => {
+    const { id } = parseRequest(idParam, request.params)
+    const idempotencyKey = idempotencyKeyOf(request.headers)
+    const body = parseRequest(collectBody, request.body)
+    const invoice = collectInvoice({
+      input: { invoiceId: id, amountVnd: body.amountVnd, method: body.method, referenceNumber: body.referenceNumber ?? null, idempotencyKey },
+      tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: attributedTo(request),
+    })
+    return reply.status(201).send(invoice)
+  })
+
+  // Money-changing: an Idempotency-Key header is required (conventions.md §7).
   app.post('/invoices/:id/payments', async (request, reply) => {
-    const principal = request.principal
-    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const { id } = parseRequest(idParam, request.params)
     const key = idempotencyKeyOf(request.headers)
     const body = parseRequest(paymentBody, request.body)
@@ -111,7 +131,7 @@ async function registerBilling(app: FastifyInstance): Promise<void> {
       tx: app.tx,
       clock: app.clock,
       ids: app.ids,
-      actingUserId: principal.userId,
+      actingUserId: attributedTo(request),
     })
     return reply.status(201).send(invoice)
   })
@@ -127,8 +147,6 @@ async function registerBilling(app: FastifyInstance): Promise<void> {
 
   // Money-changing: an Idempotency-Key header is required (conventions.md §7).
   app.post('/invoices/:id/refunds', async (request, reply) => {
-    const principal = request.principal
-    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const { id } = parseRequest(idParam, request.params)
     const key = idempotencyKeyOf(request.headers)
     const body = parseRequest(paymentBody, request.body)
@@ -137,7 +155,7 @@ async function registerBilling(app: FastifyInstance): Promise<void> {
       tx: app.tx,
       clock: app.clock,
       ids: app.ids,
-      actingUserId: principal.userId,
+      actingUserId: attributedTo(request),
     })
     return reply.status(201).send(invoice)
   })
@@ -151,32 +169,26 @@ async function registerBilling(app: FastifyInstance): Promise<void> {
   })
 
   app.post('/patients/:id/deposits', async (request, reply) => {
-    const principal = request.principal
-    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const { id } = parseRequest(idParam, request.params)
     const key = idempotencyKeyOf(request.headers)
     const body = parseRequest(takeDepositBody, request.body)
-    const deps = { tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: principal.userId }
+    const deps = { tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: attributedTo(request) }
     return reply.status(201).send(takeDeposit({ ...deps, input: toTakeDepositInput(id, body, key) }))
   })
 
   app.post('/deposits/:id/refunds', async (request, reply) => {
-    const principal = request.principal
-    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const { id } = parseRequest(idParam, request.params)
     const key = idempotencyKeyOf(request.headers)
     const body = parseRequest(refundDepositBody, request.body)
-    const deps = { tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: principal.userId }
+    const deps = { tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: attributedTo(request) }
     return reply.status(201).send(refundDeposit({ ...deps, input: toRefundDepositInput(id, body, key) }))
   })
 
   app.post('/deposits/:id/allocations', async (request, reply) => {
-    const principal = request.principal
-    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const { id } = parseRequest(idParam, request.params)
     const key = idempotencyKeyOf(request.headers)
     const body = parseRequest(applyDepositBody, request.body)
-    const deps = { tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: principal.userId }
+    const deps = { tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: attributedTo(request) }
     return reply.status(201).send(applyDeposit({ ...deps, input: toApplyDepositInput(id, body, key) }))
   })
 
@@ -190,8 +202,6 @@ async function registerBilling(app: FastifyInstance): Promise<void> {
 
   // Money-changing: an Idempotency-Key header is required (conventions.md §7).
   app.post('/payments/:id/allocations', async (request, reply) => {
-    const principal = request.principal
-    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const { id } = parseRequest(idParam, request.params)
     const key = idempotencyKeyOf(request.headers)
     const body = parseRequest(allocationsBody, request.body)
@@ -200,7 +210,7 @@ async function registerBilling(app: FastifyInstance): Promise<void> {
       tx: app.tx,
       clock: app.clock,
       ids: app.ids,
-      actingUserId: principal.userId,
+      actingUserId: attributedTo(request),
     })
     return reply.status(201).send(result)
   })

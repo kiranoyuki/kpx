@@ -28,7 +28,7 @@
  * One insert, so no rollback test.
  */
 
-import type { Transactor } from '@kpx/db'
+import type { Transactor, Tx } from '@kpx/db'
 
 import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
@@ -62,45 +62,48 @@ export interface ProcedureToothLink extends LinkProcedureToothInput {
 }
 
 export function linkProcedureTooth({ input, tx, ids }: LinkProcedureToothDeps): ProcedureToothLink {
-  return tx.write((t) => {
-    const procedure = procedureContext(t, input.procedureId)
-    if (procedure === undefined) throw notFound('NOT_FOUND')
+  return tx.write((t) => linkToothWithin(t, { input, ids }))
+}
 
-    const closed = toothLinkRefusal(procedure.status, procedure.plan_status)
-    if (closed !== null) throw unprocessable(closed, undefined, 'procedureId')
+/** The link itself, inside the caller's write: a new plan item is proposed together with its teeth. */
+export function linkToothWithin(t: Tx, { input, ids }: { input: LinkProcedureToothInput; ids: Ids }): ProcedureToothLink {
+  const procedure = procedureContext(t, input.procedureId)
+  if (procedure === undefined) throw notFound('NOT_FOUND')
 
-    const tooth = getTooth(t, input.toothCode)
-    if (tooth === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'toothCode')
+  const closed = toothLinkRefusal(procedure.status, procedure.plan_status)
+  if (closed !== null) throw unprocessable(closed, undefined, 'procedureId')
 
-    if (input.addressesConditionId !== null) {
-      const finding = getFinding(t, input.addressesConditionId)
-      if (finding === undefined) {
-        throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'addressesConditionId')
-      }
-      // Rule 17 — work treats this patient's findings, never another's.
-      if (finding.patient_id !== procedure.patient_id) {
-        throw unprocessable('FINDING_OTHER_PATIENT', undefined, 'addressesConditionId')
-      }
-      // Rule 18 — and on the tooth the finding is on.
-      if (finding.tooth_code !== input.toothCode) {
-        throw unprocessable('FINDING_OTHER_TOOTH', undefined, 'addressesConditionId')
-      }
-      if (finding.status === 'EnteredInError') {
-        throw unprocessable('FINDING_ENTERED_IN_ERROR', undefined, 'addressesConditionId')
-      }
+  const tooth = getTooth(t, input.toothCode)
+  if (tooth === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'toothCode')
+
+  if (input.addressesConditionId !== null) {
+    const finding = getFinding(t, input.addressesConditionId)
+    if (finding === undefined) {
+      throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'addressesConditionId')
     }
-
-    // Rule 19 — canonical, and on this tooth's own surfaces.
-    if (input.surfaces !== null && !isCanonicalSurfaceSet(tooth.valid_surfaces as ValidSurfaces, input.surfaces)) {
-      throw unprocessable('PROC_TOOTH_SURFACES_INVALID', undefined, 'surfaces')
+    // Rule 17 — work treats this patient's findings, never another's.
+    if (finding.patient_id !== procedure.patient_id) {
+      throw unprocessable('FINDING_OTHER_PATIENT', undefined, 'addressesConditionId')
     }
-
-    if (procedureToothExists(t, procedure.id, input.toothCode)) {
-      throw conflict('DUPLICATE_VALUE', undefined, 'toothCode')
+    // Rule 18 — and on the tooth the finding is on.
+    if (finding.tooth_code !== input.toothCode) {
+      throw unprocessable('FINDING_OTHER_TOOTH', undefined, 'addressesConditionId')
     }
+    if (finding.status === 'EnteredInError') {
+      throw unprocessable('FINDING_ENTERED_IN_ERROR', undefined, 'addressesConditionId')
+    }
+  }
 
-    const id = ids.next()
-    insertProcedureTooth(t, { id, ...input })
-    return { id, ...input }
-  })
+  // Rule 19 — canonical, and on this tooth's own surfaces.
+  if (input.surfaces !== null && !isCanonicalSurfaceSet(tooth.valid_surfaces as ValidSurfaces, input.surfaces)) {
+    throw unprocessable('PROC_TOOTH_SURFACES_INVALID', undefined, 'surfaces')
+  }
+
+  if (procedureToothExists(t, procedure.id, input.toothCode)) {
+    throw conflict('DUPLICATE_VALUE', undefined, 'toothCode')
+  }
+
+  const id = ids.next()
+  insertProcedureTooth(t, { id, ...input })
+  return { id, ...input }
 }

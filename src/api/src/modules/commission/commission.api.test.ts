@@ -22,7 +22,7 @@ function api(): TestApi {
 
 describe('GET /commission/staff', () => {
   it('lists who earns commission: doctors, the assistant and the receptionist, not the manager or accountant', async () => {
-    const r = await api().inject({ method: 'GET', url: '/api/clinic/commission/staff', as: 'u-acc01' })
+    const r = await api().inject({ method: 'GET', url: '/api/clinic/commission/staff', as: 'u-mgr01' })
     const roles = new Set((r.json() as { staff: { role: string }[] }).staff.map((s) => s.role))
     expect([...roles].sort()).toEqual(['Assistant', 'Doctor', 'Receptionist'])
   })
@@ -30,7 +30,7 @@ describe('GET /commission/staff', () => {
 
 describe('GET /commission', () => {
   it("the assistant's September: four pending entries at the catch-all 5%", async () => {
-    const r = await api().inject({ method: 'GET', url: '/api/clinic/commission?staffId=st-ast01&month=2026-09', as: 'u-acc01' })
+    const r = await api().inject({ method: 'GET', url: '/api/clinic/commission?staffId=st-ast01&month=2026-09', as: 'u-mgr01' })
     const c = r.json() as Commission
     expect(c.entries.map((e) => [e.id, e.rule.id, e.rule.scope, e.baseVnd, e.amountVnd, e.settled])).toEqual([
       ['ce-08', 'cr-02', 'role', 3_000_000, 150_000, false],

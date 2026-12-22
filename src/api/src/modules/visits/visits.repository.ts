@@ -118,6 +118,8 @@ export function listQueue(tx: Tx): QueueRow[] {
 export interface VisitStatusRow {
   id: string
   status: string
+  chair_id: string | null
+  appointment_id: string | null
 }
 
 export interface NewWait {
@@ -155,7 +157,7 @@ export interface OwnerRow {
 }
 
 export function getVisit(tx: Tx, id: string): VisitStatusRow | undefined {
-  return tx.get<VisitStatusRow>(tx.qb.selectFrom('visit').select(['id', 'status']).where('id', '=', id))
+  return tx.get<VisitStatusRow>(tx.qb.selectFrom('visit').select(['id', 'status', 'chair_id', 'appointment_id']).where('id', '=', id))
 }
 
 export function insertWait(tx: Tx, w: NewWait): void {
@@ -408,8 +410,17 @@ export interface ChairEntryRow {
   openAssessmentWaits: number
 }
 
-export function getUserRole(tx: Tx, userId: string): string | undefined {
-  return tx.get<{ role: string }>(tx.qb.selectFrom('app_user').select('role').where('id', '=', userId))?.role
+export function setVisitChair(tx: Tx, visitId: string, chairId: string): void {
+  tx.run(tx.qb.updateTable('visit').set({ chair_id: chairId }).where('id', '=', visitId))
+}
+
+export function chairExists(tx: Tx, id: string): boolean {
+  return tx.get<{ id: string }>(tx.qb.selectFrom('chair').select('id').where('id', '=', id)) !== undefined
+}
+
+/** The visit sitting in this chair right now. */
+export function visitInChair(tx: Tx, chairId: string): { id: string } | undefined {
+  return tx.get<{ id: string }>(tx.qb.selectFrom('visit').select('id').where('chair_id', '=', chairId).where('status', '=', 'InChair'))
 }
 
 export function setVisitStatus(tx: Tx, visitId: string, status: string): void {

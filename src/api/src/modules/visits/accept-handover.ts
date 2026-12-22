@@ -24,7 +24,6 @@ import {
   acceptHandoverRow,
   chairEntryFactsOf,
   getHandover,
-  getUserRole,
   getVisit,
   setVisitStatus,
 } from './visits.repository.js'
@@ -48,7 +47,7 @@ export function acceptHandover({ handoverId, tx, clock, staffId }: AcceptHandove
   return tx.write((t) => {
     const ticket = getHandover(t, handoverId)
     if (ticket === undefined) throw notFound('NOT_FOUND')
-    const answer = handoverAnswerRefusal(ticket, { id: staffId, role: getUserRole(t, staffId) ?? '' })
+    const answer = handoverAnswerRefusal(ticket)
     if (answer !== null) throw conflict(answer, undefined, 'handoverId')
 
     const at = clock.now()

@@ -1,0 +1,78 @@
+/** The money lists: issued invoices with what is left on them, work not billed yet, and deposits held. */
+
+import type { Transactor, Tx } from '@kpx/db'
+
+import type { Clock } from '../../shared/clock.js'
+import { clinicDateOf, instantOfStored } from '../../shared/time.js'
+import { billableOf } from '../billing/get-plan-billing.js'
+import { heldDeposits, invoiceLines, invoices, plansWithWork, type InvoiceRow } from './desk.repository.js'
+
+export interface InvoiceSummary {
+  id: string
+  number: string | null
+  status: string
+  date: string
+  personId: string
+  patient: string
+  planId: string
+  plan: string
+  lines: Array<{ description: string; amountVnd: number }>
+  discountVnd: number
+  vatVnd: number
+  totalVnd: number
+  paidVnd: number
+  /** Below zero: the clinic owes the patient. */
+  leftVnd: number
+}
+
+export function invoiceSummaries(t: Tx, rows: readonly InvoiceRow[]): InvoiceSummary[] {
+  const lines = invoiceLines(t, rows.map((r) => r.id))
+  return rows.map((r) => ({
+    id: r.id, number: r.number, status: r.status, date: r.issued_at === null ? '' : clinicDateOf(instantOfStored(r.issued_at)),
+    personId: r.person_id, patient: r.patient, planId: r.plan_id, plan: r.plan,
+    lines: lines.filter((l) => l.invoice_id === r.id).map((l) => ({ description: l.description, amountVnd: Number(l.line_total) })),
+    discountVnd: Number(r.discount), vatVnd: Number(r.vat), totalVnd: Number(r.total),
+    paidVnd: Number(r.total) - Number(r.balance), leftVnd: Number(r.balance),
+  }))
+}
+
+export interface UnbilledPlan {
+  planId: string
+  plan: string
+  personId: string
+  patient: string
+  items: Array<{ description: string; amountVnd: number | null; problem: string | null }>
+  /** With VAT; items that cannot be priced yet are not in it. */
+  amountVnd: number
+}
+
+/** Work that could be invoiced today, by plan. Only finished or agreed work, never a guess at the rest. */
+export function unbilledPlans(t: Tx, today: string, personId?: string): UnbilledPlan[] {
+  return plansWithWork(t).filter((p) => personId === undefined || p.person_id === personId).flatMap((p) => {
+    const items = billableOf(t, p, today).map((b) => ({ description: b.description, amountVnd: b.amountVnd, problem: b.problem }))
+    if (items.length === 0) return []
+    return [{ planId: p.id, plan: p.title, personId: p.person_id, patient: p.patient, items, amountVnd: items.reduce((n, i) => n + (i.amountVnd ?? 0), 0) }]
+  })
+}
+
+export interface Cashier {
+  unbilled: UnbilledPlan[]
+  invoices: InvoiceSummary[]
+  deposits: Array<{ personId: string; patient: string; remainingVnd: number }>
+}
+
+export function depositsHeld(t: Tx): Cashier['deposits'] {
+  return heldDeposits(t).map((d) => ({ personId: d.person_id, patient: d.patient, remainingVnd: Number(d.remaining) }))
+}
+
+export function getCashier(tx: Transactor, clock: Clock): Cashier {
+  return tx.read((t) => ({
+    unbilled: unbilledPlans(t, clinicDateOf(clock.now())),
+    invoices: invoiceSummaries(t, invoices(t)),
+    deposits: depositsHeld(t),
+  }))
+}
+
+export function getPlanInvoices(tx: Transactor, planId: string): InvoiceSummary[] {
+  return tx.read((t) => invoiceSummaries(t, invoices(t, { planId })))
+}

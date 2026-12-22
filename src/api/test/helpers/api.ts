@@ -27,7 +27,7 @@ export interface TestApi {
   db: TestDatabase
   clock: Clock
   ids: Ids
-  /** A seeded id that reaches the staff portal. */
+  /** The seeded manager: the one staff login. */
   staffId: string
   /** A seeded id that does not — departed, but still a patient. */
   departedStaffId: string
@@ -86,7 +86,7 @@ export function createTestApi(options: TestApiOptions = {}): TestApi {
     db,
     clock,
     ids,
-    staffId: idFromView(db, "staff_portal = 'yes'"),
+    staffId: idFromView(db, "staff_portal = 'yes' AND role = 'Manager'"),
     departedStaffId: idFromView(db, "employment = 'Departed'"),
     inject: async ({ as, headers, ...rest }: TestInjectOptions) =>
       app.inject({

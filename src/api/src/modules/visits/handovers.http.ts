@@ -2,7 +2,7 @@
 
 import { z } from 'zod'
 
-import { id, optionalId } from '../../platform/http/fields.js'
+import { id, optionalId, optionalText } from '../../platform/http/fields.js'
 
 export const sendToChairBody = z.object({
   /** A named assistant; absent means whichever assistant takes it. */
@@ -17,3 +17,8 @@ export const newIssueBody = z.object({
   detail: z.string().trim().min(1).max(1000),
   doctorUserId: id,
 })
+
+/** One entry seats the patient; every name in it is optional bookkeeping. */
+export const seatBody = z.object({ chairId: optionalId, doctorUserId: optionalId, assistantUserId: optionalId })
+
+export const leaveChairBody = z.object({ note: optionalText(2000), assistantUserId: optionalId })

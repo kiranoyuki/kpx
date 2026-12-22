@@ -1,0 +1,96 @@
+/**
+ * "Nhân sự": everyone work is recorded for, with this month's work, commission
+ * and an estimate of their pay. The payslip itself is still payroll's to
+ * compute and approve; this is the running figure before that.
+ */
+
+import type { Transactor, Tx } from '@kpx/db'
+
+import type { Clock } from '../../shared/clock.js'
+import { clinicDateOf, instantOfStored } from '../../shared/time.js'
+import { entriesPerPerson } from '../ledger/ledger.repository.js'
+import { monthOf, spanOf } from './clinic-day.js'
+import { adjustmentsBetween, allStaff, commissionBetween, hoursBetween, wagesOn, type StaffRow } from './desk.repository.js'
+
+export interface StaffEntry {
+  id: string
+  userId: string
+  fullName: string
+  phone: string
+  role: string
+  employmentStatus: string
+  /** Still working here: offered first when naming who did something. */
+  working: boolean
+  entries: number
+  commissionVnd: number
+  payVnd: number
+  wage: { type: 'Monthly' | 'Hourly'; rateVnd: number } | null
+  minutes: number
+  baseVnd: number
+}
+
+export interface StaffPage extends StaffEntry {
+  month: string
+  commission: Array<{ date: string; patient: string | null; service: string | null; baseVnd: number; amountVnd: number }>
+  adjustments: Array<{ reason: string; amountVnd: number }>
+}
+
+const WORKING = new Set(['Active', 'Intern'])
+
+function monthFacts(t: Tx, clock: Clock) {
+  const today = clinicDateOf(clock.now())
+  const { first, next } = monthOf(today)
+  const span = spanOf(first, next)
+  return {
+    month: first.slice(0, 7),
+    entries: entriesPerPerson(t, span.from, span.until),
+    wages: wagesOn(t, today),
+    hours: hoursBetween(t, first, next),
+    commission: commissionBetween(t, span.from, span.until),
+    adjustments: adjustmentsBetween(t, span.from, span.until),
+  }
+}
+
+function toEntry(s: StaffRow, m: ReturnType<typeof monthFacts>): StaffEntry {
+  const wage = m.wages.find((w) => w.staff_id === s.id)
+  const hours = m.hours.find((h) => h.staff_id === s.id)
+  const working = WORKING.has(s.employment_status)
+  const commissionVnd = m.commission.filter((c) => c.staff_id === s.id).reduce((n, c) => n + Number(c.amount), 0)
+  const adjusted = m.adjustments.filter((a) => a.staff_id === s.id).reduce((n, a) => n + (a.direction === 'Credit' ? 1 : -1) * Number(a.amount), 0)
+  const baseVnd = wage === undefined ? 0 : wage.wage_type === 'Hourly' ? Number(hours?.pay ?? 0) : working ? Number(wage.rate) : 0
+  return {
+    id: s.id, userId: s.user_id, fullName: s.full_name, phone: s.phone, role: s.role, employmentStatus: s.employment_status, working,
+    entries: m.entries.get(s.user_id) ?? 0, commissionVnd, payVnd: baseVnd + commissionVnd + adjusted,
+    wage: wage === undefined ? null : { type: wage.wage_type, rateVnd: Number(wage.rate) }, minutes: Number(hours?.minutes ?? 0), baseVnd,
+  }
+}
+
+export function getStaffList(tx: Transactor, clock: Clock): { month: string; staff: StaffEntry[] } {
+  return tx.read((t) => {
+    const m = monthFacts(t, clock)
+    return { month: m.month, staff: allStaff(t).map((s) => toEntry(s, m)) }
+  })
+}
+
+export function getStaffPage(tx: Transactor, clock: Clock, staffId: string): StaffPage | undefined {
+  return tx.read((t) => {
+    const s = allStaff(t).find((x) => x.id === staffId)
+    if (s === undefined) return undefined
+    const m = monthFacts(t, clock)
+    return {
+      ...toEntry(s, m), month: m.month,
+      commission: m.commission.filter((c) => c.staff_id === s.id).map((c) => ({
+        date: clinicDateOf(instantOfStored(c.earned_at)), patient: c.patient, service: c.service, baseVnd: Number(c.commission_base), amountVnd: Number(c.amount),
+      })),
+      adjustments: m.adjustments.filter((a) => a.staff_id === s.id).map((a) => ({ reason: a.reason, amountVnd: (a.direction === 'Credit' ? 1 : -1) * Number(a.amount) })),
+    }
+  })
+}
+
+/** Who can be named on an entry, everyone who ever worked here, those still working first. */
+export function getPeople(tx: Transactor): Array<{ staffId: string; userId: string; name: string; role: string; working: boolean }> {
+  return tx.read((t) =>
+    allStaff(t).map((s) => ({ staffId: s.id, userId: s.user_id, name: s.full_name, role: s.role, working: WORKING.has(s.employment_status) }))
+      .sort((a, b) => Number(b.working) - Number(a.working)),
+  )
+}

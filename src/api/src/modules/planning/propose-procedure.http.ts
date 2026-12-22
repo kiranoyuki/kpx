@@ -3,6 +3,7 @@
 import { z } from 'zod'
 
 import { id, optionalId, optionalText } from '../../platform/http/fields.js'
+import { optionalSurfaces, toothCode } from '../clinical/fields.http.js'
 import type { ProposeProcedureInput } from './propose-procedure.js'
 
 export const proposeProcedureBody = z.object({
@@ -10,6 +11,8 @@ export const proposeProcedureBody = z.object({
   materialOptionId: optionalId,
   plannedSessions: z.number().int().min(1).max(60).default(1),
   doctorNote: optionalText(2000),
+  teeth: z.array(z.object({ toothCode, surfaces: optionalSurfaces })).max(32).default([]),
+  clinicalJustification: optionalText(2000),
 })
 
 export function toProposeProcedureInput(
@@ -22,5 +25,7 @@ export function toProposeProcedureInput(
     materialOptionId: body.materialOptionId ?? null,
     plannedSessions: body.plannedSessions,
     doctorNote: body.doctorNote ?? null,
+    teeth: body.teeth.map((t) => ({ toothCode: t.toothCode, surfaces: t.surfaces ?? null })),
+    clinicalJustification: body.clinicalJustification ?? null,
   }
 }

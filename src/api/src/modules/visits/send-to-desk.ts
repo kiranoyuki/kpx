@@ -17,11 +17,12 @@
  * | —    | `VISIT_NOT_IN_CHAIR`       | the patient is not in the chair (or the desk already took them) |
  */
 
-import type { Transactor } from '@kpx/db'
+import type { Transactor, Tx } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
 import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
+import type { Instant } from '../../shared/time.js'
 import { insertDeskHandover, leaveChair, listDeskHandovers, type DeskNotes } from './checkout.repository.js'
 import { CLOSED_VISIT_STATUSES, getVisit, isOwnerEligible, pendingHandover } from './visits.repository.js'
 
@@ -55,37 +56,39 @@ const blank = (s: string | null): string | null => (s === null || s.trim() === '
 export function sendToDesk({ input, tx, clock, ids, staffId }: SendToDeskDeps): SentDeskHandover {
   const actualWorkNote = blank(input.actualWorkNote)
   if (actualWorkNote === null) throw unprocessable('REQUIRED_FIELD_MISSING', undefined, 'actualWorkNote')
+  return tx.write((t) => sendToDeskWithin(t, { input: { ...input, actualWorkNote }, at: clock.now(), ids, staffId }))
+}
 
-  return tx.write((t) => {
-    const visit = getVisit(t, input.visitId)
-    if (visit === undefined) throw notFound('NOT_FOUND')
-    if (CLOSED.has(visit.status)) throw conflict('VISIT_NOT_OPEN', undefined, 'visitId')
-    if (pendingHandover(t, visit.id, 'ToDesk') !== undefined) {
-      throw conflict('HANDOVER_ALREADY_PENDING', undefined, 'visitId')
-    }
-    // From the chair; or again from checkout, when the desk declined the last ticket.
-    const resend = visit.status === 'Checkout' && listDeskHandovers(t, visit.id).every((h) => h.status === 'Declined')
-    if (visit.status !== 'InChair' && !resend) throw conflict('VISIT_NOT_IN_CHAIR', undefined, 'visitId')
-    if (input.toUserId !== null && !isOwnerEligible(t, input.toUserId)) {
-      throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'toUserId')
-    }
+/** The handover itself, inside the caller's write (`leave-chair.ts` accepts it in the same one). */
+export function sendToDeskWithin(t: Tx, { input, at, ids, staffId }: { input: SendToDeskInput & DeskNotes; at: Instant; ids: Ids; staffId: string }): SentDeskHandover {
+  const visit = getVisit(t, input.visitId)
+  if (visit === undefined) throw notFound('NOT_FOUND')
+  if (CLOSED.has(visit.status)) throw conflict('VISIT_NOT_OPEN', undefined, 'visitId')
+  if (pendingHandover(t, visit.id, 'ToDesk') !== undefined) {
+    throw conflict('HANDOVER_ALREADY_PENDING', undefined, 'visitId')
+  }
+  // From the chair; or again from checkout, when the desk declined the last ticket.
+  const resend = visit.status === 'Checkout' && listDeskHandovers(t, visit.id).every((h) => h.status === 'Declined')
+  if (visit.status !== 'InChair' && !resend) throw conflict('VISIT_NOT_IN_CHAIR', undefined, 'visitId')
+  if (input.toUserId !== null && !isOwnerEligible(t, input.toUserId)) {
+    throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'toUserId')
+  }
 
-    const sent: SentDeskHandover = {
-      id: ids.next(), visitId: visit.id, kind: 'ToDesk', status: 'Pending', sentAt: clock.now(), visitStatus: 'Checkout',
-    }
-    insertDeskHandover(t, {
-      id: sent.id,
-      visitId: visit.id,
-      fromUserId: staffId,
-      toUserId: input.toUserId,
-      sentAt: sent.sentAt,
-      actualWorkNote,
-      deferredNote: blank(input.deferredNote),
-      extraWorkNote: blank(input.extraWorkNote),
-      nextVisitNote: blank(input.nextVisitNote),
-      followUpNote: blank(input.followUpNote),
-    })
-    leaveChair(t, visit.id, sent.sentAt)
-    return sent
+  const sent: SentDeskHandover = {
+    id: ids.next(), visitId: visit.id, kind: 'ToDesk', status: 'Pending', sentAt: at, visitStatus: 'Checkout',
+  }
+  insertDeskHandover(t, {
+    id: sent.id,
+    visitId: visit.id,
+    fromUserId: staffId,
+    toUserId: input.toUserId,
+    sentAt: sent.sentAt,
+    actualWorkNote: input.actualWorkNote,
+    deferredNote: blank(input.deferredNote),
+    extraWorkNote: blank(input.extraWorkNote),
+    nextVisitNote: blank(input.nextVisitNote),
+    followUpNote: blank(input.followUpNote),
   })
+  leaveChair(t, visit.id, sent.sentAt)
+  return sent
 }

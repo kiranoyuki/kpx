@@ -75,8 +75,6 @@ export function requestStaffChange({ input, tx, clock, ids, staffId }: RequestSt
     const to = getStaffMember(t, input.toStaffId)
     if (from === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'fromStaffId')
     if (to === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'toStaffId')
-    if (from.role !== input.role) throw unprocessable('STAFF_CHANGE_ROLE_MISMATCH', undefined, 'fromStaffId')
-    if (to.role !== input.role) throw unprocessable('STAFF_CHANGE_ROLE_MISMATCH', undefined, 'toStaffId')
     if (!BOOKABLE.has(to.employment_status)) {
       throw unprocessable('STAFF_CHANGE_INCOMING_NOT_BOOKABLE', undefined, 'toStaffId')
     }

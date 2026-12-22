@@ -81,32 +81,38 @@ function item(
   return { ...base, description, lineTotalVnd, vatVnd, amountVnd: add(lineTotalVnd, vatVnd), problem: null }
 }
 
+/** What the plan could be billed for now: agreed work when it is paid up front, else each finished session. */
+export function billableOf(t: Tx, plan: { id: string; payment_mode: string }, today: string): BillableItem[] {
+  const works = proceduresOfPlan(t, plan.id).filter((w) => !isFreeRework(w.remedy_for_failure_id))
+  const billable: BillableItem[] = []
+  if (plan.payment_mode === 'Upfront') {
+    for (const work of works) {
+      if (isBillableProcedure(work.status) && chargesFor(t, work.procedure_id).length === 0) {
+        billable.push(item(t, work, today, undefined))
+      }
+    }
+  } else {
+    const sessions = sessionsOfPlan(t, plan.id)
+    for (const work of works) {
+      const charges = chargesFor(t, work.procedure_id)
+      if (charges.some((c) => c.session_id === null)) continue
+      for (const s of sessions.filter((x) => x.procedure_id === work.procedure_id)) {
+        if (isBillableSession(s.status) && !charges.some((c) => c.session_id === s.id)) {
+          billable.push(item(t, work, today, { id: s.id, number: s.session_number }))
+        }
+      }
+    }
+  }
+  return billable
+}
+
 export function getPlanBilling(tx: Transactor, planId: string, clock: Clock): PlanBilling | undefined {
   return tx.read((t) => {
     const plan = planForBilling(t, planId)
     if (plan === undefined) return undefined
     const today = clinicDateOf(clock.now())
 
-    const works = proceduresOfPlan(t, plan.id).filter((w) => !isFreeRework(w.remedy_for_failure_id))
-    const billable: BillableItem[] = []
-    if (plan.payment_mode === 'Upfront') {
-      for (const work of works) {
-        if (isBillableProcedure(work.status) && chargesFor(t, work.procedure_id).length === 0) {
-          billable.push(item(t, work, today, undefined))
-        }
-      }
-    } else {
-      const sessions = sessionsOfPlan(t, plan.id)
-      for (const work of works) {
-        const charges = chargesFor(t, work.procedure_id)
-        if (charges.some((c) => c.session_id === null)) continue
-        for (const s of sessions.filter((x) => x.procedure_id === work.procedure_id)) {
-          if (isBillableSession(s.status) && !charges.some((c) => c.session_id === s.id)) {
-            billable.push(item(t, work, today, { id: s.id, number: s.session_number }))
-          }
-        }
-      }
-    }
+    const billable = billableOf(t, plan, today)
 
     return {
       plan: {

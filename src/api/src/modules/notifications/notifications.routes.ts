@@ -7,6 +7,7 @@
 
 import type { FastifyInstance } from 'fastify'
 
+import { attributedTo } from '../../platform/auth/attribution.js'
 import { routeGroup } from '../../platform/auth/permissions.js'
 import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { idParam } from '../../platform/http/fields.js'
@@ -32,10 +33,8 @@ async function registerNotifications(app: FastifyInstance): Promise<void> {
   app.get('/notification-recipients', async () => getRecipients(app.tx))
 
   app.post('/notifications', async (request, reply) => {
-    const principal = request.principal
-    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const body = parseRequest(sendNotificationBody, request.body)
-    const sent = sendNotification({ input: toSendNotificationInput(body), tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: principal.userId })
+    const sent = sendNotification({ input: toSendNotificationInput(body), tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: attributedTo(request) })
     return reply.status(201).send(sent)
   })
 

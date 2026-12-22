@@ -32,6 +32,8 @@ import type { Transactor, Tx } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
+import type { Instant } from '../../shared/time.js'
+import { advanceProcedure } from '../planning/advance-procedure.js'
 import { intervalFromScheduledAt, intervalsOverlap } from './domain/chair-overlap.js'
 import {
   getAppointment,
@@ -42,6 +44,8 @@ import {
   listAppointmentChanges,
   occupyingForChairExcept,
   occupyingForDoctorExcept,
+  procedureOfAppointment,
+  upcomingAppointmentsOf,
   updateAppointment,
   type AppointmentRow,
 } from './scheduling.repository.js'
@@ -120,6 +124,38 @@ function record(
   }
 }
 
+/**
+ * A booking made for a plan item did not happen: with no other visit booked,
+ * the item goes back to Accepted, so the plan asks for a new time instead of
+ * claiming one.
+ */
+function returnToPlan(deps: ChangeDeps, tx: Tx, appointmentId: string, note: string): void {
+  const booked = procedureOfAppointment(tx, appointmentId)
+  if (booked?.status !== 'Scheduled' || upcomingAppointmentsOf(tx, booked.procedure_id).length > 0) return
+  advanceProcedure(tx, {
+    procedureId: booked.procedure_id, currentStatus: booked.status, steps: [{ from: 'Scheduled', to: 'Accepted' }],
+    at: deps.clock.now(), by: deps.staffId, ids: deps.ids, note,
+  })
+}
+
+/**
+ * The plan lets go of an item's bookings (it was skipped, or taken off the
+ * calendar), inside the plan's own write. The plan records its own decision,
+ * so nothing is returned to it here.
+ */
+export function releaseBookingsOf(
+  tx: Tx, procedureId: string, { reason, by, at, ids }: { reason: string; by: string; at: Instant; ids: Ids },
+): void {
+  for (const appt of upcomingAppointmentsOf(tx, procedureId)) {
+    insertAppointmentChange(tx, {
+      id: ids.next(), appointmentId: appt.id, changeType: 'Cancelled', previousScheduledAt: appt.scheduled_at, newScheduledAt: null,
+      previousChairId: appt.chair_id, newChairId: null, reason, chairReleased: released(appt),
+      capacityChecked: null, capacityCheckedBy: null, note: null, changedBy: by, changedAt: at,
+    })
+    updateAppointment(tx, appt.id, { status: 'Cancelled' })
+  }
+}
+
 /** Rule 133: closing an appointment while its visit is open is refused. */
 function assertNoOpenVisit(tx: Tx, appt: AppointmentRow): void {
   if (openVisitOfAppointment(tx, appt.id) !== undefined) {
@@ -168,11 +204,13 @@ export function cancelAppointment(deps: ChangeDeps, input: CancelInput): Changed
   return deps.tx.write((tx) => {
     const appt = load(tx, input.appointmentId, input)
     assertNoOpenVisit(tx, appt)
-    return record(deps, tx, appt, {
+    const changed = record(deps, tx, appt, {
       changeType: 'Cancelled', previousScheduledAt: appt.scheduled_at, newScheduledAt: null,
       previousChairId: appt.chair_id, newChairId: null, reason: input.reason,
       chairReleased: released(appt), capacityChecked: null, capacityCheckedBy: null, note: null,
     }, { status: 'Cancelled' })
+    returnToPlan(deps, tx, appt.id, 'The booked visit was cancelled.')
+    return changed
   })
 }
 
@@ -185,11 +223,13 @@ export function markNoShow(deps: ChangeDeps, input: NoShowInput): ChangedAppoint
   return deps.tx.write((tx) => {
     const appt = load(tx, input.appointmentId, input)
     assertNoOpenVisit(tx, appt)
-    return record(deps, tx, appt, {
+    const changed = record(deps, tx, appt, {
       changeType: 'NoShow', previousScheduledAt: appt.scheduled_at, newScheduledAt: null,
       previousChairId: appt.chair_id, newChairId: null, reason: input.reason ?? null,
       chairReleased: released(appt), capacityChecked: null, capacityCheckedBy: null, note: null,
     }, { status: 'NoShow' })
+    returnToPlan(deps, tx, appt.id, 'The patient did not come to the booked visit.')
+    return changed
   })
 }
 

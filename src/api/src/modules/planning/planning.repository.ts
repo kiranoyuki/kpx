@@ -6,7 +6,7 @@
  * transaction (`conventions.md` §3). Nothing here decides a rule.
  */
 
-import type { Tx } from '@kpx/db'
+import { sql, type Tx } from '@kpx/db'
 
 // ---- reads a command checks against ----------------------------------------
 
@@ -80,6 +80,11 @@ export function plansForPerson(tx: Tx, personId: string): PlanRow[] {
     planQuery(tx).where('pp.user_id', '=', personId).orderBy('tp.created_at', 'desc'),
   )
 }
+/** Every plan, newest first. */
+export function allPlans(tx: Tx): PlanRow[] {
+  return tx.all<PlanRow>(planQuery(tx).orderBy('tp.created_at', 'desc').orderBy('tp.id'))
+}
+
 // ---- writes ---------------------------------------------------------------
 
 export interface NewPlan {
@@ -110,14 +115,25 @@ export function insertPlan(tx: Tx, plan: NewPlan): void {
   )
 }
 
-export function setPlanStatus(tx: Tx, id: string, status: string, isSpecial: boolean, updatedAt: string): void {
-  tx.run(
-    tx.qb.updateTable('treatment_plan').set({
-      status,
-      is_special: isSpecial ? 1 : 0,
-      updated_at: updatedAt,
-    }).where('id', '=', id),
-  )
+export function setPlanStatus(tx: Tx, id: string, status: string, updatedAt: string): void {
+  tx.run(tx.qb.updateTable('treatment_plan').set({ status, updated_at: updatedAt }).where('id', '=', id))
+}
+
+export interface NewPlanDecision {
+  id: string
+  planId: string
+  fromStatus: string | null
+  toStatus: string
+  decidedBy: string
+  decidedAt: string
+  reason: string | null
+}
+
+export function insertPlanDecision(tx: Tx, d: NewPlanDecision): void {
+  tx.run(tx.qb.insertInto('plan_decision').values({
+    id: d.id, treatment_plan_id: d.planId, from_status: d.fromStatus, to_status: d.toStatus,
+    decided_by: d.decidedBy, decided_at: d.decidedAt, reason: d.reason,
+  }))
 }
 
 // ---- projections ----------------------------------------------------------
@@ -171,13 +187,14 @@ export interface ServiceRow {
   requires_material_choice: number
   pricing_basis: string
   vat_rate: number
+  is_special: number
 }
 
 export function getService(tx: Tx, id: string): ServiceRow | undefined {
   return tx.get<ServiceRow>(
     tx.qb
       .selectFrom('service_category')
-      .select(['id', 'name', 'requires_material_choice', 'pricing_basis', 'vat_rate'])
+      .select(['id', 'name', 'requires_material_choice', 'pricing_basis', 'vat_rate', 'is_special'])
       .where('id', '=', id),
   )
 }
@@ -262,6 +279,7 @@ export function insertSpecialProposal(tx: Tx, proposal: {
   proposedBy: string
   serviceCategoryId: string
   clinicalJustification: string
+  reviewed: { by: string; at: string } | null
 }): void {
   tx.run(tx.qb.insertInto('special_procedure_proposal').values({
     id: proposal.id,
@@ -269,15 +287,29 @@ export function insertSpecialProposal(tx: Tx, proposal: {
     proposed_by: proposal.proposedBy,
     service_category_id: proposal.serviceCategoryId,
     clinical_justification: proposal.clinicalJustification,
-    status: 'Pending',
+    status: proposal.reviewed === null ? 'Pending' : 'Approved',
+    reviewed_by: proposal.reviewed?.by ?? null,
+    reviewed_at: proposal.reviewed?.at ?? null,
   }))
+  tx.run(tx.qb.updateTable('treatment_plan').set({ is_special: 1 }).where('id', '=', proposal.planId))
 }
 
-export function pendingSpecialProposalsOf(tx: Tx, planId: string): Array<{ id: string }> {
-  return tx.all<{ id: string }>(
-    tx.qb.selectFrom('special_procedure_proposal').select('id')
-      .where('treatment_plan_id', '=', planId).where('status', '=', 'Pending').orderBy('id'),
-  )
+/** Services with a proposal still standing (waiting or approved), one entry per proposal. */
+export function proposedSpecialServicesOf(tx: Tx, planId: string): string[] {
+  return tx.all<{ service_category_id: string }>(
+    tx.qb.selectFrom('special_procedure_proposal').select('service_category_id')
+      .where('treatment_plan_id', '=', planId).where('status', '!=', 'Rejected'),
+  ).map((row) => row.service_category_id)
+}
+
+/** The doctor's words last put on file for this plan; a returned proposal's still count. */
+export function lastJustificationOf(tx: Tx, planId: string): string | undefined {
+  return tx.get<{ clinical_justification: string }>(
+    tx.qb.selectFrom('special_procedure_proposal').select('clinical_justification')
+      .where('treatment_plan_id', '=', planId)
+      // Pending first, then the most recently reviewed.
+      .orderBy(sql`reviewed_at is null`, 'desc').orderBy('reviewed_at', 'desc'),
+  )?.clinical_justification
 }
 
 export function reviewPendingSpecialProposals(tx: Tx, review: {
@@ -295,11 +327,57 @@ export function reviewPendingSpecialProposals(tx: Tx, review: {
   }).where('treatment_plan_id', '=', review.planId).where('status', '=', 'Pending'))
 }
 
+// ---- approved discounts ---------------------------------------------------
+
+export interface DiscountRow {
+  id: string
+  percent: number
+  expires_on: string
+  reason: string
+}
+
+/** The plan's percentage off that still applies on `today`, if there is one. */
+export function liveDiscountOf(tx: Tx, planId: string, today: string): DiscountRow | undefined {
+  return tx.get<DiscountRow>(
+    tx.qb.selectFrom('discount_proposal').select(['id', 'discount_value as percent', 'expires_on', 'reason'])
+      .where('treatment_plan_id', '=', planId).where('status', '=', 'Approved')
+      .where('discount_type', '=', 'Percentage').where('expires_on', '>=', today)
+      .orderBy('reviewed_at', 'desc'),
+  )
+}
+
+/** Approvals that would still apply on `today` stop on `lastDay`. */
+export function endApprovedDiscounts(tx: Tx, planId: string, today: string, lastDay: string): void {
+  tx.run(tx.qb.updateTable('discount_proposal').set({ expires_on: lastDay })
+    .where('treatment_plan_id', '=', planId).where('status', '=', 'Approved').where('expires_on', '>=', today))
+}
+
+export function insertApprovedDiscount(tx: Tx, d: {
+  id: string; planId: string; proposedBy: string; percent: number; reason: string
+  reviewedBy: string; reviewedAt: string; expiresOn: string
+}): void {
+  tx.run(tx.qb.insertInto('discount_proposal').values({
+    id: d.id, treatment_plan_id: d.planId, proposed_by: d.proposedBy, discount_type: 'Percentage', discount_value: d.percent,
+    reason: d.reason, status: 'Approved', reviewed_by: d.reviewedBy, reviewed_at: d.reviewedAt, expires_on: d.expiresOn,
+  }))
+}
+
+export function openSessionIdsOf(tx: Tx, procedureId: string): Array<{ id: string; session_number: number }> {
+  return tx.all<{ id: string; session_number: number }>(
+    tx.qb.selectFrom('procedure_session').select(['id', 'session_number']).where('procedure_id', '=', procedureId).where('status', '=', 'Scheduled'),
+  )
+}
+
+export function cancelSession(tx: Tx, sessionId: string): void {
+  tx.run(tx.qb.updateTable('procedure_session').set({ status: 'Cancelled' }).where('id', '=', sessionId).where('status', '=', 'Scheduled'))
+}
+
 // ---- option lists ---------------------------------------------------------
 
 export interface ServiceOptionRow {
   id: string
   name: string
+  description: string | null
   requires_material_choice: number
   pricing_basis: string
   is_special: number
@@ -309,7 +387,7 @@ export function listServices(tx: Tx): ServiceOptionRow[] {
   return tx.all<ServiceOptionRow>(
     tx.qb
       .selectFrom('service_category')
-      .select(['id', 'name', 'requires_material_choice', 'pricing_basis', 'is_special'])
+      .select(['id', 'name', 'description', 'requires_material_choice', 'pricing_basis', 'is_special'])
       .where('is_active', '=', 1)
       .orderBy('display_order', 'asc'),
   )
@@ -345,14 +423,21 @@ export interface ProcedureHeadRow {
   id: string
   status: string
   treatment_plan_id: string
+  /** `patient_profile.id` */
+  patient_id: string
+  plan_status: string
+  is_special: number
 }
 
 export function getProcedure(tx: Tx, id: string): ProcedureHeadRow | undefined {
   return tx.get<ProcedureHeadRow>(
     tx.qb
-      .selectFrom('treatment_procedure')
-      .select(['id', 'status', 'treatment_plan_id'])
-      .where('id', '=', id),
+      .selectFrom('treatment_procedure as pr')
+      .innerJoin('treatment_plan as tp', 'tp.id', 'pr.treatment_plan_id')
+      .innerJoin('service_category as sc', 'sc.id', 'pr.service_category_id')
+      .select(['pr.id as id', 'pr.status as status', 'pr.treatment_plan_id as treatment_plan_id'])
+      .select(['tp.patient_id as patient_id', 'tp.status as plan_status', 'sc.is_special as is_special'])
+      .where('pr.id', '=', id),
   )
 }
 

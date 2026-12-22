@@ -13,6 +13,7 @@ export interface NewAppUser {
   fullName: string
   phone: string
   nationalId: string | null
+  dateOfBirth: string | null
   status: string
   verifiedAt: string
   verifiedBy: string
@@ -43,6 +44,7 @@ export function insertAppUser(tx: Tx, user: NewAppUser): void {
       full_name: user.fullName,
       phone: user.phone,
       national_id: user.nationalId,
+      date_of_birth: user.dateOfBirth,
       status: user.status,
       verified_at: user.verifiedAt,
       verified_by: user.verifiedBy,
@@ -99,4 +101,76 @@ export function searchPatients(tx: Tx, term: string, limit = 50): PatientRow[] {
   }
 
   return tx.all<PatientRow>(query)
+}
+
+// ---- staff ------------------------------------------------------------------
+
+export interface StaffProfileRow {
+  id: string
+  user_id: string
+  role: string
+  end_date: string | null
+}
+
+export function getStaffProfile(tx: Tx, id: string): StaffProfileRow | undefined {
+  return tx.get<StaffProfileRow>(
+    tx.qb.selectFrom('staff_profile as s').innerJoin('app_user as u', 'u.id', 's.user_id')
+      .select(['s.id as id', 's.user_id as user_id', 'u.role as role', 's.end_date as end_date']).where('s.id', '=', id),
+  )
+}
+
+export function insertStaffUser(tx: Tx, u: { id: string; fullName: string; phone: string; role: string; verifiedBy: string; at: string }): void {
+  tx.run(tx.qb.insertInto('app_user').values({
+    id: u.id, full_name: u.fullName, phone: u.phone, role: u.role, status: 'Active', verified_at: u.at, verified_by: u.verifiedBy, created_at: u.at,
+  }))
+}
+
+export function insertStaffProfile(tx: Tx, s: { id: string; userId: string; joinDate: string; employmentStatus: string; endDate: string | null }): void {
+  tx.run(tx.qb.insertInto('staff_profile').values({
+    id: s.id, user_id: s.userId, join_date: s.joinDate, employment_status: s.employmentStatus, end_date: s.endDate,
+  }))
+}
+
+export function updateStaff(
+  tx: Tx, staff: StaffProfileRow, set: { fullName: string; phone: string; role: string; employmentStatus: string; endDate: string | null },
+): void {
+  tx.run(tx.qb.updateTable('app_user').set({ full_name: set.fullName, phone: set.phone, role: set.role }).where('id', '=', staff.user_id))
+  tx.run(tx.qb.updateTable('staff_profile').set({ employment_status: set.employmentStatus, end_date: set.endDate }).where('id', '=', staff.id))
+}
+
+export function currentWage(tx: Tx, staffId: string, today: string): { wage_type: string; rate: number } | undefined {
+  return tx.get<{ wage_type: string; rate: number }>(
+    tx.qb.selectFrom('wage_rate').select(['wage_type', 'rate']).where('staff_id', '=', staffId).where('effective_from', '<=', today)
+      .orderBy('effective_from', 'desc').limit(1),
+  )
+}
+
+/** The wage from this day on; a second change on the same day replaces the first. */
+export function putWage(tx: Tx, w: { id: string; staffId: string; type: string; rateVnd: number; from: string; setBy: string }): void {
+  tx.run(
+    tx.qb.insertInto('wage_rate')
+      .values({ id: w.id, staff_id: w.staffId, wage_type: w.type, rate: w.rateVnd, effective_from: w.from, set_by: w.setBy })
+      .onConflict((oc) => oc.columns(['staff_id', 'effective_from']).doUpdateSet({ wage_type: w.type, rate: w.rateVnd, set_by: w.setBy })),
+  )
+}
+
+// ---- health -----------------------------------------------------------------
+
+export function patientProfileId(tx: Tx, personId: string): string | undefined {
+  return tx.get<{ id: string }>(tx.qb.selectFrom('patient_profile').select('id').where('user_id', '=', personId))?.id
+}
+
+export function healthOf(
+  tx: Tx, patientId: string,
+): { id: string; allergies: string | null; current_medications: string | null; medical_conditions: string | null } | undefined {
+  return tx.get<{ id: string; allergies: string | null; current_medications: string | null; medical_conditions: string | null }>(
+    tx.qb.selectFrom('health_record').select(['id', 'allergies', 'current_medications', 'medical_conditions']).where('patient_id', '=', patientId),
+  )
+}
+
+export function putHealth(tx: Tx, h: {
+  id: string; patientId: string; allergies: string | null; medications: string | null; conditions: string | null; by: string; at: string
+}): void {
+  const set = { allergies: h.allergies, current_medications: h.medications, medical_conditions: h.conditions, last_updated_by: h.by, last_updated_at: h.at }
+  tx.run(tx.qb.insertInto('health_record').values({ id: h.id, patient_id: h.patientId, ...set }).onConflict((oc) => oc.column('patient_id').doUpdateSet(set)))
 }

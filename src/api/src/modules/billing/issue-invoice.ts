@@ -27,7 +27,7 @@
  * `commission/earn-session-commission.ts`).
  */
 
-import type { Transactor } from '@kpx/db'
+import type { Transactor, Tx } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
 import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
@@ -35,7 +35,7 @@ import { once } from '../../platform/idempotency.js'
 import type { Ids } from '../../shared/ids.js'
 import { sessionsBilledBy } from '../commission/commission.repository.js'
 import { earnSessionCommission } from '../commission/earn-session-commission.js'
-import { clinicDateOf } from '../../shared/time.js'
+import { clinicDateOf, type Instant } from '../../shared/time.js'
 import { getInvoice, lastNumberIn, setLineDiscount, stampIssued } from './billing.repository.js'
 import { getInvoiceDetail, retotal, type InvoiceDetail } from './get-invoice.js'
 import { issueTerms } from './issue-terms.js'
@@ -63,34 +63,43 @@ export function issueInvoice({ input, tx, clock, ids }: IssueInvoiceDeps): Invoi
   const call = { command: 'issue-invoice', key: input.idempotencyKey, request: { invoiceId, voucherCode, discountVnd }, at }
 
   return tx.write((t) =>
-    once(t, call, () => {
-      const invoice = getInvoice(t, invoiceId)
-      if (invoice === undefined) throw notFound('NOT_FOUND')
-      if (invoice.status !== 'Draft') throw conflict('INVOICE_NOT_DRAFT')
-
-      const terms = issueTerms(t, invoice, voucherCode, clinicDateOf(at))
-      if (terms.lines.length === 0) throw unprocessable('INVOICE_NO_LINES')
-      if (terms.voucher?.problem != null) throw unprocessable(terms.voucher.problem, undefined, 'voucherCode')
-      if (discountVnd > 0 && terms.chosen === null) throw unprocessable('DISCOUNT_NEEDS_SOURCE', undefined, 'discountVnd')
-      if (discountVnd !== (terms.chosen?.discountVnd ?? 0)) throw unprocessable('DISCOUNT_MISMATCH', undefined, 'discountVnd')
-
-      for (const line of terms.lines) setLineDiscount(t, line.id, line.discountVnd, line.vatVnd)
-      retotal(t, invoice.id)
-
-      const serial = serialFor(terms.issueDate)
-      const chosen = terms.chosen
-      stampIssued(t, invoice.id, {
-        serial,
-        number: String(lastNumberIn(t, serial) + 1).padStart(7, '0'),
-        at,
-        promotion: chosen?.kind === 'voucher' ? { id: chosen.id, code: chosen.code ?? '' } : null,
-        proposalId: chosen?.kind === 'approved' ? chosen.id : null,
-      })
-      for (const sessionId of sessionsBilledBy(t, invoice.id)) earnSessionCommission(t, { sessionId, at, ids })
-
-      const detail = getInvoiceDetail(t, invoice.id)
-      if (detail === undefined) throw notFound('NOT_FOUND')
-      return detail
-    }),
+    once(t, call, () => issueWithin(t, { invoiceId, voucherCode, discountVnd, at, ids })),
   )
+}
+
+/** The same, inside the caller's write (`bill-plan.ts`). A null `discountVnd` takes whatever applies. */
+export function issueWithin(t: Tx, { invoiceId, voucherCode, discountVnd, at, ids }: {
+  invoiceId: string
+  voucherCode: string | null
+  discountVnd: number | null
+  at: Instant
+  ids: Ids
+}): InvoiceDetail {
+  const invoice = getInvoice(t, invoiceId)
+  if (invoice === undefined) throw notFound('NOT_FOUND')
+  if (invoice.status !== 'Draft') throw conflict('INVOICE_NOT_DRAFT')
+
+  const terms = issueTerms(t, invoice, voucherCode, clinicDateOf(at))
+  if (terms.lines.length === 0) throw unprocessable('INVOICE_NO_LINES')
+  if (terms.voucher?.problem != null) throw unprocessable(terms.voucher.problem, undefined, 'voucherCode')
+  if (discountVnd !== null && discountVnd > 0 && terms.chosen === null) throw unprocessable('DISCOUNT_NEEDS_SOURCE', undefined, 'discountVnd')
+  if (discountVnd !== null && discountVnd !== (terms.chosen?.discountVnd ?? 0)) throw unprocessable('DISCOUNT_MISMATCH', undefined, 'discountVnd')
+
+  for (const line of terms.lines) setLineDiscount(t, line.id, line.discountVnd, line.vatVnd)
+  retotal(t, invoice.id)
+
+  const serial = serialFor(terms.issueDate)
+  const chosen = terms.chosen
+  stampIssued(t, invoice.id, {
+    serial,
+    number: String(lastNumberIn(t, serial) + 1).padStart(7, '0'),
+    at,
+    promotion: chosen?.kind === 'voucher' ? { id: chosen.id, code: chosen.code ?? '' } : null,
+    proposalId: chosen?.kind === 'approved' ? chosen.id : null,
+  })
+  for (const sessionId of sessionsBilledBy(t, invoice.id)) earnSessionCommission(t, { sessionId, at, ids })
+
+  const detail = getInvoiceDetail(t, invoice.id)
+  if (detail === undefined) throw notFound('NOT_FOUND')
+  return detail
 }

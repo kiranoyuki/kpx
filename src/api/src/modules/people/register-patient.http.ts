@@ -7,6 +7,7 @@
 
 import { z } from 'zod'
 
+import { isCalendarDate } from '../../platform/http/fields.js'
 import type { RegisterPatientInput } from './register-patient.js'
 
 /**
@@ -30,6 +31,7 @@ export const registerPatientBody = z.object({
       .regex(/^\d{12}$/, 'a national ID is exactly 12 digits')
       .optional(),
   ),
+  dateOfBirth: z.preprocess(blankToUndefined, z.string().trim().refine(isCalendarDate, 'must be a real calendar day (YYYY-MM-DD)').optional()),
 })
 
 export type RegisterPatientBody = z.infer<typeof registerPatientBody>
@@ -39,5 +41,6 @@ export function toRegisterPatientInput(body: RegisterPatientBody): RegisterPatie
     fullName: body.fullName,
     phone: body.phone,
     nationalId: body.nationalId ?? null,
+    dateOfBirth: body.dateOfBirth ?? null,
   }
 }

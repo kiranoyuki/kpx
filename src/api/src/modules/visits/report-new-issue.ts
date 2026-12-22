@@ -19,7 +19,7 @@ import type { Transactor } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
-import { CLOSED_VISIT_STATUSES, getUserRole, getVisit, insertWait, isOwnerEligible, markNewIssue } from './visits.repository.js'
+import { CLOSED_VISIT_STATUSES, getVisit, insertWait, isOwnerEligible, markNewIssue } from './visits.repository.js'
 
 export interface ReportNewIssueInput {
   visitId: string
@@ -50,7 +50,7 @@ export function reportNewIssue({ input, tx, clock, ids }: ReportNewIssueDeps): R
     const visit = getVisit(t, input.visitId)
     if (visit === undefined) throw notFound('NOT_FOUND')
     if (CLOSED.has(visit.status)) throw conflict('VISIT_NOT_OPEN', undefined, 'visitId')
-    if (getUserRole(t, input.doctorUserId) !== 'Doctor' || !isOwnerEligible(t, input.doctorUserId)) {
+    if (!isOwnerEligible(t, input.doctorUserId)) {
       throw unprocessable('ASSESSOR_NOT_DOCTOR', undefined, 'doctorUserId')
     }
 

@@ -413,7 +413,7 @@ describe('completeSession', () => {
     expect(refusal(() => complete(db, 'ps-05')).code).toBe('SESSION_NOT_OPEN')
   })
 
-  it('20 — refuses completing work on a procedure skipped since the session opened', () => {
+  it('20 — skipping a procedure cancels its open session, so it cannot be completed', () => {
     const db = database()
     const clock = FixedClock(TEST_NOW)
     const session = start(db, 'pr-08', { clock })
@@ -427,7 +427,8 @@ describe('completeSession', () => {
     })
     clock.advance(60_000)
 
-    expect(refusal(() => complete(db, session.id, { clock })).code).toBe('SESSION_NEEDS_ACCEPTED')
+    expect(refusal(() => complete(db, session.id, { clock })).code).toBe('SESSION_NOT_OPEN')
+    expect(row(db, 'SELECT status FROM procedure_session WHERE id = ?', session.id)).toEqual({ status: 'Cancelled' })
   })
 
   it('rolls back: a failed decision insert leaves the session open', () => {

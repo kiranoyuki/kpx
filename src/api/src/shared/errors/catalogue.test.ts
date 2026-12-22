@@ -82,8 +82,8 @@ describe('the codes this module can emit', () => {
 })
 
 describe('the constraint map', () => {
-  it('covers all 65 named constraints', () => {
-    expect(Object.keys(CONSTRAINT_TO_CODE)).toHaveLength(65)
+  it('covers all 67 named constraints', () => {
+    expect(Object.keys(CONSTRAINT_TO_CODE)).toHaveLength(67)
   })
 
   it('maps every constraint to a catalogued code', () => {

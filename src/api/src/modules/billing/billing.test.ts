@@ -21,6 +21,7 @@ import { createTestDatabase, type TestDatabase } from '../../../test/helpers/db.
 import { acceptedProcedure, completeExisting, sessionAtChair } from '../../../test/helpers/work.js'
 import { addLine } from './add-line.js'
 import { getPlanBilling } from './get-plan-billing.js'
+import { startPlan } from '../planning/start-plan.js'
 import { openInvoice } from './open-invoice.js'
 import { removeLine } from './remove-line.js'
 
@@ -200,6 +201,7 @@ describe('addLine — a whole procedure (Upfront)', () => {
 
   it('29 — bills the agreed course whole and spreads it over the planned sessions', () => {
     const db = database()
+    startPlan({ input: { planId: 'tp-02', note: null, clinicalJustification: null }, tx: db.tx, clock: FixedClock(TEST_NOW), ids: SeqIds('start'), actingUserId: 'u-mgr01', approverId: 'u-mgr01' })
     const course = acceptedProcedure(db, 'tp-02', { serviceCategoryId: 'sc-08', materialOptionId: 'mo-orth-cer', plannedSessions: 4 })
     const first = sessionAtChair(db, course, { open: true })
 

@@ -6,10 +6,9 @@
 
 import type { FastifyInstance } from 'fastify'
 
+import { attributedTo } from '../../platform/auth/attribution.js'
 import { routeGroup } from '../../platform/auth/permissions.js'
-import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { parseRequest } from '../../platform/http/request.js'
-import { unauthorized } from '../../shared/errors/AppError.js'
 import { attemptBody, openTaskBody, queueQuery, toAttemptInput, toOpenTaskInput, transitionBody } from './follow-ups.http.js'
 import { getEndOfShift } from './get-end-of-shift.js'
 import { getFollowUp, getFollowUpQueue } from './get-follow-ups.js'
@@ -21,10 +20,6 @@ import { transitionTask } from './transition-task.js'
 export const followUpRoutes = routeGroup('followUps', registerFollowUps)
 
 async function registerFollowUps(app: FastifyInstance): Promise<void> {
-  const staffId = (request: { principal: { kind: string; userId?: string } }): string => {
-    if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
-    return (request.principal as { userId: string }).userId
-  }
   const taskId = (request: { params: unknown }): string => (request.params as { id: string }).id
 
   app.get('/follow-up-tasks', async (request) =>
@@ -36,13 +31,13 @@ async function registerFollowUps(app: FastifyInstance): Promise<void> {
 
   app.post('/follow-up-tasks', async (request, reply) => {
     const body = parseRequest(openTaskBody, request.body)
-    const task = openFollowUpTask({ input: toOpenTaskInput(body), tx: app.tx, clock: app.clock, ids: app.ids, staffId: staffId(request) })
+    const task = openFollowUpTask({ input: toOpenTaskInput(body), tx: app.tx, clock: app.clock, ids: app.ids, staffId: attributedTo(request) })
     return reply.status(201).send(task)
   })
 
   app.post('/follow-up-tasks/:id/attempts', async (request, reply) => {
     const body = parseRequest(attemptBody, request.body)
-    const attempt = logContactAttempt({ input: toAttemptInput(taskId(request), body), tx: app.tx, clock: app.clock, ids: app.ids, staffId: staffId(request) })
+    const attempt = logContactAttempt({ input: toAttemptInput(taskId(request), body), tx: app.tx, clock: app.clock, ids: app.ids, staffId: attributedTo(request) })
     return reply.status(201).send(attempt)
   })
 

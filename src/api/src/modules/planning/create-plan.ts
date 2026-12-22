@@ -3,7 +3,8 @@
  *
  * A plan starts `Draft`: it is a clinical container that procedures are
  * proposed into. It carries no catalogue rule — the only refusals are missing
- * references, named by field. One insert, so no rollback test (§11).
+ * references, named by field. The plan and the first row of its history
+ * (`plan_decision`, nothing → Draft) share one `write()`.
  *
  * The client speaks in people (`app_user.id`, what the patient list returns);
  * the plan row holds the `patient_profile` id, resolved here.
@@ -15,7 +16,7 @@ import type { Clock } from '../../shared/clock.js'
 import { unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
 import type { PaymentMode } from './domain/quote.js'
-import { insertPlan, patientProfileOf, staffExists } from './planning.repository.js'
+import { insertPlan, insertPlanDecision, patientProfileOf, staffExists } from './planning.repository.js'
 
 export interface CreatePlanInput {
   personId: string
@@ -32,6 +33,8 @@ export interface CreatePlanDeps {
   tx: Transactor
   clock: Clock
   ids: Ids
+  /** Whose plan it is on the record: the doctor, usually. */
+  actingUserId: string
 }
 
 export interface CreatedPlan {
@@ -47,7 +50,7 @@ export interface CreatedPlan {
   createdAt: string
 }
 
-export function createPlan({ input, tx, clock, ids }: CreatePlanDeps): CreatedPlan {
+export function createPlan({ input, tx, clock, ids, actingUserId }: CreatePlanDeps): CreatedPlan {
   return tx.write((t) => {
     const patient = patientProfileOf(t, input.personId)
     if (patient === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'personId')
@@ -67,6 +70,7 @@ export function createPlan({ input, tx, clock, ids }: CreatePlanDeps): CreatedPl
       notes: input.notes,
       createdAt,
     })
+    insertPlanDecision(t, { id: ids.next(), planId: id, fromStatus: null, toStatus: 'Draft', decidedBy: actingUserId, decidedAt: createdAt, reason: null })
 
     return {
       id,

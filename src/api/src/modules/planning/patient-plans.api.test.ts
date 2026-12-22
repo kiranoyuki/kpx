@@ -21,9 +21,7 @@ describe('patient plan approvals', () => {
     expect(pending.json<{ plans: Array<{ id: string; status: string; approvals: Array<{ status: string }> }> }>().plans[0])
       .toMatchObject({ id: 'tp-02', status: 'PendingApproval', approvals: [{ status: 'Pending' }] })
 
-    await t.inject({ method: 'POST', url: '/api/clinic/plans/tp-02/review', as: 'u-mgr01', payload: {
-      decision: 'Approved', reviewNote: 'Approved after record review.',
-    } })
+    await t.inject({ method: 'POST', url: '/api/clinic/plans/tp-02/start', as: 'u-mgr01', payload: { note: 'Approved after record review.' } })
     const approved = await t.inject({ method: 'GET', url: '/api/patient/plans', as: 'u-pat02' })
     expect(approved.json<{ plans: Array<{ id: string; status: string; approvals: Array<{ status: string; reviewedByName: string }> }> }>().plans[0])
       .toMatchObject({ id: 'tp-02', status: 'Active', approvals: [{ status: 'Approved', reviewedByName: 'Nguyễn Thị Hương' }] })

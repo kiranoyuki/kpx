@@ -25,13 +25,14 @@
  * payment, the status and the key together.
  */
 
-import type { Transactor } from '@kpx/db'
+import type { Transactor, Tx } from '@kpx/db'
 
 import { once } from '../../platform/idempotency.js'
 import type { Clock } from '../../shared/clock.js'
 import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
 import { add } from '../../shared/money.js'
+import type { Instant } from '../../shared/time.js'
 import { allocatePaymentRows, type AllocationRequest } from './allocate-payment.js'
 import { getInvoice, insertPayment, setInvoiceStatus } from './billing.repository.js'
 import { visitExists } from './deposits.repository.js'
@@ -76,44 +77,53 @@ export function recordPayment({ input, tx, clock, ids, actingUserId }: RecordPay
   const { idempotencyKey, ...request } = input
 
   return tx.write((t) =>
-    once(t, { command: 'record-payment', key: idempotencyKey, request, at }, () => {
-      const invoice = getInvoice(t, input.invoiceId)
-      if (invoice === undefined) throw notFound('NOT_FOUND')
-      if (!PAYABLE.has(invoice.status)) throw conflict('INVOICE_NOT_PAYABLE')
-
-      const settlement = settlementFor(t, invoice.id)
-      if (input.amountVnd > balanceDue(invoice.total, settlement)) {
-        throw unprocessable('PAYMENT_EXCEEDS_BALANCE', undefined, 'amountVnd')
-      }
-
-      if (input.visitId !== null && !visitExists(t, input.visitId)) {
-        throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'visitId')
-      }
-
-      const paymentId = ids.next()
-      insertPayment(t, {
-        id: paymentId,
-        invoiceId: invoice.id,
-        direction: 'In',
-        amountVnd: input.amountVnd,
-        method: input.method,
-        at,
-        receivedBy: actingUserId,
-        referenceNumber: input.referenceNumber,
-        notes: input.notes,
-        timing,
-        visitId: input.visitId,
-      })
-      allocatePaymentRows(t, {
-        id: paymentId, invoiceId: invoice.id, direction: 'In', amountVnd: input.amountVnd, timing, visitId: input.visitId,
-        paidAt: at, allocatedVnd: 0, invoiceCapVnd: balanceDue(invoice.total, settlement),
-      }, input.allocations, { ids, by: actingUserId, at })
-      const after = { ...settlement, receivedVnd: add(settlement.receivedVnd, input.amountVnd) }
-      setInvoiceStatus(t, invoice.id, settledStatus(invoice.total, after))
-
-      const detail = getInvoiceDetail(t, invoice.id)
-      if (detail === undefined) throw notFound('NOT_FOUND')
-      return detail
-    }),
+    once(t, { command: 'record-payment', key: idempotencyKey, request, at }, () => recordPaymentWithin(t, { input: { ...input, timing }, at, ids, actingUserId })),
   )
+}
+
+/** The same, inside the caller's write (`collect-invoice.ts`). */
+export function recordPaymentWithin(t: Tx, { input, at, ids, actingUserId }: {
+  input: Omit<RecordPaymentInput, 'idempotencyKey' | 'timing'> & { timing: Exclude<Timing, 'Other'> }
+  at: Instant
+  ids: Ids
+  actingUserId: string
+}): InvoiceDetail {
+  const { timing } = input
+  const invoice = getInvoice(t, input.invoiceId)
+  if (invoice === undefined) throw notFound('NOT_FOUND')
+  if (!PAYABLE.has(invoice.status)) throw conflict('INVOICE_NOT_PAYABLE')
+
+  const settlement = settlementFor(t, invoice.id)
+  if (input.amountVnd > balanceDue(invoice.total, settlement)) {
+    throw unprocessable('PAYMENT_EXCEEDS_BALANCE', undefined, 'amountVnd')
+  }
+
+  if (input.visitId !== null && !visitExists(t, input.visitId)) {
+    throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'visitId')
+  }
+
+  const paymentId = ids.next()
+  insertPayment(t, {
+    id: paymentId,
+    invoiceId: invoice.id,
+    direction: 'In',
+    amountVnd: input.amountVnd,
+    method: input.method,
+    at,
+    receivedBy: actingUserId,
+    referenceNumber: input.referenceNumber,
+    notes: input.notes,
+    timing,
+    visitId: input.visitId,
+  })
+  allocatePaymentRows(t, {
+    id: paymentId, invoiceId: invoice.id, direction: 'In', amountVnd: input.amountVnd, timing, visitId: input.visitId,
+    paidAt: at, allocatedVnd: 0, invoiceCapVnd: balanceDue(invoice.total, settlement),
+  }, input.allocations, { ids, by: actingUserId, at })
+  const after = { ...settlement, receivedVnd: add(settlement.receivedVnd, input.amountVnd) }
+  setInvoiceStatus(t, invoice.id, settledStatus(invoice.total, after))
+
+  const detail = getInvoiceDetail(t, invoice.id)
+  if (detail === undefined) throw notFound('NOT_FOUND')
+  return detail
 }

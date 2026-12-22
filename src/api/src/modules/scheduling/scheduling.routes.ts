@@ -7,12 +7,11 @@
  * hook, and if it somehow does, refusing is the only safe answer.
  */
 
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 
+import { attributedTo } from '../../platform/auth/attribution.js'
 import { routeGroup } from '../../platform/auth/permissions.js'
-import { unauthorized } from '../../shared/errors/AppError.js'
 import { parseRequest } from '../../platform/http/request.js'
-import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { bookAppointment } from './book-appointment.js'
 import { bookAppointmentBody, toBookAppointmentInput } from './book-appointment.http.js'
 import { getDaySheet } from './get-day-sheet.js'
@@ -40,10 +39,7 @@ async function registerScheduling(app: FastifyInstance): Promise<void> {
   // S3 appointment changes. Rule 134: appointment_change is append-only —
   // these POSTs create history; there is deliberately no PUT/PATCH/DELETE
   // route for it (asserted in appointment-changes.api.test.ts).
-  const deps = (request: { principal: { kind: string; userId?: string } }) => {
-    if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
-    return { tx: app.tx, clock: app.clock, ids: app.ids, staffId: (request.principal as { userId: string }).userId }
-  }
+  const deps = (request: FastifyRequest) => ({ tx: app.tx, clock: app.clock, ids: app.ids, staffId: attributedTo(request) })
 
   app.get('/appointments/:id/changes', async (request) => ({
     changes: getAppointmentChanges(app.tx, (request.params as { id: string }).id),
@@ -98,8 +94,6 @@ async function registerScheduling(app: FastifyInstance): Promise<void> {
   })
 
   app.post('/appointments', async (request, reply) => {
-    const principal = request.principal
-    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
 
     const body = parseRequest(bookAppointmentBody, request.body)
     const appointment = bookAppointment({
@@ -107,7 +101,7 @@ async function registerScheduling(app: FastifyInstance): Promise<void> {
       tx: app.tx,
       clock: app.clock,
       ids: app.ids,
-      staffId: principal.userId,
+      staffId: attributedTo(request),
     })
 
     return reply.status(201).send(appointment)
