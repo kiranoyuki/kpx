@@ -17,20 +17,17 @@ async function inVietnamese(page: Page, path: string): Promise<void> {
 test('patients: labels, validation and the empty search in Vietnamese', async ({ page }) => {
   await inVietnamese(page, '/patients')
 
-  await expect(page.getByRole('heading', { name: 'Bệnh nhân', level: 2 })).toBeVisible()
-  await page.getByRole('button', { name: 'Đăng ký bệnh nhân' }).click()
-  await expect(page.getByText('Nhập họ và tên bệnh nhân')).toBeVisible()
-  await expect(page.getByText('Nhập số điện thoại')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Bệnh nhân', level: 1 })).toBeVisible()
+  await page.getByRole('main').getByRole('button', { name: 'Đăng ký bệnh nhân' }).click()
+  await page.getByRole('dialog').locator('.ant-modal-footer .ant-btn-primary').click()
+  await expect(page.getByRole('dialog').getByText('Không được để trống').first()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
 
-  await page.getByPlaceholder('Tìm theo tên hoặc số điện thoại').fill('zzz-không-có-ai')
-  await expect(
-    page.getByText('Không có bệnh nhân nào khớp với tên hoặc số điện thoại này'),
-  ).toBeVisible()
-
-  await page.getByPlaceholder('Tìm theo tên hoặc số điện thoại').fill('Lan Anh')
-  await expect(page.getByRole('row', { name: /Nguyễn Thị Lan Anh/ })).toContainText(
-    'Đang hoạt động',
-  )
+  await page.getByRole('main').getByRole('searchbox').fill('zzz-không-có-ai')
+  await expect(page.getByTestId('patient-row')).toHaveCount(0)
+  await page.getByRole('main').getByRole('searchbox').fill('lan anh')
+  await expect(page.getByTestId('patient-row').first()).toContainText('Nguyễn Thị Lan Anh')
 })
 
 test('appointments: the day sheet, the change dialog and history in Vietnamese', async ({
@@ -63,19 +60,16 @@ test('appointments: the day sheet, the change dialog and history in Vietnamese',
   await expect(page.getByRole('columnheader', { name: 'Người thực hiện / thời điểm' })).toBeVisible()
 })
 
-test('treatment plans: a seeded plan, its procedures and the propose form in Vietnamese', async ({
-  page,
-}) => {
-  await inVietnamese(page, '/plans?person=u-pat03&plan=tp-03')
+test('treatment plans: a seeded plan, its items and the add form in Vietnamese', async ({ page }) => {
+  await inVietnamese(page, '/plans/tp-03')
 
-  await expect(page.getByRole('heading', { name: 'Kế hoạch điều trị', level: 2 })).toBeVisible()
-  await expect(page.getByText('Đã duyệt · Đang thực hiện')).toBeVisible()
-  // the plan's details, not the payment-mode select that also offers it
-  await expect(page.locator('.ant-descriptions').getByText('Theo từng buổi')).toBeVisible()
-  await expect(page.getByRole('row', { name: /Root Canal Therapy/ })).toContainText('Đã lên lịch')
+  await expect(page.getByTestId('plan-track').locator('[aria-current=step]')).toContainText('Đang điều trị')
+  await expect(page.getByText('Trả theo từng buổi')).toBeVisible()
+  await expect(page.getByTestId('plan-item').filter({ hasText: 'Điều trị tủy' }).first()).toContainText('Đã đặt lịch')
 
-  await page.getByRole('button', { name: 'Đề xuất thủ thuật' }).click()
-  await expect(page.getByText('Chọn dịch vụ')).toBeVisible()
+  await page.getByRole('main').getByRole('button', { name: 'Thêm hạng mục' }).click()
+  await expect(page.getByRole('dialog').getByLabel('Dịch vụ', { exact: true })).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Thêm vào kế hoạch' })).toBeVisible()
 })
 
 test('clinical record: the tooth chart, a tooth and the record in Vietnamese', async ({ page }) => {

@@ -17,8 +17,8 @@ export const accessMessages = defineMessages({
     'role.Manager': 'Quản lý',
     'role.Doctor': 'Bác sĩ',
     'role.Receptionist': 'Lễ tân',
-    'role.Assistant': 'Phụ tá',
-    'role.Accountant': 'Kế toán',
+    'role.Assistant': 'Điều dưỡng',
+    'role.Accountant': 'Thu ngân',
   },
 })
 

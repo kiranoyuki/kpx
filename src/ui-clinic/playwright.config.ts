@@ -44,6 +44,8 @@ export default defineConfig({
   use: {
     baseURL: uiUrl,
     trace: 'retain-on-failure',
+    // The app opens in Vietnamese; the specs read the English wording unless they say otherwise.
+    storageState: { cookies: [], origins: [{ origin: uiUrl, localStorage: [{ name: 'kpx.language', value: 'en' }] }] },
   },
   projects: [
     {

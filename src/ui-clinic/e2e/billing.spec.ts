@@ -11,7 +11,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
  * way.
  */
 
-const DESK = { 'X-Acting-User': 'u-rec01' }
+const DESK = { 'X-Acting-User': 'u-mgr01' }
 
 function card(page: Page, title: string | RegExp): Locator {
   return page.locator('.ant-card').filter({ has: page.locator('.ant-card-head-title', { hasText: title }) })
@@ -196,7 +196,7 @@ test('the Billing page in Vietnamese: labels, invoice status and totals; English
   await page.goto('/')
   await page.getByTestId('language-switcher').getByText('Tiếng Việt').click()
   await expect(page.locator('html')).toHaveAttribute('lang', 'vi')
-  await page.getByRole('link', { name: 'Hoá đơn' }).click()
+  await page.goto('/billing')
   await expect(page.getByRole('heading', { name: 'Hoá đơn', level: 3 })).toBeVisible()
 
   // Read-only against the seed: inv-05, part paid.

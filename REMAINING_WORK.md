@@ -39,7 +39,8 @@ To deliver them:
 
 | From | Gap | What it would take |
 |---|---|---|
-| S14.1 | The role matrix is a proposal awaiting the owner's ruling. Permissions are per route group, not per action, and there is no payroll group yet. | Owner review of the `decisions.md` table; split a group if an action needs its own rule. |
+| Manager login (2026-12-22) | Assistant reads Điều dưỡng and Accountant reads Thu ngân: an assumption. | The owner's word; if they are different jobs, two more roles. |
+| Manager login (2026-12-22) | Free redo of finished work ("Làm lại miễn phí") was in the prototype but has no command yet. | A command that opens a free procedure against the finished one. |
 | S14.3 | Two actions still have no actor recorded: who raised a visit wait (`visit_wait` has no `raised_by`), and who issued an invoice (`invoice` has no `issued_by`). | A column each (schema change), then a badge like the others. |
 | S10 | Receipt printing. | A printable receipt view. |
 | S15.1 | Rule 38 refuses a movement when on-hand doesn't match the sum of the lots, but there is no tool to fix a drift. | A stock-count correction (an adjustment movement, approved). |

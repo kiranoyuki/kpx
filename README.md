@@ -64,10 +64,10 @@ throw both away. Two checkouts can run at once by overriding the host ports:
 cd src/ui-clinic && npx playwright install chromium && npm run e2e
 ```
 
-The smoke test loads the app, checks the nav, follows the health widget to the
-Health page, and proves the mock switcher sends `X-Acting-User` for the chosen
-seed staff member. It fails if the API, the database build or the Vite proxy is
-broken, which is the S0 demo gate in miniature.
+The smoke test opens every page in the navigation as the manager, the one staff
+login (`Design/plan/decisions.md`, 2026-12-22), and fails if the API refuses
+anything. It needs the API, the database build and the Vite proxy all working,
+which is the S0 demo gate in miniature.
 
 ## The database
 

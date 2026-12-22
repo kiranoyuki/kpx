@@ -52,7 +52,7 @@ test('a lab wait with an owner shows on the queue row, then clears', async ({ pa
   await page.goto('/reception')
   await expect(page.getByRole('heading', { name: 'Reception queue' })).toBeVisible()
   const status = await page.evaluate(async ({ fullName, phone }) => {
-    const headers = { 'Content-Type': 'application/json', 'X-Acting-User': 'u-rec01' }
+    const headers = { 'Content-Type': 'application/json', 'X-Acting-User': 'u-mgr01' }
     const patient = (await (await fetch('/api/clinic/patients', { method: 'POST', headers, body: JSON.stringify({ fullName, phone }) })).json()) as { id: string }
     const visit = await fetch('/api/clinic/visits', {
       method: 'POST', headers, body: JSON.stringify({ personId: patient.id, reason: 'Denture reline' }),
@@ -102,7 +102,7 @@ test('133 — cancelling an appointment whose visit is still open is refused on 
   await page.goto('/appointments')
   await expect(page.getByRole('heading', { name: 'Day sheet' })).toBeVisible()
   const statuses = await page.evaluate(async ({ fullName, phone, date }) => {
-    const headers = { 'Content-Type': 'application/json', 'X-Acting-User': 'u-rec01' }
+    const headers = { 'Content-Type': 'application/json', 'X-Acting-User': 'u-mgr01' }
     const post = (url: string, body: object) => fetch(url, { method: 'POST', headers, body: JSON.stringify(body) })
     const patient = (await (await post('/api/clinic/patients', { fullName, phone })).json()) as { id: string }
     const booked = await post('/api/clinic/appointments', {

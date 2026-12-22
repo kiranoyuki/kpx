@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test'
  * between runs); the sweep shows it under open waits, flagged "no time set",
  * alongside the seed's lab wait and its open calls — each row with an owner.
  */
-const DESK = { 'X-Acting-User': 'u-rec01' }
+const DESK = { 'X-Acting-User': 'u-mgr01' }
 const stamp = String(Date.now()).slice(-7)
 const patient = `Cuối Ca ${stamp}`
 

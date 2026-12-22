@@ -2,8 +2,8 @@
  * A mid-visit change of doctor or assistant (slice S8.5). The desk asks
  * someone to take over; the request shows on the patient's queue row until
  * the incoming person accepts it (they become responsible) or declines it
- * with a reason (the outgoing person stays in charge). Only the incoming
- * person sees Accept and Decline; the API checks it again (`STAFF_CHANGE_NOT_INCOMING`).
+ * with a reason (the outgoing person stays in charge). The manager
+ * records the answer (`decisions.md`, 2026-12-22).
  */
 
 import { useMutation, useQuery } from '@tanstack/react-query'

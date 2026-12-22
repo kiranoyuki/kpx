@@ -10,7 +10,6 @@
  * | Rule | Code                         | When |
  * |------|------------------------------|------|
  * | 104  | `STAFF_CHANGE_VISIT_CLOSED`  | the visit closed while the change waited |
- * | —    | `STAFF_CHANGE_NOT_INCOMING`  | only the person taking over can answer |
  * | —    | `STAFF_CHANGE_NOT_PENDING`   | it was already answered |
  */
 

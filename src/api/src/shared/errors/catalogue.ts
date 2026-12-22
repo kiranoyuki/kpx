@@ -62,7 +62,7 @@ export const CATALOGUE = {
   /** Rule 4 — `trg_appt_doctor_bookable` (1/2) */
   DOCTOR_NOT_BOOKABLE: { rule: 4, en: 'doctor is not currently bookable (OnLeave or Departed)', vi: 'bác sĩ hiện không thể nhận lịch (đang nghỉ phép hoặc đã nghỉ việc)' },
   /** Rule 5 — `trg_appt_doctor_bookable` (2/2) */
-  ASSISTANT_NOT_BOOKABLE: { rule: 5, en: 'assistant is not currently bookable (OnLeave or Departed)', vi: 'phụ tá hiện không thể nhận lịch (đang nghỉ phép hoặc đã nghỉ việc)' },
+  ASSISTANT_NOT_BOOKABLE: { rule: 5, en: 'assistant is not currently bookable (OnLeave or Departed)', vi: 'điều dưỡng hiện không thể nhận lịch (đang nghỉ phép hoặc đã nghỉ việc)' },
   /** Rule 6 — `trg_appt_doctor_overlap_ins` */
   DOCTOR_DOUBLE_BOOKED: { rule: 6, en: 'doctor double-booked: another appointment overlaps this doctor', vi: 'trùng lịch bác sĩ: bác sĩ đã có một lịch hẹn khác trong khoảng thời gian đó' },
   /** Rule 3 — `trg_appt_chair_overlap_upd` */

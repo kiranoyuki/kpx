@@ -20,7 +20,7 @@ function runDay(): string {
 
 async function bookAndArrive(page: Page, person: { name: string; phone: string }, date: string): Promise<number[]> {
   return page.evaluate(async ({ fullName, phone, date }) => {
-    const headers = { 'Content-Type': 'application/json', 'X-Acting-User': 'u-rec01' }
+    const headers = { 'Content-Type': 'application/json', 'X-Acting-User': 'u-mgr01' }
     const post = (url: string, body: object) => fetch(url, { method: 'POST', headers, body: JSON.stringify(body) })
     const patient = (await (await post('/api/clinic/patients', { fullName, phone })).json()) as { id: string }
     const booked = await post('/api/clinic/appointments', {
@@ -83,7 +83,6 @@ test('a blocked chair shows on the reception queue row, then Ready replaces it',
 test('readiness Ready, then the handover is accepted and the patient is InChair', async ({ page }) => {
   const date = runDay()
   const person = { name: `Lên Ghế ${stamp}`, phone: `05${stamp}5` }
-  await page.addInitScript(() => localStorage.setItem('kpx.actingUser', 'u-rec01'))
   await page.goto('/reception')
   await expect(page.getByRole('heading', { name: 'Reception queue' })).toBeVisible()
   expect(await bookAndArrive(page, person, date)).toEqual([201, 201])
@@ -95,7 +94,7 @@ test('readiness Ready, then the handover is accepted and the patient is InChair'
 
   // The assistant marks the chair Ready through the API, as the Chairs page would.
   const ready = await page.evaluate(async ({ fullName, date }) => {
-    const headers = { 'Content-Type': 'application/json', 'X-Acting-User': 'u-ast01' }
+    const headers = { 'Content-Type': 'application/json', 'X-Acting-User': 'u-mgr01' }
     const board = (await (await fetch(`/api/clinic/chair-readiness?date=${date}`, { headers })).json()) as {
       appointments: Array<{ appointmentId: string; patient: string }>
     }
@@ -111,9 +110,8 @@ test('readiness Ready, then the handover is accepted and the patient is InChair'
   await expect(page.getByText(`${person.name} sent to the chair; an assistant will accept.`)).toBeVisible()
   await expect(queueRow).toContainText('ReadyForChair')
 
-  await page.addInitScript(() => localStorage.setItem('kpx.actingUser', 'u-ast01'))
   await page.goto('/chairs')
-  const ticket = page.getByRole('row', { name: new RegExp(person.name) }).filter({ hasText: 'Phạm Thu Hà' })
+  const ticket = page.getByRole('row', { name: new RegExp(person.name) }).filter({ hasText: 'Nguyễn Thị Hương' })
   await ticket.getByRole('button', { name: 'Accept patient' }).click()
   await expect(page.getByText(`${person.name} is in the chair.`)).toBeVisible()
 
@@ -122,7 +120,6 @@ test('readiness Ready, then the handover is accepted and the patient is InChair'
 })
 
 test('at the chair: "add it now" with a quote shows on the visit; the deferred crown is refused on today\'s bill', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('kpx.actingUser', 'u-doc01'))
   await page.goto('/chairs')
   await page.getByRole('row', { name: /Phạm Thị Ngọc/ }).getByRole('button', { name: 'Choices' }).click()
   const drawer = page.getByRole('dialog', { name: /Phạm Thị Ngọc's choice at the chair/ })
@@ -151,7 +148,7 @@ test('at the chair: "add it now" with a quote shows on the visit; the deferred c
 
   // Rule 108: today's invoice for her plan refuses the crown she put off.
   const refused = await page.evaluate(async () => {
-    const headers = { 'Content-Type': 'application/json', 'X-Acting-User': 'u-acc01' }
+    const headers = { 'Content-Type': 'application/json', 'X-Acting-User': 'u-mgr01' }
     const billing = (await (await fetch('/api/clinic/plans/tp-03/billing', { headers })).json()) as {
       invoices: Array<{ id: string; status: string }>
     }

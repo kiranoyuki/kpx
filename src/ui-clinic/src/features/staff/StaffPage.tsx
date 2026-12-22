@@ -78,7 +78,7 @@ export function StaffPersonPage() {
         </Sheet>
         <aside>
           <Sheet title={t('payOf', { m: monthOf(s.month) })}>
-            <ul className="k-list">
+            <ul className="k-list k-pay">
               {line('base', s.wage === null ? t('noWage') : s.wage.type === 'Hourly' ? t('hours', { h: hours, rate: money(s.wage.rateVnd) }) : t('monthly'), s.baseVnd)}
               {s.commission.map((c, i) => line(`c${String(i)}`, <>{t('commission')}<div className="k-sub">{[c.service, c.patient].filter(Boolean).join(', ')}</div></>, c.amountVnd))}
               {s.adjustments.map((a, i) => line(`a${String(i)}`, a.reason, a.amountVnd))}

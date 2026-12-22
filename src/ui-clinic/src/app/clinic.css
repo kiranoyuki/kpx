@@ -155,3 +155,5 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 .k-dialog .k-credit .k-whos { padding-bottom: 12px; }
 .k-dialog .k-intro { color: var(--ink-2); font-size: 13px; margin-bottom: 14px; }
 @media (max-width: 560px) { .k-dialog .k-grid2 { grid-template-columns: minmax(0, 1fr); } }
+.k-pay li { flex-wrap: nowrap; }
+.k-older h2 { font-size: 22px; }

@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test'
  * records a no-answer with the next time, is refused completing while that
  * next attempt is scheduled (rule 123), reaches the patient, and completes.
  */
-const DESK = { 'X-Acting-User': 'u-rec01' }
+const DESK = { 'X-Acting-User': 'u-mgr01' }
 const stamp = String(Date.now()).slice(-7)
 const patient = `Gọi Lại ${stamp}`
 
@@ -19,7 +19,6 @@ test('a no-answer schedules the next try; 123 holds the task open until the pati
   })
   expect(made.status()).toBe(201)
 
-  await page.addInitScript(() => localStorage.setItem('kpx.actingUser', 'u-rec01'))
   await page.goto('/follow-ups')
   await page.getByRole('row', { name: new RegExp(patient) }).getByRole('button', { name: 'Open' }).click()
   const drawer = page.getByRole('dialog', { name: `After-care call — ${patient}` })

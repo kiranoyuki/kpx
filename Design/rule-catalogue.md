@@ -151,9 +151,9 @@ set grows.
 | 97 | *no trigger — chair readiness* <br> *before insert or update on* `chair_readiness` | `appointment.chair_id` | the readiness check is for a different chair than the appointment | `READINESS_CHAIR_MISMATCH` |
 | 98 | *no trigger — chair readiness* <br> *before update of status on* `chair_readiness` | `appointment.status` | that appointment is cancelled or no-show | `READINESS_APPOINTMENT_CLOSED` |
 | 99 | *no trigger — chair readiness* <br> *before insert or update on* `chair_readiness` | `staff_profile.employment_status` | the blocker owner is not currently working | `READINESS_OWNER_NOT_ACTIVE` |
-| 100 | *no trigger — handover* <br> *before update of status on* `visit_handover` | `app_user.role` | that user does not hold the role this handover was sent to | `HANDOVER_ROLE_MISMATCH` |
+| 100 | *no trigger — handover* <br> *before update of status on* `visit_handover` | `app_user.role` | that user does not hold the role this handover was sent to | `HANDOVER_ROLE_MISMATCH` — not enforced since 2026-12-22 (`plan/decisions.md`) |
 | 101 | *no trigger — handover* <br> *on update/delete of* `visit_handover` | —  (no re-open path) | a declined handover cannot be re-opened; raise a new ticket | `HANDOVER_DECLINED_FINAL` |
-| 102 | *no trigger — staff change* <br> *before insert on* `visit_staff_change` | `staff_profile` → `app_user.role` | that staff member does not hold the role being handed over | `STAFF_CHANGE_ROLE_MISMATCH` |
+| 102 | *no trigger — staff change* <br> *before insert on* `visit_staff_change` | `staff_profile` → `app_user.role` | that staff member does not hold the role being handed over | `STAFF_CHANGE_ROLE_MISMATCH` — not enforced since 2026-12-22 (`plan/decisions.md`) |
 | 103 | *no trigger — staff change* <br> *before insert on* `visit_staff_change` | `staff_profile.employment_status` | the incoming staff member is not currently bookable | `STAFF_CHANGE_INCOMING_NOT_BOOKABLE` |
 | 104 | *no trigger — staff change* <br> *before update of status on* `visit_staff_change` | `visit.status` | the visit is already closed | `STAFF_CHANGE_VISIT_CLOSED` |
 | 105 | *no trigger — at-chair choice* <br> *before insert on* `chair_choice` | `treatment_procedure` → `treatment_plan.patient_id` | that procedure belongs to a different patient | `CHOICE_PROCEDURE_OTHER_PATIENT` |

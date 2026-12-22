@@ -10,7 +10,7 @@ import type { APIRequestContext } from '@playwright/test'
  * applies it to one item, and collects the rest before the chair; the visit's
  * balance drops by exactly what was collected.
  */
-const DESK = { 'X-Acting-User': 'u-rec01' }
+const DESK = { 'X-Acting-User': 'u-mgr01' }
 const stamp = String(Date.now()).slice(-7)
 
 async function post<T>(request: APIRequestContext, url: string, data: unknown, key?: string): Promise<T> {
@@ -51,7 +51,10 @@ test('collect before the chair: a deposit applied to one item, the rest collecte
   await deposits.getByRole('button', { name: 'Apply' }).click()
   const dialog = page.getByRole('dialog', { name: 'Apply the deposit to an item' })
   await dialog.getByRole('combobox', { name: 'Item' }).click()
-  await page.locator('.ant-select-dropdown:visible').getByText(/Scaling & Polishing/).click()
+  // By keyboard: the options move while the menu opens, so a click can land on the wrong one.
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByText(/^Scaling & Polishing/).last()).toBeVisible()
   await dialog.getByLabel('Amount').fill('300000')
   await dialog.getByRole('button', { name: 'Apply' }).click()
   await expect(page.getByText('Applied 300.000 ₫.')).toBeVisible()

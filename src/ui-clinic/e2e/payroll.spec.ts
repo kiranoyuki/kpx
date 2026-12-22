@@ -9,11 +9,8 @@ import type { Page } from '@playwright/test'
  * periods never overlap, so each run takes its own future month.
  */
 
-async function as(page: Page, user: string) {
-  await page.goto('/')
-  await page.evaluate((u) => { localStorage.setItem('kpx.actingUser', u); localStorage.setItem('kpx.language', 'en') }, user)
+async function open(page: Page) {
   await page.goto('/payroll')
-  // the first visit to /payroll in a run compiles the page in the dev server
   await expect(page.getByRole('heading', { name: 'Payroll' })).toBeVisible({ timeout: 20_000 })
 }
 
@@ -26,7 +23,7 @@ const minute = Math.floor(Date.now() / 60_000)
 const future = `${String(2031 + (Math.floor(minute / 12) % 60))}-${String((minute % 12) + 1).padStart(2, '0')}`
 
 test('open a run, the manager approves the figures shown, and a later correction waits for the next run', async ({ page }) => {
-  await as(page, 'u-mgr01')
+  await open(page)
   await month(page, future)
   await page.getByLabel('Staff member').first().click()
   await page.getByTitle('Lâm Thị Quỳnh').click()
@@ -64,8 +61,8 @@ test('open a run, the manager approves the figures shown, and a later correction
   await expect(row).toContainText('Paid')
 })
 
-test('the accountant prepares runs but does not approve them', async ({ page }) => {
-  await as(page, 'u-acc01')
+test('a run already paid shows its figures and has nothing left to approve', async ({ page }) => {
+  await open(page)
   await month(page, '2026-08')
   await page.getByRole('row', { name: /Đỗ Văn Nam/ }).click()
   const detail = page.getByTestId('pay-run-detail')

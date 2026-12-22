@@ -3,8 +3,8 @@ import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 
 /**
- * S13's demo gate in the browser (decisions ruling 2: "a receptionist may log
- * or update clinical data, with a trail"). The receptionist transcribes a
+ * S13's demo gate in the browser: whoever types a clinical record is on its
+ * trail, and since the 2026-12-22 ruling that is the manager. They transcribe a
  * doctor's dictated note at the chair; the record names the typist, the
  * trail drawer shows who typed what and why, and a correction keeps the
  * earlier note.
@@ -14,7 +14,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
  * sequence numbers the API returns.
  */
 
-const RECEPTIONIST = { 'X-Acting-User': 'u-rec01' }
+const MANAGER = { 'X-Acting-User': 'u-mgr01' }
 
 function card(page: Page, title: string): Locator {
   return page.locator('.ant-card').filter({ has: page.locator('.ant-card-head-title', { hasText: title }) })
@@ -23,12 +23,12 @@ function card(page: Page, title: string): Locator {
 /** A filling Dr Minh has opened at the chair, agreed and started through the API. */
 async function openFilling(request: APIRequestContext): Promise<number> {
   const proposed = await request.post('/api/clinic/plans/tp-03/procedures', {
-    headers: RECEPTIONIST,
+    headers: MANAGER,
     data: { serviceCategoryId: 'sc-03', materialOptionId: 'mo-fill-std' },
   })
   const { id, sequence } = (await proposed.json()) as { id: string; sequence: number }
-  await request.post(`/api/clinic/procedures/${id}/decisions`, { headers: RECEPTIONIST, data: { fromStatus: 'Proposed', toStatus: 'Accepted' } })
-  const started = await request.post(`/api/clinic/procedures/${id}/sessions`, { headers: RECEPTIONIST, data: { performedBy: 'st-doc01' } })
+  await request.post(`/api/clinic/procedures/${id}/decisions`, { headers: MANAGER, data: { fromStatus: 'Proposed', toStatus: 'Accepted' } })
+  const started = await request.post(`/api/clinic/procedures/${id}/sessions`, { headers: MANAGER, data: { performedBy: 'st-doc01' } })
   expect(started.status()).toBe(201)
   return sequence
 }
@@ -38,11 +38,7 @@ const sessionRow = (page: Page, sequence: number) =>
     .getByRole('row')
     .filter({ has: page.getByRole('cell', { name: String(sequence), exact: true }) })
 
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('kpx.actingUser', 'u-rec01'))
-})
-
-test("transcribe: the desk types Dr Minh's note; the record and the trail name the typist", async ({ page }) => {
+test("transcribe: the manager types Dr Minh's note; the record and the trail name the typist", async ({ page }) => {
   const sequence = await openFilling(page.request)
   await page.goto('/chart?person=u-pat03')
   // the first visit to /chart in a run compiles the page in the dev server
@@ -51,22 +47,22 @@ test("transcribe: the desk types Dr Minh's note; the record and the trail name t
   const row = sessionRow(page, sequence)
   await row.getByRole('button', { name: 'Complete session 1 of Composite Filling' }).click()
   const dialog = page.getByRole('dialog')
-  // The treating doctor is shown, the typist is the signed-in receptionist, and dictation defaults to the doctor.
+  // The treating doctor is shown, the typist is the manager, and dictation defaults to the doctor.
   await expect(dialog).toContainText('Treating doctorTrần Văn Minh')
-  await expect(dialog).toContainText('Typed byPhạm Thu Hà')
+  await expect(dialog).toContainText('Typed byNguyễn Thị Hương')
   await expect(dialog.getByText('Trần Văn Minh', { exact: true }).last()).toBeVisible()
   await dialog.getByRole('textbox', { name: 'Progress note' }).fill('Occlusal composite on 37, shade A2.')
   const completed = page.waitForResponse((r) => r.url().includes('/complete') && r.status() === 200)
   await dialog.getByRole('button', { name: 'Confirm work done' }).click()
   await completed
 
-  await expect(row.getByTestId('entered-by')).toHaveText('Entered by Phạm Thu Hà · Receptionist')
+  await expect(row.getByTestId('entered-by')).toHaveText('Entered by Nguyễn Thị Hương · Manager')
 
   await page.getByRole('button', { name: 'Clinical trail' }).click()
   const latest = page.getByRole('dialog').getByTestId('trail-entry').first()
   await expect(latest).toContainText("Completed session 1. Note transcribed from Trần Văn Minh's dictation.")
   await expect(latest).toContainText('Now: Occlusal composite on 37, shade A2.')
-  await expect(latest).toContainText('Phạm Thu Hà · Receptionist')
+  await expect(latest).toContainText('Nguyễn Thị Hương · Manager')
 })
 
 test('correct a note with a reason; the trail keeps the earlier note and the doctor stays', async ({ page }) => {
