@@ -1,0 +1,32 @@
+import dayjs from 'dayjs'
+
+import type { Language } from '../i18n/language'
+
+export const money = (vnd: number): string => `${vnd.toLocaleString('vi-VN')} đ`
+
+/** `2026-09-04` → `04/09`. */
+export const dayMonth = (date: string): string => `${date.slice(8, 10)}/${date.slice(5, 7)}`
+export const fullDate = (date: string): string => `${dayMonth(date)}/${date.slice(0, 4)}`
+
+const CLINIC_NOW = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+/** Now on the clinic's wall clock, whatever the browser's zone: `2026-09-04 17:00`. */
+export const clinicNow = (): string => CLINIC_NOW.format(new Date()).replace(', ', ' ')
+export const todayHere = (): string => clinicNow().slice(0, 10)
+export const shiftDay = (date: string, days: number): string => dayjs(date).add(days, 'day').format('YYYY-MM-DD')
+
+const WEEKDAYS: Record<Language, readonly string[]> = {
+  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  vi: ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'],
+}
+export const weekday = (date: string, language: Language): string => WEEKDAYS[language][dayjs(date).day()] ?? ''
+export const longDay = (date: string, language: Language): string => `${weekday(date, language)} ${dayMonth(date)}`
+
+export const minutesOf = (time: string): number => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
+export const timeOf = (minutes: number): string => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+
+/** The allergy to warn about: "None known" is an answer, not a warning. */
+export const allergyOf = (recorded: string | null): string | null =>
+  recorded === null || /^(none|none known|no|nil|không|không có|chưa ghi nhận)?[\s.]*$/i.test(recorded.trim()) ? null : recorded
+
+/** Lower case, no diacritics: "Lan Anh" finds "lân ánh". */
+export const plain = (text: string): string => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')

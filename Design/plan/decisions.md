@@ -5,7 +5,61 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-22 — The manager is the only staff login; the other roles are bookkeeping
+
+**Was.** Each role signed in and reached its own part of the clinic app (slice S14's matrix,
+2026-12-20). A plan was submitted by its lead doctor and approved by a manager (2026-12-21). A
+handover was answered by the role it was sent to, and a doctor change by the doctor taking over.
+
+**Now.** The owner wants one person, the manager, to do everything in the clinic app. Bác sĩ,
+Lễ tân, Điều dưỡng, Thu ngân and Bệnh nhân stay as names on the record, and **a role never stops
+an entry**.
+
+- **Login.** The staff side admits only the manager (`platform/auth/permissions.ts`); any other
+  staff member gets 403 `ROLE_NOT_PERMITTED`. The mock-user switcher is gone from the clinic app,
+  which opens in Vietnamese. The patient site stays separate and read-only.
+- **Whose work it is.** A write takes an optional `doneBy`. Without it the entry is the manager's
+  own. The manager stays on the row as the one who typed it, and naming the wrong person is
+  corrected by a new `attribution_correction` row, never by an edit. `v_ledger` lists every entry with both
+  names; the Sổ ghi nhận page reads it.
+- **Kế hoạch điều trị.** The manager makes every move, and each is a `plan_decision` row:
+
+  | From | To |
+  |---|---|
+  | Draft | Active (duyệt và bắt đầu), PendingApproval (để chờ duyệt), Cancelled |
+  | PendingApproval | Active, Draft (with a reason), Cancelled |
+  | Active | Completed (every item finished or skipped), Cancelled |
+
+  Waiting for approval is a choice, not a gate: a plan with a special service may start straight
+  from Draft, and starting records its clinical justification and approves its proposals. A plan
+  needs at least one item to start.
+- **Rules no longer enforced.** 100 (`HANDOVER_ROLE_MISMATCH`) and 102
+  (`STAFF_CHANGE_ROLE_MISMATCH`). Removed codes: `PLAN_NOT_DRAFT`, `PLAN_NOT_LEAD_DOCTOR`,
+  `PLAN_NOT_PENDING_APPROVAL`, `PLAN_REVIEW_NOTE_REQUIRED`, `PLAN_SPECIAL_APPROVAL_MISSING`,
+  `HANDOVER_NOT_ADDRESSEE`, `HANDOVER_SELF_ACCEPT`, `STAFF_CHANGE_NOT_INCOMING`.
+- **Removing invoiced work.** Skipping an item that was billed up front, or cancelling its plan,
+  credits the issued invoice in the same write (`billing/credit-removed-work.ts`). Sessions already
+  done stay charged, the original line stays (rule 30), and money paid beyond the new total shows
+  as owed to the patient.
+- **Names.** The stored roles `Assistant` and `Accountant` read Điều dưỡng and Thu ngân. This is
+  an assumption: the owner has not confirmed that they are the same jobs.
+- **Staff hours.** Nobody else signs in, so nobody clocks in from the app; the manager enters
+  shifts.
+
+**Unchanged.** Every rule about the work itself: chair and doctor overlaps, material lots, money,
+discounts, the order of statuses. History tables are append-only. The login is still the
+`X-Acting-User` stub, so none of this may hold real patients until the auth step.
+
+**A database built before this ruling** has no `plan_decision`, `attribution_correction` or
+`v_ledger` and must be rebuilt (`db/modules/1301`, `1309`). The staging one was upgraded in place
+on 2026-12-22 instead, because it held entries made since the seed: the new tables and views were
+added, and `visit_handover` lost the check that the sender may not accept.
+
+---
+
 ## 2026-12-21 — Treatment-plan approval and a demo-only patient approval portal
+
+> Changed by the 2026-12-22 ruling above: who submits and who approves is no longer checked; the patient portal stands.
 
 **Was.** A new treatment plan stayed `Draft`: no command or screen submitted or activated it.
 Special-procedure proposals existed only as seeded rows, and the patient app had no signed-in
@@ -53,6 +107,8 @@ database that is not the seed (`REMAINING_WORK.md`).
 ---
 
 ## 2026-12-20 — Roles decide which parts of the clinic app a staff member reaches (slice S14)
+
+> Changed by the 2026-12-22 ruling above: only the manager signs in, so the matrix below is history.
 
 **Was.** Any staff member who passed the `v_portal_access` guard could call every
 `/api/clinic` route, and the app showed everyone the same navigation.

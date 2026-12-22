@@ -36,6 +36,13 @@ describe('planning catalogue coverage', () => {
     expect(inRange).toEqual([8, 9, 10, 11, 12, 13, 14])
   })
 
+  it.each(['PLAN_ILLEGAL_TRANSITION', 'PLAN_CLOSED', 'PLAN_NOT_STARTED', 'PLAN_HAS_OPEN_WORK', 'PLAN_REASON_REQUIRED', 'BOOKING_NEEDS_ACCEPTED', 'DISCOUNT_ALREADY_EXPIRED'] as const)(
+    '%s (the plan chain, 2026-12-22) is worded in both languages', (code) => {
+      expect(isCatalogued(code)).toBe(true)
+      expect([CATALOGUE[code].en.trim(), CATALOGUE[code].vi.trim()]).not.toContain('')
+    },
+  )
+
   it('the reason refusal reuses the schema constraint code', () => {
     expect(isCatalogued('DECISION_NEEDS_REASON')).toBe(true)
   })

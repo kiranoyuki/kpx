@@ -21,13 +21,14 @@
  * credits it once.
  */
 
-import type { Transactor } from '@kpx/db'
+import type { Transactor, Tx } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
 import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
+import type { Instant } from '../../shared/time.js'
 import { percentToBasisPoints } from '../planning/domain/quote.js'
-import { getInvoice, getSession, insertLine, linesOf, setInvoiceStatus } from './billing.repository.js'
+import { getInvoice, getSession, insertLine, linesOf, setInvoiceStatus, type InvoiceRow, type LineRow } from './billing.repository.js'
 import { creditOf } from './domain/line-pricing.js'
 import { settledStatus } from './domain/settlement.js'
 import { getInvoiceDetail, retotal, settlementFor, type InvoiceDetail } from './get-invoice.js'
@@ -46,13 +47,13 @@ export interface CreditLineDeps {
   ids: Ids
 }
 
-const ISSUED = new Set(['Issued', 'PartiallyPaid', 'Paid', 'Overdue'])
+export const CREDITABLE = new Set(['Issued', 'PartiallyPaid', 'Paid', 'Overdue'])
 
 export function creditLine({ input, tx, clock, ids }: CreditLineDeps): InvoiceDetail {
   return tx.write((t) => {
     const invoice = getInvoice(t, input.invoiceId)
     if (invoice === undefined) throw notFound('NOT_FOUND')
-    if (!ISSUED.has(invoice.status)) throw conflict('INVOICE_NOT_ISSUED')
+    if (!CREDITABLE.has(invoice.status)) throw conflict('INVOICE_NOT_ISSUED')
 
     const lines = linesOf(t, invoice.id)
     const line = lines.find((l) => l.id === input.lineId)
@@ -65,32 +66,47 @@ export function creditLine({ input, tx, clock, ids }: CreditLineDeps): InvoiceDe
     const procedureId = line.procedure_id ?? (line.session_id === null ? undefined : getSession(t, line.session_id)?.procedure_id)
     if (procedureId === undefined) throw notFound('NOT_FOUND')
 
-    const credit = creditOf(line.line_total, line.discount_amount, percentToBasisPoints(line.vat_rate))
-    insertLine(t, {
-      id: ids.next(),
-      invoiceId: invoice.id,
-      sessionId: null,
-      procedureId,
-      description: `Credit — ${line.description}: ${input.reason}`,
-      toothCodes: line.tooth_codes,
-      surfaces: line.surfaces,
-      unitPriceVnd: credit.unitPriceVnd,
-      quantity: 1,
-      vatRate: line.vat_rate,
-      vatVnd: credit.vatVnd,
-      lineTotalVnd: credit.lineTotalVnd,
-      visitId: null,
-      at: clock.now(),
-      creditsLineId: line.id,
-    })
-
-    // Rule 31 — the totals, then the status, follow the credit.
-    retotal(t, invoice.id)
-    const total = getInvoice(t, invoice.id)?.total ?? invoice.total
-    setInvoiceStatus(t, invoice.id, settledStatus(total, settlementFor(t, invoice.id)))
+    writeCredit(t, { invoice, line, procedureId, netVnd: line.line_total - line.discount_amount, reason: input.reason, at: clock.now(), ids })
 
     const detail = getInvoiceDetail(t, invoice.id)
     if (detail === undefined) throw notFound('NOT_FOUND')
     return detail
   })
+}
+
+/**
+ * The credit line, then the totals and the status that follow it (rule 31),
+ * inside the caller's write. `netVnd` is how much of the line's net comes off:
+ * all of it, or the part for sessions that will not happen (`credit-removed-work.ts`).
+ */
+export function writeCredit(t: Tx, { invoice, line, procedureId, netVnd, reason, at, ids }: {
+  invoice: InvoiceRow
+  line: LineRow
+  procedureId: string
+  netVnd: number
+  reason: string
+  at: Instant
+  ids: Ids
+}): void {
+  const credit = creditOf(netVnd, 0, percentToBasisPoints(line.vat_rate))
+  insertLine(t, {
+    id: ids.next(),
+    invoiceId: invoice.id,
+    sessionId: null,
+    procedureId,
+    description: `Credit — ${line.description}: ${reason}`,
+    toothCodes: line.tooth_codes,
+    surfaces: line.surfaces,
+    unitPriceVnd: credit.unitPriceVnd,
+    quantity: 1,
+    vatRate: line.vat_rate,
+    vatVnd: credit.vatVnd,
+    lineTotalVnd: credit.lineTotalVnd,
+    visitId: null,
+    at,
+    creditsLineId: line.id,
+  })
+  retotal(t, invoice.id)
+  const total = getInvoice(t, invoice.id)?.total ?? invoice.total
+  setInvoiceStatus(t, invoice.id, settledStatus(total, settlementFor(t, invoice.id)))
 }

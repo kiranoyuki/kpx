@@ -32,7 +32,8 @@ import {
   insertPaymentAllocation,
   lineFunded,
 } from './deposits.repository.js'
-import { lineCharge, lineOutstanding, timingAgrees, type Timing } from './domain/funding.js'
+import { lineOutstanding, timingAgrees, type Timing } from './domain/funding.js'
+import { chargeLeftOn } from './line-charge.js'
 import { balanceDue } from './domain/settlement.js'
 import { settlementFor } from './get-invoice.js'
 
@@ -75,7 +76,7 @@ export function allocatePaymentRows(
     if (line === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'allocations')
     const funded = lineFunded(t, line.id)
     const already = pending.get(line.id) ?? 0
-    const charge = lineCharge({ lineTotalVnd: line.line_total, discountVnd: line.discount_amount, vatVnd: line.vat_amount })
+    const charge = chargeLeftOn(t, line)
     // Rule 116.
     if (already + r.amountVnd > lineOutstanding({ chargeVnd: charge, paidVnd: funded.paid, depositVnd: funded.deposit }, payment.invoiceCapVnd)) {
       throw unprocessable('PAYMENT_ALLOCATION_EXCEEDS_LINE', undefined, 'allocations')

@@ -48,7 +48,6 @@ test('ask on the patient app → book at the desk → the reference reads Booked
   // The clinic: reception sees it waiting, and books it.
   const desk = await browser.newPage()
   await desk.goto('/')
-  await desk.evaluate(() => localStorage.setItem('kpx.actingUser', 'u-rec01'))
   await desk.goto('/requests')
   const row = desk.getByRole('row', { name: new RegExp(name) })
   await expect(row).toContainText(reference, { timeout: 20_000 })

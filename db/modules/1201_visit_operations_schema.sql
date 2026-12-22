@@ -223,8 +223,6 @@ CREATE TABLE visit_handover (
     CHECK (
         (status = 'Accepted') = (accepted_at IS NOT NULL AND accepted_by IS NOT NULL)),
     CHECK (
-        accepted_by IS NULL OR accepted_by <> from_user_id),
-    CHECK (
         status <> 'Declined' OR (declined_reason IS NOT NULL AND length(trim(declined_reason)) > 0)),
     CHECK (
         status = 'Accepted' OR (accepted_at IS NULL AND accepted_by IS NULL)),

@@ -27,8 +27,8 @@ describe('createTestDatabase', () => {
       )
       .get() as { tables: number; views: number }
 
-    expect(counts.tables).toBe(58) // 56, plus idempotency_key (S6.5) and booking_request (S17)
-    expect(counts.views).toBe(46)
+    expect(counts.tables).toBe(61) // 56, plus idempotency_key (S6.5) and booking_request (S17)
+    expect(counts.views).toBe(48) // v_attribution and v_ledger since 2026-12-22
   })
 
   it('is seeded by default, including the awkward people', () => {

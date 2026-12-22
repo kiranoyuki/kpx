@@ -6,7 +6,7 @@ import type { APIRequestContext } from '@playwright/test'
  * S19's demo gate (slice plan, S19): complete a session → an entry appears for
  * the staff who worked it. Here the value is bound when the invoice is issued,
  * so the run completes a consultation and issues its invoice through the API
- * (as the billing spec does), then the accountant finds Dr Minh's 15% on the
+ * (as the billing spec does), then the manager finds Dr Minh's 15% on the
  * Commission page and the session settled into the month's pay run.
  *
  * The dev API reads the real clock and its DB persists, so the month's pay run
@@ -14,7 +14,7 @@ import type { APIRequestContext } from '@playwright/test'
  * it was written. Either way the line ends up "In pay run".
  */
 
-const DESK = { 'X-Acting-User': 'u-rec01' }
+const DESK = { 'X-Acting-User': 'u-mgr01' }
 
 async function call<T>(request: APIRequestContext, url: string, data: unknown, headers: Record<string, string> = {}): Promise<T> {
   const response = await request.post(url, { headers: { ...DESK, ...headers }, data })
@@ -38,8 +38,6 @@ async function consultationBilled(request: APIRequestContext): Promise<string> {
 test('a completed, invoiced consultation earns Dr Minh 15%, and it settles into the month’s pay run', async ({ page, request }) => {
   const sessionId = await consultationBilled(request)
 
-  await page.goto('/')
-  await page.evaluate(() => { localStorage.setItem('kpx.actingUser', 'u-acc01'); localStorage.setItem('kpx.language', 'en') })
   await page.goto('/commission')
   await page.getByLabel('Staff member').click()
   await page.getByTitle('Trần Văn Minh').click()
@@ -61,12 +59,4 @@ test('a completed, invoiced consultation earns Dr Minh 15%, and it settles into 
   }
   await expect(page.getByTestId('pay-run')).toContainText('Draft')
   await expect(line).toContainText('In pay run')
-})
-
-test('the commission page is the payroll side’s: a doctor does not reach it', async ({ page }) => {
-  await page.goto('/')
-  await page.evaluate(() => { localStorage.setItem('kpx.actingUser', 'u-doc01'); localStorage.setItem('kpx.language', 'en') })
-  await page.goto('/commission')
-  await expect(page.getByRole('menu').getByRole('menuitem', { name: 'Commission' })).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: 'Commission' })).toHaveCount(0)
 })

@@ -208,7 +208,7 @@ describe('chair readiness (S8.1)', () => {
 
 describe('the handover to the chair (S8.3)', () => {
   const post = (testApi: TestApi, url: string, as: string, payload?: Record<string, unknown>) =>
-    testApi.inject({ method: 'POST', url: `/api/clinic${url}`, as, ...(payload === undefined ? {} : { payload }) })
+    testApi.inject({ method: 'POST', url: `/api/clinic${url}`, as: 'u-mgr01', payload: { ...payload, doneBy: as } })
 
   it('E2E path: reception sends the walk-in, the assistant sees and accepts it, the visit is InChair', async () => {
     const testApi = api()
@@ -216,7 +216,7 @@ describe('the handover to the chair (S8.3)', () => {
     const sent = await post(testApi, '/visits/v-08/send-to-chair', 'u-rec01', {})
     expect(sent.statusCode).toBe(201)
     const { id } = sent.json() as { id: string }
-    const pending = await testApi.inject({ method: 'GET', url: '/api/clinic/handovers/pending', as: 'u-ast01' })
+    const pending = await testApi.inject({ method: 'GET', url: '/api/clinic/handovers/pending', as: 'u-mgr01' })
     expect(pending.json().handovers).toContainEqual(expect.objectContaining({ id, kind: 'ToChair', patient: 'Lý Văn Hùng', from: 'Phạm Thu Hà' }))
 
     const accepted = await post(testApi, `/handovers/${id}/accept`, 'u-ast01')
@@ -224,34 +224,32 @@ describe('the handover to the chair (S8.3)', () => {
     expect([accepted.statusCode, accepted.json().visitStatus]).toEqual([200, 'InChair'])
   })
 
-  it('92 and 100 answer with their codes; a decline needs a reason', async () => {
+  it('92 answers with its code; a decline needs a reason; anyone may be recorded as taking the patient', async () => {
     const testApi = api()
     const visit = (await post(testApi, '/visits', 'u-rec01', { personId: 'u-prv01', appointmentId: 'ap-04', reason: 'Follow-up' })).json() as { id: string }
 
     const blocked = await post(testApi, `/visits/${visit.id}/send-to-chair`, 'u-rec01', {})
     const { id } = (await post(testApi, '/visits/v-08/send-to-chair', 'u-rec01', {})).json() as { id: string }
-    const doctor = await post(testApi, `/handovers/${id}/accept`, 'u-doc01')
     const noReason = await post(testApi, `/handovers/${id}/decline`, 'u-ast01', { reason: ' ' })
+    const doctor = await post(testApi, `/handovers/${id}/accept`, 'u-doc01')
 
     expect([blocked.statusCode, blocked.json().error.code]).toEqual([409, 'VISIT_CHAIR_NOT_READY'])
-    expect([doctor.statusCode, doctor.json().error.code]).toEqual([409, 'HANDOVER_ROLE_MISMATCH'])
     expect([noReason.statusCode, noReason.json().error.field]).toEqual([400, 'reason'])
+    expect([doctor.statusCode, doctor.json().visitStatus]).toEqual([200, 'InChair'])
   })
 })
 
 describe('a mid-visit staff change (S8.5)', () => {
-  it('requested by the desk, accepted by the incoming doctor; 102 and 103 answer with their codes', async () => {
+  it('requested by the desk, accepted by the incoming doctor; 103 answers with its code', async () => {
     const testApi = api()
     const post = (url: string, as: string, payload?: Record<string, unknown>) =>
-      testApi.inject({ method: 'POST', url: `/api/clinic${url}`, as, ...(payload === undefined ? {} : { payload }) })
+      testApi.inject({ method: 'POST', url: `/api/clinic${url}`, as: 'u-mgr01', payload: { ...payload, doneBy: as } })
     const change = { role: 'Doctor', fromStaffId: 'st-doc01', toStaffId: 'st-doc04', reason: 'Emergency extraction' }
 
-    const role = await post('/visits/v-05/staff-changes', 'u-rec01', { ...change, toStaffId: 'st-ast01' })
     const leave = await post('/visits/v-05/staff-changes', 'u-rec01', { ...change, toStaffId: 'st-doc02' })
     const made = await post('/visits/v-05/staff-changes', 'u-rec01', change)
     const accepted = await post(`/staff-changes/${(made.json() as { id: string }).id}/accept`, 'u-doc04')
 
-    expect([role.statusCode, role.json().error]).toEqual([422, expect.objectContaining({ code: 'STAFF_CHANGE_ROLE_MISMATCH', field: 'toStaffId' })])
     expect([leave.statusCode, leave.json().error.code]).toEqual([422, 'STAFF_CHANGE_INCOMING_NOT_BOOKABLE'])
     expect(made.statusCode).toBe(201)
     expect([accepted.statusCode, accepted.json().status]).toEqual([200, 'Accepted'])
@@ -264,9 +262,9 @@ describe('the at-chair choices (S9)', () => {
     const url = '/api/clinic/visits/v-06/chair-choices'
     const choice = { choice: 'AddNow', procedureId: 'pr-09', patientConsent: true, quotedAmountVnd: 500000 }
 
-    const other = await testApi.inject({ method: 'POST', url, as: 'u-doc01', payload: { ...choice, procedureId: 'pr-01' } })
-    const made = await testApi.inject({ method: 'POST', url, as: 'u-doc01', payload: choice })
-    const read = await testApi.inject({ method: 'GET', url, as: 'u-doc01' })
+    const other = await testApi.inject({ method: 'POST', url, as: 'u-mgr01', payload: { ...choice, procedureId: 'pr-01' } })
+    const made = await testApi.inject({ method: 'POST', url, as: 'u-mgr01', payload: choice })
+    const read = await testApi.inject({ method: 'GET', url, as: 'u-mgr01' })
 
     expect([other.statusCode, other.json().error]).toEqual([422, expect.objectContaining({ code: 'CHOICE_PROCEDURE_OTHER_PATIENT', field: 'procedureId' })])
     expect(made.statusCode).toBe(201)
@@ -278,7 +276,7 @@ describe('the end of the visit (S11)', () => {
   it('the chair sends v-05 to the desk; the desk accepts, opens a payment follow-up, and closes', async () => {
     const testApi = api()
     const post = (url: string, as: string, payload?: Record<string, unknown>) =>
-      testApi.inject({ method: 'POST', url: `/api/clinic${url}`, as, ...(payload === undefined ? {} : { payload }) })
+      testApi.inject({ method: 'POST', url: `/api/clinic${url}`, as: 'u-mgr01', payload: { ...payload, doneBy: as } })
 
     const noNote = await post('/visits/v-05/send-to-desk', 'u-ast01', {})
     const sent = await post('/visits/v-05/send-to-desk', 'u-ast01', { actualWorkNote: 'Consultation; plan reviewed.', toUserId: '' })
@@ -286,7 +284,7 @@ describe('the end of the visit (S11)', () => {
     const accepted = await post(`/handovers/${(sent.json() as { id: string }).id}/accept`, 'u-rec01')
     const badDate = await post('/visits/v-05/follow-up-tasks', 'u-rec01', { taskType: 'PaymentFollowUp', title: 'x', ownerId: 'u-rec01', dueDate: '2026-02-30', dueTime: '09:00' })
     const closed = await post('/visits/v-05/close', 'u-rec01')
-    const checkout = await testApi.inject({ method: 'GET', url: '/api/clinic/visits/v-05/checkout', as: 'u-rec01' })
+    const checkout = await testApi.inject({ method: 'GET', url: '/api/clinic/visits/v-05/checkout', as: 'u-mgr01' })
 
     expect([noNote.statusCode, noNote.json().error]).toEqual([400, expect.objectContaining({ code: 'VALIDATION_FAILED', field: 'actualWorkNote' })])
     expect([sent.statusCode, sent.json().visitStatus]).toEqual([201, 'Checkout'])

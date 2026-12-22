@@ -4,7 +4,7 @@ import { setLanguage } from '../src/shared/i18n/language'
 import { defineMessages, format, translate, type Messages } from '../src/shared/i18n/messages'
 
 /**
- * Every `messages.ts` in the app, found rather than listed, so a feature that
+ * Every `messages.ts` and `…Messages.ts` in the app, found rather than listed, so a feature that
  * adds one is covered without touching this file. The type of
  * `defineMessages` already forces `vi` to carry `en`'s keys; this checks what
  * a type cannot: no blank translation, and the same `{placeholders}` on both
@@ -12,7 +12,7 @@ import { defineMessages, format, translate, type Messages } from '../src/shared/
  */
 const modules = import.meta.glob<Record<string, Messages<Record<string, string>>>>(
   // The helper module shares the name; it holds no messages.
-  ['../src/**/messages.ts', '!../src/shared/i18n/**'],
+  ['../src/**/{messages,*Messages}.ts', '!../src/shared/i18n/**'],
   { eager: true },
 )
 

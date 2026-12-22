@@ -5,11 +5,10 @@
 
 import type { FastifyInstance } from 'fastify'
 
+import { attributedTo } from '../../platform/auth/attribution.js'
 import { routeGroup } from '../../platform/auth/permissions.js'
-import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { idParam } from '../../platform/http/fields.js'
 import { parseRequest } from '../../platform/http/request.js'
-import { unauthorized } from '../../shared/errors/AppError.js'
 import { bookFromRequest } from './book-from-request.js'
 import { declineRequest } from './decline-request.js'
 import { getRequestQueue } from './get-request-queue.js'
@@ -24,18 +23,14 @@ async function registerWaitlistClinic(app: FastifyInstance): Promise<void> {
   })
 
   app.post('/booking-requests/:id/book', async (request) => {
-    const principal = request.principal
-    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const { id } = parseRequest(idParam, request.params)
     const body = parseRequest(bookFromRequestBody, request.body)
-    return bookFromRequest({ requestId: id, input: toBookFromRequestInput(body), tx: app.tx, clock: app.clock, ids: app.ids, staffId: principal.userId })
+    return bookFromRequest({ requestId: id, input: toBookFromRequestInput(body), tx: app.tx, clock: app.clock, ids: app.ids, staffId: attributedTo(request) })
   })
 
   app.post('/booking-requests/:id/decline', async (request) => {
-    const principal = request.principal
-    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const { id } = parseRequest(idParam, request.params)
     const { reason } = parseRequest(declineBody, request.body)
-    return declineRequest({ requestId: id, reason, tx: app.tx, clock: app.clock, staffId: principal.userId })
+    return declineRequest({ requestId: id, reason, tx: app.tx, clock: app.clock, staffId: attributedTo(request) })
   })
 }

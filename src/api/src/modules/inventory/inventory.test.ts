@@ -19,6 +19,7 @@ import { AppError } from '../../shared/errors/AppError.js'
 import { SeqIds, type Ids } from '../../shared/ids.js'
 import { TEST_NOW } from '../../../test/helpers/api.js'
 import { createTestDatabase, type TestDatabase } from '../../../test/helpers/db.js'
+import { addItem } from './add-item.js'
 import { openBatch } from './inventory.repository.js'
 import { receiveStock, type ReceiveStockInput } from './receive-stock.js'
 import { recordMovement } from './record-movement.js'
@@ -113,6 +114,18 @@ describe('receive a delivery — rules 35, 36, 38', () => {
     expect(() => receive(db, {}, queuedIds('n-b', 'lg-01'))).toThrow()
     expect(lot(db, 'n-b')).toBeUndefined()
     expect(item(db, 'it-comp-a2')).toMatchObject({ onHand: 28 })
+  })
+})
+
+describe('add an item', () => {
+  it('rollback: a first lot whose movement cannot be written takes the new item with it', () => {
+    const db = database()
+    const before = [count(db, 'inventory_item'), count(db, 'inventory_batch'), count(db, 'inventory_log')]
+    const firstLot = { lotNumber: 'GZ-1', expiryDate: '2028-01-31', quantity: 5, unitCostVnd: 20000, vendorId: null, notes: null }
+    expect(() => addItem({
+      input: { name: 'Gauze', unit: 'pack', category: 'Consumable', reorderAt: 2, firstLot }, tx: db.tx, clock: FixedClock(TEST_NOW), ids: queuedIds('n-i', 'n-b', 'lg-01'), actingUserId: 'u-ast01',
+    })).toThrow()
+    expect([count(db, 'inventory_item'), count(db, 'inventory_batch'), count(db, 'inventory_log')]).toEqual(before)
   })
 })
 

@@ -43,6 +43,11 @@ export interface AppointmentChange {
   reason: string | null;
 }
 
+export interface AppointmentProcedure {
+  appointment_id: string | null;
+  procedure_id: string;
+}
+
 export interface AppUser {
   address: string | null;
   created_at: Generated<string>;
@@ -67,6 +72,17 @@ export interface AttendanceLog {
   payroll_record_id: string | null;
   staff_id: string;
   total_minutes: number | null;
+}
+
+export interface AttributionCorrection {
+  corrected_at: string;
+  corrected_by: string;
+  entry_id: string;
+  entry_kind: string;
+  id: string | null;
+  now_by: string;
+  reason: string | null;
+  was_by: string | null;
 }
 
 export interface BookingRequest {
@@ -471,6 +487,16 @@ export interface PayrollRecord {
   total_hours_worked: Generated<number>;
 }
 
+export interface PlanDecision {
+  decided_at: string;
+  decided_by: string;
+  from_status: string | null;
+  id: string | null;
+  reason: string | null;
+  to_status: string;
+  treatment_plan_id: string;
+}
+
 export interface PriceList {
   currency: Generated<string>;
   effective_from: string;
@@ -700,6 +726,15 @@ export interface VAttendancePriced {
   rate_that_day: number | null;
   staff: string | null;
   total_minutes: number | null;
+}
+
+export interface VAttribution {
+  corrected_at: string | null;
+  entry_id: string | null;
+  entry_kind: string | null;
+  now_by: string | null;
+  reason: string | null;
+  was_by: string | null;
 }
 
 export interface VBookableChair {
@@ -1037,6 +1072,29 @@ export interface VisitWait {
   visit_id: string;
 }
 
+export interface VLedger {
+  amount_vnd: string | null;
+  at: string | null;
+  by_id: string | null;
+  detail: Buffer | null;
+  entry_id: string | null;
+  event: string | null;
+  from_event: string | null;
+  helper_id: string | null;
+  helper_kind: string | null;
+  kind: string | null;
+  note: string | null;
+  number: string | null;
+  patient_user_id: string | null;
+  plan_id: string | null;
+  procedure_id: string | null;
+  reason: string | null;
+  risk_explained: string | null;
+  subject: Buffer | null;
+  subject_text: string | null;
+  total: string | null;
+}
+
 export interface VLowStock {
   contact_person: string | null;
   item: string | null;
@@ -1320,7 +1378,9 @@ export interface DB {
   app_user: AppUser;
   appointment: Appointment;
   appointment_change: AppointmentChange;
+  appointment_procedure: AppointmentProcedure;
   attendance_log: AttendanceLog;
+  attribution_correction: AttributionCorrection;
   booking_request: BookingRequest;
   chair: Chair;
   chair_choice: ChairChoice;
@@ -1352,6 +1412,7 @@ export interface DB {
   payment_allocation: PaymentAllocation;
   payroll_adjustment: PayrollAdjustment;
   payroll_record: PayrollRecord;
+  plan_decision: PlanDecision;
   price_list: PriceList;
   procedure_decision: ProcedureDecision;
   procedure_instruction: ProcedureInstruction;
@@ -1371,6 +1432,7 @@ export interface DB {
   treatment_procedure: TreatmentProcedure;
   v_appointment_off_roster: VAppointmentOffRoster;
   v_attendance_priced: VAttendancePriced;
+  v_attribution: VAttribution;
   v_bookable_chair: VBookableChair;
   v_chair_choice: VChairChoice;
   v_chair_occupancy: VChairOccupancy;
@@ -1392,6 +1454,7 @@ export interface DB {
   v_inbox: VInbox;
   v_invoice_balance: VInvoiceBalance;
   v_invoice_detail: VInvoiceDetail;
+  v_ledger: VLedger;
   v_low_stock: VLowStock;
   v_notification_context: VNotificationContext;
   v_payslip: VPayslip;

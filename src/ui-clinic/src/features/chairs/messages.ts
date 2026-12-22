@@ -130,7 +130,7 @@ export const chairsMessages = defineMessages({
     'handover.empty': 'Không có bệnh nhân nào chờ tiếp nhận',
     'handover.sent': 'Đã chuyển',
     'handover.sentBy': 'bởi {from} lúc {time}, cho {to}',
-    'handover.anyAssistant': 'bất kỳ phụ tá nào',
+    'handover.anyAssistant': 'bất kỳ điều dưỡng nào',
     'handover.accept': 'Tiếp nhận bệnh nhân',
     'handover.decline': 'Từ chối',
     'handover.accepted': '{patient} đã lên ghế.',

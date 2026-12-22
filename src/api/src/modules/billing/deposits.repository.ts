@@ -37,6 +37,14 @@ export function getDeposit(tx: Tx, id: string): DepositRow | undefined {
   )
 }
 
+/** Money received from this patient as deposits, oldest first; some may be used up. */
+export function heldDepositsOf(tx: Tx, patientId: string): Array<{ id: string; amount_vnd: number }> {
+  return tx.all<{ id: string; amount_vnd: number }>(
+    tx.qb.selectFrom('deposit').select(['id', 'amount_vnd']).where('patient_id', '=', patientId).where('direction', '=', 'In')
+      .orderBy('received_at').orderBy('id'),
+  )
+}
+
 /** What has left a deposit: applied to lines, and refunded. */
 export function depositUse(tx: Tx, depositId: string): { allocated: number; refunded: number } {
   const allocated = tx.get<{ n: number | null }>(

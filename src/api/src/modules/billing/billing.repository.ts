@@ -101,6 +101,25 @@ export function linesOf(tx: Tx, invoiceId: string): LineRow[] {
   )
 }
 
+/** The credits made against a line. */
+export function creditsOn(tx: Tx, lineId: string): Array<{ line_total: number; discount_amount: number; vat_amount: number }> {
+  return tx.all<{ line_total: number; discount_amount: number; vat_amount: number }>(tx.qb.selectFrom('invoice_line').select(['line_total', 'discount_amount', 'vat_amount']).where('credits_line_id', '=', lineId))
+}
+
+/** The invoice line that bills this procedure whole (an Upfront plan), if there is one. */
+export function wholeCharge(tx: Tx, procedureId: string): { id: string; invoice_id: string } | undefined {
+  return tx.get<{ id: string; invoice_id: string }>(
+    tx.qb.selectFrom('invoice_line').select(['id', 'invoice_id']).where('procedure_id', '=', procedureId).where('credits_line_id', 'is', null),
+  )
+}
+
+/** The session numbers of a procedure that were done. */
+export function doneSessionNumbers(tx: Tx, procedureId: string): number[] {
+  return tx.all<{ session_number: number }>(
+    tx.qb.selectFrom('procedure_session').select('session_number').where('procedure_id', '=', procedureId).where('status', '=', 'Completed'),
+  ).map((s) => s.session_number)
+}
+
 // ---- the work a line bills ------------------------------------------------
 
 export interface WorkRow {

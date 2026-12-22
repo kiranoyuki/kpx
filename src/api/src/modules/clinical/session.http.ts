@@ -7,11 +7,11 @@ import { z } from 'zod'
 
 import type { CompleteSessionInput } from './complete-session.js'
 import type { CorrectSessionInput } from './correct-session.js'
-import { id, optionalId, optionalText } from '../../platform/http/fields.js'
+import { optionalId, optionalText } from '../../platform/http/fields.js'
 import type { StartSessionInput } from './start-session.js'
 
 export const startSessionBody = z.object({
-  performedBy: id,
+  performedBy: optionalId,
   assistantId: optionalId,
   nextStepNote: optionalText(1000),
 })
@@ -19,7 +19,7 @@ export const startSessionBody = z.object({
 export function toStartSessionInput(procedureId: string, body: z.infer<typeof startSessionBody>): StartSessionInput {
   return {
     procedureId,
-    performedBy: body.performedBy,
+    performedBy: body.performedBy ?? null,
     assistantId: body.assistantId ?? null,
     nextStepNote: body.nextStepNote ?? null,
   }
@@ -29,6 +29,13 @@ export const completeSessionBody = z.object({
   progressNote: optionalText(2000),
   nextStepNote: optionalText(1000),
   dictatedBy: optionalId,
+})
+
+export const recordSessionBody = z.object({
+  performedBy: optionalId,
+  assistantId: optionalId,
+  progressNote: optionalText(2000),
+  nextStepNote: optionalText(1000),
 })
 
 export function toCompleteSessionInput(

@@ -90,6 +90,7 @@ export interface RequestRow {
   preferred_date: string
   preferred_period: string
   service: string | null
+  service_description: string | null
   note: string | null
   status: string
   appointment_id: string | null
@@ -111,7 +112,7 @@ export function requestsIn(tx: Tx, status: string): RequestRow[] {
       .leftJoin('app_user as h', 'h.id', 'r.handled_by')
       .select([
         'r.id', 'r.reference_code', 'r.full_name', 'r.phone', 'r.email', 'r.preferred_date', 'r.preferred_period',
-        'sc.name as service', 'r.note', 'r.status', 'r.appointment_id', 'r.decline_reason', 'h.full_name as handled_by',
+        'sc.name as service', 'sc.description as service_description', 'r.note', 'r.status', 'r.appointment_id', 'r.decline_reason', 'h.full_name as handled_by',
         'r.handled_at', 'r.submitted_at',
       ])
       .select((eb) => [

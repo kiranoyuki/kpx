@@ -17,7 +17,7 @@ import 'dayjs/locale/vi'
 export type Language = 'en' | 'vi'
 
 const STORAGE_KEY = 'kpx.language'
-const DEFAULT_LANGUAGE: Language = 'en'
+const DEFAULT_LANGUAGE: Language = 'vi'
 
 function isLanguage(value: unknown): value is Language {
   return value === 'en' || value === 'vi'

@@ -125,6 +125,41 @@ export function insertAppointment(tx: Tx, appointment: NewAppointment): void {
   )
 }
 
+/** What the booking is for (module 13). */
+export function linkAppointment(tx: Tx, appointmentId: string, procedureId: string): void {
+  tx.run(tx.qb.insertInto('appointment_procedure').values({ appointment_id: appointmentId, procedure_id: procedureId }))
+}
+
+export interface BookedProcedureRow {
+  procedure_id: string
+  status: string
+}
+
+/** The plan item an appointment was booked for, if it was booked from a plan. */
+export function procedureOfAppointment(tx: Tx, appointmentId: string): BookedProcedureRow | undefined {
+  return tx.get<BookedProcedureRow>(
+    tx.qb.selectFrom('appointment_procedure as ap')
+      .innerJoin('treatment_procedure as pr', 'pr.id', 'ap.procedure_id')
+      .select(['ap.procedure_id as procedure_id', 'pr.status as status'])
+      .where('ap.appointment_id', '=', appointmentId),
+  )
+}
+
+/** A plan item's bookings that have not happened yet and whose patient has not arrived. */
+export function upcomingAppointmentsOf(tx: Tx, procedureId: string): AppointmentRow[] {
+  return tx.all<AppointmentRow>(
+    tx.qb.selectFrom('appointment as a')
+      .innerJoin('appointment_procedure as ap', 'ap.appointment_id', 'a.id')
+      .leftJoin('visit as v', 'v.appointment_id', 'a.id')
+      .select(['a.id as id', 'a.doctor_id as doctor_id', 'a.chair_id as chair_id', 'a.scheduled_at as scheduled_at'])
+      .select(['a.duration_minutes as duration_minutes', 'a.status as status'])
+      .where('ap.procedure_id', '=', procedureId)
+      .where('a.status', 'in', ['Scheduled', 'Confirmed'])
+      .where('v.id', 'is', null)
+      .orderBy('a.scheduled_at'),
+  )
+}
+
 /** The shape a day-sheet row comes back as, before the use case names it. */
 export interface DaySheetRow {
   id: string

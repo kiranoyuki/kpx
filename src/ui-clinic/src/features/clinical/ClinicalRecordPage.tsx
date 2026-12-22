@@ -488,7 +488,7 @@ export function ClinicalRecordPage() {
                 )}
               </Descriptions.Item>
               <Descriptions.Item label={t('plans')}>
-                <Link to={`/plans?person=${encodeURIComponent(data.personId)}`}>{t('plansLink')}</Link>
+                <Link to={`/patients/${encodeURIComponent(data.personId)}`}>{t('plansLink')}</Link>
               </Descriptions.Item>
             </Descriptions>
           )}
@@ -776,7 +776,7 @@ export function ClinicalRecordPage() {
           form={completeForm}
           layout="vertical"
           // Someone other than a doctor is typing the doctor's words: say whose.
-          initialValues={{ dictatedBy: actingUser.role === 'Doctor' ? undefined : completing?.session.performedBy }}
+          initialValues={{ dictatedBy: completing?.session.performedBy }}
           onFinish={(values) => completeSession.mutate(values)}
         >
           <Descriptions size="small" column={2} style={{ marginBottom: 12 }}>

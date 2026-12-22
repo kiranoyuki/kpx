@@ -2,15 +2,14 @@
  * A mid-visit change of doctor or assistant (slice S8.5). The desk asks
  * someone to take over; the request shows on the patient's queue row until
  * the incoming person accepts it (they become responsible) or declines it
- * with a reason (the outgoing person stays in charge). Only the incoming
- * person sees Accept and Decline; the API checks it again (`STAFF_CHANGE_NOT_INCOMING`).
+ * with a reason (the outgoing person stays in charge). The manager
+ * records the answer (`decisions.md`, 2026-12-22).
  */
 
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Alert, Button, Form, Input, Modal, Radio, Select, Tag, Typography } from 'antd'
 import { useState } from 'react'
 
-import { useActingUser } from '../../shared/api/actingUser'
 import type { ApiError } from '../../shared/api/client'
 import { applyFieldError, errorText } from '../../shared/forms/fieldErrors'
 import type { Translate, Worded } from '../../shared/i18n/messages'
@@ -45,7 +44,6 @@ export function StaffChangeLine({ t, entry, change, onDecline, onDone, onError }
   onDone: (notice: Worded<ReceptionText>) => void
   onError: (text: string) => void
 }) {
-  const me = useActingUser()
   const accept = useMutation<unknown, ApiError>({
     mutationFn: () => receptionApi.acceptStaffChange(change.id),
     onSuccess: () => onDone({ text: (tr) => tr('staff.accepted', { to: change.to, patient: entry.patient }) }),
@@ -55,16 +53,12 @@ export function StaffChangeLine({ t, entry, change, onDecline, onDone, onError }
     <div>
       <Tag color="purple">{t('staff.pending', { role: t.value('role', change.role) })}</Tag>
       <Text type="secondary">{t('staff.fromTo', { from: change.from, to: change.to })}</Text>
-      {me.id === change.toUserId && (
-        <>
-          <Button size="small" type="link" loading={accept.isPending} onClick={() => accept.mutate()}>
-            {t('staff.accept')}
-          </Button>
-          <Button size="small" type="link" onClick={() => onDecline({ kind: 'decline', entry, change })}>
-            {t('staff.decline')}
-          </Button>
-        </>
-      )}
+      <Button size="small" type="link" loading={accept.isPending} onClick={() => accept.mutate()}>
+        {t('staff.accept')}
+      </Button>
+      <Button size="small" type="link" onClick={() => onDecline({ kind: 'decline', entry, change })}>
+        {t('staff.decline')}
+      </Button>
       <br />
       <Text type="secondary" italic>{change.reason}</Text>
     </div>

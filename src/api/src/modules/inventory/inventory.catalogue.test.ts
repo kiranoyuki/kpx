@@ -20,7 +20,7 @@ const INVENTORY_CODES: Record<string, number> = {
   LOG_PROCEDURE_LINK_FIXED: 42,
 }
 
-const NON_RULE_CODES = ['STOCK_INSUFFICIENT', 'BATCH_LOT_DUPLICATE', 'NO_USABLE_LOT', 'LOT_NOT_EXPIRED', 'LOT_EMPTY', 'BATCH_ALREADY_EXPIRED']
+const NON_RULE_CODES = ['STOCK_INSUFFICIENT', 'BATCH_LOT_DUPLICATE', 'ITEM_NAME_TAKEN', 'NO_USABLE_LOT', 'LOT_NOT_EXPIRED', 'LOT_EMPTY', 'BATCH_ALREADY_EXPIRED']
 
 describe('inventory catalogue coverage', () => {
   it.each(Object.entries(INVENTORY_CODES))('%s is catalogued under rule %i, in both languages', (code, rule) => {

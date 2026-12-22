@@ -19,6 +19,7 @@
 
 import type { FastifyInstance } from 'fastify'
 
+import { attributedTo } from '../../platform/auth/attribution.js'
 import { routeGroup } from '../../platform/auth/permissions.js'
 import { notFound, unauthorized } from '../../shared/errors/AppError.js'
 import { parseRequest } from '../../platform/http/request.js'
@@ -38,11 +39,13 @@ import { recordFindingsBody, toRecordFindingsInput } from './record-findings.htt
 import {
   completeSessionBody,
   correctSessionBody,
+  recordSessionBody,
   startSessionBody,
   toCompleteSessionInput,
   toCorrectSessionInput,
   toStartSessionInput,
 } from './session.http.js'
+import { recordSession } from './record-session.js'
 import { startSession } from './start-session.js'
 
 /** Behind the clinical group's role guard (`platform/auth/permissions.ts`, slice S14). */
@@ -66,8 +69,6 @@ async function registerClinical(app: FastifyInstance): Promise<void> {
   })
 
   app.post('/patients/:id/findings', async (request, reply) => {
-    const principal = request.principal
-    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const { id } = parseRequest(idParam, request.params)
     const body = parseRequest(recordFindingsBody, request.body)
     const findings = recordFindings({
@@ -75,21 +76,19 @@ async function registerClinical(app: FastifyInstance): Promise<void> {
       tx: app.tx,
       clock: app.clock,
       ids: app.ids,
-      actingUserId: principal.userId,
+      actingUserId: attributedTo(request),
     })
     return reply.status(201).send({ findings })
   })
 
   app.post('/findings/:id/entered-in-error', async (request) => {
-    const principal = request.principal
-    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const { id } = parseRequest(idParam, request.params)
     return markFindingEnteredInError({
       input: { findingId: id },
       tx: app.tx,
       clock: app.clock,
       ids: app.ids,
-      actingUserId: principal.userId,
+      actingUserId: attributedTo(request),
     })
   })
 
@@ -102,8 +101,6 @@ async function registerClinical(app: FastifyInstance): Promise<void> {
   })
 
   app.post('/procedures/:id/sessions', async (request, reply) => {
-    const principal = request.principal
-    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const { id } = parseRequest(idParam, request.params)
     const body = parseRequest(startSessionBody, request.body)
     const session = startSession({
@@ -111,14 +108,25 @@ async function registerClinical(app: FastifyInstance): Promise<void> {
       tx: app.tx,
       clock: app.clock,
       ids: app.ids,
-      actingUserId: principal.userId,
+      actingUserId: attributedTo(request),
+    })
+    return reply.status(201).send(session)
+  })
+
+  app.post('/procedures/:id/session-records', async (request, reply) => {
+    const { id } = parseRequest(idParam, request.params)
+    const body = parseRequest(recordSessionBody, request.body ?? {})
+    const session = recordSession({
+      input: {
+        procedureId: id, performedBy: body.performedBy ?? null, assistantId: body.assistantId ?? null,
+        progressNote: body.progressNote ?? null, nextStepNote: body.nextStepNote ?? null,
+      },
+      tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: attributedTo(request),
     })
     return reply.status(201).send(session)
   })
 
   app.post('/sessions/:id/complete', async (request) => {
-    const principal = request.principal
-    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const { id } = parseRequest(idParam, request.params)
     const body = parseRequest(completeSessionBody, request.body ?? {})
     return completeSession({
@@ -126,13 +134,11 @@ async function registerClinical(app: FastifyInstance): Promise<void> {
       tx: app.tx,
       clock: app.clock,
       ids: app.ids,
-      actingUserId: principal.userId,
+      actingUserId: attributedTo(request),
     })
   })
 
   app.post('/sessions/:id/corrections', async (request) => {
-    const principal = request.principal
-    if (principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const { id } = parseRequest(idParam, request.params)
     const body = parseRequest(correctSessionBody, request.body ?? {})
     return correctSession({
@@ -140,7 +146,7 @@ async function registerClinical(app: FastifyInstance): Promise<void> {
       tx: app.tx,
       clock: app.clock,
       ids: app.ids,
-      actingUserId: principal.userId,
+      actingUserId: attributedTo(request),
     })
   })
 

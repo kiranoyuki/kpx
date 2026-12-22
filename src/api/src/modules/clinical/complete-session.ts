@@ -31,11 +31,12 @@
  * (`commission/earn-session-commission.ts`); otherwise they earn when it is issued.
  */
 
-import type { Transactor } from '@kpx/db'
+import type { Transactor, Tx } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
 import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
+import type { Instant } from '../../shared/time.js'
 import { earnSessionCommission } from '../commission/earn-session-commission.js'
 import { advanceProcedure } from '../planning/advance-procedure.js'
 import { appendClinicalEntry } from './append-clinical-entry.js'
@@ -79,63 +80,65 @@ export interface CompletedSession {
 }
 
 export function completeSession({ input, tx, clock, ids, actingUserId }: CompleteSessionDeps): CompletedSession {
-  return tx.write((t) => {
-    const session = getSession(t, input.sessionId)
-    if (session === undefined) throw notFound('NOT_FOUND')
-    if (session.status !== 'Scheduled') throw conflict('SESSION_NOT_OPEN')
+  return tx.write((t) => completeSessionWithin(t, { input, at: clock.now(), ids, actingUserId }))
+}
 
-    const procedure = procedureContext(t, session.procedure_id)
-    if (procedure === undefined) throw notFound('NOT_FOUND')
-    // Rule 20 — still agreed work.
-    if (!isAtLeastAccepted(procedure.status)) throw unprocessable('SESSION_NEEDS_ACCEPTED')
-    const dictatedByName = input.dictatedBy === null ? null : staffNameOf(t, input.dictatedBy)
-    if (dictatedByName === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'dictatedBy')
+/** The same, inside the caller's write (`record-session.ts`). */
+export function completeSessionWithin(t: Tx, { input, at, ids, actingUserId }: { input: CompleteSessionInput; at: Instant; ids: Ids; actingUserId: string }): CompletedSession {
+  const session = getSession(t, input.sessionId)
+  if (session === undefined) throw notFound('NOT_FOUND')
+  if (session.status !== 'Scheduled') throw conflict('SESSION_NOT_OPEN')
 
-    const at = clock.now()
-    const visitId = session.visit_id ?? openVisitOf(t, procedure.person_id)?.id ?? null
-    completeSessionRow(t, session.id, {
-      completedAt: at,
-      progressNote: input.progressNote,
-      nextStepNote: input.nextStepNote,
-      visitId,
-    })
+  const procedure = procedureContext(t, session.procedure_id)
+  if (procedure === undefined) throw notFound('NOT_FOUND')
+  // Rule 20 — still agreed work.
+  if (!isAtLeastAccepted(procedure.status)) throw unprocessable('SESSION_NEEDS_ACCEPTED')
+  const dictatedByName = input.dictatedBy === null ? null : staffNameOf(t, input.dictatedBy)
+  if (dictatedByName === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'dictatedBy')
 
-    const completedSessions = completedSessionCount(t, procedure.id)
-    const target = finishesProcedure(completedSessions, procedure.planned_sessions) ? 'Completed' : 'InProgress'
-    const procedureStatus = advanceProcedure(t, {
-      procedureId: procedure.id,
-      currentStatus: procedure.status,
-      steps: stepsToward(procedure.status, target),
-      at,
-      by: actingUserId,
-      ids,
-      note: `Session ${String(session.session_number)} of ${String(procedure.planned_sessions)} completed.`,
-    })
-
-    const dictation = dictatedByName === null ? '' : ` Note transcribed from ${dictatedByName}'s dictation.`
-    appendClinicalEntry(t, {
-      patientId: procedure.patient_id,
-      entityType: 'ProcedureSession',
-      entityId: session.id,
-      action: 'Updated',
-      recordedBy: actingUserId,
-      at,
-      summary: `Completed session ${String(session.session_number)}.${dictation}`,
-      afterSummary: input.progressNote,
-      ids,
-    })
-    earnSessionCommission(t, { sessionId: session.id, at, ids })
-
-    return {
-      id: session.id,
-      procedureId: procedure.id,
-      sessionNumber: session.session_number,
-      status: 'Completed',
-      completedAt: at,
-      visitId,
-      completedSessions,
-      plannedSessions: procedure.planned_sessions,
-      procedureStatus,
-    }
+  const visitId = session.visit_id ?? openVisitOf(t, procedure.person_id)?.id ?? null
+  completeSessionRow(t, session.id, {
+    completedAt: at,
+    progressNote: input.progressNote,
+    nextStepNote: input.nextStepNote,
+    visitId,
   })
+
+  const completedSessions = completedSessionCount(t, procedure.id)
+  const target = finishesProcedure(completedSessions, procedure.planned_sessions) ? 'Completed' : 'InProgress'
+  const procedureStatus = advanceProcedure(t, {
+    procedureId: procedure.id,
+    currentStatus: procedure.status,
+    steps: stepsToward(procedure.status, target),
+    at,
+    by: actingUserId,
+    ids,
+    note: `Session ${String(session.session_number)} of ${String(procedure.planned_sessions)} completed.`,
+  })
+
+  const dictation = dictatedByName === null ? '' : ` Note transcribed from ${dictatedByName}'s dictation.`
+  appendClinicalEntry(t, {
+    patientId: procedure.patient_id,
+    entityType: 'ProcedureSession',
+    entityId: session.id,
+    action: 'Updated',
+    recordedBy: actingUserId,
+    at,
+    summary: `Completed session ${String(session.session_number)}.${dictation}`,
+    afterSummary: input.progressNote,
+    ids,
+  })
+  earnSessionCommission(t, { sessionId: session.id, at, ids })
+
+  return {
+    id: session.id,
+    procedureId: procedure.id,
+    sessionNumber: session.session_number,
+    status: 'Completed',
+    completedAt: at,
+    visitId,
+    completedSessions,
+    plannedSessions: procedure.planned_sessions,
+    procedureStatus,
+  }
 }

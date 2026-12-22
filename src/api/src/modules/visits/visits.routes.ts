@@ -6,9 +6,8 @@
 
 import type { FastifyInstance } from 'fastify'
 
+import { attributedTo } from '../../platform/auth/attribution.js'
 import { routeGroup } from '../../platform/auth/permissions.js'
-import { unauthorized } from '../../shared/errors/AppError.js'
-import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { acceptHandover } from './accept-handover.js'
 import { addVisitWait } from './add-visit-wait.js'
@@ -27,7 +26,10 @@ import { getVisitOptions } from './get-visit-options.js'
 import { openFollowUpTask } from './open-follow-up-task.js'
 import { openVisit } from './open-visit.js'
 import { openVisitBody, toOpenVisitInput } from './open-visit.http.js'
-import { declineHandoverBody, newIssueBody, sendToChairBody } from './handovers.http.js'
+import { finishVisit } from './finish-visit.js'
+import { leaveChairForDesk } from './leave-chair.js'
+import { seatPatient } from './seat-patient.js'
+import { declineHandoverBody, leaveChairBody, newIssueBody, seatBody, sendToChairBody } from './handovers.http.js'
 import { reportNewIssue } from './report-new-issue.js'
 import { recordChairChoice } from './record-chair-choice.js'
 import { requestStaffChange } from './request-staff-change.js'
@@ -42,11 +44,6 @@ import { addWaitBody, resolveWaitBody, toAddVisitWaitInput } from './visit-waits
 export const visitRoutes = routeGroup('visits', registerVisits)
 
 async function registerVisits(app: FastifyInstance): Promise<void> {
-  const staffId = (request: { principal: { kind: string; userId?: string } }): string => {
-    if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
-    return (request.principal as { userId: string }).userId
-  }
-
   app.get('/visit-queue', async () => getQueue(app.tx, app.clock))
 
   app.post('/visits', async (request, reply) => {
@@ -56,7 +53,7 @@ async function registerVisits(app: FastifyInstance): Promise<void> {
       tx: app.tx,
       clock: app.clock,
       ids: app.ids,
-      staffId: staffId(request),
+      staffId: attributedTo(request),
     })
     return reply.status(201).send(visit)
   })
@@ -73,7 +70,7 @@ async function registerVisits(app: FastifyInstance): Promise<void> {
   app.post('/visit-waits/:id/resolve', async (request) => {
     const waitId = (request.params as { id: string }).id
     const body = parseRequest(resolveWaitBody, request.body)
-    return resolveVisitWait({ input: { waitId, note: body.note }, tx: app.tx, clock: app.clock, staffId: staffId(request) })
+    return resolveVisitWait({ input: { waitId, note: body.note }, tx: app.tx, clock: app.clock, staffId: attributedTo(request) })
   })
 
   app.get('/chair-readiness', async (request) => {
@@ -89,7 +86,7 @@ async function registerVisits(app: FastifyInstance): Promise<void> {
       tx: app.tx,
       clock: app.clock,
       ids: app.ids,
-      staffId: staffId(request),
+      staffId: attributedTo(request),
     })
   })
 
@@ -103,7 +100,7 @@ async function registerVisits(app: FastifyInstance): Promise<void> {
       tx: app.tx,
       clock: app.clock,
       ids: app.ids,
-      staffId: staffId(request),
+      staffId: attributedTo(request),
     })
     return reply.status(201).send(sent)
   })
@@ -112,13 +109,13 @@ async function registerVisits(app: FastifyInstance): Promise<void> {
 
   app.post('/handovers/:id/accept', async (request) => {
     const handoverId = (request.params as { id: string }).id
-    return acceptHandover({ handoverId, tx: app.tx, clock: app.clock, staffId: staffId(request) })
+    return acceptHandover({ handoverId, tx: app.tx, clock: app.clock, staffId: attributedTo(request) })
   })
 
   app.post('/handovers/:id/decline', async (request) => {
     const handoverId = (request.params as { id: string }).id
     const body = parseRequest(declineHandoverBody, request.body)
-    return declineHandover({ input: { handoverId, reason: body.reason }, tx: app.tx, staffId: staffId(request) })
+    return declineHandover({ input: { handoverId, reason: body.reason }, tx: app.tx })
   })
 
   app.post('/visits/:id/new-issue', async (request, reply) => {
@@ -126,6 +123,31 @@ async function registerVisits(app: FastifyInstance): Promise<void> {
     const body = parseRequest(newIssueBody, request.body)
     const reported = reportNewIssue({ input: { visitId, ...body }, tx: app.tx, clock: app.clock, ids: app.ids })
     return reply.status(201).send(reported)
+  })
+
+  // ---- The visit's three moves, one entry each (decisions.md, 2026-12-22) ----
+
+  app.post('/visits/:id/seat', async (request) => {
+    const visitId = (request.params as { id: string }).id
+    const body = parseRequest(seatBody, request.body ?? {})
+    return seatPatient({
+      input: { visitId, chairId: body.chairId ?? null, doctorUserId: body.doctorUserId ?? null, assistantUserId: body.assistantUserId ?? null },
+      tx: app.tx, clock: app.clock, ids: app.ids, staffId: attributedTo(request),
+    })
+  })
+
+  app.post('/visits/:id/leave-chair', async (request) => {
+    const visitId = (request.params as { id: string }).id
+    const body = parseRequest(leaveChairBody, request.body ?? {})
+    return leaveChairForDesk({
+      input: { visitId, note: body.note ?? null, assistantUserId: body.assistantUserId ?? null },
+      tx: app.tx, clock: app.clock, ids: app.ids, staffId: attributedTo(request),
+    })
+  })
+
+  app.post('/visits/:id/finish', async (request) => {
+    const visitId = (request.params as { id: string }).id
+    return finishVisit({ visitId, tx: app.tx, clock: app.clock, ids: app.ids, staffId: attributedTo(request) })
   })
 
   // ---- A mid-visit staff change (S8.5) ----
@@ -138,20 +160,20 @@ async function registerVisits(app: FastifyInstance): Promise<void> {
       tx: app.tx,
       clock: app.clock,
       ids: app.ids,
-      staffId: staffId(request),
+      staffId: attributedTo(request),
     })
     return reply.status(201).send(change)
   })
 
   app.post('/staff-changes/:id/accept', async (request) => {
     const id = (request.params as { id: string }).id
-    return acceptStaffChange({ id, tx: app.tx, clock: app.clock, staffId: staffId(request) })
+    return acceptStaffChange({ id, tx: app.tx, clock: app.clock })
   })
 
   app.post('/staff-changes/:id/decline', async (request) => {
     const id = (request.params as { id: string }).id
     const body = parseRequest(staffChangeDeclineBody, request.body)
-    return declineStaffChange({ id, reason: body.reason, tx: app.tx, staffId: staffId(request) })
+    return declineStaffChange({ id, reason: body.reason, tx: app.tx })
   })
 
   // ---- The at-chair choices (S9) ----
@@ -168,7 +190,7 @@ async function registerVisits(app: FastifyInstance): Promise<void> {
       tx: app.tx,
       clock: app.clock,
       ids: app.ids,
-      staffId: staffId(request),
+      staffId: attributedTo(request),
     })
     return reply.status(201).send(recorded)
   })
@@ -183,7 +205,7 @@ async function registerVisits(app: FastifyInstance): Promise<void> {
       tx: app.tx,
       clock: app.clock,
       ids: app.ids,
-      staffId: staffId(request),
+      staffId: attributedTo(request),
     })
     return reply.status(201).send(sent)
   })
@@ -198,13 +220,13 @@ async function registerVisits(app: FastifyInstance): Promise<void> {
       tx: app.tx,
       clock: app.clock,
       ids: app.ids,
-      staffId: staffId(request),
+      staffId: attributedTo(request),
     })
     return reply.status(201).send(task)
   })
 
   app.post('/visits/:id/close', async (request) => {
     const visitId = (request.params as { id: string }).id
-    return closeVisit({ visitId, tx: app.tx, clock: app.clock, ids: app.ids, staffId: staffId(request) })
+    return closeVisit({ visitId, tx: app.tx, clock: app.clock, ids: app.ids, staffId: attributedTo(request) })
   })
 }

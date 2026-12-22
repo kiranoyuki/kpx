@@ -7,6 +7,7 @@
 
 import type { FastifyInstance } from 'fastify'
 
+import { attributedTo } from '../../platform/auth/attribution.js'
 import { routeGroup } from '../../platform/auth/permissions.js'
 import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { idParam } from '../../platform/http/fields.js'
@@ -29,9 +30,9 @@ export const attendanceRoutes = routeGroup('attendance', async (app: FastifyInst
     return getMyAttendance({ tx: app.tx, clock: app.clock, actingUserId: staffUserId(request.principal), month: month ?? null })
   })
   app.post('/attendance/clock-in', async (request, reply) =>
-    reply.status(201).send(clockIn({ tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: staffUserId(request.principal) })))
+    reply.status(201).send(clockIn({ tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: attributedTo(request) })))
   app.post('/attendance/clock-out', async (request) =>
-    clockOut({ tx: app.tx, clock: app.clock, actingUserId: staffUserId(request.principal) }))
+    clockOut({ tx: app.tx, clock: app.clock, actingUserId: attributedTo(request) }))
 })
 
 /** Behind the payroll group's role guard: the manager and the accountant. */

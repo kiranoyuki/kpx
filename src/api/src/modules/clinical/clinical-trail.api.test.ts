@@ -5,13 +5,13 @@
  * each of the four record types `clinical_entry_log` covers:
  *
  * 1. *Behaviour* — every route that writes a ToothCondition or a
- *    ProcedureSession is called as the receptionist and leaves exactly one new
- *    trail row on that record, with the receptionist as its typist.
+ *    ProcedureSession is called by the manager for the receptionist and leaves exactly one new
+ *    trail row on that record, with the receptionist as who did it.
  * 2. *Inventory* — the source is scanned for every statement that writes a
  *    clinical table. Each writer must be on the list below, and every use case
- *    calling one must also append a trail row. HealthRecord and PatientMedia
- *    have no writer at all yet: the day one lands, this test fails until it is
- *    listed and logged.
+ *    calling one must also append a trail row. PatientMedia has no
+ *    writer yet: the day one lands, this test fails until it is listed and
+ *    logged.
  *
  * **No route mutates the trail** (rule 129): there is a GET and nothing else.
  */
@@ -22,11 +22,12 @@ import { join, relative } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createTestApi, type TestApi } from '../../../test/helpers/api.js'
+import { peopleRoutes } from '../people/people.routes.js'
 import { clinicalRoutes } from './clinical.routes.js'
 
 const open: TestApi[] = []
 function api(): TestApi {
-  const created = createTestApi({ routes: { clinic: [clinicalRoutes] } })
+  const created = createTestApi({ routes: { clinic: [clinicalRoutes, peopleRoutes] } })
   open.push(created)
   return created
 }
@@ -36,7 +37,7 @@ afterEach(async () => {
 
 const RECEPTIONIST = 'u-rec01'
 const post = (t: TestApi, url: string, payload: Record<string, unknown> = {}) =>
-  t.inject({ method: 'POST', url: `/api/clinic${url}`, as: RECEPTIONIST, payload })
+  t.inject({ method: 'POST', url: `/api/clinic${url}`, as: 'u-mgr01', payload: { ...payload, doneBy: RECEPTIONIST } })
 const trailOn = (t: TestApi, entityId: string) =>
   t.db.sqlite
     .prepare('SELECT action, recorded_by FROM clinical_entry_log WHERE entity_id = ? ORDER BY rowid')
@@ -49,6 +50,14 @@ describe('127 — each clinical write route leaves exactly one trail row, typed 
     expect(response.statusCode).toBe(201)
     const id = response.json<{ findings: Array<{ id: string }> }>().findings[0]?.id ?? ''
     expect(trailOn(t, id)).toEqual([{ action: 'Created', recorded_by: RECEPTIONIST }])
+  })
+
+  it('HealthRecord: saving it, with what it said before', async () => {
+    const t = api()
+    const id = (t.db.sqlite.prepare("SELECT h.id FROM health_record h JOIN patient_profile p ON p.id = h.patient_id WHERE p.user_id = 'u-pat01'").get() as { id: string }).id
+    const before = trailOn(t, id).length
+    expect((await post(t, '/patients/u-pat01/health', { allergies: 'Latex' })).statusCode).toBe(200)
+    expect(trailOn(t, id).slice(before)).toEqual([{ action: 'Updated', recorded_by: RECEPTIONIST }])
   })
 
   it('ToothCondition: marking a finding entered in error', async () => {
@@ -112,11 +121,11 @@ function writersOf(table: string): string[] {
 
 /**
  * Every writer of a clinical table, and whether its writes are clinical data.
- * `setSessionWorth` is the one exception: it stamps a session's price when it
+ * `setSessionWorth` is the exception: it stamps a session's price when it
  * is invoiced (rules 29/32) — money, not a clinical fact.
  */
-const WRITERS: Record<(typeof CLINICAL_TABLES)[number], Record<string, 'logged' | 'price, not clinical data'>> = {
-  health_record: {},
+const WRITERS: Record<(typeof CLINICAL_TABLES)[number], Record<string, 'logged' | 'price, not clinical data' | 'logged by the completion in the same write'>> = {
+  health_record: { 'modules/people/people.repository.ts#putHealth': 'logged' },
   patient_media: {},
   tooth_condition: {
     'modules/clinical/clinical.repository.ts#insertFinding': 'logged',
@@ -126,6 +135,9 @@ const WRITERS: Record<(typeof CLINICAL_TABLES)[number], Record<string, 'logged' 
     'modules/clinical/clinical.repository.ts#insertSession': 'logged',
     'modules/clinical/clinical.repository.ts#completeSessionRow': 'logged',
     'modules/clinical/clinical.repository.ts#correctSessionNotes': 'logged',
+    'modules/clinical/clinical.repository.ts#setSessionStaff': 'logged by the completion in the same write',
+    'modules/planning/planning.repository.ts#cancelSession': 'logged',
+    'modules/ledger/ledger.repository.ts#setSessionPerson': 'logged',
     'modules/billing/billing.repository.ts#setSessionWorth': 'price, not clinical data',
   },
 }
@@ -135,8 +147,7 @@ describe('127 — the write-path inventory', () => {
     expect(writersOf(table).sort()).toEqual(Object.keys(WRITERS[table]).sort())
   })
 
-  it('HealthRecord and PatientMedia: no write path exists yet, so none can skip the trail', () => {
-    expect(writersOf('health_record')).toEqual([])
+  it('PatientMedia: no write path exists yet, so none can skip the trail', () => {
     expect(writersOf('patient_media')).toEqual([])
   })
 
@@ -157,6 +168,9 @@ describe('127 — the write-path inventory', () => {
       'modules/clinical/mark-finding-entered-in-error.ts',
       'modules/clinical/record-findings.ts',
       'modules/clinical/start-session.ts',
+      'modules/ledger/correct-attribution.ts',
+      'modules/people/save-health.ts',
+      'modules/planning/record-decision.ts',
     ])
     for (const file of callers) expect(readFileSync(file, 'utf8')).toMatch(/\bappendClinicalEntry\(t,/)
   })
@@ -174,7 +188,7 @@ describe('129 — the trail is append-only', () => {
     ['POST', '/api/clinic/patients/u-pat03/clinical-trail'],
   ] as const)('%s %s does not exist', async (method, url) => {
     const t = api()
-    const response = await t.inject({ method, url, as: RECEPTIONIST, payload: {} })
+    const response = await t.inject({ method, url, as: 'u-mgr01', payload: {} })
     expect(response.statusCode).toBe(404)
     expect(t.db.sqlite.prepare("SELECT summary FROM clinical_entry_log WHERE id = 'cel-03'").get()).toEqual({
       summary: "Receptionist entered the composite filling note from Dr Minh's dictation.",
@@ -185,7 +199,7 @@ describe('129 — the trail is append-only', () => {
 describe('the trail read', () => {
   it("names who typed each entry and their role — Ngọc's record, typed by the desk", async () => {
     const t = api()
-    const response = await t.inject({ method: 'GET', url: '/api/clinic/patients/u-pat03/clinical-trail', as: RECEPTIONIST })
+    const response = await t.inject({ method: 'GET', url: '/api/clinic/patients/u-pat03/clinical-trail', as: 'u-mgr01' })
     expect(response.statusCode).toBe(200)
     expect(response.json()).toMatchObject({
       patientName: 'Phạm Thị Ngọc',
@@ -195,7 +209,7 @@ describe('the trail read', () => {
 
   it('the chart says who last entered each session', async () => {
     const t = api()
-    const chart = await t.inject({ method: 'GET', url: '/api/clinic/patients/u-pat03/chart', as: RECEPTIONIST })
+    const chart = await t.inject({ method: 'GET', url: '/api/clinic/patients/u-pat03/chart', as: 'u-mgr01' })
     const sessions = chart.json<{ procedures: Array<{ sessions: Array<{ id: string; performedBy: string; lastEntry: unknown }> }> }>()
       .procedures.flatMap((p) => p.sessions)
     expect(sessions.find((s) => s.id === 'ps-09')).toMatchObject({
@@ -206,7 +220,7 @@ describe('the trail read', () => {
 
   it('404 for a person who is not a patient', async () => {
     const t = api()
-    expect((await t.inject({ method: 'GET', url: '/api/clinic/patients/u-nobody/clinical-trail', as: RECEPTIONIST })).statusCode).toBe(404)
+    expect((await t.inject({ method: 'GET', url: '/api/clinic/patients/u-nobody/clinical-trail', as: 'u-mgr01' })).statusCode).toBe(404)
   })
 })
 

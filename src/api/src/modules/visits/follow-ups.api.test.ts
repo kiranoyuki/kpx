@@ -23,8 +23,8 @@ describe('follow-up tasks (S12)', () => {
   it('open a manual task, try once, reach the patient, complete it; the queue and the task read follow', async () => {
     const testApi = api()
     const post = (url: string, payload: Record<string, unknown>) =>
-      testApi.inject({ method: 'POST', url: `/api/clinic${url}`, as: 'u-rec01', payload })
-    const get = (url: string) => testApi.inject({ method: 'GET', url: `/api/clinic${url}`, as: 'u-rec01' })
+      testApi.inject({ method: 'POST', url: `/api/clinic${url}`, as: 'u-mgr01', payload })
+    const get = (url: string) => testApi.inject({ method: 'GET', url: `/api/clinic${url}`, as: 'u-mgr01' })
 
     const onLeave = await post('/follow-up-tasks', { personId: 'u-pat01', taskType: 'AfterCareCall', title: 'Socket check', ownerId: 'u-doc02', dueDate: '2026-09-05', dueTime: '10:00' })
     const made = await post('/follow-up-tasks', { personId: 'u-pat01', taskType: 'AfterCareCall', title: 'Socket check', ownerId: 'u-ast01', dueDate: '2026-09-05', dueTime: '10:00' })
@@ -32,7 +32,7 @@ describe('follow-up tasks (S12)', () => {
     const halfNext = await post(`/follow-up-tasks/${id}/attempts`, { channel: 'Phone', outcome: 'NoAnswer', nextDate: '2026-09-05' })
     const noAnswer = await post(`/follow-up-tasks/${id}/attempts`, { channel: 'Phone', outcome: 'NoAnswer', nextDate: '2026-09-05', nextTime: '09:00' })
     const early = await post(`/follow-up-tasks/${id}/status`, { status: 'Done', outcome: 'Fine' })
-    await post(`/follow-up-tasks/${id}/attempts`, { channel: 'Zalo', outcome: 'Reached', note: 'No pain; healing well.' })
+    await post(`/follow-up-tasks/${id}/attempts`, { channel: 'Zalo', outcome: 'Reached', note: 'No pain; healing well.', doneBy: 'u-rec01' })
     const done = await post(`/follow-up-tasks/${id}/status`, { status: 'Done', outcome: 'Healing well; no review needed.' })
     const again = await post(`/follow-up-tasks/${id}/attempts`, { channel: 'Phone', outcome: 'Other' })
     const queue = await get('/follow-up-tasks')
@@ -52,7 +52,7 @@ describe('follow-up tasks (S12)', () => {
 
 describe('the end-of-shift sweep (S12)', () => {
   it('answers the four piles, each row with an owner', async () => {
-    const r = await api().inject({ method: 'GET', url: '/api/clinic/end-of-shift', as: 'u-rec01' })
+    const r = await api().inject({ method: 'GET', url: '/api/clinic/end-of-shift', as: 'u-mgr01' })
 
     expect(r.statusCode).toBe(200)
     const { sweeps } = r.json() as { sweeps: Record<string, Array<{ id: string; owner: string }>> }

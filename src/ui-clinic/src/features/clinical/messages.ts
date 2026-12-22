@@ -219,7 +219,7 @@ export const clinicalMessages = defineMessages({
     'session.procedureAria': 'Thủ thuật của buổi',
     'session.doctor': 'Bác sĩ',
     'session.ruleDoctor': 'Chọn bác sĩ',
-    'session.assistant': 'Phụ tá',
+    'session.assistant': 'Điều dưỡng',
     'session.start': 'Bắt đầu buổi',
     'session.empty': 'Chưa có thủ thuật nào được lên kế hoạch cho bệnh nhân này',
     'session.done': 'B{n} xong',

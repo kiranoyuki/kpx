@@ -63,6 +63,9 @@ export interface ProcedureContextRow {
   plan_status: string
   patient_id: string
   person_id: string
+  is_special: number
+  /** The plan's doctor: who did the work when nobody else is named. */
+  plan_doctor_id: string
 }
 
 /** A procedure with its plan's status and the patient it belongs to. */
@@ -72,6 +75,8 @@ export function procedureContext(tx: Tx, procedureId: string): ProcedureContextR
       .selectFrom('treatment_procedure as pr')
       .innerJoin('treatment_plan as tp', 'tp.id', 'pr.treatment_plan_id')
       .innerJoin('patient_profile as pp', 'pp.id', 'tp.patient_id')
+      .innerJoin('service_category as sc', 'sc.id', 'pr.service_category_id')
+      .select(['sc.is_special as is_special', 'tp.doctor_id as plan_doctor_id'])
       .select([
         'pr.id as id',
         'pr.status as status',
@@ -259,6 +264,16 @@ export function insertSession(tx: Tx, session: NewSession): void {
       next_step_note: session.nextStepNote,
     }),
   )
+}
+
+/** Who did an open session; null keeps what is written. */
+export function setSessionStaff(tx: Tx, id: string, staff: { performedBy: string | null; assistantId: string | null }): void {
+  const set = {
+    ...(staff.performedBy === null ? {} : { performed_by: staff.performedBy }),
+    ...(staff.assistantId === null ? {} : { assistant_id: staff.assistantId }),
+  }
+  if (Object.keys(set).length === 0) return
+  tx.run(tx.qb.updateTable('procedure_session').set(set).where('id', '=', id).where('status', '=', 'Scheduled'))
 }
 
 export interface SessionCompletion {

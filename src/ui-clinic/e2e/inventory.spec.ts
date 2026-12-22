@@ -11,7 +11,7 @@ import { expect, test } from '@playwright/test'
  * no other spec. `pr-07` (u-pat03's root canal on 36) is Scheduled: started.
  */
 
-const AS = { 'X-Acting-User': 'u-ast01' }
+const AS = { 'X-Acting-User': 'u-mgr01' }
 const stamp = String(Date.now()).slice(-7)
 
 test('receive a lot; at the chair the wrong lot is refused, the FEFO draw moves stock and shows on the procedure', async ({ page, request }) => {
@@ -24,7 +24,6 @@ test('receive a lot; at the chair the wrong lot is refused, the FEFO draw moves 
     headers: AS, data: { lotNumber: `SU-L${stamp}`, expiryDate: '2099-06-30', quantity: 5, unitCostVnd: 85000 },
   })
   expect(later.status()).toBe(201)
-  await page.addInitScript(() => localStorage.setItem('kpx.actingUser', 'u-ast01'))
 
   // Stock: the low-stock alert, then receive a lot through the form.
   await page.goto('/inventory')
@@ -47,8 +46,12 @@ test('receive a lot; at the chair the wrong lot is refused, the FEFO draw moves 
   await draw.getByLabel('Item').click()
   await page.keyboard.type('Suture')
   await page.keyboard.press('Enter')
-  await draw.getByLabel('Lot').click()
-  await page.locator('.ant-select-item-option', { hasText: `SU-L${stamp}` }).click()
+  // The options move while the menu opens, so a click can land on the wrong lot: check, and choose again.
+  await expect(async () => {
+    await draw.getByLabel('Lot').click()
+    await page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: `SU-L${stamp}` }).click({ timeout: 2_000 })
+    await expect(draw.locator('.ant-select').filter({ hasText: `SU-L${stamp}` })).toBeVisible({ timeout: 1_000 })
+  }).toPass({ timeout: 15_000 })
   await draw.getByRole('button', { name: 'Draw' }).click()
   await expect(draw.getByText('an older unexpired lot still has stock: FEFO requires opening that one first')).toBeVisible()
   expect(await suture()).toBe(before)
@@ -58,6 +61,6 @@ test('receive a lot; at the chair the wrong lot is refused, the FEFO draw moves 
   await draw.locator('.ant-select-clear').click()
   await draw.getByRole('button', { name: 'Draw' }).click()
   await expect(draw.getByText(/^Drew 1 pack Suture 4-0 silk from lot \S+\.$/)).toBeVisible()
-  await expect(draw.getByTestId('material').filter({ hasText: 'Suture 4-0 silk' }).first()).toContainText('by Đỗ Văn Nam')
+  await expect(draw.getByTestId('material').filter({ hasText: 'Suture 4-0 silk' }).first()).toContainText('by Nguyễn Thị Hương')
   expect(await suture()).toBe(before - 1)
 })

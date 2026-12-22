@@ -1,165 +1,56 @@
-/**
- * The patient list and the walk-in registration form (slice S1).
- *
- * Calls go through the shared `apiFetch`, so the acting user is whoever the
- * mock-user switcher has chosen, as on every other page.
- */
+/** "Bệnh nhân": find someone by name or phone, and see what is open for them. */
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  Alert,
-  Button,
-  Card,
-  Form,
-  Input,
-  Space,
-  Table,
-  Tag,
-  Typography,
-} from 'antd'
-import type { TableProps } from 'antd'
-import { useDeferredValue, useState } from 'react'
+import { Button, Input } from 'antd'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
+import { useState } from 'react'
 
-import type { ApiError } from '../../shared/api/client'
-import { applyFieldError, errorText, fieldIn } from '../../shared/forms/fieldErrors'
+import { useClinic, usePatientList, type PlanEntry } from '../../shared/desk/api'
+import { money, plain } from '../../shared/desk/format'
+import { Empty, PageHead, PatientLink, Sheet, Status, Waiting, When } from '../../shared/desk/parts'
+import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
-import { peopleApi, type Patient, type RegisterPatientBody } from './api'
-import { peopleMessages } from './messages'
-
-const { Title, Paragraph } = Typography
-
-type RegisterValues = RegisterPatientBody
-
-const REGISTER_FIELDS: ReadonlyArray<keyof RegisterValues> = ['fullName', 'phone', 'nationalId']
+import { patientMessages } from './deskMessages'
+import { usePatientForms } from './usePatientForms'
 
 export function PatientsPage() {
-  const queryClient = useQueryClient()
-  const t = useT(peopleMessages)
-  const [form] = Form.useForm<RegisterValues>()
-  const [search, setSearch] = useState('')
-  const deferredSearch = useDeferredValue(search)
-  const [registered, setRegistered] = useState<string | undefined>(undefined)
-  const [formError, setFormError] = useState<string | undefined>(undefined)
+  const t = useT(patientMessages)
+  const nameOf = useServiceName()
+  const [params] = useSearchParams()
+  const [typed, setTyped] = useState('')
+  const query = usePatientList()
+  const plans = useClinic<{ plans: PlanEntry[] }>('/plans').data?.plans ?? []
+  const forms = usePatientForms()
+  if (params.has('person')) return <Navigate replace to={`/patients/${params.get('person') ?? ''}`} />
 
-  const patients = useQuery({
-    queryKey: ['patients', deferredSearch],
-    queryFn: () => peopleApi.patients(deferredSearch),
-  })
-
-  const register = useMutation<Patient, ApiError, RegisterValues>({
-    mutationFn: (values) => peopleApi.register(values),
-    onSuccess: (patient) => {
-      setRegistered(`${patient.fullName} — ${patient.phone}`)
-      setFormError(undefined)
-      form.resetFields()
-      // Clear the filter so the new row is in the list the desk is looking at.
-      setSearch('')
-      void queryClient.invalidateQueries({ queryKey: ['patients'] })
-    },
-    onError: (error) => {
-      // Duplicate national_id → `nationalId` → the CCCD box.
-      setFormError(applyFieldError(form, error, fieldIn(REGISTER_FIELDS)) ? undefined : errorText(error))
-    },
-  })
-
-  const columns: TableProps<Patient>['columns'] = [
-    { title: t('field.fullName'), dataIndex: 'fullName', key: 'fullName' },
-    { title: t('field.phone'), dataIndex: 'phone', key: 'phone' },
-    {
-      title: t('field.nationalId'),
-      dataIndex: 'nationalId',
-      key: 'nationalId',
-      render: (value: string | null) => value ?? '—',
-    },
-    {
-      title: t('field.status'),
-      dataIndex: 'status',
-      key: 'status',
-      render: (value: string) => <Tag color={value === 'Active' ? 'green' : 'default'}>{t.value('status', value)}</Tag>,
-    },
-  ]
-
+  const wanted = plain(typed.trim())
+  const digits = wanted.replace(/\D/g, '')
+  const shown = (query.data?.patients ?? []).filter((p) => plain(p.fullName).includes(wanted) || (digits !== '' && p.phone.replace(/\D/g, '').includes(digits)))
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%' }}>
-      <div>
-        <Title level={2}>{t('title')}</Title>
-        <Paragraph>{t('intro')}</Paragraph>
-      </div>
-
-      <Card>
-        <Title level={4} style={{ marginTop: 0 }}>
-          {t('register.title')}
-        </Title>
-        <Form<RegisterValues>
-          form={form}
-          layout="vertical"
-          onFinish={(values) => {
-            register.mutate(values)
-          }}
-          style={{ maxWidth: 720 }}
-        >
-          <Space size="middle" align="start" wrap>
-            <Form.Item
-              label={t('field.fullName')}
-              name="fullName"
-              rules={[{ required: true, message: t('rule.fullName') }]}
-              style={{ minWidth: 240 }}
-            >
-              <Input placeholder="Nguyễn Thị An" autoComplete="off" />
-            </Form.Item>
-            <Form.Item
-              label={t('field.phone')}
-              name="phone"
-              rules={[{ required: true, message: t('rule.phone') }]}
-              style={{ minWidth: 200 }}
-            >
-              <Input placeholder="0912 345 678" autoComplete="off" />
-            </Form.Item>
-            <Form.Item
-              label={t('field.nationalId')}
-              name="nationalId"
-              rules={[{ pattern: /^\d{12}$/, message: t('rule.nationalId') }]}
-              style={{ minWidth: 220 }}
-            >
-              <Input placeholder={t('placeholder.nationalId')} autoComplete="off" />
-            </Form.Item>
-            <Form.Item label=" ">
-              <Button type="primary" htmlType="submit" loading={register.isPending}>
-                {t('register.submit')}
-              </Button>
-            </Form.Item>
-          </Space>
-        </Form>
-        {registered !== undefined && (
-          <Alert type="success" showIcon message={t('register.done', { patient: registered })} />
-        )}
-        {formError !== undefined && <Alert type="error" showIcon message={formError} />}
-      </Card>
-
-      <Card>
-        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-          <Input.Search
-            allowClear
-            placeholder={t('search.placeholder')}
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value)
-            }}
-            style={{ maxWidth: 360 }}
-          />
-          {patients.isError && (
-            <Alert type="error" showIcon message={errorText(patients.error)} />
+    <>
+      <PageHead title={t('title')}><Button type="primary" onClick={() => forms.register()}>{t('register')}</Button></PageHead>
+      <div style={{ marginBottom: 14 }}><Input className="k-search" type="search" aria-label={t('search')} placeholder={t('search')} value={typed} onChange={(e) => setTyped(e.target.value)} /></div>
+      {query.data === undefined ? <Waiting query={query} /> : (
+        <Sheet scroll>
+          {shown.length === 0 ? <Empty>{t('none')}</Empty> : (
+            <table>
+              <thead><tr><th>{t('col.patient')}</th><th>{t('col.plans')}</th><th>{t('col.next')}</th><th className="k-r">{t('col.owed')}</th></tr></thead>
+              <tbody>
+                {shown.map((p) => {
+                  const open = plans.filter((x) => x.personId === p.id && ['Draft', 'PendingApproval', 'Active'].includes(x.status))
+                  return (
+                    <tr key={p.id} data-testid="patient-row">
+                      <td><b><PatientLink id={p.id} name={p.fullName} /></b><div className="k-sub k-num">{p.phone}</div></td>
+                      <td>{open.length === 0 ? <span className="k-dim">{t('nothing')}</span> : open.map((x) => <div key={x.id}><Link to={`/plans/${x.id}`}>{x.title}</Link> <Status of="plan" value={x.status} /></div>)}</td>
+                      <td>{p.next === null ? <span className="k-dim">{t('notBooked')}</span> : <><When date={p.next.date} time={p.next.time} /><div className="k-sub">{nameOf(p.next.service, p.next.serviceVi) || p.next.notes || t('consultation')}</div></>}</td>
+                      <td className="k-r k-num">{p.owedVnd > 0 ? money(p.owedVnd) : <span className="k-dim">0 đ</span>}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
           )}
-          <Table<Patient>
-            rowKey="id"
-            columns={columns}
-            dataSource={patients.data?.patients ?? []}
-            loading={patients.isFetching}
-            pagination={{ pageSize: 10, showSizeChanger: false }}
-            locale={{ emptyText: t('search.empty') }}
-          />
-        </Space>
-      </Card>
-    </Space>
+        </Sheet>
+      )}
+    </>
   )
 }

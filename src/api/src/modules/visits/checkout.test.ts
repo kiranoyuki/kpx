@@ -170,7 +170,7 @@ describe('closeVisit — gate order', () => {
   it('rule 95 — a declined ticket is not an accepted one', () => {
     const db = database()
     collectTheRest(db)
-    declineHandover({ input: { handoverId: 'h-08', reason: 'Notes do not mention the crown quote' }, tx: db.tx, staffId: 'u-rec01' })
+    declineHandover({ input: { handoverId: 'h-08', reason: 'Notes do not mention the crown quote' }, tx: db.tx })
 
     expect(refusal(() => close(db))).toMatchObject({ code: 'VISIT_CLOSE_BLOCKED' })
   })
@@ -198,7 +198,7 @@ describe('sendToDesk — the patient leaves the chair', () => {
 
   it('after the desk declines, the chair sends a new ticket; the first leave-the-chair time stays', () => {
     const db = database()
-    declineHandover({ input: { handoverId: 'h-08', reason: 'Notes do not mention the crown quote' }, tx: db.tx, staffId: 'u-rec01' })
+    declineHandover({ input: { handoverId: 'h-08', reason: 'Notes do not mention the crown quote' }, tx: db.tx })
     toDesk(db, 'v-06', 'MOD composite on 37; crown quote 36 given, patient considering.')
 
     expect(getCheckout(db.tx, 'v-06').handover).toMatchObject({ id: 'h-new-1', status: 'Pending' })

@@ -105,6 +105,7 @@ describe('createPlan', () => {
       tx: db.tx,
       clock: FixedClock(TEST_NOW),
       ids: SeqIds('tp-new'),
+      actingUserId: 'u-doc01',
     })
 
     expect(plan).toMatchObject({ id: 'tp-new-1', patientId: 'pp-01', status: 'Draft' })
@@ -121,6 +122,7 @@ describe('createPlan', () => {
         tx: db.tx,
         clock: FixedClock(TEST_NOW),
         ids: SeqIds('tp-new'),
+        actingUserId: 'u-doc01',
       }),
     )
     expect(error).toMatchObject({ code: 'REFERENCED_ROW_MISSING', field: 'personId' })

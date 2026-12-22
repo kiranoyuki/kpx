@@ -25,6 +25,8 @@ export interface RegisterPatientInput {
   phone: string
   /** Vietnamese CCCD. Optional: a walk-in may present only a phone. */
   nationalId?: string | null
+  /** `YYYY-MM-DD`, when the patient gave it. */
+  dateOfBirth?: string | null
 }
 
 export interface RegisterPatientDeps {
@@ -73,6 +75,7 @@ export function registerPatient({
       fullName: input.fullName,
       phone: input.phone,
       nationalId,
+      dateOfBirth: input.dateOfBirth ?? null,
       status: 'Active',
       verifiedAt: now,
       verifiedBy: staffId,

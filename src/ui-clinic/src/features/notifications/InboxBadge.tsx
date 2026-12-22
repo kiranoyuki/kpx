@@ -14,7 +14,7 @@ export function InboxBadge() {
   const count = typeof inbox.data?.unread === 'number' ? inbox.data.unread : 0
   return (
     <Link to="/inbox" aria-label={t('header.aria', { count })} data-testid="inbox-badge">
-      <Badge count={count} size="small" offset={[6, -2]}>{t('title')}</Badge>
+      {t('title')} <Badge count={count} size="small" />
     </Link>
   )
 }

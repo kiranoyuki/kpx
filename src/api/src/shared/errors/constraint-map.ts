@@ -1,5 +1,5 @@
 /**
- * The 65 named `ck_*` constraints → catalogue codes.
+ * The 67 named `ck_*` constraints → catalogue codes.
  *
  * Only **named** constraints appear here. The schema's other 111 CHECKs are
  * inline and report their own SQL predicate rather than a name (see
@@ -31,6 +31,8 @@ export const CONSTRAINT_TO_CODE: Readonly<Record<string, ErrorCode>> = {
   ck_sched_end_after_start: 'SCHEDULE_END_BEFORE_START',
   ck_sched_one_mode: 'SCHEDULE_NEEDS_ONE_MODE',
   ck_appt_selfbooked_is_online: 'SELF_BOOKED_MUST_BE_ONLINE',
+  ck_plan_decision_reason: 'PLAN_REASON_REQUIRED',
+  ck_attribution_changes_person: 'ATTRIBUTION_UNCHANGED',
   ck_plan_dates: 'PLAN_END_BEFORE_START',
   ck_proc_completed_has_date: 'PROCEDURE_COMPLETED_NEEDS_DATE',
   ck_decision_reason_required: 'DECISION_NEEDS_REASON',

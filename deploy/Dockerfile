@@ -21,8 +21,8 @@ RUN for p in db src/api src/ui-clinic src/ui-patient; do npm --prefix "$p" ci --
 
 COPY db ./db
 COPY src ./src
-# Staging runs on seed data with stub auth on, so the clinic app keeps its
-# mock-user switcher (`src/ui-clinic/src/shared/api/actingUser.ts`).
+# Staging runs on seed data with stub auth on, so the patient site keeps its
+# mock sign-in (`src/ui-patient/src/actingPatient.ts`).
 ARG VITE_KPX_MOCK_AUTH=true
 ENV VITE_KPX_MOCK_AUTH=$VITE_KPX_MOCK_AUTH
 RUN npm --prefix db run build \

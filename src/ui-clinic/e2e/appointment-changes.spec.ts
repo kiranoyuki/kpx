@@ -24,7 +24,7 @@ async function bookViaApi(page: Page, personId: string, time: string): Promise<n
     async ({ personId, date, time }) => {
       const response = await fetch('/api/clinic/appointments', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Acting-User': 'u-rec01' },
+        headers: { 'Content-Type': 'application/json', 'X-Acting-User': 'u-mgr01' },
         body: JSON.stringify({
           personId, doctorId: 'st-doc01', chairId: 'ch-01',
           date, time, durationMinutes: 30, type: 'Consultation',

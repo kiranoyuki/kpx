@@ -12,7 +12,7 @@ import type { Locator, Page } from '@playwright/test'
  */
 
 const CHART_URL = '/chart?person=u-pat03&tooth=37'
-const PLAN_URL = '/plans?person=u-pat03&plan=tp-03'
+const MANAGER = { 'X-Acting-User': 'u-mgr01' }
 
 async function choose(page: Page, label: string, option: string): Promise<void> {
   await page.getByRole('combobox', { name: label }).click()
@@ -95,14 +95,11 @@ test('16 — surfaces in the wrong order are refused on the surfaces field', asy
   await expect(findingCard.getByText("surfaces are not a canonical subset of this tooth's valid surfaces")).toBeVisible()
 })
 
-/** Proposes a composite filling on the approved plan (S4's page); returns its id and sequence. */
+/** Proposes a composite filling on the running plan; returns its id and sequence. The plan page is `plans.spec.ts`'s. */
 async function proposeFilling(page: Page): Promise<{ id: string; sequence: number }> {
-  await page.goto(PLAN_URL)
-  await choose(page, 'Service', 'Composite Filling')
-  await choose(page, 'Material', 'Standard composite')
-  const proposed = page.waitForResponse((r) => r.url().endsWith('/api/clinic/plans/tp-03/procedures') && r.status() === 201)
-  await page.getByRole('button', { name: 'Propose procedure' }).click()
-  return (await (await proposed).json()) as { id: string; sequence: number }
+  const proposed = await page.request.post('/api/clinic/plans/tp-03/procedures', { headers: MANAGER, data: { serviceCategoryId: 'sc-03', materialOptionId: 'mo-fill-std' } })
+  expect(proposed.status()).toBe(201)
+  return (await proposed.json()) as { id: string; sequence: number }
 }
 
 /** Charts caries on 37 B from the chart page; returns the finding id. */
@@ -170,11 +167,9 @@ test('20 — no session until the patient accepts; then start and complete it at
   expect(((await (await refused).json()) as { error: { code: string } }).error.code).toBe('SESSION_NEEDS_ACCEPTED')
   await expect(page.getByText('cannot open a session on a procedure that is not at least Accepted')).toBeVisible()
 
-  // The patient accepts at the desk. The Plans page has no decision controls
-  // yet (S4g shipped the page shell and propose form), so the desk's decision
-  // goes through the planning API it would call.
+  // The patient agrees; the plan page posts the same decision.
   const accepted = await page.request.post(`/api/clinic/procedures/${id}/decisions`, {
-    headers: { 'X-Acting-User': 'u-rec01' },
+    headers: MANAGER,
     data: { fromStatus: 'Proposed', toStatus: 'Accepted' },
   })
   expect(accepted.status()).toBe(201)

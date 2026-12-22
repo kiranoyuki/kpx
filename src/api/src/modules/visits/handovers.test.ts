@@ -124,26 +124,19 @@ describe('sendToChair', () => {
 })
 
 describe('acceptHandover and declineHandover', () => {
-  it('100 — a doctor cannot take a ticket sent to the assistants; nothing changes', () => {
+  it('roles are bookkeeping: whoever is named may take it, even the sender', () => {
     const db = database()
-    const sent = send(db, 'v-08')
+    expect(accept(db, send(db, 'v-08').id, 'u-doc01')).toMatchObject({ visitStatus: 'InChair' })
 
-    expect(refusal(() => accept(db, sent.id, 'u-doc01'))).toMatchObject({ code: 'HANDOVER_ROLE_MISMATCH', status: 409 })
-    expect([ticketStatus(db, sent.id), visitStatus(db, 'v-08')]).toEqual(['Pending', 'ReadyForChair'])
-  })
-
-  it('the sender cannot accept their own ticket', () => {
-    const db = database()
-    const sent = send(db, 'v-08', 'u-rec01')
-
-    expect(refusal(() => accept(db, sent.id, 'u-rec01'))).toMatchObject({ code: 'HANDOVER_SELF_ACCEPT' })
+    const other = database()
+    expect(accept(other, send(other, 'v-08', 'u-rec01').id, 'u-rec01')).toMatchObject({ visitStatus: 'InChair' })
   })
 
   it('101 — a declined ticket is kept and final; the visit waits again and a new ticket can be raised', () => {
     const db = database()
     const sent = send(db, 'v-08')
 
-    const declined = declineHandover({ input: { handoverId: sent.id, reason: 'Chair 3 still being cleaned' }, tx: db.tx, staffId: 'u-ast01' })
+    const declined = declineHandover({ input: { handoverId: sent.id, reason: 'Chair 3 still being cleaned' }, tx: db.tx })
 
     expect(declined).toMatchObject({ visitStatus: 'Waiting' })
     expect(refusal(() => accept(db, sent.id))).toMatchObject({ code: 'HANDOVER_DECLINED_FINAL', status: 409 })
@@ -191,12 +184,12 @@ describe('reportNewIssue — rule 94', () => {
     expect(send(db, 'v-08').status).toBe('Pending')
   })
 
-  it('the assessment belongs to a working doctor', () => {
+  it('the assessment belongs to someone working now', () => {
     const db = database()
     const report = (doctorUserId: string) =>
       reportNewIssue({ input: { visitId: 'v-08', detail: 'x', doctorUserId }, tx: db.tx, clock, ids: SeqIds('vw-new') })
 
-    expect(refusal(() => report('u-ast01'))).toMatchObject({ code: 'ASSESSOR_NOT_DOCTOR', field: 'doctorUserId' })
-    expect(refusal(() => report('u-doc02'))).toMatchObject({ code: 'ASSESSOR_NOT_DOCTOR' })
+    expect(refusal(() => report('u-doc02'))).toMatchObject({ code: 'ASSESSOR_NOT_DOCTOR', field: 'doctorUserId' })
+    expect(report('u-ast01')).toMatchObject({ visitId: 'v-08' })
   })
 })

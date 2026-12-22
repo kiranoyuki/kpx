@@ -213,12 +213,12 @@ Sizes: **S** small (1–2 dispatches) · **M** medium (2–4) · **L** large (4�
 - **Backend:** `create-plan`, `propose-procedure`, `record-decision` (rules 8, 9, 10 —
   chain: from-status match, decided_at ordering, legal transitions; rule 7 derives
   `treatment_procedure.status`), material rules 13/14
-  (`PROC_MATERIAL_REQUIRED`, `PROC_MATERIAL_WRONG_CATEGORY`); `submit-plan` and
-  manager-only `review-plan` (ordinary plans activate directly; special plans wait
-  for approval, rejection returns to Draft); `quote-proposal` (computes, stores
+  (`PROC_MATERIAL_REQUIRED`, `PROC_MATERIAL_WRONG_CATEGORY`); plan moves made by
+  the manager alone (`decisions.md`, 2026-12-22: start, hold for approval, return,
+  complete, cancel); `quote-proposal` (computes, stores
   nothing); declining requires reason (schema CHECK).
 - **Frontend:** plan detail (from `v_plan_detail`), decision trail
-  (`v_procedure_trail`), role-aware submit/review controls, quote panel with per-item
+  (`v_procedure_trail`), one page with the next step on every item, quote panel with per-item
   amounts and due-today arithmetic. The patient portal shows the same approval states.
 - **Rule traceability:** 7–14.
 - **Test gate:** per-rule codes; decision chain ordering tests (FixedClock). Golden
@@ -435,6 +435,9 @@ Sizes: **S** small (1–2 dispatches) · **M** medium (2–4) · **L** large (4�
 - **Dependencies:** S5. **Parallel:** with the flow slices after S5.
 
 ### S14 — Role permissions & who-logged-what *(structural; no catalogue rules)* — **S/M**
+
+> Replaced by `decisions.md`, 2026-12-22: only the manager signs in, and roles are
+> names on the record. The who-logged-what half stands.
 
 - **Demo outcome:** The mock-user switcher becomes role-aware: as Assistant, billing
   and payroll routes are absent from nav and answer 403; as Receptionist, clinical
@@ -659,8 +662,8 @@ S6, S15). **No rule is unplaced.**
 - **A10** Module 10 (`booking_request`) is added in S17 as the one remaining scheduled
   schema-freeze exception (`checklist.md` step P1); module 11 (PR in flight elsewhere)
   is untouched by every slice.
-- **A11** Auth stays the `X-Acting-User` stub with a dev-only role switcher throughout
-  this plan; the real-auth step is scheduled by `decisions.md` (2026-09-05) after the
+- **A11** Auth stays the `X-Acting-User` stub throughout this plan (the role switcher went
+  with the 2026-12-22 ruling); the real-auth step is scheduled by `decisions.md` (2026-09-05) after the
   clinic app works and before any patient portal *records* — S17's public surface needs
   no auth by design.
 - **A12** Delivery stays per-slice local branches merged on the captain's word; no PR
