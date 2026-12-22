@@ -20,9 +20,9 @@ an entry**.
   which opens in Vietnamese. The patient site stays separate and read-only.
 - **Whose work it is.** A write takes an optional `doneBy`. Without it the entry is the manager's
   own. The manager stays on the row as the one who typed it, and naming the wrong person is
-  corrected by a new `attribution` row, never by an edit. `v_ledger` lists every entry with both
+  corrected by a new `attribution_correction` row, never by an edit. `v_ledger` lists every entry with both
   names; the Sổ ghi nhận page reads it.
-- **Kế hoạch điều trị.** The manager makes every move, and each is a `plan_status_decision` row:
+- **Kế hoạch điều trị.** The manager makes every move, and each is a `plan_decision` row:
 
   | From | To |
   |---|---|
@@ -50,8 +50,10 @@ an entry**.
 discounts, the order of statuses. History tables are append-only. The login is still the
 `X-Acting-User` stub, so none of this may hold real patients until the auth step.
 
-**A database built before this ruling** has no `plan_status_decision`, `attribution` or
-`v_ledger` and must be rebuilt (`db/modules/1301`, `1309`), the staging one included.
+**A database built before this ruling** has no `plan_decision`, `attribution_correction` or
+`v_ledger` and must be rebuilt (`db/modules/1301`, `1309`). The staging one was upgraded in place
+on 2026-12-22 instead, because it held entries made since the seed: the new tables and views were
+added, and `visit_handover` lost the check that the sender may not accept.
 
 ---
 
