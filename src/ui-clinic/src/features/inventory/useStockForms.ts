@@ -1,5 +1,5 @@
 import { send } from '../../shared/desk/api'
-import { useAsk } from '../../shared/desk/entry'
+import { useAsk, type Field } from '../../shared/desk/entry'
 import { useT } from '../../shared/i18n/messages'
 import { stockMessages } from './deskMessages'
 
@@ -10,6 +10,27 @@ export function useStockForms() {
   const ask = useAsk()
   return {
     receiveLabel: t('receive'),
+    add: () => ask({
+      title: t('add'), ok: t('add'), done: t('added'),
+      fields: (v) => [
+        { kind: 'text', name: 'name', label: t('name') },
+        { kind: 'text', name: 'unit', label: t('unit'), half: true }, { kind: 'number', name: 'reorderAt', label: t('reorderAt'), half: true, min: 0, value: 0 },
+        { kind: 'select', name: 'category', label: t('category'), value: 'Consumable', options: (['Consumable', 'Medication', 'Lab'] as const).map((c) => ({ value: c, label: t(`category.${c}`) })) },
+        { kind: 'check', name: 'withLot', label: t('withLot') },
+        // Named as the API names them, so a refusal lands on its field.
+        ...(v['withLot'] === true ? [
+          { kind: 'number', name: 'firstLot.quantity', label: t('count'), half: true }, { kind: 'date', name: 'firstLot.expiryDate', label: t('expiry'), half: true },
+          { kind: 'text', name: 'firstLot.lotNumber', label: t('lotNumber'), half: true }, { kind: 'money', name: 'firstLot.unitCostVnd', label: t('cost'), half: true }, { kind: 'who', role: 'Assistant', name: 'doneBy' },
+        ] satisfies Field[] : []),
+      ],
+      submit: (v) => send('/inventory-items', {
+        name: v['name'], unit: v['unit'], reorderAt: v['reorderAt'], category: v['category'],
+        ...(v['withLot'] === true ? {
+          doneBy: v['doneBy'],
+          firstLot: { quantity: v['firstLot.quantity'], expiryDate: v['firstLot.expiryDate'], lotNumber: v['firstLot.lotNumber'], unitCostVnd: v['firstLot.unitCostVnd'] },
+        } : {}),
+      }),
+    }),
     receive: (i: Item) => ask({
       title: t('receiveTitle', { name: i.name }), ok: t('receive'), done: t('received'),
       fields: [

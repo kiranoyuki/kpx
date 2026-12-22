@@ -24,7 +24,7 @@ export function StockPage() {
   const short = (i: Stock['items'][number]) => i.onHand <= i.reorderAt
   return (
     <>
-      <PageHead title={t('title')} />
+      <PageHead title={t('title')}><Button type="primary" onClick={forms.add}>{t('add')}</Button></PageHead>
       <Sheet scroll>
         {items.length === 0 ? <Empty>{t('none')}</Empty> : (
           <table>

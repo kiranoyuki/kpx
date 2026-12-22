@@ -44,6 +44,44 @@ describe('GET /inventory', () => {
   })
 })
 
+describe('POST /inventory-items', () => {
+  const add = (t: TestApi, payload: Record<string, unknown>) => t.inject({ method: 'POST', url: '/api/clinic/inventory-items', as: 'u-mgr01', payload })
+  const gloves = { name: 'Găng tay nitrile M', unit: 'hộp', reorderAt: 3 }
+  const firstLot = { lotNumber: 'GT-01', expiryDate: '2028-01-31', quantity: 12, unitCostVnd: 95000 }
+
+  it('a new item is on the list with nothing on hand, and takes a delivery like any other', async () => {
+    const t = api()
+    const r = await add(t, gloves)
+    expect([r.statusCode, r.json().onHand]).toEqual([201, 0])
+    const { id } = r.json() as { id: string }
+    expect(itemOf(await stock(t), id)).toMatchObject({ name: 'Găng tay nitrile M', unit: 'hộp', category: 'Consumable', onHand: 0, reorderAt: 3, state: 'Out', lots: [] })
+
+    const received = await t.inject({ method: 'POST', url: `/api/clinic/inventory-items/${id}/batches`, as: 'u-mgr01', payload: firstLot })
+    expect([received.statusCode, received.json().onHand]).toEqual([201, 12])
+  })
+
+  it('with its first lot it is in stock at once', async () => {
+    const t = api()
+    const r = await add(t, { ...gloves, firstLot, doneBy: 'u-ast01' })
+    expect([r.statusCode, r.json().onHand]).toEqual([201, 12])
+    expect(itemOf(await stock(t), (r.json() as { id: string }).id)).toMatchObject({ onHand: 12, state: 'Ok', lots: [{ lotNumber: 'GT-01', remaining: 12 }] })
+  })
+
+  it.each([
+    [{ ...gloves, name: ' composite  a2 ' }, 409, 'ITEM_NAME_TAKEN', 'name'],
+    [{ ...gloves, firstLot: { ...firstLot, expiryDate: '2026-09-04' } }, 422, 'BATCH_ALREADY_EXPIRED', 'firstLot.expiryDate'],
+    [{ ...gloves, name: '  ' }, 400, 'VALIDATION_FAILED', 'name'],
+    [{ ...gloves, reorderAt: -1 }, 400, 'VALIDATION_FAILED', 'reorderAt'],
+    [{ ...gloves, firstLot: { ...firstLot, quantity: 0 } }, 400, 'VALIDATION_FAILED', 'firstLot.quantity'],
+  ])('%j → %s %s, and nothing is added', async (payload, status, code, field) => {
+    const t = api()
+    const before = (await stock(t)).items.length
+    const r = await add(t, payload)
+    expect([r.statusCode, r.json().error]).toEqual([status, expect.objectContaining({ code, field })])
+    expect((await stock(t)).items).toHaveLength(before)
+  })
+})
+
 describe('POST /inventory-items/:id/batches', () => {
   it('receives a lot: 201, and the stock list shows it in its FEFO place', async () => {
     const t = api()

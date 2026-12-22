@@ -348,6 +348,8 @@ export const CATALOGUE = {
   STOCK_INSUFFICIENT: { rule: null, en: 'that lot does not hold that many', vi: 'lô hàng này không còn đủ số lượng đó' },
   /** One row per lot number printed on the box (`UNIQUE (inventory_item_id, lot_number)`) */
   BATCH_LOT_DUPLICATE: { rule: null, en: 'that lot number has already been received for this item', vi: 'số lô này đã được nhập cho vật tư này' },
+  /** `inventory_item.name` is unique; compared without case or spacing */
+  ITEM_NAME_TAKEN: { rule: null, en: 'the stock list already has an item with this name', vi: 'kho đã có vật tư tên này' },
 
   // ---- Notification rules 73-87 (module 9; slice S16) ------------------------
   /** Rule 73 — kept by structure: `markRead` is the only update, and it touches only the read state */

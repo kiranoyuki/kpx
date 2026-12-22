@@ -49,6 +49,15 @@ export function getItem(tx: Tx, id: string): ItemRow | undefined {
   return tx.get<ItemRow>(items(tx).where('i.id', '=', id))
 }
 
+/** A new item holds nothing until a movement fills it (rule 36). */
+export function insertItem(tx: Tx, item: { id: string; name: string; unit: string; category: string; reorderAt: number }): void {
+  tx.run(
+    tx.qb.insertInto('inventory_item').values({
+      id: item.id, name: item.name, unit: item.unit, category: item.category, quantity_on_hand: 0, reorder_threshold: item.reorderAt,
+    }),
+  )
+}
+
 const lots = (tx: Tx) =>
   tx.qb
     .selectFrom('inventory_batch as b')
