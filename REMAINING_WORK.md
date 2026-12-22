@@ -39,6 +39,7 @@ To deliver them:
 
 | From | Gap | What it would take |
 |---|---|---|
+| Record in the plan (2026-12-22) | The old chart page, `/chart?person=` (`ClinicalRecordPage.tsx`), still works but nothing links to it. | Remove it, and move what its browser specs check over to the new screen. |
 | Manager login (2026-12-22) | Assistant reads Điều dưỡng and Accountant reads Thu ngân: an assumption. | The owner's word; if they are different jobs, two more roles. |
 | Manager login (2026-12-22) | Free redo of finished work ("Làm lại miễn phí") was in the prototype but has no command yet. | A command that opens a free procedure against the finished one. |
 | S14.3 | Two actions still have no actor recorded: who raised a visit wait (`visit_wait` has no `raised_by`), and who issued an invoice (`invoice` has no `issued_by`). | A column each (schema change), then a badge like the others. |
@@ -60,6 +61,3 @@ To deliver them:
 | S20.3 | "Booked from a follow-up" is the desk's word, a flag at booking, not a link to the follow-up task or contact attempt. A receptionist cannot see their own KPI. | A booking link on `contact_attempt` (module 12 is open); a KPI read for the receptionist. |
 | S20.3 | The API never sets an appointment to Completed, so bounties count a **closed visit** instead. | Set the appointment's status when its visit closes, if the status should mean "attended". |
 | Staging | The staging server (`deploy/`) runs the seed with stub auth: anyone with the URL is any staff member. Before real data: real login, a production database that is not the seed (and a way to apply schema changes without a rebuild), backups (Litestream to Cloud Storage), and a ruling on where patient data may live (Decree 13/2023). | The auth step; a migration path for `db/modules`; a backup sidecar in `deploy/compose.yml`. |
-- **The old chart page.** `/chart?person=` (`ClinicalRecordPage.tsx`) still works, but nothing links
-  to it since the record moved into the treatment plan. Removing it means moving what its browser
-  specs check over to the new screen.
