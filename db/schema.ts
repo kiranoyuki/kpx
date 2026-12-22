@@ -1091,6 +1091,7 @@ export interface VLedger {
   reason: string | null;
   risk_explained: string | null;
   subject: Buffer | null;
+  subject_text: string | null;
   total: string | null;
 }
 

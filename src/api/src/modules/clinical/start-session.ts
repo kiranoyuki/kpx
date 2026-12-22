@@ -124,7 +124,7 @@ export function startSessionWithin(t: Tx, { input, at, ids, actingUserId }: { in
     at,
     by: actingUserId,
     ids,
-    note: `Session ${String(sessionNumber)} started at the chair.`,
+    note: null,
   })
 
   appendClinicalEntry(t, {

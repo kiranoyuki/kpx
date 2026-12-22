@@ -33,7 +33,7 @@ import type { Dayjs } from 'dayjs'
 import { useState } from 'react'
 
 import type { ApiError } from '../../shared/api/client'
-import { SEED_STAFF } from '../../shared/api/actingUser'
+import { usePeople } from '../../shared/desk/api'
 import { applyFieldError, fieldIn } from '../../shared/forms/fieldErrors'
 import { useT, type Translate, type Worded } from '../../shared/i18n/messages'
 import { peopleApi } from '../people/api'
@@ -113,6 +113,7 @@ function chairLabel(t: T, chair: { code: string; status: string; bookable: boole
 }
 
 export function AppointmentsPage() {
+  const people = usePeople()
   const queryClient = useQueryClient()
   const t = useT(schedulingMessages)
   const [form] = Form.useForm<BookValues>()
@@ -506,7 +507,7 @@ export function AppointmentsPage() {
                   placeholder={t('change.checkedByPlaceholder')}
                   showSearch
                   optionFilterProp="label"
-                  options={SEED_STAFF.map((user) => ({ value: user.id, label: user.name }))}
+                  options={people.filter((p) => p.working).map((p) => ({ value: p.userId, label: p.name }))}
                 />
               </Form.Item>
             </>

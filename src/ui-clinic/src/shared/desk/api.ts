@@ -1,0 +1,238 @@
+/**
+ * What the manager's screens read and send. One request per screen
+ * (`GET /api/clinic/desk/…`); every write goes through `send`, and the dialog
+ * that sent it refreshes everything on screen, because one entry can move a
+ * plan, a visit, a calendar and a bill at once.
+ */
+
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+
+import { apiFetch, jsonBody } from '../api/client'
+
+export function useClinic<T>(path: string | null) {
+  return useQuery({
+    queryKey: ['clinic', path],
+    queryFn: () => apiFetch<T>(`/api/clinic${path ?? ''}`),
+    enabled: path !== null,
+    placeholderData: keepPreviousData,
+    retry: 1,
+  })
+}
+
+export const read = <T>(path: string): Promise<T> => apiFetch<T>(`/api/clinic${path}`)
+
+/** `key` marks a money entry: sending it twice records it once. */
+export function send<T>(path: string, body: object = {}, key?: string): Promise<T> {
+  const init = jsonBody(body)
+  if (key === undefined) return apiFetch<T>(`/api/clinic${path}`, init)
+  return apiFetch<T>(`/api/clinic${path}`, { ...init, headers: { ...(init.headers as Record<string, string>), 'Idempotency-Key': key } })
+}
+
+export type Role = 'Doctor' | 'Assistant' | 'Receptionist' | 'Accountant' | 'Patient' | 'Manager'
+
+export interface StaffPerson {
+  staffId: string
+  userId: string
+  name: string
+  role: Role
+  working: boolean
+}
+export const usePeople = () => useClinic<{ people: StaffPerson[] }>('/desk/people').data?.people ?? []
+
+export interface Appointment {
+  id: string
+  personId: string
+  patient: string
+  date: string
+  time: string
+  durationMinutes: number
+  status: string
+  chairId: string | null
+  chair: string | null
+  doctorId: string
+  doctor: string
+  assistantId: string | null
+  assistant: string | null
+  notes: string | null
+  service: string | null
+  serviceVi: string | null
+  planId: string | null
+  arrived: boolean
+  scheduledAt: string
+}
+
+export interface InvoiceSummary {
+  id: string
+  number: string | null
+  status: string
+  date: string
+  personId: string
+  patient: string
+  planId: string
+  plan: string
+  lines: Array<{ description: string; amountVnd: number }>
+  discountVnd: number
+  vatVnd: number
+  totalVnd: number
+  paidVnd: number
+  leftVnd: number
+}
+
+export interface UnbilledPlan {
+  planId: string
+  plan: string
+  personId: string
+  patient: string
+  items: Array<{ description: string; amountVnd: number | null; problem: string | null }>
+  amountVnd: number
+}
+
+export interface OnlineRequest {
+  id: string
+  reference: string
+  fullName: string
+  phone: string
+  preferredDate: string
+  preferredPeriod: string
+  service: string | null
+  serviceVi: string | null
+  note: string | null
+  phoneMatch: { personId: string; name: string } | null
+}
+
+export interface ChairNow {
+  id: string
+  code: string
+  available: boolean
+  occupied: boolean
+}
+
+export interface VisitCard {
+  id: string
+  lane: 'Waiting' | 'InChair' | 'Checkout'
+  personId: string
+  patient: string
+  allergies: string | null
+  reason: string
+  arrivedDate: string
+  arrivedTime: string
+  appointmentId: string | null
+  chairId: string | null
+  chair: string | null
+  doctor: { userId: string; name: string } | null
+  assistant: { userId: string; name: string; role: Role } | null
+  deskNote: string | null
+  waits: Array<{ id: string; reason: string; detail: string | null; owner: string; ownerRole: Role; expected: string | null; late: boolean }>
+  plan: { id: string; title: string } | null
+  owedVnd: number
+  depositVnd: number
+  invoice: InvoiceSummary | null
+  unbilled: UnbilledPlan[]
+}
+
+export interface Today {
+  today: string
+  now: string
+  collectedVnd: number
+  visits: VisitCard[]
+  upcoming: Appointment[]
+  chairs: ChairNow[]
+  pendingPlans: Array<{ id: string; title: string; personId: string; patient: string }>
+  requests: OnlineRequest[]
+  followUps: Array<{ id: string; title: string; personId: string; patient: string; phone: string }>
+  lowStock: Array<{ id: string; name: string; unit: string; onHand: number; reorderAt: number }>
+}
+export const useToday = () => useClinic<Today>('/desk/today')
+
+export interface PatientEntry {
+  id: string
+  fullName: string
+  phone: string
+  owedVnd: number
+  next: Appointment | null
+}
+export const usePatientList = () => useClinic<{ patients: PatientEntry[] }>('/desk/patients')
+
+export interface PlanEntry {
+  id: string
+  personId: string
+  patientName: string
+  doctorId: string
+  doctorUserId: string
+  doctorName: string
+  title: string
+  status: string
+  paymentMode: string
+  notes: string | null
+  createdAt: string
+  done: number
+  total: number
+  open: number
+  valueVnd: number
+  isSpecial: boolean
+  bar: string[]
+  next: { kind: string; itemId: string | null; item: string | null; itemVi: string | null; at: string | null } | null
+}
+
+export interface PlanItem {
+  id: string
+  service: string
+  serviceVi: string | null
+  material: string | null
+  isSpecial: boolean
+  isFree: boolean
+  status: string
+  plannedSessions: number
+  sessionsDone: number
+  openSession: { id: string; performedBy: string; assistantId: string | null } | null
+  teeth: Array<{ toothCode: string; surfaces: string | null }>
+  unitPriceVnd: number | null
+  priceVnd: number | null
+  doctorNote: string | null
+  nextVisit: { id: string; date: string; time: string; durationMinutes: number; chairId: string | null; chair: string | null; doctorId: string; doctorName: string } | null
+}
+
+export interface PlanPageData extends PlanEntry {
+  allergies: string | null
+  justification: string | null
+  discount: { percent: number; expiresOn: string; reason: string } | null
+  steps: Array<{ status: string; date: string; reason: string | null }>
+  procedures: PlanItem[]
+}
+
+export interface PlanningOptions {
+  services: Array<{ id: string; name: string; nameVi: string | null; requiresMaterialChoice: boolean; pricingBasis: string; isSpecial: boolean; unitPriceVnd: number | null }>
+  materials: Array<{ id: string; serviceCategoryId: string; name: string; unitPriceVnd: number | null }>
+}
+
+export interface LedgerPerson {
+  userId: string
+  name: string
+  role: Role
+  entryKind: string | null
+  wasName: string | null
+}
+
+export interface LedgerEntry {
+  id: string
+  kind: string
+  entryId: string
+  date: string
+  time: string
+  personId: string | null
+  patient: string | null
+  planId: string | null
+  event: string
+  fromEvent: string | null
+  subject: string | null
+  subjectVi: string | null
+  detail: string | null
+  number: number | null
+  total: number | null
+  amountVnd: number | null
+  note: string | null
+  reason: string | null
+  riskExplained: boolean
+  people: LedgerPerson[]
+  correctionReason: string | null
+}

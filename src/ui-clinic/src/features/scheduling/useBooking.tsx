@@ -1,0 +1,75 @@
+/** The booking dialog: prefilled with the doctor's nearest free slot, and refilled when the doctor changes. */
+
+import { read, send, usePatientList, usePeople, type ChairNow, type Today } from '../../shared/desk/api'
+import { number, text, useAsk, type Values } from '../../shared/desk/entry'
+import { deskMessages } from '../../shared/desk/messages'
+import { useT } from '../../shared/i18n/messages'
+import { calendarMessages } from './deskMessages'
+
+export interface Booking {
+  /** Books the plan's item, not just a time. */
+  procedureId?: string
+  /** Books an online request, which closes it. */
+  requestId?: string
+  personId?: string
+  patient?: string
+  doctorId?: string
+  minutes?: number
+  /** What it is for, shown or prefilled. */
+  about?: string
+  /** The earliest day to offer. */
+  from?: string
+  title?: string
+  intro?: string
+}
+
+interface Slot { date: string; time: string; chairId: string | null }
+
+export function useBooking() {
+  const t = useT(calendarMessages)
+  const d = useT(deskMessages)
+  const ask = useAsk()
+  const people = usePeople()
+  const patients = usePatientList().data?.patients ?? []
+
+  const slotFor = (doctorId: string, minutes: number, b: Booking, personId = b.personId) =>
+    read<Slot>(`/desk/free-slot?${new URLSearchParams({
+      doctorId, durationMinutes: String(minutes), ...(b.from === undefined ? {} : { from: b.from }), ...(personId === undefined ? {} : { personId }),
+    }).toString()}`)
+
+  return async (b: Booking = {}) => {
+    const doctors = people.filter((p) => p.role === 'Doctor' && p.working)
+    const doctorId = doctors.find((p) => p.staffId === b.doctorId)?.staffId ?? doctors[0]?.staffId
+    const minutes = b.minutes ?? 60
+    const [slot, now] = await Promise.all([doctorId === undefined ? undefined : slotFor(doctorId, minutes, b), read<Today>('/desk/today')])
+    ask({
+      title: b.title ?? t('bookTitle'), ok: t('book'), done: t('booked'),
+      intro: b.intro ?? [b.patient, b.procedureId === undefined ? undefined : b.about, t('bookIntro')].filter(Boolean).join('. ').replace('..', '.'),
+      fields: [
+        b.personId === undefined && b.requestId === undefined && {
+          kind: 'select', name: 'personId', label: t('f.patient'), blank: d('dialog.choosePatient'), options: patients.map((p) => ({ value: p.id, label: `${p.fullName}, ${p.phone}` })),
+        },
+        { kind: 'text', name: 'notes', label: b.procedureId === undefined ? t('about') : d('dialog.note'), value: b.procedureId === undefined ? b.about : undefined, optional: b.procedureId !== undefined },
+        { kind: 'date', name: 'date', half: true, value: slot?.date },
+        { kind: 'time', name: 'time', half: true, value: slot?.time },
+        { kind: 'number', name: 'durationMinutes', label: d('dialog.minutes'), half: true, value: minutes, min: 5 },
+        { kind: 'select', name: 'chairId', label: d('dialog.chair'), half: true, optional: true, value: slot?.chairId, options: chairOptions(now.chairs) },
+        { kind: 'who', role: 'Doctor', name: 'doctorId', as: 'staff', value: doctorId },
+        { kind: 'who', role: 'Assistant', name: 'assistantId', as: 'staff', value: null },
+        { kind: 'who', role: 'Receptionist', name: 'doneBy', label: t('bookedBy') },
+      ],
+      onChange: (changed, v, set) => {
+        const chosen = text(v['doctorId'])
+        if (chosen === undefined || !('doctorId' in changed || 'personId' in changed)) return
+        void slotFor(chosen, number(v['durationMinutes']) || minutes, b, text(v['personId'])).then((s) => set({ date: s.date, time: s.time, chairId: s.chairId ?? undefined }))
+      },
+      submit: (v: Values) => {
+        if (b.procedureId !== undefined) return send(`/procedures/${b.procedureId}/appointments`, v)
+        if (b.requestId !== undefined) return send(`/booking-requests/${b.requestId}/book`, { ...v, ...(b.personId === undefined ? {} : { personId: b.personId }) })
+        return send('/appointments', { personId: b.personId, ...v })
+      },
+    })
+  }
+}
+
+export const chairOptions = (chairs: readonly ChairNow[]) => chairs.filter((c) => c.available).map((c) => ({ value: c.id, label: c.code }))

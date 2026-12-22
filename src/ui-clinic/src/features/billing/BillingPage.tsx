@@ -17,10 +17,11 @@ import { useSearchParams } from 'react-router-dom'
 
 import type { ApiError } from '../../shared/api/client'
 import { errorText } from '../../shared/forms/fieldErrors'
+import { read, type PlanEntry } from '../../shared/desk/api'
+import { deskMessages } from '../../shared/desk/messages'
 import { useT, type Worded } from '../../shared/i18n/messages'
 import { peopleApi } from '../people/api'
-import { planningApi } from '../planning/api'
-import { planningMessages } from '../planning/messages'
+import { planMessages } from '../planning/messages'
 import { billingApi, formatClinicTime, formatVnd, INVOICE_STATUS_COLOR, type BillableItem, type Invoice, type InvoiceLine, type PlanBilling } from './api'
 import { InvoiceCard } from './InvoiceCard'
 import { IssuePanel } from './IssuePanel'
@@ -34,7 +35,8 @@ type InvoiceRow = PlanBilling['invoices'][number]
 
 export function BillingPage() {
   const t = useT(billingMessages)
-  const tp = useT(planningMessages)
+  const tp = useT(planMessages)
+  const d = useT(deskMessages)
   const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
   const personId = params.get('person') ?? undefined
@@ -52,7 +54,7 @@ export function BillingPage() {
   const patients = useQuery({ queryKey: ['patients', 'billing-options'], queryFn: () => peopleApi.patients('') })
   const plans = useQuery({
     queryKey: ['plans', personId],
-    queryFn: () => planningApi.plans(personId ?? ''),
+    queryFn: () => read<{ plans: PlanEntry[] }>(`/patients/${personId ?? ''}/plans`),
     enabled: personId !== undefined,
   })
   const billing = useQuery({
@@ -179,7 +181,7 @@ export function BillingPage() {
               placeholder={t('choosePlan')}
               value={planId}
               loading={plans.isFetching}
-              options={(plans.data?.plans ?? []).map((p) => ({ value: p.id, label: `${p.title} · ${tp.value('payment', p.paymentMode)} · ${tp.value('planStatus', p.status)}` }))}
+              options={(plans.data?.plans ?? []).map((p) => ({ value: p.id, label: `${p.title} · ${tp.value('pay', p.paymentMode)} · ${d.value('plan', p.status)}` }))}
               onChange={(value: string) => select({ person: personId, plan: value })}
             />
           )}

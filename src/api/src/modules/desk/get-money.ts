@@ -73,6 +73,10 @@ export function getCashier(tx: Transactor, clock: Clock): Cashier {
   }))
 }
 
-export function getPlanInvoices(tx: Transactor, planId: string): InvoiceSummary[] {
-  return tx.read((t) => invoiceSummaries(t, invoices(t, { planId })))
+/** One plan's invoices, and what of its work could be invoiced now. */
+export function getPlanInvoices(tx: Transactor, clock: Clock, planId: string): { invoices: InvoiceSummary[]; unbilled: UnbilledPlan | null } {
+  return tx.read((t) => ({
+    invoices: invoiceSummaries(t, invoices(t, { planId })),
+    unbilled: unbilledPlans(t, clinicDateOf(clock.now())).find((p) => p.planId === planId) ?? null,
+  }))
 }

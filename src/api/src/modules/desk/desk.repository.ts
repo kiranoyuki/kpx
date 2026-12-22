@@ -33,6 +33,8 @@ export interface OpenVisitRow {
 export function openVisits(tx: Tx): OpenVisitRow[] {
   const handover = (kind: string, column: string) =>
     sql<string | null>`(select ${sql.ref(column)} from visit_handover h where h.visit_id = v.id and h.kind = ${kind} and h.status = 'Accepted' order by h.accepted_at desc, h.rowid desc limit 1)`
+  // A handover may have named an assistant instead: that is not the doctor.
+  const seatedDoctor = sql<string | null>`(select u.id from app_user u where u.role = 'Doctor' and u.id = ${handover('ToChair', 'h.to_user_id')})`
   return tx.all<OpenVisitRow>(
     tx.qb
       .selectFrom('visit as v')
@@ -43,7 +45,7 @@ export function openVisits(tx: Tx): OpenVisitRow[] {
       .leftJoin('chair as c', 'c.id', 'v.chair_id')
       .leftJoin('staff_profile as sd', 'sd.id', 'a.doctor_id')
       .leftJoin('staff_profile as sa', 'sa.id', 'a.assistant_id')
-      .leftJoin('app_user as d', (j) => j.on('d.id', '=', sql<string>`coalesce(${handover('ToChair', 'h.to_user_id')}, sd.user_id)`))
+      .leftJoin('app_user as d', (j) => j.on('d.id', '=', sql<string>`coalesce(${seatedDoctor}, sd.user_id)`))
       .leftJoin('app_user as n', (j) => j.on('n.id', '=', sql<string>`coalesce(${handover('ToChair', 'h.accepted_by')}, sa.user_id)`))
       .select([
         'v.id as id', 'v.person_id as person_id', 'p.full_name as patient', 'hr.allergies as allergies', 'v.reason as reason', 'v.status as status',

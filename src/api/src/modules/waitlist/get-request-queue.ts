@@ -3,6 +3,7 @@
 import type { Transactor } from '@kpx/db'
 
 import { canonicalStamp } from '../planning/domain/decision-chain.js'
+import { vietnameseName } from '../planning/get-plans.js'
 import { showReference } from './domain/request.js'
 import { requestsIn } from './waitlist.repository.js'
 
@@ -15,6 +16,7 @@ export interface QueuedRequest {
   preferredDate: string
   preferredPeriod: string
   service: string | null
+  serviceVi: string | null
   note: string | null
   status: string
   submitted: string
@@ -27,7 +29,7 @@ export function getRequestQueue(tx: Transactor, status: string): { requests: Que
   return tx.read((t) => ({
     requests: requestsIn(t, status).map((r) => ({
       id: r.id, reference: showReference(r.reference_code), fullName: r.full_name, phone: r.phone, email: r.email,
-      preferredDate: r.preferred_date, preferredPeriod: r.preferred_period, service: r.service, note: r.note, status: r.status,
+      preferredDate: r.preferred_date, preferredPeriod: r.preferred_period, service: r.service, serviceVi: vietnameseName(r.service_description), note: r.note, status: r.status,
       submitted: canonicalStamp(r.submitted_at),
       phoneMatch: r.match_id === null || r.match_name === null ? null : { personId: r.match_id, name: r.match_name },
       handled: r.handled_by === null || r.handled_at === null ? null

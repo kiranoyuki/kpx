@@ -1,106 +1,51 @@
 /**
- * The dev-only mock user (`decisions.md`, 2026-09-05).
+ * Who the clinic app signs in as (`decisions.md`, 2026-12-22): the manager, and
+ * nobody else. Doctors, assistants, receptionists and cashiers have no login;
+ * their names go on each entry instead ("Ghi nhận cho", sent as `doneBy`).
  *
- * Until real authentication lands, the clinic app signs in by choosing one of
- * the seed's staff rows and sending it as `X-Acting-User`. The API verifies the
- * id against `v_portal_access` exactly as it will for a real session, so this
- * exercises the real guard — including its refusals.
- *
- * Only staff who reach the staff portal are listed. The seed's OnLeave doctor,
- * Departed doctor and provisional bookers are deliberately absent: choosing one
- * should fail, and it should not be offered as a normal choice.
- *
- * Hard-coding seed rows is the point of a mock, and this file is only rendered
- * when `import.meta.env.DEV` is true. Real people arrive with Phase J.
+ * Until real authentication lands (`decisions.md`, 2026-09-05) this is the
+ * seed's manager, sent as `X-Acting-User`. The API checks the id exactly as it
+ * will a real session's, so this exercises the real guard.
  */
 
 import { useSyncExternalStore } from 'react'
 
-export type StaffRole = 'Manager' | 'Doctor' | 'Receptionist' | 'Assistant' | 'Accountant'
-
-export interface SeedStaffMember {
+export interface Manager {
   id: string
   name: string
-  role: StaffRole
 }
 
-/** The seed's staff-portal people, in `0109_people_access_seed.sql` order. */
-export const SEED_STAFF: readonly SeedStaffMember[] = [
-  { id: 'u-mgr01', name: 'Nguyễn Thị Hương', role: 'Manager' },
-  { id: 'u-doc01', name: 'Trần Văn Minh', role: 'Doctor' },
-  { id: 'u-rec01', name: 'Phạm Thu Hà', role: 'Receptionist' },
-  { id: 'u-doc04', name: 'Lâm Thị Quỳnh', role: 'Doctor' },
-  { id: 'u-ast01', name: 'Đỗ Văn Nam', role: 'Assistant' },
-  { id: 'u-acc01', name: 'Vũ Thị Lan', role: 'Accountant' },
-]
+const MANAGER: Manager = { id: 'u-mgr01', name: 'Nguyễn Thị Hương' }
 
-const STORAGE_KEY = 'kpx.actingUser'
-const DEFAULT_USER = SEED_STAFF[0] as SeedStaffMember
+/** The principal every request acts as. */
+export const getActingUser = (): Manager => MANAGER
+export const useActingUser = (): Manager => MANAGER
 
-function findUser(id: string | null): SeedStaffMember | undefined {
-  return SEED_STAFF.find((user) => user.id === id)
-}
+/** The headers every request carries while authentication is the stub. */
+export const actingUserHeaders = (): Record<string, string> => ({ 'X-Acting-User': MANAGER.id })
 
-function storedUserId(): string | null {
-  try {
-    return globalThis.localStorage?.getItem(STORAGE_KEY) ?? null
-  } catch {
-    // Storage can be unavailable (private mode, a locked-down webview). The
-    // switcher still works for this page; it just does not outlive a reload.
-    return null
-  }
-}
-
-let current: SeedStaffMember = findUser(storedUserId()) ?? DEFAULT_USER
+const STORAGE_KEY = 'kpx.signedOut'
 const listeners = new Set<() => void>()
+let signedOut = ((): boolean => {
+  try {
+    return globalThis.sessionStorage?.getItem(STORAGE_KEY) === '1'
+  } catch {
+    // Storage can be unavailable (private mode); signing out still works until a reload.
+    return false
+  }
+})()
 
-function emit(): void {
+/** Shows the way in instead of the app, for this tab. */
+export function setSignedOut(out: boolean): void {
+  signedOut = out
+  try {
+    if (out) globalThis.sessionStorage?.setItem(STORAGE_KEY, '1')
+    else globalThis.sessionStorage?.removeItem(STORAGE_KEY)
+  } catch {
+    // Same as above.
+  }
   for (const listener of listeners) listener()
 }
 
-/** The principal a request should act as. */
-export function getActingUser(): SeedStaffMember {
-  return current
-}
-
-export function setActingUser(id: string): void {
-  const next = findUser(id)
-  if (next === undefined) {
-    throw new Error(`unknown seed staff id: ${id}`)
-  }
-  current = next
-  try {
-    globalThis.localStorage?.setItem(STORAGE_KEY, next.id)
-  } catch {
-    // Same as above: losing persistence is not losing the session.
-  }
-  emit()
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
-
-/** Re-renders when the switcher changes, without a context provider. */
-export function useActingUser(): SeedStaffMember {
-  return useSyncExternalStore(subscribe, getActingUser, getActingUser)
-}
-
-/** The headers every request carries while authentication is the stub. */
-export function actingUserHeaders(): Record<string, string> {
-  return { 'X-Acting-User': current.id }
-}
-
-/**
- * The switcher is development-only: it is not rendered in a production build.
- * The header itself is harmless there — the API refuses stub auth outright in
- * production — but offering a "mock login" button to staff would not be.
- *
- * The one exception is the staging build (`deploy/`), which runs on seed data
- * with stub auth deliberately on: it is built with `VITE_KPX_MOCK_AUTH=true` so
- * testers can act as each role. A real deployment never sets it.
- */
-export const MOCK_USER_SWITCHER_ENABLED: boolean = import.meta.env.DEV || import.meta.env.VITE_KPX_MOCK_AUTH === 'true'
+export const useSignedOut = (): boolean =>
+  useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener) } }, () => signedOut, () => signedOut)

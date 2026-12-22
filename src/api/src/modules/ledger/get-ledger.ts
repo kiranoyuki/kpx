@@ -6,6 +6,7 @@
 
 import type { Transactor } from '@kpx/db'
 
+import { vietnameseName } from '../planning/get-plans.js'
 import { countLedger, listLedger, type LedgerFilter, type LedgerRow } from './ledger.repository.js'
 import { clinicDateOf, clinicTimeOf, instantOfStored } from '../../shared/time.js'
 
@@ -34,6 +35,8 @@ export interface LedgerEntry {
   event: string
   fromEvent: string | null
   subject: string | null
+  /** The service's Vietnamese name, when the entry is about a service. */
+  subjectVi: string | null
   detail: string | null
   number: number | null
   total: number | null
@@ -60,7 +63,7 @@ function toEntry(row: LedgerRow): LedgerEntry {
     id: `${row.kind}:${row.entry_id}`, kind: row.kind, entryId: row.entry_id,
     at, date: clinicDateOf(at), time: clinicTimeOf(at),
     personId: row.patient_user_id, patient: row.patient, planId: row.plan_id, plan: row.plan, procedureId: row.procedure_id,
-    event: row.event, fromEvent: row.from_event, subject: row.subject, detail: row.detail,
+    event: row.event, fromEvent: row.from_event, subject: row.subject, subjectVi: vietnameseName(row.subject_text), detail: row.detail,
     number: num(row.number), total: num(row.total), amountVnd: num(row.amount_vnd),
     note: row.note, reason: row.reason, riskExplained: Number(row.risk_explained) === 1,
     people, correctionReason: row.fix_reason,

@@ -40,6 +40,17 @@ describe('desk reads', () => {
     expect((await api().get('/desk/calendar?date=2026-02-30'))[0]).toBe(400)
   })
 
+  it('the nearest free slot: rostered, unclashing, and bookable as offered', async () => {
+    const t = api()
+    const [status, slot] = await t.get('/desk/free-slot?doctorId=st-doc01&durationMinutes=60&personId=u-pat01')
+    expect(status).toBe(200)
+    expect(`${slot.date} ${slot.time}` > '2026-09-04 17:00').toBe(true)
+    const [booked, appointment] = await t.post('/appointments', { personId: 'u-pat01', doctorId: 'st-doc01', durationMinutes: 60, ...slot })
+    expect([booked, appointment.chairId]).toEqual([201, slot.chairId])
+    const [, next] = await t.get('/desk/free-slot?doctorId=st-doc01&durationMinutes=60&personId=u-pat01')
+    expect(`${next.date} ${next.time}` > `${slot.date} ${slot.time}`).toBe(true)
+  })
+
   it('the cashier: what is owed, what is not invoiced, what is held', async () => {
     const t = api()
     await t.post('/procedures/pr-08/session-records')

@@ -32,6 +32,7 @@ export interface LedgerRow {
   event: string
   from_event: string | null
   subject: string | null
+  subject_text: string | null
   detail: string | null
   number: number | null
   total: number | null
@@ -78,7 +79,7 @@ export function listLedger(tx: Tx, filter: LedgerFilter, limit: number): LedgerR
       .select([
         'l.kind as kind', 'l.entry_id as entry_id', 'l.at as at', 'l.patient_user_id as patient_user_id', 'p.full_name as patient',
         'l.plan_id as plan_id', 'tp.title as plan', 'l.procedure_id as procedure_id', 'l.event as event', 'l.from_event as from_event',
-        'l.subject as subject', 'l.detail as detail', 'l.number as number', 'l.total as total', 'l.amount_vnd as amount_vnd',
+        'l.subject as subject', 'l.subject_text as subject_text', 'l.detail as detail', 'l.number as number', 'l.total as total', 'l.amount_vnd as amount_vnd',
         'l.note as note', 'l.reason as reason', 'l.risk_explained as risk_explained',
         'b.id as by_id', 'b.full_name as by_name', 'b.role as by_role', 'w.full_name as was_name', 'fix.reason as fix_reason',
         'h.id as helper_id', 'h.full_name as helper_name', 'h.role as helper_role', 'l.helper_kind as helper_kind', 'hw.full_name as helper_was_name',
