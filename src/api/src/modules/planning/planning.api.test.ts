@@ -212,10 +212,11 @@ describe('TT04 — the desk quote', () => {
     ])
   })
 
-  it('flags a plan that is not the approved version', async () => {
+  it('flags a plan the patient has not agreed to any of yet', async () => {
     const t = api()
+    t.db.sqlite.exec("UPDATE treatment_plan SET status = 'Draft' WHERE id = 'tp-02'")
     const quote = (await get(t, '/api/clinic/plans/tp-02/quote')).json<QuoteBody & { planStatus: string }>()
-    expect(quote).toMatchObject({ approved: false, planStatus: 'PendingApproval' })
+    expect(quote).toMatchObject({ approved: false, planStatus: 'Draft' })
   })
 
   it('422 REFERENCED_ROW_MISSING on today when a today item is not on the quote', async () => {

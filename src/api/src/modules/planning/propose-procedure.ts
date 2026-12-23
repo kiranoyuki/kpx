@@ -9,9 +9,9 @@
  * | 13   | `PROC_MATERIAL_REQUIRED`       | `materialOptionId` |
  * | 14   | `PROC_MATERIAL_WRONG_CATEGORY` | `materialOptionId` |
  *
- * A closed plan takes no new work (`PLAN_CLOSED`). A special service added to
- * a plan already under way is filed as approved there and then, so it needs
- * the doctor's justification unless the plan already carries one.
+ * A closed plan takes no new work (`PLAN_CLOSED`). A special service
+ * goes on file as it is added, so it needs the doctor's justification
+ * (`PLAN_SPECIAL_JUSTIFICATION_REQUIRED`) unless the plan already carries one.
  *
  * One `write()`: the procedure row, its teeth, and its first decision
  * (`NULL → Proposed`). The log is authoritative from the very first row, so
@@ -55,8 +55,8 @@ export interface ProposeProcedureDeps {
   ids: Ids
   /** `app_user.id` of whoever recommends it — `decided_by`. */
   actingUserId: string
-  /** The login, on record as the approver of a special service. Defaults to `actingUserId`. */
-  approverId?: string
+  /** The login, on file as having recorded a special service. Defaults to `actingUserId`. */
+  recordedBy?: string
 }
 
 export interface ProposedProcedure {
@@ -78,7 +78,7 @@ export function proposeProcedure({
   clock,
   ids,
   actingUserId,
-  approverId = actingUserId,
+  recordedBy = actingUserId,
 }: ProposeProcedureDeps): ProposedProcedure {
   return tx.write((t) => {
     const plan = getPlan(t, input.planId)
@@ -124,10 +124,10 @@ export function proposeProcedure({
     }
 
     const proposedAt = clock.now()
-    if (plan.status === 'Active' && service.is_special === 1) {
+    if (service.is_special === 1) {
       fileSpecialServices(t, {
         plan, procedures: proceduresOf(t, plan.id), justification: input.clinicalJustification ?? null, ids,
-        approved: { by: approverId, at: proposedAt },
+        recorded: { by: recordedBy, at: proposedAt },
       })
     }
 

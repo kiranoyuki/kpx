@@ -48,7 +48,8 @@ export function usePlanForms() {
   const treated = (v: Values): Values => ({ ...v, doneBy: userOf(v['performedBy']) })
   const note: Field = { kind: 'area', name: 'note', label: d('dialog.note'), optional: true }
   const reason = (label = d('dialog.reason')): Field => ({ kind: 'area', name: 'reason', label })
-  const justify = (p: PlanPageData): Field | false => p.isSpecial && { kind: 'area', name: 'clinicalJustification', label: t('justification'), value: p.justification }
+  /** Asked for once per plan; the API carries it forward. */
+  const justify = (p: PlanPageData, special: boolean): Field | false => special && p.justification === null && { kind: 'area', name: 'clinicalJustification', label: t('justification') }
   const doctor = (p: PlanPageData, label?: string): Field => ({ kind: 'who', role: 'Doctor', name: 'doneBy', value: p.doctorUserId, ...(label === undefined ? {} : { label }) })
   const performer = (staffId: string): Field => ({ kind: 'who', role: 'Doctor', name: 'performedBy', as: 'staff', value: staffId })
   const helper = (staffId?: string | null): Field => ({ kind: 'who', role: 'Assistant', name: 'assistantId', as: 'staff', ...(staffId === undefined || staffId === null ? {} : { value: staffId }) })
@@ -70,7 +71,7 @@ export function usePlanForms() {
     itemName,
 
     create: (personId?: string) => ask({
-      title: t('new'), ok: t('createDraft'), done: t('drafted'),
+      title: t('new'), ok: t('createPlan'), done: t('planCreated'),
       fields: [
         { kind: 'select', name: 'personId', label: t('f.patient'), value: personId, blank: d('dialog.choosePatient'), options: patients.map((p) => ({ value: p.id, label: `${p.fullName}, ${p.phone}` })) },
         { kind: 'text', name: 'title', label: t('f.title') },
@@ -82,21 +83,6 @@ export function usePlanForms() {
       then: (made) => void navigate(`/plans/${(made as { id: string }).id}`),
     }),
 
-    start: (p: PlanPageData) => {
-      const waiting = p.procedures.filter((i) => i.status === 'Proposed').length
-      ask({
-        title: t('start'), ok: t('startOk'), done: t('startDone'),
-        intro: [t('startIntro', { title: p.title, patient: p.patientName, value: money(p.valueVnd) }), waiting > 0 ? t('startWaiting', { n: waiting }) : ''].join(' '),
-        fields: [justify(p), note, doctor(p)],
-        submit: (v) => send(`/plans/${p.id}/start`, v),
-      })
-    },
-    hold: (p: PlanPageData) => ask({
-      title: t('hold'), ok: t('holdOk'), done: t('holdDone'), intro: t('holdIntro'), fields: [justify(p), note, doctor(p)], submit: (v) => send(`/plans/${p.id}/hold`, v),
-    }),
-    giveBack: (p: PlanPageData) => ask({
-      title: t('return'), ok: t('returnOk'), done: t('returnDone'), fields: [reason(t('returnReason'))], submit: (v) => send(`/plans/${p.id}/return`, v),
-    }),
     complete: (p: PlanPageData) => ask({
       title: t('complete'), ok: t('completeOk'), done: t('completeDone'), intro: t('completeIntro'), fields: [note, doctor(p)], submit: (v) => send(`/plans/${p.id}/complete`, v),
     }),
@@ -144,7 +130,7 @@ export function usePlanForms() {
             service?.pricingBasis === 'PerSurface' && { kind: 'text', name: 'surfaces', label: t('surfaces'), optional: true, half: true, value: finding?.surfaces },
             { kind: 'number', name: 'plannedSessions', label: t('plannedSessions'), value: 1, half: true },
             unit !== null && { kind: 'node', node: <output className="k-sub">{n > 1 ? t('quoteMany', { amount: money(unit * n), n, unit: money(unit) }) : t('quote', { amount: money(unit) })}</output> },
-            service?.isSpecial === true && p.status === 'Active' && p.justification === null && { kind: 'area', name: 'clinicalJustification', label: t('justification') },
+            justify(p, service?.isSpecial === true),
             note, doctor(p, t('proposedBy')),
           ]
         },
@@ -156,9 +142,9 @@ export function usePlanForms() {
     },
 
     accept: (p: PlanPageData, items: readonly PlanItem[]) => ask({
-      title: items.length > 1 ? t('acceptTitle', { n: items.length }) : t('accept'), ok: t('acceptOk'), done: t('recorded'),
-      intro: items.map((i) => <div key={i.id}>{itemName(i)}</div>), fields: [note, { kind: 'fixed', role: 'Patient', person: p.patientName }],
-      submit: (v) => send(`/plans/${p.id}/acceptances`, { procedureIds: items.map((i) => i.id), note: v['note'], doneBy: p.personId }),
+      title: items.length > 1 ? t('acceptTitle', { n: items.length }) : t('accept'), ok: t('acceptOk'), done: p.status === 'Active' ? t('recorded') : t('startDone'),
+      intro: items.map((i) => <div key={i.id}>{itemName(i)}</div>), fields: [justify(p, items.some((i) => i.isSpecial)), note, { kind: 'fixed', role: 'Patient', person: p.patientName }],
+      submit: (v) => send(`/plans/${p.id}/acceptances`, { ...v, procedureIds: items.map((i) => i.id), doneBy: p.personId }),
     }),
     decline: (p: PlanPageData, i: PlanItem) => ask({
       title: t('decline'), ok: t('declineOk'), done: t('recorded'), intro: itemName(i),

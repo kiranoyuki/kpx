@@ -130,6 +130,11 @@ kpx 'sudo docker compose down && sudo docker volume rm kpx-staging_kpx-data && s
 
 Rebooting the VM also deploys the latest images.
 
+**Data fixes.** A database already in use keeps its data across deploys, so a
+release that changes what stored values mean comes with a script in
+`db/upgrades/`. Run it once, after deploying, with a backup taken first. Rehearse
+it on that backup before touching the live file.
+
 ## Run the stack locally
 
 ```sh

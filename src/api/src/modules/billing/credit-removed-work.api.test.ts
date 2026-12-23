@@ -20,7 +20,6 @@ async function billed(t: ManagerApi, { sessions = 1, services = ['sc-01', 'sc-02
   const items: string[] = []
   for (const serviceCategoryId of services) items.push((await t.post(`/plans/${plan.id}/procedures`, { serviceCategoryId, plannedSessions: sessions }))[1].id)
   await t.post(`/plans/${plan.id}/acceptances`, { procedureIds: items })
-  await t.post(`/plans/${plan.id}/start`)
   if (discount > 0) expect((await t.post(`/plans/${plan.id}/discount`, { percent: discount, expiresOn: '2026-12-31', reason: 'Regular' }))[0]).toBe(201)
   const [status, invoice] = await t.post(`/plans/${plan.id}/bill`, {}, `bill-${plan.id}`)
   expect(status).toBe(201)

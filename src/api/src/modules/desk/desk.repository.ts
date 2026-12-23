@@ -86,7 +86,7 @@ export function openPlanOf(tx: Tx, personId: string): { id: string; title: strin
     tx.qb.selectFrom('treatment_plan as tp').innerJoin('patient_profile as pp', 'pp.id', 'tp.patient_id')
       .select(['tp.id as id', 'tp.title as title'])
       .where('pp.user_id', '=', personId).where('tp.status', 'in', ['Active', 'PendingApproval', 'Draft'])
-      .orderBy(sql`case tp.status when 'Active' then 0 when 'PendingApproval' then 1 else 2 end`).orderBy('tp.created_at', 'desc'),
+      .orderBy(sql`case tp.status when 'Active' then 0 else 1 end`).orderBy('tp.created_at', 'desc'),
   )
 }
 
@@ -223,14 +223,6 @@ export function plansWithWork(tx: Tx): Array<{ id: string; payment_mode: string;
       // Work done under a plan that was later cancelled is still owed.
       .where('tp.status', 'in', ['Active', 'Completed', 'Cancelled', 'Draft', 'PendingApproval'])
       .orderBy('tp.updated_at', 'desc'),
-  )
-}
-
-export function pendingPlans(tx: Tx): Array<{ id: string; title: string; person_id: string; patient: string }> {
-  return tx.all<{ id: string; title: string; person_id: string; patient: string }>(
-    tx.qb.selectFrom('treatment_plan as tp').innerJoin('patient_profile as pp', 'pp.id', 'tp.patient_id').innerJoin('app_user as u', 'u.id', 'pp.user_id')
-      .select(['tp.id as id', 'tp.title as title', 'pp.user_id as person_id', 'u.full_name as patient'])
-      .where('tp.status', '=', 'PendingApproval').orderBy('tp.updated_at'),
   )
 }
 

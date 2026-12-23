@@ -25,11 +25,11 @@ export interface CancelPlanDeps {
   tx: Transactor
   clock: Clock
   ids: Ids
-  approverId: string
+  recordedBy: string
   actingUserId: string
 }
 
-export function cancelPlan({ input, tx, clock, ids, approverId, actingUserId }: CancelPlanDeps): MovedPlan & { closedProcedureIds: string[] } {
+export function cancelPlan({ input, tx, clock, ids, recordedBy, actingUserId }: CancelPlanDeps): MovedPlan & { closedProcedureIds: string[] } {
   return tx.write((t) => {
     const plan = getPlan(t, input.planId)
     if (plan === undefined) throw notFound('NOT_FOUND')
@@ -50,7 +50,7 @@ export function cancelPlan({ input, tx, clock, ids, approverId, actingUserId }: 
       })
     }
     reviewPendingSpecialProposals(t, {
-      planId: plan.id, decision: 'Rejected', reviewedBy: approverId, reviewedAt: at, reviewNote: reason,
+      planId: plan.id, decision: 'Rejected', reviewedBy: recordedBy, reviewedAt: at, reviewNote: reason,
     })
     const moved = movePlan(t, { plan, to: 'Cancelled', by: actingUserId, at, reason, ids })
     return { ...moved, closedProcedureIds: open.map((p) => p.id) }

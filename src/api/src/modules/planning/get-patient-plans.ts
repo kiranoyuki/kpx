@@ -3,9 +3,9 @@ import type { Transactor, Tx } from '@kpx/db'
 import { instantOfStored } from '../../shared/time.js'
 import { plansForPerson, proceduresOf } from './planning.repository.js'
 
-export interface PatientApproval {
+/** A discount on the plan. The clinic decides on these; everything else on a plan is the patient's own decision. */
+export interface PatientDiscount {
   id: string
-  kind: 'SpecialProcedure' | 'Discount'
   title: string
   status: string
   reason: string
@@ -14,56 +14,29 @@ export interface PatientApproval {
   reviewedAt: string | null
 }
 
-interface ApprovalRow {
-  id: string
-  title: string
-  status: string
-  reason: string
-  review_note: string | null
-  reviewed_by_name: string | null
-  reviewed_at: string | null
-}
-
-function specialApprovals(tx: Tx, planId: string): PatientApproval[] {
-  return tx.all<ApprovalRow>(tx.qb
+/** Why the doctor recommends each special service. Information, not an approval. */
+function specialServices(tx: Tx, planId: string): Array<{ id: string; service: string; reason: string }> {
+  return tx.all<{ id: string; service: string; reason: string }>(tx.qb
     .selectFrom('special_procedure_proposal as sp')
     .innerJoin('service_category as sc', 'sc.id', 'sp.service_category_id')
-    .leftJoin('app_user as reviewer', 'reviewer.id', 'sp.reviewed_by')
-    .select([
-      'sp.id as id', 'sc.name as title', 'sp.status as status',
-      'sp.clinical_justification as reason', 'sp.review_note as review_note',
-      'reviewer.full_name as reviewed_by_name', 'sp.reviewed_at as reviewed_at',
-    ])
-    .where('sp.treatment_plan_id', '=', planId).orderBy('sp.id'))
-    .map((row) => ({ ...toApproval(row), kind: 'SpecialProcedure' as const }))
+    .select(['sp.id as id', 'sc.name as service', 'sp.clinical_justification as reason'])
+    .where('sp.treatment_plan_id', '=', planId).where('sp.status', '!=', 'Rejected').orderBy('sp.id'))
 }
 
-function discountApprovals(tx: Tx, planId: string): PatientApproval[] {
-  return tx.all<ApprovalRow>(tx.qb
+function discounts(tx: Tx, planId: string): PatientDiscount[] {
+  return tx.all<PatientDiscount>(tx.qb
     .selectFrom('discount_proposal as dp')
     .leftJoin('app_user as reviewer', 'reviewer.id', 'dp.reviewed_by')
     .select([
       'dp.id as id', 'dp.discount_type as title', 'dp.status as status',
-      'dp.reason as reason', 'dp.review_note as review_note',
-      'reviewer.full_name as reviewed_by_name', 'dp.reviewed_at as reviewed_at',
+      'dp.reason as reason', 'dp.review_note as reviewNote',
+      'reviewer.full_name as reviewedByName', 'dp.reviewed_at as reviewedAt',
     ])
     .where('dp.treatment_plan_id', '=', planId).orderBy('dp.id'))
-    .map((row) => ({ ...toApproval(row), title: `Discount — ${row.title}`, kind: 'Discount' as const }))
+    .map((row) => ({ ...row, reviewedAt: row.reviewedAt === null ? null : instantOfStored(row.reviewedAt) }))
 }
 
-function toApproval(row: ApprovalRow): Omit<PatientApproval, 'kind'> {
-  return {
-    id: row.id,
-    title: row.title,
-    status: row.status,
-    reason: row.reason,
-    reviewNote: row.review_note,
-    reviewedByName: row.reviewed_by_name,
-    reviewedAt: row.reviewed_at === null ? null : instantOfStored(row.reviewed_at),
-  }
-}
-
-/** All plan-related approval states for the signed-in patient, never an id supplied by the client. */
+/** The signed-in patient's plans, never an id supplied by the client. */
 export function getPatientPortalPlans(tx: Transactor, personId: string) {
   return tx.read((t) => plansForPerson(t, personId).map((plan) => ({
     id: plan.id,
@@ -79,6 +52,7 @@ export function getPatientPortalPlans(tx: Transactor, personId: string) {
       material: procedure.material,
       status: procedure.status,
     })),
-    approvals: [...specialApprovals(t, plan.id), ...discountApprovals(t, plan.id)],
+    specialServices: specialServices(t, plan.id),
+    discounts: discounts(t, plan.id),
   })))
 }

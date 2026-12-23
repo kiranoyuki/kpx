@@ -470,12 +470,10 @@ export const CATALOGUE = {
   SCHEDULE_NEEDS_ONE_MODE: { rule: null, en: 'a schedule block is either a recurring weekday or a one-off date, never both', vi: 'khung lịch làm việc hoặc lặp lại theo thứ trong tuần, hoặc là một ngày riêng lẻ, không thể là cả hai' },
   /** `ck_appt_selfbooked_is_online` */
   SELF_BOOKED_MUST_BE_ONLINE: { rule: null, en: 'an appointment with no creator must be an online self-booking', vi: 'lịch hẹn không có người tạo phải là lịch bệnh nhân tự đặt trực tuyến' },
-  PLAN_EMPTY: { rule: null, en: 'add at least one item to the plan first', vi: 'hãy thêm ít nhất một hạng mục vào kế hoạch trước' },
   PLAN_ILLEGAL_TRANSITION: { rule: null, en: 'the plan cannot go there from its current status', vi: 'không thể chuyển kế hoạch từ trạng thái hiện tại sang trạng thái này' },
   PLAN_CLOSED: { rule: null, en: 'the plan is Completed or Cancelled; nothing on it changes any more', vi: 'kế hoạch đã Hoàn tất hoặc Đã huỷ nên không thay đổi được nữa' },
-  PLAN_NOT_STARTED: { rule: null, en: 'start the plan first: this special service needs its justification on record', vi: 'hãy duyệt và bắt đầu kế hoạch trước: dịch vụ đặc biệt này cần có căn cứ lâm sàng' },
   PLAN_HAS_OPEN_WORK: { rule: null, en: 'the plan still has items that are not finished', vi: 'kế hoạch vẫn còn hạng mục chưa xong' },
-  /** `ck_plan_decision_reason`, and returning a plan to Draft */
+  /** `ck_plan_decision_reason` */
   PLAN_REASON_REQUIRED: { rule: null, en: 'say why', vi: 'hãy ghi lý do' },
   BOOKING_NEEDS_ACCEPTED: { rule: null, en: 'only an agreed, unfinished item can be booked', vi: 'chỉ đặt lịch được cho hạng mục bệnh nhân đã đồng ý và chưa xong' },
   DISCOUNT_ALREADY_EXPIRED: { rule: null, en: 'the last day of the discount is already past', vi: 'ngày cuối áp dụng giảm giá đã qua' },

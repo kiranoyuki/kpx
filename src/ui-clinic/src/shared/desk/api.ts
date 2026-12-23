@@ -142,7 +142,6 @@ export interface Today {
   visits: VisitCard[]
   upcoming: Appointment[]
   chairs: ChairNow[]
-  pendingPlans: Array<{ id: string; title: string; personId: string; patient: string }>
   requests: OnlineRequest[]
   followUps: Array<{ id: string; title: string; personId: string; patient: string; phone: string }>
   lowStock: Array<{ id: string; name: string; unit: string; onHand: number; reorderAt: number }>

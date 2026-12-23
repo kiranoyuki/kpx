@@ -6,7 +6,7 @@
  * |------|--------------------------|---------------|--------|
  * | 20   | `SESSION_NEEDS_ACCEPTED` | `procedureId` | 422    |
  * | —    | `SESSION_ALREADY_OPEN`   | `procedureId` | 409    |
- * | —    | `PLAN_CLOSED`, `PLAN_NOT_STARTED` | —    | 409    |
+ * | —    | `PLAN_CLOSED`            | —             | 409    |
  *
  * Nobody named as the performer means the plan's own doctor: the name is
  * bookkeeping, and a missing one never stops the work being recorded.
@@ -35,7 +35,7 @@ import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.
 import type { Ids } from '../../shared/ids.js'
 import type { Instant } from '../../shared/time.js'
 import { advanceProcedure } from '../planning/advance-procedure.js'
-import { workRefusal } from '../planning/domain/plan-chain.js'
+import { isPlanClosed } from '../planning/domain/plan-chain.js'
 import { appendClinicalEntry } from './append-clinical-entry.js'
 import {
   insertSession,
@@ -85,8 +85,7 @@ export function startSessionWithin(t: Tx, { input, at, ids, actingUserId }: { in
   const procedure = procedureContext(t, input.procedureId)
   if (procedure === undefined) throw notFound('NOT_FOUND')
 
-  const gate = workRefusal({ status: procedure.plan_status }, { isSpecial: procedure.is_special === 1 })
-  if (gate !== null) throw conflict(gate)
+  if (isPlanClosed(procedure.plan_status)) throw conflict('PLAN_CLOSED')
   const performedBy = input.performedBy ?? procedure.plan_doctor_id
 
   // Rule 20 — only on a procedure the patient has agreed to.

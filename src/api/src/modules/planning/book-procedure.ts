@@ -8,7 +8,6 @@
  * | Code                      | When |
  * |---------------------------|------|
  * | `PLAN_CLOSED`             | the plan is Completed or Cancelled |
- * | `PLAN_NOT_STARTED`        | a special item before its plan is started |
  * | `BOOKING_NEEDS_ACCEPTED`  | the patient has not agreed, or the item is finished |
  *
  * An Accepted item becomes Scheduled in the same `write()`; one already under
@@ -23,7 +22,7 @@ import type { Ids } from '../../shared/ids.js'
 import { bookWithin, type BookAppointmentInput, type BookedAppointment } from '../scheduling/book-appointment.js'
 import { linkAppointment } from '../scheduling/scheduling.repository.js'
 import { advanceProcedure } from './advance-procedure.js'
-import { workRefusal } from './domain/plan-chain.js'
+import { isPlanClosed } from './domain/plan-chain.js'
 import { getPlan, getProcedure } from './planning.repository.js'
 
 export interface BookProcedureDeps {
@@ -42,8 +41,7 @@ export function bookProcedure({ procedureId, input, tx, clock, ids, actingUserId
     const procedure = getProcedure(t, procedureId)
     const plan = procedure === undefined ? undefined : getPlan(t, procedure.treatment_plan_id)
     if (procedure === undefined || plan === undefined) throw notFound('NOT_FOUND')
-    const refusal = workRefusal(plan, { isSpecial: procedure.is_special === 1 })
-    if (refusal !== null) throw conflict(refusal)
+    if (isPlanClosed(plan.status)) throw conflict('PLAN_CLOSED')
     if (!BOOKABLE.has(procedure.status)) throw unprocessable('BOOKING_NEEDS_ACCEPTED')
 
     const at = clock.now()

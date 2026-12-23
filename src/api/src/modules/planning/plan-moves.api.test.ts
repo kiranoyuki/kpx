@@ -1,4 +1,6 @@
-/** The plan's life as the manager runs it: start, hold, return, items, bookings, discount, complete, cancel. */
+/** The plan's life as the manager records it: items, the patient's answer, bookings, discount, complete, cancel. */
+
+import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
@@ -9,7 +11,7 @@ const api = useManagerApi()
 async function draft(t: ManagerApi, special = false): Promise<{ id: string; item: string }> {
   const [, plan] = await t.post('/plans', { personId: 'u-pat04', doctorId: 'st-doc01', title: 'Test plan', paymentMode: 'PerSession' })
   const [status, item] = await t.post(`/plans/${plan.id}/procedures`, special
-    ? { serviceCategoryId: 'sc-08', materialOptionId: 'mo-orth-cer', plannedSessions: 1 }
+    ? { serviceCategoryId: 'sc-08', materialOptionId: 'mo-orth-cer', plannedSessions: 1, clinicalJustification: 'Class II malocclusion.' }
     : { serviceCategoryId: 'sc-01', plannedSessions: 1 })
   expect(status).toBe(201)
   return { id: plan.id, item: item.id }
@@ -19,46 +21,94 @@ const itemStatus = (t: ManagerApi, id: string) => t.row('SELECT status FROM trea
 const history = (t: ManagerApi, id: string) =>
   t.rows('SELECT from_status, to_status, decided_by FROM plan_decision WHERE treatment_plan_id = ? ORDER BY decided_at, rowid', id)
 
+const agree = (t: ManagerApi, id: string, items: string[], more: object = {}) =>
+  t.post(`/plans/${id}/acceptances`, { procedureIds: items, doneBy: 'u-pat04', ...more })
+const proposals = (t: ManagerApi, id: string) =>
+  t.rows('SELECT status, clinical_justification, reviewed_by FROM special_procedure_proposal WHERE treatment_plan_id = ?', id)
+/** A plan as the dropped approval step could leave it: parked, its special service not justified. */
+async function parked(t: ManagerApi): Promise<{ id: string; item: string }> {
+  const made = await draft(t, true)
+  t.db.sqlite.prepare('DELETE FROM special_procedure_proposal WHERE treatment_plan_id = ?').run(made.id)
+  t.db.sqlite.prepare("UPDATE treatment_plan SET status = 'PendingApproval' WHERE id = ?").run(made.id)
+  return made
+}
+
 describe('starting a plan', () => {
-  it('the manager starts a draft directly; the step is written for the doctor named', async () => {
+  it('the patient\'s first yes starts it, as the patient\'s decision; the next one does not start it again', async () => {
     const t = api()
-    const { id } = await draft(t)
-    const [status, body] = await t.post(`/plans/${id}/start`, { doneBy: 'u-doc01' })
-    expect([status, body.status]).toEqual([200, 'Active'])
-    expect(history(t, id).at(-1)).toEqual({ from_status: 'Draft', to_status: 'Active', decided_by: 'u-doc01' })
+    const { id, item } = await draft(t)
+    const [, second] = await t.post(`/plans/${id}/procedures`, { serviceCategoryId: 'sc-02', plannedSessions: 1 })
+    expect((await t.get(`/plans/${id}`))[1].next).toMatchObject({ kind: 'AskPatient', itemId: item })
+    const [status] = await t.post(`/procedures/${item}/decisions`, { fromStatus: 'Proposed', toStatus: 'Accepted', doneBy: 'u-pat04' })
+    expect([status, planStatus(t, id)]).toEqual([201, 'Active'])
+    await agree(t, id, [second.id])
+    expect(history(t, id).slice(1)).toEqual([{ from_status: 'Draft', to_status: 'Active', decided_by: 'u-pat04' }])
   })
 
-  it('a special item needs the doctor\'s justification on record once, then it carries over', async () => {
+  it('a no does not start it', async () => {
     const t = api()
-    const { id } = await draft(t, true)
-    const [refused, error] = await t.post(`/plans/${id}/start`)
+    const { id, item } = await draft(t)
+    await t.post(`/procedures/${item}/decisions`, { fromStatus: 'Proposed', toStatus: 'Declined', reason: 'Later', doneBy: 'u-pat04' })
+    expect(planStatus(t, id)).toBe('Draft')
+    expect((await t.get(`/plans/${id}`))[1].next).toMatchObject({ kind: 'AddItems' })
+  })
+
+  it.each(['start', 'hold', 'return'])('there is no approval step: /%s is gone', async (move) => {
+    expect((await api().post(`/plans/tp-02/${move}`, { reason: 'x' }))[0]).toBe(404)
+  })
+
+  it('a special item needs the doctor\'s justification to be added, once per plan', async () => {
+    const t = api()
+    const [, plan] = await t.post('/plans', { personId: 'u-pat04', doctorId: 'st-doc01', title: 'Braces', paymentMode: 'PerSession' })
+    const braces = { serviceCategoryId: 'sc-08', materialOptionId: 'mo-orth-cer', plannedSessions: 1 }
+    const [refused, error] = await t.post(`/plans/${plan.id}/procedures`, braces)
     expect([refused, error.error]).toEqual([422, expect.objectContaining({ code: 'PLAN_SPECIAL_JUSTIFICATION_REQUIRED', field: 'clinicalJustification' })])
-    expect((await t.post(`/plans/${id}/hold`, { clinicalJustification: 'Class II malocclusion.' }))[0]).toBe(200)
-    expect(planStatus(t, id)).toBe('PendingApproval')
-    expect((await t.post(`/plans/${id}/start`))[1].status).toBe('Active')
-    expect(t.rows('SELECT status, clinical_justification FROM special_procedure_proposal WHERE treatment_plan_id = ? AND status = \'Approved\'', id))
-      .toEqual([{ status: 'Approved', clinical_justification: 'Class II malocclusion.' }])
+    expect(t.rows('SELECT id FROM treatment_procedure WHERE treatment_plan_id = ?', plan.id)).toEqual([])
+    expect((await t.post(`/plans/${plan.id}/procedures`, { ...braces, clinicalJustification: 'Class II malocclusion.' }))[0]).toBe(201)
+    expect((await t.post(`/plans/${plan.id}/procedures`, braces))[0]).toBe(201)
+    const filed = { status: 'Approved', clinical_justification: 'Class II malocclusion.', reviewed_by: 'u-mgr01' }
+    expect(proposals(t, plan.id)).toEqual([filed, filed])
   })
 
-  it('an empty plan does not start; an active one does not start twice', async () => {
+  it('one added before that rule is justified when the patient agrees to it', async () => {
     const t = api()
-    const [, plan] = await t.post('/plans', { personId: 'u-pat04', doctorId: 'st-doc01', title: 'Empty', paymentMode: 'PerSession' })
-    expect((await t.post(`/plans/${plan.id}/start`))[1].error.code).toBe('PLAN_EMPTY')
-    expect((await t.post('/plans/tp-01/start'))[1].error.code).toBe('PLAN_ILLEGAL_TRANSITION')
+    const { id, item } = await parked(t)
+    expect((await agree(t, id, [item]))[1].error).toMatchObject({ code: 'PLAN_SPECIAL_JUSTIFICATION_REQUIRED', field: 'clinicalJustification' })
+    expect([planStatus(t, id), itemStatus(t, item)]).toEqual(['PendingApproval', 'Proposed'])
+    expect((await agree(t, id, [item], { clinicalJustification: 'Crowding.' }))[0]).toBe(201)
+    expect(planStatus(t, id)).toBe('Active')
+    expect(proposals(t, id)).toEqual([{ status: 'Approved', clinical_justification: 'Crowding.', reviewed_by: 'u-mgr01' }])
   })
 
-  it('returning a pending plan needs a reason and lands it back in Draft', async () => {
+  it('rolls back: a failed history row leaves the plan and the item unanswered', async () => {
     const t = api()
-    expect((await t.post('/plans/tp-02/return', { reason: ' ' }))[1].error).toMatchObject({ code: 'PLAN_REASON_REQUIRED', field: 'reason' })
-    expect((await t.post('/plans/tp-02/return', { reason: 'Needs a CBCT.' }))[1].status).toBe('Draft')
-  })
-
-  it('rolls back: a failed history row leaves the plan and its approvals as they were', async () => {
-    const t = api()
+    const { id, item } = await draft(t)
     t.breakWritesTo('plan_decision')
-    expect((await t.post('/plans/tp-02/start'))[0]).toBe(500)
-    expect(planStatus(t, 'tp-02')).toBe('PendingApproval')
-    expect(t.row("SELECT status FROM special_procedure_proposal WHERE id = 'sp-02'")).toEqual({ status: 'Pending' })
+    expect((await agree(t, id, [item]))[0]).toBe(500)
+    expect([planStatus(t, id), itemStatus(t, item)]).toEqual(['Draft', 'Proposed'])
+  })
+})
+
+describe('the one-time fix for plans from before (db/upgrades)', () => {
+  const fix = readFileSync(new URL('../../../../../db/upgrades/2026-12-23-patient-decides.sql', import.meta.url), 'utf8')
+
+  it('starts what the patient had agreed to, unparks the rest, adds history, and does nothing the second time', async () => {
+    const t = api()
+    const waiting = await parked(t)
+    const agreed = await draft(t)
+    await agree(t, agreed.id, [agreed.item])
+    t.db.sqlite.prepare("DELETE FROM plan_decision WHERE treatment_plan_id = ? AND to_status = 'Active'").run(agreed.id)
+    t.db.sqlite.prepare("UPDATE treatment_plan SET status = 'Draft' WHERE id = ?").run(agreed.id)
+    const untouched = await draft(t)
+    const count = () => t.row('SELECT count(*) AS n FROM plan_decision').n
+    const before = count()
+
+    t.db.sqlite.exec(fix)
+    expect([waiting, agreed, untouched].map((p) => planStatus(t, p.id))).toEqual(['Draft', 'Active', 'Draft'])
+    expect(history(t, agreed.id).at(-1)).toEqual({ from_status: 'Draft', to_status: 'Active', decided_by: 'u-mgr01' })
+    expect(count()).toBe(before + 2)
+    t.db.sqlite.exec(fix)
+    expect(count()).toBe(before + 2)
   })
 })
 
@@ -84,7 +134,6 @@ describe('items', () => {
   it('booking an agreed item schedules it and ties the appointment to it; cancelling gives it back', async () => {
     const t = api()
     const { id, item } = await draft(t)
-    await t.post(`/plans/${id}/start`)
     expect((await t.post(`/procedures/${item}/appointments`, slot))[1].error.code).toBe('BOOKING_NEEDS_ACCEPTED')
     await t.post(`/plans/${id}/acceptances`, { procedureIds: [item] })
     const [status, booked] = await t.post(`/procedures/${item}/appointments`, slot)
@@ -131,13 +180,6 @@ describe('recording a session', () => {
     expect(t.row('SELECT performed_by FROM procedure_session WHERE procedure_id = ?', item)).toEqual({ performed_by: 'st-doc01' })
   })
 
-  it('special work waits for the plan to start', async () => {
-    const t = api()
-    const { id, item } = await draft(t, true)
-    await t.post(`/plans/${id}/acceptances`, { procedureIds: [item] })
-    expect((await t.post(`/procedures/${item}/session-records`))[1].error.code).toBe('PLAN_NOT_STARTED')
-  })
-
   it('rolls back: a failed trail row leaves no session', async () => {
     const t = api()
     const { id, item } = await draft(t)
@@ -152,9 +194,9 @@ describe('closing a plan', () => {
   it('completes only once every item is done, declined or skipped', async () => {
     const t = api()
     const { id, item } = await draft(t)
-    await t.post(`/plans/${id}/start`)
+    expect((await t.post(`/plans/${id}/complete`))[1].error.code).toBe('PLAN_ILLEGAL_TRANSITION')
+    await agree(t, id, [item])
     expect((await t.post(`/plans/${id}/complete`))[1].error.code).toBe('PLAN_HAS_OPEN_WORK')
-    await t.post(`/plans/${id}/acceptances`, { procedureIds: [item] })
     await t.post(`/procedures/${item}/session-records`)
     expect((await t.post(`/plans/${id}/complete`))[1].status).toBe('Completed')
   })

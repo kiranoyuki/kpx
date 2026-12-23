@@ -40,16 +40,19 @@ export interface NewRequest {
 }
 export type RequestStatus = 'Pending' | 'Booked' | 'Declined' | 'Withdrawn'
 export interface MockPatient { id: string; name: string }
+/** `PendingApproval` is no longer given to a plan; one may keep it from before. */
 export type PlanStatus = 'Draft' | 'PendingApproval' | 'Active' | 'Completed' | 'Cancelled'
 export type ApprovalStatus = 'Pending' | 'Approved' | 'Rejected'
-export interface PlanApproval {
-  id: string; kind: 'SpecialProcedure' | 'Discount'; title: string; status: ApprovalStatus
+export interface PlanDiscount {
+  id: string; title: string; status: ApprovalStatus
   reason: string; reviewNote: string | null; reviewedByName: string | null; reviewedAt: string | null
 }
 export interface TreatmentPlan {
   id: string; title: string; status: PlanStatus; doctorName: string; paymentMode: 'Upfront' | 'PerSession'; updatedAt: string
   procedures: Array<{ id: string; sequence: number; service: string; material: string | null; status: string }>
-  approvals: PlanApproval[]
+  /** Why the doctor recommends each special service. */
+  specialServices: Array<{ id: string; service: string; reason: string }>
+  discounts: PlanDiscount[]
 }
 
 export const publicApi = {

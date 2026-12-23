@@ -14,7 +14,6 @@ describe('desk reads', () => {
     expect(today.visits.map((v: any) => [v.id, v.lane])).toEqual(expect.arrayContaining([['v-08', 'Waiting'], ['v-05', 'InChair'], ['v-06', 'Checkout']]))
     expect(today.visits.find((v: any) => v.id === 'v-06')).toMatchObject({ owedVnd: 660_000, depositVnd: 300_000, invoice: { id: 'inv-05' } })
     expect(today.visits.find((v: any) => v.id === 'v-08').waits).toEqual([expect.objectContaining({ reason: 'LabNotBack' })])
-    expect(today.pendingPlans.map((p: any) => p.id)).toEqual(['tp-02'])
     expect(today.chairs.find((c: any) => c.id === 'ch-01').occupied).toBe(true)
   })
 
@@ -22,7 +21,7 @@ describe('desk reads', () => {
     const t = api()
     const [, badges] = await t.get('/desk/badges')
     const [, today] = await t.get('/desk/today')
-    expect(badges).toEqual({ pendingPlans: today.pendingPlans.length, pendingRequests: today.requests.length, lowStock: today.lowStock.length })
+    expect(badges).toEqual({ pendingRequests: today.requests.length, lowStock: today.lowStock.length })
   })
 
   it('today\'s takings rise by what is collected', async () => {

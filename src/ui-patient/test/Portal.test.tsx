@@ -6,15 +6,15 @@ import type { TreatmentPlan } from '../src/api'
 import { App } from '../src/App'
 
 const PLAN: TreatmentPlan = {
-  id: 'plan-a', title: 'Full smile rehabilitation', status: 'PendingApproval', doctorName: 'Dr Minh', paymentMode: 'Upfront', updatedAt: '2026-12-01T10:00:00Z',
+  id: 'plan-a', title: 'Full smile rehabilitation', status: 'Draft', doctorName: 'Dr Minh', paymentMode: 'Upfront', updatedAt: '2026-12-01T10:00:00Z',
   procedures: [
     { id: 'procedure-a', sequence: 1, service: 'Implant placement', material: 'Titanium fixture', status: 'Accepted' },
     { id: 'procedure-b', sequence: 2, service: 'Final crown', material: null, status: 'Proposed' },
   ],
-  approvals: [
-    { id: 'approval-pending', kind: 'SpecialProcedure', title: 'Bone graft', status: 'Pending', reason: 'Insufficient bone volume', reviewNote: null, reviewedByName: null, reviewedAt: null },
-    { id: 'approval-approved', kind: 'Discount', title: 'Long-term patient discount', status: 'Approved', reason: 'Ten years with the clinic', reviewNote: 'Approved at 10%', reviewedByName: 'Manager Hương', reviewedAt: '2026-12-02T09:30:00Z' },
-    { id: 'approval-rejected', kind: 'SpecialProcedure', title: 'Same-day extraction', status: 'Rejected', reason: 'Patient requested speed', reviewNote: 'Healing time is required', reviewedByName: 'Dr Quỳnh', reviewedAt: '2026-12-03T11:00:00Z' },
+  specialServices: [{ id: 'special-a', service: 'Bone graft', reason: 'Insufficient bone volume' }],
+  discounts: [
+    { id: 'discount-pending', title: 'Percentage', status: 'Pending', reason: 'Family of staff', reviewNote: null, reviewedByName: null, reviewedAt: null },
+    { id: 'discount-approved', title: 'FixedAmount', status: 'Approved', reason: 'Ten years with the clinic', reviewNote: 'Approved at 10%', reviewedByName: 'Manager Hương', reviewedAt: '2026-12-02T09:30:00Z' },
   ],
 }
 
@@ -74,25 +74,22 @@ describe('the patient treatment-plan portal', () => {
     expect(localStorage.getItem('kpx.patient.actingUser')).toBeNull()
   })
 
-  it('renders overall, procedure, and every approval state with reasons and reviews', async () => {
+  it('shows the stage of a plan, its procedures, why a special service is recommended, and its discounts', async () => {
     vi.stubGlobal('fetch', respond())
     signInPatient('patient-a')
     openPortal()
 
     const card = await screen.findByTestId('treatment-plan')
-    expect(within(card).getByText('Pending approval')).toBeInTheDocument()
+    expect(within(card).getByText('Awaiting your decision')).toBeInTheDocument()
     expect(within(card).getByText('Dr Minh')).toBeInTheDocument()
     expect(within(card).getAllByTestId('plan-procedure')).toHaveLength(2)
     expect(within(card).getByText('1. Implant placement')).toBeInTheDocument()
     expect(within(card).getByText('Material: Titanium fixture')).toBeInTheDocument()
-    expect(within(card).getAllByTestId('plan-approval')).toHaveLength(3)
-    expect(within(card).getByText('Bone graft')).toBeInTheDocument()
-    expect(within(card).getByText('Insufficient bone volume')).toBeInTheDocument()
+    expect(within(card).getByTestId('plan-special')).toHaveTextContent('Bone graftInsufficient bone volume')
+    expect(within(card).getAllByTestId('plan-discount')).toHaveLength(2)
     expect(within(card).getAllByText('Not reviewed yet')).toHaveLength(3)
     expect(within(card).getByText('Approved at 10%')).toBeInTheDocument()
     expect(within(card).getByText('Manager Hương')).toBeInTheDocument()
-    expect(within(card).getByText('Healing time is required')).toBeInTheDocument()
-    expect(within(card).getByText('Dr Quỳnh')).toBeInTheDocument()
   })
 
   it('shows an empty account without inventing a plan', async () => {

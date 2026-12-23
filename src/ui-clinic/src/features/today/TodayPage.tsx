@@ -42,7 +42,6 @@ export function TodayPage() {
     )
   }
   const todo: Array<[string, ReactNode, ReactNode, ReactNode]> = [
-    ...day.pendingPlans.map((p): [string, ReactNode, ReactNode, ReactNode] => [p.id, t('planWaiting', { title: p.title }), <PatientLink id={p.personId} name={p.patient} />, <Link className="k-btn" to={`/plans/${p.id}`}>{t('seePlan')}</Link>]),
     ...day.requests.map((r): [string, ReactNode, ReactNode, ReactNode] => [r.id, t('request', { what: nameOf(r.service, r.serviceVi) || r.note || c('consultation') }), `${r.fullName}, ${longDay(r.preferredDate, language)}, ${c.value('period', r.preferredPeriod)}`, <Button onClick={() => appointments.bookRequest(r)}>{t('book')}</Button>]),
     ...day.followUps.map((f): [string, ReactNode, ReactNode, ReactNode] => [f.id, f.title, <PatientLink id={f.personId} name={f.patient} />, <Button onClick={() => visits.called(f, day.today)}>{t('logCall')}</Button>]),
     ...day.lowStock.map((i): [string, ReactNode, ReactNode, ReactNode] => [i.id, t(i.onHand > 0 ? 'low' : 'out', { name: i.name }), t('stockLeft', { n: i.onHand, unit: i.unit, min: i.reorderAt }), <Button onClick={() => stock.receive(i)}>{stock.receiveLabel}</Button>]),

@@ -7,13 +7,13 @@ import { getLanguage, setLanguage } from '../src/shared/i18n/language'
 
 const ALL_GROUPS = ['people', 'scheduling', 'visits', 'followUps', 'planning', 'clinical', 'billing', 'inventory', 'notifications', 'attendance', 'payroll', 'ledger', 'desk']
 const manager = { id: 'u-mgr01', name: 'Nguyễn Thị Hương', role: 'Manager', groups: ALL_GROUPS }
-const quietDay = { today: '2026-09-04', now: '10:00', collectedVnd: 1_500_000, visits: [], upcoming: [], chairs: [], pendingPlans: [], requests: [], followUps: [], lowStock: [] }
+const quietDay = { today: '2026-09-04', now: '10:00', collectedVnd: 1_500_000, visits: [], upcoming: [], chairs: [], requests: [], followUps: [], lowStock: [] }
 
 const ANSWERS: Record<string, unknown> = {
   '/api/clinic/me': manager,
   '/api/health': { status: 'ok', foreignKeys: true, journalMode: 'wal' },
   '/api/clinic/desk/today': quietDay,
-  '/api/clinic/desk/badges': { pendingPlans: 3, pendingRequests: 0, lowStock: 2 },
+  '/api/clinic/desk/badges': { pendingRequests: 3, lowStock: 2 },
   '/api/clinic/desk/people': { people: [] },
 }
 
@@ -59,9 +59,9 @@ describe('App', () => {
     api()
     render(<App />)
 
-    expect(await screen.findByRole('link', { name: /^Treatment plans\s*3$/ })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /^Appointments\s*3$/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^Stock\s*2$/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Appointments' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Treatment plans' })).toBeInTheDocument()
   })
 
   it('offers no way to act as a doctor or receptionist', async () => {

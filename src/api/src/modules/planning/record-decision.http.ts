@@ -16,6 +16,7 @@ export const recordDecisionBody = z.object({
   reason: optionalText(1000),
   riskExplained: z.boolean().nullable().optional(),
   note: optionalText(1000),
+  clinicalJustification: optionalText(2000),
 })
 
 export function toRecordDecisionInput(
@@ -29,5 +30,6 @@ export function toRecordDecisionInput(
     reason: body.reason ?? null,
     riskExplained: body.riskExplained ?? null,
     note: body.note ?? null,
+    clinicalJustification: body.clinicalJustification ?? null,
   }
 }

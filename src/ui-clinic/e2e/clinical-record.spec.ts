@@ -29,8 +29,8 @@ async function patient(page: Page): Promise<string> {
 
 async function runningPlan(page: Page, personId: string): Promise<string> {
   const plan = await post(page, '/plans', { personId, doctorId: 'st-doc01', title: 'Checked teeth', paymentMode: 'PerSession' })
-  await post(page, `/plans/${plan.id}/procedures`, { serviceCategoryId: 'sc-01' })
-  await post(page, `/plans/${plan.id}/start`, {})
+  const item = await post(page, `/plans/${plan.id}/procedures`, { serviceCategoryId: 'sc-01' })
+  await post(page, `/plans/${plan.id}/acceptances`, { procedureIds: [item.id] })
   return plan.id
 }
 

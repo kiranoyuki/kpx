@@ -5,6 +5,32 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-23 — Only the patient decides on a plan
+
+**Was.** A plan was written as a draft, then the manager pressed "Duyệt và bắt đầu", or parked it
+with "Để chờ duyệt" (2026-12-22). A special service could not be booked until that was done.
+
+**Now.** The doctor writes the plan, so nobody has to approve it. The one decision is the patient's.
+
+| From | To | How |
+|---|---|---|
+| Draft, shown "Chờ BN đồng ý" ("Chưa có hạng mục" while empty) | Active | The patient's first yes to an item, in the same write |
+| Active | Completed | Every item finished or skipped |
+| Draft, Active | Cancelled | With a reason |
+
+- The `plan_decision` row for Draft → Active names the patient.
+- A special service (Implant, Niềng răng) needs the doctor's justification when it is **added**,
+  once per plan. One added before this ruling is asked for it when the patient agrees to it.
+- Routes gone: `/plans/:id/start`, `/hold`, `/return`. Codes gone: `PLAN_EMPTY`, `PLAN_NOT_STARTED`.
+- `special_procedure_proposal` is where the justification is kept. A row is filed as `Approved`
+  with the login and the time; nobody reviews it, and the patient's site shows only the reason.
+
+**Unchanged.** No table changes. `PendingApproval` stays an allowed value because old
+`plan_decision` rows name it, but nothing moves a plan there. Discounts are still the clinic's
+decision. Databases already in use need `db/upgrades/2026-12-23-patient-decides.sql` once.
+
+---
+
 ## 2026-12-22 — The clinical record is read and written inside the treatment plan
 
 **Was.** Hồ sơ lâm sàng sat under Bệnh nhân: a chart on the patient's page and a detailed page
@@ -51,6 +77,8 @@ an entry**.
   names; the Sổ ghi nhận page reads it.
 - **Kế hoạch điều trị.** The manager makes every move, and each is a `plan_decision` row:
 
+  > The approval step in this table was dropped on 2026-12-23 (above).
+
   | From | To |
   |---|---|
   | Draft | Active (duyệt và bắt đầu), PendingApproval (để chờ duyệt), Cancelled |
@@ -86,7 +114,7 @@ added, and `visit_handover` lost the check that the sender may not accept.
 
 ## 2026-12-21 — Treatment-plan approval and a demo-only patient approval portal
 
-> Changed by the 2026-12-22 ruling above: who submits and who approves is no longer checked; the patient portal stands.
+> Changed by the 2026-12-22 and 2026-12-23 rulings above: nobody approves a plan now; who submits and who approves is no longer checked; the patient portal stands.
 
 **Was.** A new treatment plan stayed `Draft`: no command or screen submitted or activated it.
 Special-procedure proposals existed only as seeded rows, and the patient app had no signed-in

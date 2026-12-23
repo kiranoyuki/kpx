@@ -3,8 +3,8 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 /**
- * Kế hoạch điều trị: the manager takes a plan through every step alone
- * (`decisions.md`, 2026-12-22). Each run opens its own plan, because the dev
+ * Kế hoạch điều trị: the manager records every step, and the patient's
+ * first yes starts the plan (`decisions.md`, 2026-12-23). Each run opens its own plan, because the dev
  * DB persists.
  */
 
@@ -28,7 +28,7 @@ async function newPlan(page: Page, patient: string, title: string, services: rea
   await button(page, 'New plan').click()
   await choose(page, 'Patient', patient)
   await dialog(page).getByLabel('Plan name').fill(title)
-  await save(page, 'Create draft')
+  await save(page, 'Create plan')
   await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
   for (const service of services) {
     await button(page, 'Add item').click()
@@ -38,24 +38,14 @@ async function newPlan(page: Page, patient: string, title: string, services: rea
   await expect(page.getByTestId('plan-item')).toHaveCount(services.length)
 }
 
-test('one plan from draft to completed, every step by the manager', async ({ page }) => {
+test('one plan from the first item to completed: the patient agreeing is what starts it', async ({ page }) => {
   await newPlan(page, 'Phạm Thị Ngọc', `Hygiene ${String(Date.now())}`, ['Consultation', 'Scaling'])
   const item = page.getByTestId('plan-item')
-  await expect(here(page)).toContainText('Draft')
-
-  // Holding is a choice, not a gate: the plan may go back, and starts from the draft just as well.
-  await button(page, 'Hold for approval').click()
-  await save(page, 'Hold for approval')
-  await expect(here(page)).toContainText('Awaiting approval')
-  await button(page, 'Return to draft').click()
-  await dialog(page).getByLabel('What needs changing').fill('Ask about the price')
-  await save(page, 'Return to draft')
-  await expect(here(page)).toContainText('Draft')
+  await expect(here(page)).toContainText('Awaiting patient')
+  await expect(page.getByTestId('plan-track').locator('li')).toHaveCount(3)
 
   await button(page, 'Patient agrees to all 2').click()
   await save(page, 'Record agreement')
-  await button(page, 'Approve and start').click()
-  await save(page, 'Start treatment')
   await expect(here(page)).toContainText('In treatment')
   await expect(button(page, 'Complete the plan')).toBeDisabled()
 
@@ -97,7 +87,7 @@ test('a refused item is offered again, and a cancelled plan says why', async ({ 
   await dialog(page).getByLabel('Reason').fill('Moved to another city')
   await save(page, 'Cancel plan')
   await expect(page.getByRole('main')).toContainText('Moved to another city')
-  await expect(button(page, 'Approve and start')).toHaveCount(0)
+  await expect(page.getByTestId('plan-track')).toHaveCount(0)
 })
 
 test('removing an invoiced item takes it off the invoice, and says so first', async ({ page }) => {
@@ -107,7 +97,6 @@ test('removing an invoiced item takes it off the invoice, and says so first', as
   const procedureIds: string[] = []
   for (const serviceCategoryId of ['sc-01', 'sc-02']) procedureIds.push((await post(`/plans/${plan.id}/procedures`, { serviceCategoryId })).id)
   await post(`/plans/${plan.id}/acceptances`, { procedureIds })
-  await post(`/plans/${plan.id}/start`, {})
 
   await page.goto(`/plans/${plan.id}`)
   await button(page, 'Create invoice').click()

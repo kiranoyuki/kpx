@@ -5,7 +5,7 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useState } from 'react'
 
 import { useClinic, usePatientList, type PlanEntry } from '../../shared/desk/api'
-import { money, plain } from '../../shared/desk/format'
+import { money, planStage, plain } from '../../shared/desk/format'
 import { Empty, PageHead, PatientLink, Sheet, Status, Waiting, When } from '../../shared/desk/parts'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
@@ -40,7 +40,7 @@ export function PatientsPage() {
                   return (
                     <tr key={p.id} data-testid="patient-row">
                       <td><b><PatientLink id={p.id} name={p.fullName} /></b><div className="k-sub k-num">{p.phone}</div></td>
-                      <td>{open.length === 0 ? <span className="k-dim">{t('nothing')}</span> : open.map((x) => <div key={x.id}><Link to={`/plans/${x.id}`}>{x.title}</Link> <Status of="plan" value={x.status} /></div>)}</td>
+                      <td>{open.length === 0 ? <span className="k-dim">{t('nothing')}</span> : open.map((x) => <div key={x.id}><Link to={`/plans/${x.id}`}>{x.title}</Link> <Status of="plan" value={planStage(x)} /></div>)}</td>
                       <td>{p.next === null ? <span className="k-dim">{t('notBooked')}</span> : <><When date={p.next.date} time={p.next.time} /><div className="k-sub">{nameOf(p.next.service, p.next.serviceVi) || p.next.notes || t('consultation')}</div></>}</td>
                       <td className="k-r k-num">{p.owedVnd > 0 ? money(p.owedVnd) : <span className="k-dim">0 đ</span>}</td>
                     </tr>

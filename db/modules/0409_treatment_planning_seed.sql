@@ -29,7 +29,7 @@ INSERT INTO procedure_instruction (id, created_by, service_category_id, title, i
 -- ---------------------------------------------------------------- the plans --
 INSERT INTO treatment_plan (id, patient_id, doctor_id, title, status, is_special, payment_mode, start_date, estimated_end_date, notes, created_at, updated_at) VALUES
 ('tp-01', 'pp-01', 'st-doc01', 'Lower right molar implant — #46', 'Active', 1, 'PerSession', '2026-08-25', '2027-03-31', 'Bone density adequate on CBCT. Staged: extract, heal, place fixture, crown.', '2026-08-25 02:40:00', '2026-08-25 03:20:00'),
-('tp-02', 'pp-02', 'st-doc04', 'Full fixed orthodontic course', 'PendingApproval', 1, 'Upfront', NULL, NULL, 'Class II div 1. Awaiting manager approval on the appliance course.', '2026-08-25 03:00:00', '2026-08-25 03:00:00'),
+('tp-02', 'pp-02', 'st-doc04', 'Full fixed orthodontic course', 'Active', 1, 'Upfront', NULL, NULL, 'Class II div 1. The patient is still deciding on the appliance course.', '2026-08-25 03:00:00', '2026-08-25 03:00:00'),
 ('tp-03', 'pp-03', 'st-doc01', 'Root canal and crown — #36', 'Active', 0, 'PerSession', '2026-09-03', '2026-11-30', 'Irreversible pulpitis. RCT then crown.', '2026-08-28 02:30:00', '2026-08-30 07:00:00'),
 ('tp-04', 'pp-04', 'st-doc04', 'Six-month hygiene recall', 'Completed', 0, 'PerSession', '2026-09-02', '2026-09-02', 'Routine recall, no active disease.', '2026-08-30 04:00:00', '2026-09-02 07:40:00'),
 ('tp-05', 'pp-05', 'st-doc04', 'Whitening and hygiene — staff', 'Completed', 0, 'PerSession', '2026-09-01', '2026-09-01', 'Dr Minh as a patient, treated by Dr Quỳnh. Earns him no commission.', '2026-08-31 10:00:00', '2026-09-01 09:30:00');
@@ -78,8 +78,8 @@ INSERT INTO procedure_decision (id, procedure_id, from_status, to_status, decide
 ('d-17', 'pr-05', 'Accepted', 'Scheduled', 'u-rec01', '2026-08-24 09:30:00', NULL, NULL, NULL),
 ('d-18', 'pr-05', 'Scheduled', 'InProgress', 'u-doc04', '2026-08-25 02:00:00', NULL, NULL, NULL),
 ('d-19', 'pr-05', 'InProgress', 'Completed', 'u-doc04', '2026-08-25 03:00:00', NULL, NULL, 'Records and photographs taken.'),
--- pr-06 braces: proposed only, blocked behind manager approval
-('d-20', 'pr-06', NULL, 'Proposed', 'u-doc04', '2026-08-25 03:00:00', NULL, NULL, 'Awaiting manager approval — special procedure.'),
+-- pr-06 braces: proposed only, the patient has not decided
+('d-20', 'pr-06', NULL, 'Proposed', 'u-doc04', '2026-08-25 03:00:00', NULL, NULL, 'Special procedure; the patient is thinking it over.'),
 -- pr-07 root canal, accepted and scheduled
 ('d-21', 'pr-07', NULL, 'Proposed', 'u-doc01', '2026-08-28 02:30:00', NULL, NULL, NULL),
 ('d-22', 'pr-07', 'Proposed', 'Accepted', 'u-rec01', '2026-08-28 02:35:00', NULL, NULL, NULL),
@@ -117,7 +117,7 @@ INSERT INTO procedure_decision (id, procedure_id, from_status, to_status, decide
 -- --------------------------------------------------------------- proposals --
 INSERT INTO special_procedure_proposal (id, treatment_plan_id, proposed_by, service_category_id, clinical_justification, estimated_cost, status, reviewed_by, reviewed_at, review_note) VALUES
 ('sp-01', 'tp-01', 'u-doc01', 'sc-07', 'Non-restorable #46 already extracted. Bone volume adequate on CBCT; implant is the only fixed option that avoids preparing sound adjacent teeth.', 25000000, 'Approved', 'u-mgr01', '2026-08-25 04:00:00', 'Approved. Osstem fixture, standard rate.'),
-('sp-02', 'tp-02', 'u-doc04', 'sc-08', 'Class II div 1 with 8mm overjet and lip incompetence. Fixed appliance indicated; patient is 23 and growth is complete.', 55000000, 'Pending', NULL, NULL, NULL);
+('sp-02', 'tp-02', 'u-doc04', 'sc-08', 'Class II div 1 with 8mm overjet and lip incompetence. Fixed appliance indicated; patient is 23 and growth is complete.', 55000000, 'Approved', 'u-mgr01', '2026-08-25 03:10:00', NULL);
 
 INSERT INTO discount_proposal (id, treatment_plan_id, proposed_by, discount_type, discount_value, reason, status, reviewed_by, reviewed_at, review_note, expires_on) VALUES
 ('dp-01', 'tp-03', 'u-doc01', 'Percentage', 10, 'Long-standing patient, third course of treatment this year. Requesting a goodwill discount on the crown.', 'Approved', 'u-mgr01', '2026-08-29 01:30:00', 'Approved at 10%, until the end of the year.', '2026-12-31');

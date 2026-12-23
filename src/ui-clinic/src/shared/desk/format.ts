@@ -35,3 +35,7 @@ export const allergyOf = (recorded: string | null): string | null =>
 
 /** Lower case, no diacritics: "Lan Anh" finds "lân ánh". */
 export const plain = (text: string): string => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
+
+/** What a plan's status says on screen. Before the patient's first yes it depends on whether there is anything to agree to. */
+export const planStage = (p: { status: string; total: number }): string =>
+  p.status === 'Draft' || p.status === 'PendingApproval' ? (p.total === 0 ? 'Empty' : 'Draft') : p.status

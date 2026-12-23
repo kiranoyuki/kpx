@@ -13,7 +13,7 @@ INSERT INTO plan_decision (id, treatment_plan_id, from_status, to_status, decide
 ('pd-02', 'tp-01', 'Draft',           'PendingApproval', 'u-doc01', '2026-08-25 02:50:00', NULL),
 ('pd-03', 'tp-01', 'PendingApproval', 'Active',          'u-mgr01', '2026-08-25 04:00:00', NULL),
 ('pd-04', 'tp-02', NULL,              'Draft',           'u-doc04', '2026-08-25 03:00:00', NULL),
-('pd-05', 'tp-02', 'Draft',           'PendingApproval', 'u-doc04', '2026-08-25 03:10:00', NULL),
+('pd-05', 'tp-02', 'Draft',           'Active',          'u-pat02', '2026-08-25 03:10:00', NULL),
 ('pd-06', 'tp-03', NULL,              'Draft',           'u-doc01', '2026-08-28 02:30:00', NULL),
 ('pd-07', 'tp-03', 'Draft',           'Active',          'u-doc01', '2026-08-28 02:32:00', NULL),
 ('pd-08', 'tp-04', NULL,              'Draft',           'u-doc04', '2026-08-30 04:00:00', NULL),
