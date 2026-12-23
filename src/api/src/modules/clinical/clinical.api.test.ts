@@ -93,9 +93,9 @@ describe('AT03 — chart, plan against the finding, work at the chair', () => {
     expect(completed.statusCode).toBe(200)
     expect(completed.json()).toMatchObject({ status: 'Completed', procedureStatus: 'Completed' })
 
-    // The record: the finding, the work against it, the session on the visit.
+    // The record: the finding, now treated, the work against it, the session on the visit.
     const chart = (await get(t, '/api/clinic/patients/u-pat03/chart')).json<Chart>()
-    expect(chart.findings.find((f) => f.id === finding?.id)).toMatchObject({ toothCode: '37', layer: 'finding', status: 'Active' })
+    expect(chart.findings.find((f) => f.id === finding?.id)).toMatchObject({ toothCode: '37', layer: 'finding', status: 'Resolved' })
     expect(chart.procedureTeeth.find((p) => p.procedureId === procedureId)).toMatchObject({
       toothCode: '37',
       addressesConditionId: finding?.id,
@@ -344,5 +344,34 @@ describe('sessions at the chair', () => {
     const response = await post(t, '/api/clinic/sessions/ps-01/complete', {})
     expect(response.statusCode).toBe(409)
     expect(response.json()).toMatchObject({ error: { code: 'SESSION_NOT_OPEN' } })
+  })
+})
+
+describe('the chart inside a treatment plan', () => {
+  it('an item is proposed against a finding, and the finding must be on that tooth', async () => {
+    const t = api()
+    const propose = (toothCode: string) =>
+      post(t, '/api/clinic/plans/tp-03/procedures', { serviceCategoryId: 'sc-05', teeth: [{ toothCode, addressesConditionId: 'tc-07' }] })
+
+    expect((await propose('37')).json()).toMatchObject({ error: { code: 'FINDING_OTHER_TOOTH', field: 'addressesConditionId' } })
+    const { id } = (await propose('36')).json() as { id: string }
+    const chart = (await get(t, '/api/clinic/patients/u-pat03/chart')).json() as Chart
+    expect(chart.procedureTeeth).toContainEqual(expect.objectContaining({ procedureId: id, toothCode: '36', addressesConditionId: 'tc-07' }))
+  })
+
+  it('the chart names each service in Vietnamese and lists what the work used', async () => {
+    const chart = (await get(api(), '/api/clinic/patients/u-pat03/chart')).json() as { procedures: Array<{ id: string; serviceVi: string; materials: unknown[] }> }
+    const filling = chart.procedures.find((p) => p.id === 'pr-09')
+    expect(filling?.serviceVi).toBe('Trám răng')
+    expect(filling?.materials).toContainEqual(expect.objectContaining({ quantity: 2 }))
+  })
+
+  it('why a finding was a mistake is kept on the trail, and is optional', async () => {
+    const t = api()
+    expect((await post(t, '/api/clinic/findings/tc-09/entered-in-error', { reason: 'Wrong tooth' })).statusCode).toBe(200)
+    expect((await post(t, '/api/clinic/findings/tc-08/entered-in-error', {})).statusCode).toBe(200)
+    const { entries } = (await get(t, '/api/clinic/patients/u-pat03/clinical-trail')).json() as { entries: Array<{ entityId: string; reason: string | null }> }
+    expect(entries.find((e) => e.entityId === 'tc-09')?.reason).toBe('Wrong tooth')
+    expect(entries.find((e) => e.entityId === 'tc-08')?.reason).toBeNull()
   })
 })

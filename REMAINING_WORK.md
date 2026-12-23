@@ -39,6 +39,7 @@ To deliver them:
 
 | From | Gap | What it would take |
 |---|---|---|
+| Record in the plan (2026-12-22) | The old chart page, `/chart?person=` (`ClinicalRecordPage.tsx`), still works but nothing links to it. | Remove it, and move what its browser specs check over to the new screen. |
 | Manager login (2026-12-22) | Assistant reads Điều dưỡng and Accountant reads Thu ngân: an assumption. | The owner's word; if they are different jobs, two more roles. |
 | Manager login (2026-12-22) | Free redo of finished work ("Làm lại miễn phí") was in the prototype but has no command yet. | A command that opens a free procedure against the finished one. |
 | S14.3 | Two actions still have no actor recorded: who raised a visit wait (`visit_wait` has no `raised_by`), and who issued an invoice (`invoice` has no `issued_by`). | A column each (schema change), then a badge like the others. |

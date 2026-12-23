@@ -11,7 +11,7 @@ export const proposeProcedureBody = z.object({
   materialOptionId: optionalId,
   plannedSessions: z.number().int().min(1).max(60).default(1),
   doctorNote: optionalText(2000),
-  teeth: z.array(z.object({ toothCode, surfaces: optionalSurfaces })).max(32).default([]),
+  teeth: z.array(z.object({ toothCode, surfaces: optionalSurfaces, addressesConditionId: optionalId })).max(32).default([]),
   clinicalJustification: optionalText(2000),
 })
 
@@ -25,7 +25,7 @@ export function toProposeProcedureInput(
     materialOptionId: body.materialOptionId ?? null,
     plannedSessions: body.plannedSessions,
     doctorNote: body.doctorNote ?? null,
-    teeth: body.teeth.map((t) => ({ toothCode: t.toothCode, surfaces: t.surfaces ?? null })),
+    teeth: body.teeth.map((t) => ({ toothCode: t.toothCode, surfaces: t.surfaces ?? null, addressesConditionId: t.addressesConditionId ?? null })),
     clinicalJustification: body.clinicalJustification ?? null,
   }
 }

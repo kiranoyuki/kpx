@@ -381,13 +381,14 @@ export interface ServiceOptionRow {
   requires_material_choice: number
   pricing_basis: string
   is_special: number
+  resulting_condition_type: string | null
 }
 
 export function listServices(tx: Tx): ServiceOptionRow[] {
   return tx.all<ServiceOptionRow>(
     tx.qb
       .selectFrom('service_category')
-      .select(['id', 'name', 'description', 'requires_material_choice', 'pricing_basis', 'is_special'])
+      .select(['id', 'name', 'description', 'requires_material_choice', 'pricing_basis', 'is_special', 'resulting_condition_type'])
       .where('is_active', '=', 1)
       .orderBy('display_order', 'asc'),
   )

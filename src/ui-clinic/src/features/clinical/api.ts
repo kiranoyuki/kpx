@@ -4,6 +4,7 @@
  */
 
 import { apiFetch, jsonBody } from '../../shared/api/client'
+import type { Role } from '../../shared/desk/api'
 
 export interface ChartTooth {
   code: string
@@ -63,6 +64,7 @@ export interface ChartFinding {
   severity: string | null
   note: string | null
   observedByName: string
+  observedByRole: Role
   observedAt: string
   lastEntry: LastEntry | null
 }
@@ -101,6 +103,7 @@ export interface ChartProcedure {
   planStatus: string
   sequence: number
   service: string
+  serviceVi: string | null
   material: string | null
   status: string
   plannedSessions: number
@@ -109,6 +112,8 @@ export interface ChartProcedure {
   /** Its links can still be removed: linkable, and work has not started. */
   unlinkable: boolean
   sessions: ChartSession[]
+  /** What the work has drawn from stock so far. */
+  materials: Array<{ item: string; unit: string; quantity: number }>
 }
 
 export interface PatientChart {

@@ -9,6 +9,8 @@
 
 import type { Tx } from '@kpx/db'
 
+import { OPEN_PLAN_STATUSES, OPEN_PROCEDURE_STATUSES } from './domain/tooth-links.js'
+
 // ---- reads a command checks against ------------------------------------
 
 export interface PatientRow {
@@ -188,6 +190,8 @@ export interface NewFinding {
   note: string | null
   observedBy: string
   observedAt: string
+  /** The item whose finished work put it there. */
+  observedDuringProcedureId?: string
 }
 
 export function insertFinding(tx: Tx, finding: NewFinding): void {
@@ -203,11 +207,17 @@ export function insertFinding(tx: Tx, finding: NewFinding): void {
       note: finding.note,
       observed_by: finding.observedBy,
       observed_at: finding.observedAt,
+      observed_during_procedure_id: finding.observedDuringProcedureId ?? null,
     }),
   )
 }
 
-/** The only status change rule 15 leaves: the row stays, marked as a mistake. */
+/** Treated: the row stays, with the time the work that treated it was finished. */
+export function resolveFinding(tx: Tx, id: string, at: string): void {
+  tx.run(tx.qb.updateTable('tooth_condition').set({ status: 'Resolved', resolved_at: at }).where('id', '=', id))
+}
+
+/** Rule 15's answer to a mistake: the row stays, marked as one. */
 export function markFindingEnteredInError(tx: Tx, id: string): void {
   tx.run(
     tx.qb
@@ -323,6 +333,61 @@ export function staffNameOf(tx: Tx, staffId: string): string | undefined {
   )?.full_name
 }
 
+// ---- what finished work changes on the chart ----------------------------
+
+/** What the item's service leaves on a tooth once it is done; null for nothing. */
+export function resultingConditionOf(tx: Tx, procedureId: string): string | null {
+  return tx.get<{ result: string | null }>(
+    tx.qb
+      .selectFrom('treatment_procedure as pr')
+      .innerJoin('service_category as sc', 'sc.id', 'pr.service_category_id')
+      .select('sc.resulting_condition_type as result')
+      .where('pr.id', '=', procedureId),
+  )?.result ?? null
+}
+
+export function teethOfProcedure(
+  tx: Tx,
+  procedureId: string,
+): Array<{ tooth_code: string; surfaces: string | null; addresses_condition_id: string | null }> {
+  return tx.all<{ tooth_code: string; surfaces: string | null; addresses_condition_id: string | null }>(
+    tx.qb
+      .selectFrom('procedure_tooth')
+      .select(['tooth_code', 'surfaces', 'addresses_condition_id'])
+      .where('procedure_id', '=', procedureId)
+      .orderBy('tooth_code'),
+  )
+}
+
+/** What is on one tooth now: active and watched, not treated or mistaken. */
+export function currentFindingsOn(tx: Tx, patientId: string, toothCode: string): FindingHeadRow[] {
+  return tx.all<FindingHeadRow>(
+    tx.qb
+      .selectFrom('tooth_condition')
+      .select(['id', 'patient_id', 'tooth_code', 'surfaces', 'condition_type', 'status'])
+      .where('patient_id', '=', patientId)
+      .where('tooth_code', '=', toothCode)
+      .where('status', 'in', ['Active', 'Monitoring'])
+      .orderBy('observed_at')
+      .orderBy('id'),
+  )
+}
+
+/** Findings that work still ahead of the patient is planned against. */
+export function findingsStillNeedingWork(tx: Tx, patientId: string): string[] {
+  return tx.all<{ id: string | null }>(
+    tx.qb
+      .selectFrom('procedure_tooth as pt')
+      .innerJoin('treatment_procedure as pr', 'pr.id', 'pt.procedure_id')
+      .innerJoin('treatment_plan as tp', 'tp.id', 'pr.treatment_plan_id')
+      .select('pt.addresses_condition_id as id')
+      .where('tp.patient_id', '=', patientId)
+      .where('pt.addresses_condition_id', 'is not', null)
+      .where('pr.status', 'in', [...OPEN_PROCEDURE_STATUSES])
+      .where('tp.status', 'in', [...OPEN_PLAN_STATUSES]),
+  ).flatMap((r) => (r.id === null ? [] : [r.id]))
+}
+
 export function deleteProcedureTooth(tx: Tx, id: string): void {
   tx.run(tx.qb.deleteFrom('procedure_tooth').where('id', '=', id))
 }
@@ -372,6 +437,7 @@ export interface FindingRow {
   severity: string | null
   note: string | null
   observed_by_name: string
+  observed_by_role: string
   observed_at: string
   resolved_at: string | null
 }
@@ -391,6 +457,7 @@ export function findingsOf(tx: Tx, patientId: string): FindingRow[] {
         'c.severity as severity',
         'c.note as note',
         'u.full_name as observed_by_name',
+        'u.role as observed_by_role',
         'c.observed_at as observed_at',
         'c.resolved_at as resolved_at',
       ])
@@ -440,6 +507,7 @@ export interface PatientProcedureRow {
   plan_status: string
   sequence: number
   service: string
+  service_description: string | null
   material: string | null
   status: string
   planned_sessions: number
@@ -459,6 +527,7 @@ export function proceduresOfPatient(tx: Tx, patientId: string): PatientProcedure
         'tp.status as plan_status',
         'pr.sequence as sequence',
         'sc.name as service',
+        'sc.description as service_description',
         'mo.name as material',
         'pr.status as status',
         'pr.planned_sessions as planned_sessions',
@@ -508,6 +577,24 @@ export function sessionsFor(tx: Tx, procedureIds: readonly string[]): SessionRow
       .where('s.procedure_id', 'in', procedureIds)
       .orderBy('s.procedure_id')
       .orderBy('s.session_number'),
+  )
+}
+
+/** What each procedure drew from stock, one row per item. */
+export function materialsUsedIn(
+  tx: Tx,
+  procedureIds: readonly string[],
+): Array<{ procedure_id: string; item: string; unit: string; quantity: number }> {
+  if (procedureIds.length === 0) return []
+  return tx.all<{ procedure_id: string; item: string; unit: string; quantity: number }>(
+    tx.qb
+      .selectFrom('inventory_log as l')
+      .innerJoin('inventory_item as i', 'i.id', 'l.inventory_item_id')
+      .select((eb) => ['l.related_procedure_id as procedure_id', 'i.name as item', 'i.unit as unit', eb.fn.sum<number>('l.quantity_delta').as('quantity')])
+      .where('l.related_procedure_id', 'in', procedureIds)
+      .where('l.change_type', '=', 'Consumed')
+      .groupBy(['l.related_procedure_id', 'i.id'])
+      .orderBy('i.name'),
   )
 }
 

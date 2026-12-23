@@ -222,6 +222,8 @@ export interface PlanningOptions {
     isSpecial: boolean
     /** Today's unit price with no material chosen; null when none is in force. */
     unitPriceVnd: number | null
+    /** What it leaves on the tooth when done: the chart picks a service for a finding by it. */
+    resultingConditionType: string | null
   }>
   materials: Array<{ id: string; serviceCategoryId: string; name: string; unitPriceVnd: number | null }>
   doctors: Array<{ id: string; fullName: string; employmentStatus: string }>
@@ -252,6 +254,7 @@ export function getPlanningOptions(tx: Transactor, clock: Clock): PlanningOption
       requiresMaterialChoice: row.requires_material_choice === 1,
       pricingBasis: row.pricing_basis,
       isSpecial: row.is_special === 1,
+      resultingConditionType: row.resulting_condition_type,
     })),
     materials: listMaterials(t).map((row) => ({
       id: row.id,

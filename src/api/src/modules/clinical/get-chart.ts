@@ -12,10 +12,12 @@
 import type { Transactor } from '@kpx/db'
 
 import { canonicalStamp } from '../planning/domain/decision-chain.js'
+import { vietnameseName } from '../planning/get-plans.js'
 import {
   findingsOf,
   listClinicalStaff,
   listTeeth,
+  materialsUsedIn,
   openVisitOf,
   patientOfPerson,
   completedSessionCount,
@@ -45,6 +47,7 @@ export interface ChartFinding {
   severity: string | null
   note: string | null
   observedByName: string
+  observedByRole: string
   observedAt: string
   /** The latest trail entry on this finding; null for history from before the trail. */
   lastEntry: LastEntry | null
@@ -85,6 +88,7 @@ export interface ChartProcedure {
   planStatus: string
   sequence: number
   service: string
+  serviceVi: string | null
   material: string | null
   status: string
   plannedSessions: number
@@ -93,6 +97,8 @@ export interface ChartProcedure {
   /** Its links can still be removed: linkable, and work has not started. */
   unlinkable: boolean
   sessions: ChartSession[]
+  /** What the work has drawn from stock so far. */
+  materials: Array<{ item: string; unit: string; quantity: number }>
 }
 
 export interface PatientChart {
@@ -116,6 +122,7 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
       t,
       procedures.map((p) => p.id),
     )
+    const materials = materialsUsedIn(t, procedures.map((p) => p.id))
     const lastEntry = lastEntryByRecord(trailEntries(t, patient.id))
 
     return {
@@ -133,6 +140,7 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
         severity: row.severity,
         note: row.note,
         observedByName: row.observed_by_name,
+        observedByRole: row.observed_by_role,
         observedAt: canonicalStamp(row.observed_at),
         lastEntry: lastEntry.get(row.id) ?? null,
       })),
@@ -154,6 +162,7 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
         planStatus: row.plan_status,
         sequence: row.sequence,
         service: row.service,
+        serviceVi: vietnameseName(row.service_description),
         material: row.material,
         status: row.status,
         plannedSessions: row.planned_sessions,
@@ -174,6 +183,7 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
             nextStepNote: s.next_step_note,
             lastEntry: lastEntry.get(s.id) ?? null,
           })),
+        materials: materials.filter((m) => m.procedure_id === row.id).map((m) => ({ item: m.item, unit: m.unit, quantity: -Number(m.quantity) })),
       })),
     }
   })

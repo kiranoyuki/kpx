@@ -5,6 +5,33 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-22 — The clinical record is read and written inside the treatment plan
+
+**Was.** Hồ sơ lâm sàng sat under Bệnh nhân: a chart on the patient's page and a detailed page
+behind it. Turning a finding into plan work meant changing screens and retyping the tooth, and
+finishing the work changed nothing on the chart.
+
+**Now.**
+
+- **One place.** A plan has two tabs, Kế hoạch and Hồ sơ lâm sàng. The record shows the whole
+  mouth, not only this plan's teeth, so a problem outside the plan is not missed; the plan's own
+  teeth are underlined. The patient's page keeps a short list that leads into the open plan. A
+  patient with no open plan has the same record at `/patients/:id/record`.
+- **Not in any plan.** A finding that needs treatment and has no item is counted on the tab and
+  named on the plan. An item covers the finding it names (`procedure_tooth.addresses_condition_id`),
+  or whatever is on its tooth when it names none. A reminder only: it stops nothing.
+- **The chart follows the work**, as `entities.md` (ToothCondition) already said it should. The
+  session that finishes an item charts `service_category.resulting_condition_type` on its teeth and
+  marks the findings it treated Resolved, in the same write, each with a trail row. A finding that
+  also needs other work waits for it: caries under a root canal and a crown is treated when both
+  are done. An extraction ends everything on the tooth. Rule 15 holds: no row is removed.
+
+**Unchanged.** No schema change. Work finished before this ruling left its finding Active; the
+screens read it as treated, and no row is rewritten. The older detailed page still answers at
+`/chart?person=` but nothing links to it.
+
+---
+
 ## 2026-12-22 — The manager is the only staff login; the other roles are bookkeeping
 
 **Was.** Each role signed in and reached its own part of the clinic app (slice S14's matrix,

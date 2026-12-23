@@ -1,12 +1,13 @@
 /**
  * One treatment plan, start to finish: where it stands, every item with the one
- * thing to do next, what it costs, its invoices, and who did what. The manager
- * makes every move here (`decisions.md`, 2026-12-22).
+ * thing to do next, what it costs, its invoices, and who did what. The patient's
+ * clinical record is its second tab. The manager makes every move here
+ * (`decisions.md`, 2026-12-22).
  */
 
 import { Button } from 'antd'
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 
 import { useClinic, type InvoiceSummary, type LedgerEntry, type PlanItem, type PlanPageData, type UnbilledPlan } from '../../shared/desk/api'
 import { allergyOf, dayMonth, money } from '../../shared/desk/format'
@@ -15,23 +16,54 @@ import { Empty, PageHead, PatientLink, Sheet, Status, Waiting, When, Who } from 
 import { useT } from '../../shared/i18n/messages'
 import { InvoiceTable } from '../cashier/InvoiceTable'
 import { useMoneyForms } from '../cashier/useMoneyForms'
+import type { PatientChart } from '../clinical/api'
+import { PatientRecord } from '../clinical/PatientRecord'
+import { recordMessages } from '../clinical/recordMessages'
+import { isCurrent, unplanned } from '../clinical/teeth'
+import { useFindingWords } from '../clinical/useFindingWords'
 import { LedgerList } from '../ledger/LedgerList'
 import { useAppointmentForms } from '../scheduling/useAppointmentForms'
+import { ItemActions } from './ItemActions'
 import { planMessages } from './messages'
 import { usePlanForms } from './usePlanForms'
 
 const TRACK = ['Draft', 'PendingApproval', 'Active', 'Completed']
 const SHORT = 6
 
-export function PlanPage() {
-  const { planId = '' } = useParams()
+export function PlanPage({ tab = 'plan' }: { tab?: 'plan' | 'record' }) {
+  const { planId = '', tooth } = useParams()
   const query = useClinic<PlanPageData>(`/plans/${planId}`)
-  return query.data === undefined ? <Waiting query={query} /> : <Plan key={planId} plan={query.data} />
+  return query.data === undefined ? <Waiting query={query} /> : <Plan key={planId} plan={query.data} tab={tab} tooth={tooth} />
 }
 
-function Plan({ plan }: { plan: PlanPageData }) {
+function Plan({ plan, tab, tooth }: { plan: PlanPageData; tab: 'plan' | 'record'; tooth: string | undefined }) {
   const t = useT(planMessages)
   const d = useT(deskMessages)
+  const r = useT(recordMessages)
+  const chart = useClinic<PatientChart>(`/patients/${plan.personId}/chart`).data
+  const allergy = allergyOf(plan.allergies)
+  const missing = chart === undefined ? 0 : unplanned(chart).length
+  const here = `/plans/${plan.id}`
+  return (
+    <>
+      <PageHead
+        title={plan.title} back={{ to: '/plans', label: t('all') }}
+        sub={<span className="k-row" style={{ gap: '4px 14px' }}><PatientLink id={plan.personId} name={plan.patientName} /><Who role="Doctor" name={plan.doctorName} /><span>{t.value('pay', plan.paymentMode)}</span></span>}
+      />
+      {allergy !== null && <p className="k-notice k-red" style={{ marginBottom: 16 }}>{d('allergy', { what: allergy })}</p>}
+      <nav className="k-tabs" aria-label={t('tabs')}>
+        <Link to={here} aria-current={tab === 'plan' ? 'page' : undefined}>{t('plan')}</Link>
+        <Link to={`${here}/record`} aria-current={tab === 'record' ? 'page' : undefined}>{r('title')}{missing > 0 && <> <b className="k-count" title={t('unplannedCount')}>{missing}</b></>}</Link>
+      </nav>
+      {tab === 'record' ? <PatientRecord personId={plan.personId} base={`${here}/record`} tooth={tooth} plan={plan} /> : <Overview plan={plan} chart={chart} />}
+    </>
+  )
+}
+
+function Overview({ plan, chart }: { plan: PlanPageData; chart: PatientChart | undefined }) {
+  const t = useT(planMessages)
+  const d = useT(deskMessages)
+  const words = useFindingWords()
   const forms = usePlanForms()
   const moneyForms = useMoneyForms()
   const [whole, setWhole] = useState(false)
@@ -47,16 +79,12 @@ function Plan({ plan }: { plan: PlanPageData }) {
     if (step !== undefined && TRACK.indexOf(status) <= at) return dayMonth(step.date)
     return status === 'PendingApproval' ? t('ifReview') : ''
   }
-  const allergy = allergyOf(plan.allergies)
+  const missing = live && chart !== undefined ? unplanned(chart) : []
+  const only = missing.length === 1 && missing[0] !== undefined ? words.onTooth(missing[0]) : ''
   const asked = plan.procedures.filter((i) => i.status === 'Proposed')
 
   return (
     <>
-      <PageHead
-        title={plan.title} back={{ to: '/plans', label: t('all') }}
-        sub={<span className="k-row" style={{ gap: '4px 14px' }}><PatientLink id={plan.personId} name={plan.patientName} /><Who role="Doctor" name={plan.doctorName} /><span>{t.value('pay', plan.paymentMode)}</span></span>}
-      />
-      {allergy !== null && <p className="k-notice k-red" style={{ marginBottom: 16 }}>{d('allergy', { what: allergy })}</p>}
       <div className="k-split">
         <div className="k-stack">
           <Sheet pad>
@@ -94,7 +122,13 @@ function Plan({ plan }: { plan: PlanPageData }) {
             )}
           >
             {plan.procedures.length === 0 ? <Empty>{t('noItems')}</Empty> : (
-              <ul className="k-list">{plan.procedures.map((i) => <Item key={i.id} plan={plan} item={i} live={live} forms={forms} />)}</ul>
+              <ul className="k-list">{plan.procedures.map((i) => <Item key={i.id} plan={plan} item={i} chart={chart} forms={forms} />)}</ul>
+            )}
+            {missing[0] !== undefined && (
+              <div className="k-pad k-row k-nudge" data-testid="unplanned">
+                <span>{missing.length > 1 ? t('manyUnplanned', { n: missing.length }) : t('oneUnplanned', { what: only.charAt(0).toUpperCase() + only.slice(1) })}</span>
+                <Link className="k-btn" to={`/plans/${plan.id}/record/${missing[0].toothCode}`}>{t('seeRecord')}</Link>
+              </div>
             )}
             <div className="k-pad k-row" style={{ borderTop: '1px solid var(--line)', justifyContent: 'space-between' }}>
               <span>{t('value')} <b className="k-num">{money(plan.valueVnd)}</b> <span className="k-dim">{t('beforeVat')}</span></span>
@@ -135,13 +169,11 @@ function Plan({ plan }: { plan: PlanPageData }) {
   )
 }
 
-function Item({ plan, item, live, forms }: { plan: PlanPageData; item: PlanItem; live: boolean; forms: ReturnType<typeof usePlanForms> }) {
+function Item({ plan, item, chart, forms }: { plan: PlanPageData; item: PlanItem; chart: PatientChart | undefined; forms: ReturnType<typeof usePlanForms> }) {
   const t = useT(planMessages)
+  const words = useFindingWords()
   const appointments = useAppointmentForms()
   const visit = item.nextVisit
-  const ended = ['Completed', 'Skipped'].includes(item.status)
-  const recordLabel = item.plannedSessions > 1 ? t('session', { n: item.sessionsDone + 1, total: item.plannedSessions }) : t('result')
-  const locked = item.isSpecial && plan.status !== 'Active'
   return (
     <li data-testid="plan-item">
       <div>
@@ -153,28 +185,16 @@ function Item({ plan, item, live, forms }: { plan: PlanPageData; item: PlanItem;
           {visit !== null && <button type="button" className="k-link k-sub" onClick={() => void appointments.openOn(visit.date, visit.id)}><When date={visit.date} time={visit.time} /></button>}
         </div>
         {item.doctorNote !== null && item.doctorNote !== '' && <div className="k-sub">{item.doctorNote}</div>}
+        {item.teeth.length > 0 && (
+          <div className="k-row k-sub" style={{ gap: '2px 14px' }}>
+            {item.teeth.map(({ toothCode }) => {
+              const now = item.teeth.length > 1 ? undefined : chart?.findings.find((f) => f.toothCode === toothCode && isCurrent(f))
+              return <span key={toothCode}><Link to={`/plans/${plan.id}/record/${toothCode}`}>{t('toothRecord', { code: toothCode })}</Link>{now !== undefined && `: ${words.state(now)}`}</span>
+            })}
+          </div>
+        )}
       </div>
-      {live && !ended && (
-        <div className="k-row">
-          {item.status === 'Proposed' && <><Button type="primary" onClick={() => forms.accept(plan, [item])}>{t('accept')}</Button><Button onClick={() => forms.decline(plan, item)}>{t('decline')}</Button></>}
-          {item.status === 'Accepted' && (locked ? <span className="k-sub">{t('startFirst')}</span> : <><Button type="primary" onClick={() => forms.book(plan, item)}>{t('book')}</Button><Button onClick={() => forms.startWork(plan, item)}>{t('doNow')}</Button></>)}
-          {item.status === 'Scheduled' && (
-            <>
-              {/* Booked in name only: its time has passed or was cancelled, so it needs a new one. */}
-              {visit === null && <Button type="primary" onClick={() => forms.book(plan, item)}>{t('book')}</Button>}
-              <Button type={visit === null ? 'default' : 'primary'} onClick={() => (item.openSession === null ? forms.startWork(plan, item) : forms.session(plan, item))}>{item.openSession === null ? t('startWork') : recordLabel}</Button>
-              <Button onClick={() => forms.unbook(item)}>{t('unbook')}</Button>
-            </>
-          )}
-          {item.status === 'InProgress' && (
-            <>
-              <Button type="primary" onClick={() => forms.session(plan, item)}>{recordLabel}</Button>
-              {item.plannedSessions > 1 && visit === null && <Button onClick={() => forms.book(plan, item)}>{t('bookNext')}</Button>}
-            </>
-          )}
-          {item.status === 'Declined' ? <Button onClick={() => forms.repropose(plan, item)}>{t('repropose')}</Button> : <button type="button" className="k-link k-sub" onClick={() => void forms.skip(plan, item)}>{t('skip')}</button>}
-        </div>
-      )}
+      <ItemActions plan={plan} item={item} />
     </li>
   )
 }

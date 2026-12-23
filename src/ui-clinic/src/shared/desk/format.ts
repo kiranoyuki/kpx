@@ -11,6 +11,11 @@ export const fullDate = (date: string): string => `${dayMonth(date)}/${date.slic
 const CLINIC_NOW = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 /** Now on the clinic's wall clock, whatever the browser's zone: `2026-09-04 17:00`. */
 export const clinicNow = (): string => CLINIC_NOW.format(new Date()).replace(', ', ' ')
+/** A stored instant on the clinic's wall clock. */
+export const clinicAt = (instant: string): { date: string; time: string } => {
+  const at = CLINIC_NOW.format(new Date(instant)).replace(', ', ' ')
+  return { date: at.slice(0, 10), time: at.slice(11) }
+}
 export const todayHere = (): string => clinicNow().slice(0, 10)
 export const shiftDay = (date: string, days: number): string => dayjs(date).add(days, 'day').format('YYYY-MM-DD')
 

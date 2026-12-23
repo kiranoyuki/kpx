@@ -648,6 +648,8 @@ A proposal is a *drawing*, not a fact. The chart shows three layers, and only on
 
 For a single-session procedure — most of them — the final session *is* the session, so "completed session updates the record" holds exactly. For a multi-session crown, the `Crown` condition appears when it is cemented, not when the tooth is prepared.
 
+The same final session marks the findings the work treated as `Resolved`: the one each `ProcedureTooth` addresses, or the open problems on the tooth when it names none. A finding that other unfinished work also addresses waits for that work.
+
 > **The dental exam needs no entity of its own.** An exam is already a `TreatmentProcedure` of a Consultation category: billable, dated, attributed to a doctor. `observedDuringProcedureId` groups the findings charted at it. One nullable FK does the work of a whole `DentalExamination` table, and the exam gets billed through the same path as every other piece of work.
 
 **Relationships**

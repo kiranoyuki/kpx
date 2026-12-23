@@ -19,6 +19,8 @@ export type Field =
   | (Named & { kind: 'number' | 'money'; value?: number | null | undefined; min?: number; decimals?: number })
   | (Named & { kind: 'select'; options: ReadonlyArray<{ value: string; label: string }>; value?: string | null | undefined; blank?: string })
   | (Named & { kind: 'check'; label: string; value?: boolean })
+  /** Any of a few one-letter choices, kept as the letters in the order offered: tooth surfaces, "MOD". */
+  | (Named & { kind: 'letters'; options: ReadonlyArray<{ value: string; label: string }>; value?: string | null | undefined })
   /**
    * "Ghi nhận cho": prefilled, and never required — a missing name never stops
    * an entry. `value: null` starts empty; `undefined` offers the last one used.
