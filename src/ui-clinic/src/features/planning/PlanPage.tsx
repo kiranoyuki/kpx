@@ -6,25 +6,24 @@
  */
 
 import { Button } from 'antd'
+import type { UseQueryResult } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
-import { useClinic, type InvoiceSummary, type LedgerEntry, type PlanItem, type PlanPageData, type UnbilledPlan } from '../../shared/desk/api'
+import { useClinic, type InvoiceSummary, type LedgerEntry, type PlanPageData, type UnbilledPlan } from '../../shared/desk/api'
 import { allergyOf, dayMonth, money, planStage } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
-import { Empty, PageHead, PatientLink, Sheet, Status, Waiting, When, Who } from '../../shared/desk/parts'
+import { PageHead, PatientLink, Sheet, Status, Waiting, Who } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
 import { InvoiceTable } from '../cashier/InvoiceTable'
 import { useMoneyForms } from '../cashier/useMoneyForms'
 import type { PatientChart } from '../clinical/api'
 import { PatientRecord } from '../clinical/PatientRecord'
 import { recordMessages } from '../clinical/recordMessages'
-import { isCurrent, unplanned } from '../clinical/teeth'
-import { useFindingWords } from '../clinical/useFindingWords'
+import { unplanned } from '../clinical/teeth'
 import { LedgerList } from '../ledger/LedgerList'
-import { useAppointmentForms } from '../scheduling/useAppointmentForms'
-import { ItemActions } from './ItemActions'
 import { planMessages } from './messages'
+import { PlanItems } from './PlanItems'
 import { usePlanForms } from './usePlanForms'
 
 const TRACK = ['Draft', 'Active', 'Completed']
@@ -40,7 +39,8 @@ function Plan({ plan, tab, tooth }: { plan: PlanPageData; tab: 'plan' | 'record'
   const t = useT(planMessages)
   const d = useT(deskMessages)
   const r = useT(recordMessages)
-  const chart = useClinic<PatientChart>(`/patients/${plan.personId}/chart`).data
+  const chartQuery = useClinic<PatientChart>(`/patients/${plan.personId}/chart`)
+  const chart = chartQuery.data
   const allergy = allergyOf(plan.allergies)
   const missing = chart === undefined ? 0 : unplanned(chart).length
   const here = `/plans/${plan.id}`
@@ -55,15 +55,14 @@ function Plan({ plan, tab, tooth }: { plan: PlanPageData; tab: 'plan' | 'record'
         <Link to={here} aria-current={tab === 'plan' ? 'page' : undefined}>{t('plan')}</Link>
         <Link to={`${here}/record`} aria-current={tab === 'record' ? 'page' : undefined}>{r('title')}{missing > 0 && <> <b className="k-count" title={t('unplannedCount')}>{missing}</b></>}</Link>
       </nav>
-      {tab === 'record' ? <PatientRecord personId={plan.personId} base={`${here}/record`} tooth={tooth} plan={plan} /> : <Overview plan={plan} chart={chart} />}
+      {tab === 'record' ? <PatientRecord personId={plan.personId} base={`${here}/record`} tooth={tooth} plan={plan} /> : <Overview plan={plan} chart={chartQuery} />}
     </>
   )
 }
 
-function Overview({ plan, chart }: { plan: PlanPageData; chart: PatientChart | undefined }) {
+function Overview({ plan, chart }: { plan: PlanPageData; chart: UseQueryResult<PatientChart> }) {
   const t = useT(planMessages)
   const d = useT(deskMessages)
-  const words = useFindingWords()
   const forms = usePlanForms()
   const moneyForms = useMoneyForms()
   const [whole, setWhole] = useState(false)
@@ -80,9 +79,6 @@ function Overview({ plan, chart }: { plan: PlanPageData; chart: PatientChart | u
     if (step !== undefined && TRACK.indexOf(status) <= at) return dayMonth(step.date)
     return status === 'Active' ? t('whenAgreed') : ''
   }
-  const missing = live && chart !== undefined ? unplanned(chart) : []
-  const only = missing.length === 1 && missing[0] !== undefined ? words.onTooth(missing[0]) : ''
-  const asked = plan.procedures.filter((i) => i.status === 'Proposed')
 
   return (
     <>
@@ -110,32 +106,7 @@ function Overview({ plan, chart }: { plan: PlanPageData; chart: PatientChart | u
             )}
           </Sheet>
 
-          <Sheet
-            title={t('items')}
-            extra={live && (
-              <div className="k-row">
-                {asked.length > 1 && <Button onClick={() => forms.accept(plan, asked)}>{t('acceptAll', { n: asked.length })}</Button>}
-                <Button onClick={() => void forms.add(plan)}>{t('addItem')}</Button>
-              </div>
-            )}
-          >
-            {plan.procedures.length === 0 ? <Empty>{t('noItems')}</Empty> : (
-              <ul className="k-list">{plan.procedures.map((i) => <Item key={i.id} plan={plan} item={i} chart={chart} forms={forms} />)}</ul>
-            )}
-            {missing[0] !== undefined && (
-              <div className="k-pad k-row k-nudge" data-testid="unplanned">
-                <span>{missing.length > 1 ? t('manyUnplanned', { n: missing.length }) : t('oneUnplanned', { what: only.charAt(0).toUpperCase() + only.slice(1) })}</span>
-                <Link className="k-btn" to={`/plans/${plan.id}/record/${missing[0].toothCode}`}>{t('seeRecord')}</Link>
-              </div>
-            )}
-            <div className="k-pad k-row" style={{ borderTop: '1px solid var(--line)', justifyContent: 'space-between' }}>
-              <span>{t('value')} <b className="k-num">{money(plan.valueVnd)}</b> <span className="k-dim">{t('beforeVat')}</span></span>
-              <span className="k-row">
-                {plan.discount !== null && <span className="k-flag">{t('discounted', { percent: plan.discount.percent, date: dayMonth(plan.discount.expiresOn) })}</span>}
-                {live && <button type="button" className="k-link k-sub" onClick={() => forms.discount(plan)}>{plan.discount === null ? t('discount') : t('editDiscount')}</button>}
-              </span>
-            </div>
-          </Sheet>
+          <PlanItems plan={plan} chart={chart} live={live} />
 
           {plan.notes !== null && plan.notes !== '' && <Sheet pad><div><h2>{t('notes')}</h2><p className="k-sub">{plan.notes}</p></div></Sheet>}
 
@@ -164,35 +135,5 @@ function Overview({ plan, chart }: { plan: PlanPageData; chart: PatientChart | u
         </aside>
       </div>
     </>
-  )
-}
-
-function Item({ plan, item, chart, forms }: { plan: PlanPageData; item: PlanItem; chart: PatientChart | undefined; forms: ReturnType<typeof usePlanForms> }) {
-  const t = useT(planMessages)
-  const words = useFindingWords()
-  const appointments = useAppointmentForms()
-  const visit = item.nextVisit
-  return (
-    <li data-testid="plan-item">
-      <div>
-        <b className={item.status === 'Skipped' ? 'k-strike' : ''}>{forms.itemName(item)}</b> {item.isSpecial && <span className="k-flag">{t('special')}</span>}
-        <div className="k-row k-sub" style={{ gap: '2px 14px' }}>
-          <Status of="proc" value={item.status} />
-          {item.plannedSessions > 1 && <span className="k-num">{t('sessions', { done: item.sessionsDone, total: item.plannedSessions })}</span>}
-          <span className="k-num">{item.isFree ? t('free') : item.priceVnd === null ? t('noPrice') : money(item.priceVnd)}</span>
-          {visit !== null && <button type="button" className="k-link k-sub" onClick={() => void appointments.openOn(visit.date, visit.id)}><When date={visit.date} time={visit.time} /></button>}
-        </div>
-        {item.doctorNote !== null && item.doctorNote !== '' && <div className="k-sub">{item.doctorNote}</div>}
-        {item.teeth.length > 0 && (
-          <div className="k-row k-sub" style={{ gap: '2px 14px' }}>
-            {item.teeth.map(({ toothCode }) => {
-              const now = item.teeth.length > 1 ? undefined : chart?.findings.find((f) => f.toothCode === toothCode && isCurrent(f))
-              return <span key={toothCode}><Link to={`/plans/${plan.id}/record/${toothCode}`}>{t('toothRecord', { code: toothCode })}</Link>{now !== undefined && `: ${words.state(now)}`}</span>
-            })}
-          </div>
-        )}
-      </div>
-      <ItemActions plan={plan} item={item} />
-    </li>
   )
 }

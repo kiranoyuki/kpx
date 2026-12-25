@@ -17,13 +17,17 @@
  * (`NULL → Proposed`). The log is authoritative from the very first row, so
  * a procedure never exists without the decision that created it — that pair
  * is the atomicity invariant the rollback test pins (`conventions.md` §11).
+ *
+ * Several at once (`proposeProcedures`), one per tooth chosen on the chart, are
+ * one `write()` too: all of them are added or none is.
  */
 
-import type { Transactor } from '@kpx/db'
+import type { Transactor, Tx } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
 import { conflict, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
+import type { Instant } from '../../shared/time.js'
 import { linkToothWithin } from '../clinical/link-procedure-tooth.js'
 import { isPlanClosed } from './domain/plan-chain.js'
 import {
@@ -72,89 +76,98 @@ export interface ProposedProcedure {
   proposedAt: string
 }
 
-export function proposeProcedure({
-  input,
-  tx,
-  clock,
-  ids,
-  actingUserId,
-  recordedBy = actingUserId,
-}: ProposeProcedureDeps): ProposedProcedure {
+export function proposeProcedure({ input, tx, clock, ids, actingUserId, recordedBy = actingUserId }: ProposeProcedureDeps): ProposedProcedure {
+  return tx.write((t) => proposeWithin(t, { input, proposedAt: clock.now(), ids, actingUserId, recordedBy }))
+}
+
+export function proposeProcedures({ inputs, tx, clock, ids, actingUserId, recordedBy = actingUserId }: Omit<ProposeProcedureDeps, 'input'> & {
+  inputs: readonly ProposeProcedureInput[]
+}): ProposedProcedure[] {
   return tx.write((t) => {
-    const plan = getPlan(t, input.planId)
-    if (plan === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'planId')
-    if (isPlanClosed(plan.status)) throw conflict('PLAN_CLOSED')
-    const service = getService(t, input.serviceCategoryId)
-    if (service === undefined) {
-      throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'serviceCategoryId')
-    }
-    const material =
-      input.materialOptionId === null ? undefined : getMaterial(t, input.materialOptionId)
-    if (input.materialOptionId !== null && material === undefined) {
-      throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'materialOptionId')
-    }
-
-    // Rule 13 — the category says the patient must choose a material.
-    if (material === undefined && service.requires_material_choice === 1) {
-      throw unprocessable('PROC_MATERIAL_REQUIRED', undefined, 'materialOptionId')
-    }
-
-    // Rule 14 — a crown material cannot price an implant.
-    if (material !== undefined && material.service_category_id !== service.id) {
-      throw unprocessable('PROC_MATERIAL_WRONG_CATEGORY', undefined, 'materialOptionId')
-    }
-
-    const id = ids.next()
-    const sequence = nextSequence(t, input.planId)
-    insertProcedure(t, {
-      id,
-      planId: input.planId,
-      serviceCategoryId: service.id,
-      materialOptionId: input.materialOptionId,
-      sequence,
-      plannedSessions: input.plannedSessions,
-      doctorNote: input.doctorNote,
-    })
-
-    for (const tooth of input.teeth ?? []) {
-      linkToothWithin(t, {
-        input: { procedureId: id, toothCode: tooth.toothCode, surfaces: tooth.surfaces, addressesConditionId: tooth.addressesConditionId ?? null, role: null, note: null },
-        ids,
-      })
-    }
-
     const proposedAt = clock.now()
-    if (service.is_special === 1) {
-      fileSpecialServices(t, {
-        plan, procedures: proceduresOf(t, plan.id), justification: input.clinicalJustification ?? null, ids,
-        recorded: { by: recordedBy, at: proposedAt },
-      })
-    }
-
-    const decisionId = ids.next()
-    insertDecision(t, {
-      id: decisionId,
-      procedureId: id,
-      fromStatus: null,
-      toStatus: 'Proposed',
-      decidedBy: actingUserId,
-      decidedAt: proposedAt,
-      reason: null,
-      riskExplained: null,
-      note: null,
-    })
-
-    return {
-      id,
-      planId: input.planId,
-      serviceCategoryId: service.id,
-      materialOptionId: input.materialOptionId,
-      sequence,
-      status: 'Proposed',
-      plannedSessions: input.plannedSessions,
-      doctorNote: input.doctorNote,
-      decisionId,
-      proposedAt,
-    }
+    return inputs.map((input) => proposeWithin(t, { input, proposedAt, ids, actingUserId, recordedBy }))
   })
+}
+
+function proposeWithin(t: Tx, { input, proposedAt, ids, actingUserId, recordedBy }: {
+  input: ProposeProcedureInput
+  proposedAt: Instant
+  ids: Ids
+  actingUserId: string
+  recordedBy: string
+}): ProposedProcedure {
+  const plan = getPlan(t, input.planId)
+  if (plan === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'planId')
+  if (isPlanClosed(plan.status)) throw conflict('PLAN_CLOSED')
+  const service = getService(t, input.serviceCategoryId)
+  if (service === undefined) {
+    throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'serviceCategoryId')
+  }
+  const material =
+    input.materialOptionId === null ? undefined : getMaterial(t, input.materialOptionId)
+  if (input.materialOptionId !== null && material === undefined) {
+    throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'materialOptionId')
+  }
+
+  // Rule 13 — the category says the patient must choose a material.
+  if (material === undefined && service.requires_material_choice === 1) {
+    throw unprocessable('PROC_MATERIAL_REQUIRED', undefined, 'materialOptionId')
+  }
+
+  // Rule 14 — a crown material cannot price an implant.
+  if (material !== undefined && material.service_category_id !== service.id) {
+    throw unprocessable('PROC_MATERIAL_WRONG_CATEGORY', undefined, 'materialOptionId')
+  }
+
+  const id = ids.next()
+  const sequence = nextSequence(t, input.planId)
+  insertProcedure(t, {
+    id,
+    planId: input.planId,
+    serviceCategoryId: service.id,
+    materialOptionId: input.materialOptionId,
+    sequence,
+    plannedSessions: input.plannedSessions,
+    doctorNote: input.doctorNote,
+  })
+
+  for (const tooth of input.teeth ?? []) {
+    linkToothWithin(t, {
+      input: { procedureId: id, toothCode: tooth.toothCode, surfaces: tooth.surfaces, addressesConditionId: tooth.addressesConditionId ?? null, role: null, note: null },
+      ids,
+    })
+  }
+
+  if (service.is_special === 1) {
+    fileSpecialServices(t, {
+      plan, procedures: proceduresOf(t, plan.id), justification: input.clinicalJustification ?? null, ids,
+      recorded: { by: recordedBy, at: proposedAt },
+    })
+  }
+
+  const decisionId = ids.next()
+  insertDecision(t, {
+    id: decisionId,
+    procedureId: id,
+    fromStatus: null,
+    toStatus: 'Proposed',
+    decidedBy: actingUserId,
+    decidedAt: proposedAt,
+    reason: null,
+    riskExplained: null,
+    note: null,
+  })
+
+  return {
+    id,
+    planId: input.planId,
+    serviceCategoryId: service.id,
+    materialOptionId: input.materialOptionId,
+    sequence,
+    status: 'Proposed',
+    plannedSessions: input.plannedSessions,
+    doctorNote: input.doctorNote,
+    decisionId,
+    proposedAt,
+  }
 }

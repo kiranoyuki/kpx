@@ -58,7 +58,10 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
   const milkNeeded = (selected !== undefined && isMilk(selected.code)) || current.some((f) => isMilk(f.toothCode))
   const open = new Set(unplanned(chart).map((f) => f.id))
   const pick = (code: string) => void navigate(`${base}/${code}`, { replace: true })
-  const addFor = (finding: ChartFinding, main: boolean) => live && <Button type={main ? 'primary' : 'default'} onClick={() => void planForms.add(plan, { finding })}>{t('addToPlan')}</Button>
+  const addFor = (finding: ChartFinding, main: boolean) => {
+    const on = options.teeth.find((x) => x.code === finding.toothCode)
+    return live && on !== undefined && <Button type={main ? 'primary' : 'default'} onClick={() => void planForms.add(plan, on, finding)}>{t('addToPlan')}</Button>
+  }
 
   const itemLine = (item: ChartProcedure) => (
     <>
@@ -88,7 +91,7 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
                 <div><h3 className="k-big">{t('tooth', { code: selected.code })}</h3><p className="k-sub">{language === 'vi' ? selected.nameVi : selected.name}</p></div>
                 <div className="k-row">
                   <Button onClick={() => forms.record(personId, selected, language === 'vi' ? selected.nameVi : selected.name, options, plan?.doctorUserId)}>{t('record')}</Button>
-                  {live && <Button onClick={() => void planForms.add(plan, { toothCode: selected.code })}>{t('addItem')}</Button>}
+                  {live && <Button onClick={() => void planForms.add(plan, selected)}>{t('addItem')}</Button>}
                 </div>
               </div>
               <div className="k-pair">

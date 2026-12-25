@@ -51,17 +51,19 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
   await save(page, 'Save to record')
   await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Caries MO')
 
-  // The plan says it is not covered, and leads back to the tooth.
+  // The plan says it is not covered, and still leads back to the tooth's record.
   await page.getByRole('link', { name: 'Plan', exact: true }).click()
   await expect(page.getByTestId('unplanned')).toContainText('Tooth 26, caries MO. Not in any plan yet.')
+  await main(page).getByRole('button', { name: 'Choose tooth 26' }).click()
   await page.getByRole('link', { name: 'See the record' }).click()
 
   // Into the plan, with the service, tooth and surfaces filled in, and priced.
   const panel = page.getByTestId('tooth-panel')
   await panel.getByRole('button', { name: 'Add to plan' }).click()
   await expect(dialog(page)).toContainText('Composite Filling')
-  await expect(dialog(page).getByLabel('Teeth')).toHaveValue('26')
-  await expect(dialog(page).getByLabel('Surfaces')).toHaveValue('MO')
+  await expect(dialog(page)).toContainText('Add an item for tooth 26')
+  await expect(dialog(page).getByRole('checkbox', { name: /Mesial/ })).toBeChecked()
+  await expect(dialog(page).getByRole('checkbox', { name: /Occlusal/ })).toBeChecked()
   await expect(dialog(page).locator('output')).toContainText('(2 ×')
   await save(page, 'Add to plan')
   await expect(page.getByText('Not in any plan')).toHaveCount(0)

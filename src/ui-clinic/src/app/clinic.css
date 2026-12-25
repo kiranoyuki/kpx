@@ -131,6 +131,18 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 .k-jaw small { display: block; font-size: 10px; font-weight: 500; min-height: 12px; }
 .k-jaw .k-planned::after { content: ""; position: absolute; left: 5px; right: 5px; bottom: 2px; height: 3px; border-radius: 2px; background: var(--ink); }
 .k-jaw [aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: 1px; }
+.k-jaw button:disabled { cursor: default; opacity: 1; } .k-many button:not(:disabled):hover { border-color: var(--ink); }
+.k-many [aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; } .k-many [aria-pressed=true]:not(:focus-visible) { outline: 0; } .k-many [aria-pressed=true].k-planned::after { background: #fff; }
+/* Adding from the chart: services as buttons, then the form under them. */
+.k-loose { display: grid; gap: 8px; padding: 14px 16px 16px; border-top: 1px solid var(--line); } .k-loose > span { color: var(--ink-2); }
+.k-pick { border: 1px solid var(--line-2); border-radius: 6px; background: var(--paper); color: inherit; font: inherit; padding: 6px 12px; min-height: 36px; cursor: pointer; text-align: left; }
+.k-pick b { font-weight: 550; } .k-pick small { font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.k-pick:hover { border-color: var(--ink-3); } .k-pick[aria-pressed=true] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.k-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; } .k-picks small { display: block; }
+.k-tooth.k-add { border-radius: 0; } .k-add .k-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; } .k-add .k-wide { grid-column: 1 / -1; } .k-add .k-letters + .k-letters { margin-top: 8px; } .k-add .k-letters > b { width: 40px; }
+.k-field { display: grid; gap: 6px; min-width: 0; align-content: start; } .k-field .k-opt { font-weight: 400; color: var(--ink-3); margin-left: 6px; } .k-field label { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.k-new { animation: k-new 2.4s ease-out; } @keyframes k-new { from, 40% { background: #edf3fd; } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .k-new { animation: none; } }
 .k-jaw.k-milk button:first-child { grid-column: 4; } .k-jaw.k-milk button:nth-child(5) { margin-right: 6px; } .k-jaw.k-milk button:nth-child(8) { margin-right: 0; }
 .k-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--ink-2); } .k-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .k-legend i { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--line-2); } .k-legend .k-care { background: var(--bad-bg); border-color: var(--bad); } .k-legend .k-watch { background: var(--warn-bg); border-color: #d9a400; } .k-legend .k-fixed { background: #edf3fd; border-color: var(--bs); } .k-legend .k-gone { background: var(--sunk); border-style: dashed; } .k-legend .k-planned { height: 3px; border: 0; background: var(--ink); }
@@ -170,7 +182,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 .k-dialog .k-credit .k-whos { padding-bottom: 12px; }
 .k-dialog output { display: block; margin-bottom: 14px; }
 .k-dialog .k-intro { color: var(--ink-2); font-size: 13px; margin-bottom: 14px; }
-@media (max-width: 560px) { .k-dialog .k-grid2 { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .k-dialog .k-grid2, .k-add .k-grid2 { grid-template-columns: minmax(0, 1fr); } }
 .k-pay li { flex-wrap: nowrap; }
 .k-older h2 { font-size: 22px; }
 /* A table in the plan's narrower column: the button at its end must stay in sight. */

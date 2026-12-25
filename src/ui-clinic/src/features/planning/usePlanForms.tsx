@@ -12,27 +12,17 @@ import { money, todayHere } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
-import type { ChartFinding } from '../clinical/api'
-import { USUAL_RESULT } from '../clinical/teeth'
+import type { ChartFinding, ChartTooth } from '../clinical/api'
+import { recordMessages } from '../clinical/recordMessages'
 import { useFindingWords } from '../clinical/useFindingWords'
 import { useBooking } from '../scheduling/useBooking'
 import { planMessages } from './messages'
-
-/** "36, 37" → each tooth once. */
-const teethOf = (typed: Values[string]): string[] => [...new Set((text(typed) ?? '').split(/[\s,;]+/).filter((x) => x !== ''))]
-
-const surfacesOf = (typed: Values[string]): string => (text(typed) ?? '').toUpperCase().replace(/[^A-Z]/g, '')
-
-/** How many units the price covers, as the API will count them (`quote.ts`); one when nothing is typed yet. */
-function unitsOf(basis: string | undefined, v: Values): number {
-  const teeth = teethOf(v['teeth'])
-  const n = basis === 'PerTooth' ? teeth.length : basis === 'PerSurface' ? teeth.length * surfacesOf(v['surfaces']).length : basis === 'PerQuadrant' ? new Set(teeth.map((c) => c.charAt(0))).size : 1
-  return Math.max(n, 1)
-}
+import { byTooth, usualFor } from './pick'
 
 export function usePlanForms() {
   const t = useT(planMessages)
   const d = useT(deskMessages)
+  const r = useT(recordMessages)
   const ask = useAsk()
   const navigate = useNavigate()
   const patients = usePatientList().data?.patients ?? []
@@ -107,27 +97,25 @@ export function usePlanForms() {
       submit: (v) => send(`/plans/${p.id}/discount`, v),
     }),
 
-    /** `on`: the finding it treats, or only its tooth, when it is added from the clinical record. */
-    add: async (p: PlanPageData, on: { finding?: ChartFinding; toothCode?: string } = {}) => {
-      const { finding } = on
-      const toothCode = finding?.toothCode ?? on.toothCode
-      const options = await read<PlanningOptions>('/planning-options')
-      const serviceOf = (v: Values) => options.services.find((s) => s.id === v['serviceCategoryId'])
-      const materialsOf = (v: Values) => options.materials.filter((m) => m.serviceCategoryId === v['serviceCategoryId'])
-      const usual = finding === undefined ? undefined : options.services.find((s) => s.resultingConditionType === USUAL_RESULT[finding.conditionType] && s.resultingConditionType !== null)
+    /** From the clinical record: an item for one tooth, and the finding it treats. The plan page adds from its chart (`AddItems.tsx`). */
+    add: async (p: PlanPageData, tooth: ChartTooth, finding?: ChartFinding) => {
+      const { services, materials } = await read<PlanningOptions>('/planning-options')
+      const serviceOf = (v: Values) => services.find((s) => s.id === v['serviceCategoryId'])
+      const materialsOf = (v: Values) => materials.filter((m) => m.serviceCategoryId === v['serviceCategoryId'])
+      const usual = finding === undefined ? undefined : usualFor(services, finding)
       ask({
-        title: toothCode === undefined ? t('addItem') : t('addFor', { code: toothCode }), ok: t('addOk'), done: t('addDone'),
+        title: t('addFor', { code: tooth.code }), ok: t('addOk'), done: t('addDone'),
         ...(finding === undefined ? {} : { intro: `${t('treats', { what: words.onTooth(finding) })}${usual === undefined ? '' : ` ${t('usual')}`}` }),
         fields: (v) => {
           const service = serviceOf(v)
-          const materials = materialsOf(v)
-          const unit = (materials.length > 0 ? materials.find((m) => m.id === v['materialOptionId'])?.unitPriceVnd : service?.unitPriceVnd) ?? null
-          const n = unitsOf(service?.pricingBasis, v)
+          const offered = materialsOf(v)
+          const unit = (offered.length > 0 ? offered.find((m) => m.id === v['materialOptionId'])?.unitPriceVnd : service?.unitPriceVnd) ?? null
+          const bySurface = service?.pricingBasis === 'PerSurface'
+          const n = bySurface ? Math.max(text(v['surfaces'])?.length ?? 0, 1) : 1
           return [
-            { kind: 'select', name: 'serviceCategoryId', label: t('service'), blank: t('service'), value: usual?.id, options: options.services.map((s) => { const name = nameOf(s.name, s.nameVi); return { value: s.id, label: s.isSpecial ? t('specialMark', { name }) : name } }) },
-            materials.length > 0 && { kind: 'select', name: 'materialOptionId', label: t('material'), optional: !service?.requiresMaterialChoice, value: service?.requiresMaterialChoice === true ? materials[0]?.id : undefined, options: materials.map((m) => ({ value: m.id, label: m.unitPriceVnd === null ? m.name : `${m.name}, ${money(m.unitPriceVnd)}` })) },
-            { kind: 'text', name: 'teeth', label: t('teeth'), optional: true, half: true, value: toothCode },
-            service?.pricingBasis === 'PerSurface' && { kind: 'text', name: 'surfaces', label: t('surfaces'), optional: true, half: true, value: finding?.surfaces },
+            { kind: 'select', name: 'serviceCategoryId', label: t('service'), blank: t('service'), value: usual?.id, options: services.filter(byTooth).map((s) => { const name = nameOf(s.name, s.nameVi); return { value: s.id, label: s.isSpecial ? t('specialMark', { name }) : name } }) },
+            offered.length > 0 && { kind: 'select', name: 'materialOptionId', label: t('material'), optional: !service?.requiresMaterialChoice, value: service?.requiresMaterialChoice === true ? offered[0]?.id : undefined, options: offered.map((m) => ({ value: m.id, label: m.unitPriceVnd === null ? m.name : `${m.name}, ${money(m.unitPriceVnd)}` })) },
+            bySurface && { kind: 'letters', name: 'surfaces', label: t('surfaces'), value: finding?.surfaces, options: [...tooth.validSurfaces].map((s) => ({ value: s, label: r.value('surface', s) })) },
             { kind: 'number', name: 'plannedSessions', label: t('plannedSessions'), value: 1, half: true },
             unit !== null && { kind: 'node', node: <output className="k-sub">{n > 1 ? t('quoteMany', { amount: money(unit * n), n, unit: money(unit) }) : t('quote', { amount: money(unit) })}</output> },
             justify(p, service?.isSpecial === true),
@@ -137,7 +125,7 @@ export function usePlanForms() {
         onChange: (changed, v, set) => {
           if ('serviceCategoryId' in changed) set({ materialOptionId: serviceOf(v)?.requiresMaterialChoice === true ? materialsOf(v)[0]?.id : undefined })
         },
-        submit: ({ teeth, surfaces, note: doctorNote, ...v }) => send(`/plans/${p.id}/procedures`, { ...v, doctorNote, teeth: teethOf(teeth).map((code) => ({ toothCode: code, ...(surfacesOf(surfaces) === '' ? {} : { surfaces: surfacesOf(surfaces) }), ...(code === finding?.toothCode ? { addressesConditionId: finding.id } : {}) })) }),
+        submit: ({ surfaces, note: doctorNote, ...v }) => send(`/plans/${p.id}/procedures`, { ...v, doctorNote, teeth: [{ toothCode: tooth.code, surfaces, addressesConditionId: finding?.id }] }),
       })
     },
 
