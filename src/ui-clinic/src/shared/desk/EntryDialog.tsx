@@ -118,7 +118,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
           showSearch={{ filterOption: (typed, option) => plain(String(option?.label ?? '')).includes(plain(typed)) }}
         />
       )
-      case 'who': return <Select options={choices(people, f, t('dialog.manager'))} allowClear placeholder={t('dialog.none')} />
+      case 'who': return <Select options={choices(people, f, t('dialog.manager'))} allowClear placeholder={f.required === true ? undefined : t('dialog.none')} />
       case 'check': return <Checkbox>{f.label}</Checkbox>
       case 'letters': return <Checkbox.Group className="k-letters" options={f.options.map((o) => ({ value: o.value, label: <>{o.label} <span className="k-dim">{o.value}</span></> }))} />
       default: return <Input autoComplete="off" />
@@ -138,7 +138,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
     return (
       <Form.Item
         key={f.name} name={f.name} label={label} className={f.half === true || who ? undefined : 'k-wide'} initialValue={values[f.name] ?? startValue(f, people)}
-        rules={f.optional === true || who || f.kind === 'check' ? [] : [{ required: true, message: t('dialog.required'), ...(f.kind === 'text' || f.kind === 'area' ? { whitespace: true } : {}) }]}
+        rules={f.optional === true || (f.kind === 'who' && f.required !== true) || f.kind === 'check' ? [] : [{ required: true, message: t('dialog.required'), ...(f.kind === 'text' || f.kind === 'area' ? { whitespace: true } : {}) }]}
         {...(f.kind === 'check' ? { valuePropName: 'checked' } : {})}
         {...(date === undefined ? {} : {
           getValueProps: (v: string | undefined) => ({ value: v === undefined || v === '' ? null : date === 'HH:mm' ? dayjs(`2000-01-01T${v}`) : dayjs(v) }),

@@ -12,6 +12,7 @@ import { id, idParam, isCalendarDate, optionalId } from '../../platform/http/fie
 import { parseRequest } from '../../platform/http/request.js'
 import { notFound } from '../../shared/errors/AppError.js'
 import { toLocalDate } from '../../shared/time.js'
+import { findPlans, PLAN_TABS } from '../planning/find-plans.js'
 import { getCalendar } from './get-calendar.js'
 import { getFreeSlot } from './get-free-slot.js'
 import { getCashier, getPlanInvoices } from './get-money.js'
@@ -23,6 +24,8 @@ const day = z.string().trim().refine(isCalendarDate, 'must be a real calendar da
 const calendarQuery = z.object({ date: day.optional() })
 const freeSlotQuery = z.object({ doctorId: id, durationMinutes: z.coerce.number().int().min(5).max(600).default(60), from: day.optional(), personId: optionalId })
 
+const planListQuery = z.object({ tab: z.enum(PLAN_TABS).default('open'), search: z.string().max(100).default(''), page: z.coerce.number().int().min(1).default(1) })
+
 export const deskRoutes = routeGroup('desk', registerDesk)
 
 async function registerDesk(app: FastifyInstance): Promise<void> {
@@ -32,6 +35,8 @@ async function registerDesk(app: FastifyInstance): Promise<void> {
   app.get('/desk/cashier', async () => getCashier(app.tx, app.clock))
   app.get('/desk/patients', async () => ({ patients: getPatientList(app.tx, app.clock) }))
   app.get('/desk/staff', async () => getStaffList(app.tx, app.clock))
+
+  app.get('/desk/plans', async (request) => findPlans(app.tx, app.clock, parseRequest(planListQuery, request.query)))
 
   app.get('/desk/calendar', async (request) => {
     const { date } = parseRequest(calendarQuery, request.query)

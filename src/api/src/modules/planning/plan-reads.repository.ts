@@ -43,6 +43,22 @@ export function itemsOfPlans(tx: Tx, planIds: readonly string[]): PlanItemRow[] 
   )
 }
 
+export interface PlanServiceRow {
+  plan_id: string
+  service: string
+  service_description: string | null
+  status: string
+}
+
+/** Every plan's services by name, in plan order: what the plan list is searched by. */
+export function servicesOfAllPlans(tx: Tx): PlanServiceRow[] {
+  return tx.all<PlanServiceRow>(
+    tx.qb.selectFrom('treatment_procedure as pr').innerJoin('service_category as sc', 'sc.id', 'pr.service_category_id')
+      .select(['pr.treatment_plan_id as plan_id', 'sc.name as service', 'sc.description as service_description', 'pr.status as status'])
+      .orderBy('pr.sequence'),
+  )
+}
+
 export interface NextVisitRow {
   procedure_id: string
   id: string

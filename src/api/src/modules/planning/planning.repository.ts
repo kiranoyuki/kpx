@@ -34,6 +34,7 @@ export interface PlanRow {
   patient_id: string
   person_id: string
   patient_name: string
+  patient_phone: string
   doctor_id: string
   doctor_user_id: string
   doctor_name: string
@@ -58,6 +59,7 @@ function planQuery(tx: Tx) {
       'tp.patient_id as patient_id',
       'pp.user_id as person_id',
       'pu.full_name as patient_name',
+      'pu.phone as patient_phone',
       'tp.doctor_id as doctor_id',
       'sd.user_id as doctor_user_id',
       'du.full_name as doctor_name',

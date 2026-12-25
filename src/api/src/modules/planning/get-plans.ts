@@ -125,12 +125,17 @@ function toBoard(plan: PlanRow, items: readonly PricedItem[]): PlanBoardEntry {
   }
 }
 
+/** Reads and prices the items of these plans at once, then words any one of them. */
+export function boardOf(t: Tx, plans: readonly PlanRow[], today: string): (plan: PlanRow) => PlanBoardEntry {
+  const items = pricedItems(t, plans.map((p) => p.id), today)
+  return (plan) => toBoard(plan, items.get(plan.id) ?? [])
+}
+
 /** Every plan in the clinic, or one patient's, newest first. */
 export function getPlanBoard(tx: Transactor, clock: Clock, personId: string | null): PlanBoardEntry[] {
   return tx.read((t) => {
     const plans = personId === null ? allPlans(t) : plansForPerson(t, personId)
-    const items = pricedItems(t, plans.map((p) => p.id), clinicDateOf(clock.now()))
-    return plans.map((p) => toBoard(p, items.get(p.id) ?? []))
+    return plans.map(boardOf(t, plans, clinicDateOf(clock.now())))
   })
 }
 
