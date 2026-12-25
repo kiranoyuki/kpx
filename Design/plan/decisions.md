@@ -5,6 +5,27 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-25 — Items are added from the tooth chart on the plan
+
+**Was.** "Thêm hạng mục" opened a form where the tooth numbers were typed. Several teeth typed
+together became one item, and a filling could be added with no surface.
+
+**Now.** The plan page shows the patient's teeth above its items.
+
+- Pressing teeth opens the form under the chart. **Each tooth becomes an item of its own**, so the
+  patient can agree to one and refuse another. They are saved together: all of them or none
+  (`POST /plans/:id/procedure-batches`).
+- Services that are not for a tooth (Khám và tư vấn, Cạo vôi răng, Niềng răng, Tẩy trắng răng) are
+  buttons under the chart. `tooth_scope` decides which kind a service is.
+- A condition can be recorded from here too. The form then offers its usual service and surfaces.
+- The form asks for at least one surface on each tooth for a filling, because it is priced by surface.
+- A closed plan shows its teeth but nothing can be added.
+
+**Unchanged.** No table changes. The clinical record still adds an item for the tooth being read,
+one at a time. Older items on several teeth stay as they are.
+
+---
+
 ## 2026-12-23 — Only the patient decides on a plan
 
 **Was.** A plan was written as a draft, then the manager pressed "Duyệt và bắt đầu", or parked it

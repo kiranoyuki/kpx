@@ -31,9 +31,9 @@ async function newPlan(page: Page, patient: string, title: string, services: rea
   await save(page, 'Create plan')
   await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
   for (const service of services) {
-    await button(page, 'Add item').click()
-    await choose(page, 'Service', service)
-    await save(page, 'Add to plan')
+    await page.getByRole('group', { name: 'Services not for a tooth' }).getByRole('button', { name: service }).click()
+    await button(page, 'Add to plan').click()
+    await expect(page.getByTestId('plan-item').filter({ hasText: service })).toBeVisible()
   }
   await expect(page.getByTestId('plan-item')).toHaveCount(services.length)
 }
@@ -69,7 +69,9 @@ test('one plan from the first item to completed: the patient agreeing is what st
   await button(page, 'Complete the plan').click()
   await save(page, 'Complete')
   await expect(here(page)).toContainText('Completed')
-  await expect(button(page, 'Add item')).toHaveCount(0)
+  // A completed plan only shows its teeth.
+  await expect(page.getByRole('group', { name: 'Tooth chart' }).getByRole('button', { name: 'Tooth 36' })).toBeDisabled()
+  await expect(page.getByRole('group', { name: 'Services not for a tooth' })).toHaveCount(0)
 })
 
 test('a refused item is offered again, and a cancelled plan says why', async ({ page }) => {

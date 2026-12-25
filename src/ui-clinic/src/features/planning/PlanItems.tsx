@@ -1,0 +1,125 @@
+/**
+ * The items of a plan under the patient's teeth. While the plan is open the
+ * chart is how items are added (`AddItems.tsx`); a closed one only shows it.
+ */
+
+import { Button } from 'antd'
+import type { UseQueryResult } from '@tanstack/react-query'
+import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+
+import { useClinic, type PlanItem, type PlanningOptions, type PlanPageData } from '../../shared/desk/api'
+import { dayMonth, money } from '../../shared/desk/format'
+import { Empty, Sheet, Status, Waiting, When } from '../../shared/desk/parts'
+import { useT } from '../../shared/i18n/messages'
+import type { ClinicalOptions, PatientChart } from '../clinical/api'
+import { Odontogram } from '../clinical/Odontogram'
+import { recordMessages } from '../clinical/recordMessages'
+import { isCurrent, isMilk, unplanned } from '../clinical/teeth'
+import { useFindingWords } from '../clinical/useFindingWords'
+import { useAppointmentForms } from '../scheduling/useAppointmentForms'
+import { AddItems } from './AddItems'
+import { ItemActions } from './ItemActions'
+import { planMessages } from './messages'
+import { NOTHING, pickTooth } from './pick'
+import { usePlanForms } from './usePlanForms'
+
+export function PlanItems({ plan, chart, live }: { plan: PlanPageData; chart: UseQueryResult<PatientChart>; live: boolean }) {
+  const t = useT(planMessages)
+  const options = useClinic<PlanningOptions>('/planning-options')
+  const clinical = useClinic<ClinicalOptions>('/clinical-options')
+  if (chart.data === undefined) return <Sheet title={t('items')} pad><Waiting query={chart} /></Sheet>
+  if (options.data === undefined) return <Sheet title={t('items')} pad><Waiting query={options} /></Sheet>
+  if (clinical.data === undefined) return <Sheet title={t('items')} pad><Waiting query={clinical} /></Sheet>
+  return <Items plan={plan} chart={chart.data} live={live} options={options.data} clinical={clinical.data} />
+}
+
+function Items({ plan, chart, live, options, clinical }: { plan: PlanPageData; chart: PatientChart; live: boolean; options: PlanningOptions; clinical: ClinicalOptions }) {
+  const t = useT(planMessages)
+  const r = useT(recordMessages)
+  const words = useFindingWords()
+  const forms = usePlanForms()
+  const panel = useRef<HTMLDivElement>(null)
+  const [picked, setPicked] = useState(NOTHING)
+  const [milkOn, setMilkOn] = useState(false)
+  const [added, setAdded] = useState<readonly string[]>([])
+
+  const planned = new Set(plan.procedures.filter((i) => !['Declined', 'Skipped'].includes(i.status)).flatMap((i) => i.teeth.map((x) => x.toothCode)))
+  // Never hidden while one of them holds something or is chosen.
+  const milkNeeded = [...picked.teeth, ...planned].some(isMilk) || chart.findings.some((f) => isCurrent(f) && isMilk(f.toothCode))
+  const missing = live ? unplanned(chart) : []
+  const first = missing[0]
+  const only = missing.length === 1 && first !== undefined ? words.onTooth(first) : ''
+  const asked = plan.procedures.filter((i) => i.status === 'Proposed')
+
+  return (
+    <Sheet
+      title={t('items')}
+      extra={(
+        <div className="k-row">
+          {live && asked.length > 1 && <Button onClick={() => forms.accept(plan, asked)}>{t('acceptAll', { n: asked.length })}</Button>}
+          {!milkNeeded && <button type="button" className="k-link k-sub" onClick={() => setMilkOn(!milkOn)}>{milkOn ? r('hideMilk') : r('showMilk')}</button>}
+        </div>
+      )}
+    >
+      {live && <p className="k-pad" style={{ paddingBottom: 0 }}>{t('pickTeeth')}</p>}
+      <Odontogram chart={chart} planned={planned} selected={picked.teeth} milk={milkOn || milkNeeded} onPick={live ? (code) => setPicked(pickTooth(picked, code, options.services)) : undefined} />
+      {live && (
+        <AddItems
+          plan={plan} chart={chart} options={options} clinical={clinical} picked={picked} onPick={setPicked} itemName={forms.itemName} panel={panel}
+          onAdded={(ids) => { setPicked(NOTHING); setAdded(ids) }}
+        />
+      )}
+      <div style={{ borderTop: '1px solid var(--line)' }}>
+        {plan.procedures.length === 0 ? <Empty>{t('noItems')}</Empty> : (
+          <ul className="k-list">{plan.procedures.map((i) => <Item key={i.id} plan={plan} item={i} chart={chart} forms={forms} added={added.includes(i.id)} />)}</ul>
+        )}
+      </div>
+      {first !== undefined && (
+        <div className="k-pad k-row k-nudge" data-testid="unplanned">
+          <span>{missing.length > 1 ? t('manyUnplanned', { n: missing.length }) : t('oneUnplanned', { what: only.charAt(0).toUpperCase() + only.slice(1) })}</span>
+          {!picked.teeth.includes(first.toothCode) && (
+            <Button onClick={() => { setPicked({ ...NOTHING, teeth: [first.toothCode] }); requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'center' })) }}>{t('chooseTooth', { code: first.toothCode })}</Button>
+          )}
+        </div>
+      )}
+      <div className="k-pad k-row" style={{ borderTop: '1px solid var(--line)', justifyContent: 'space-between' }}>
+        <span>{t('value')} <b className="k-num">{money(plan.valueVnd)}</b> <span className="k-dim">{t('beforeVat')}</span></span>
+        <span className="k-row">
+          {plan.discount !== null && <span className="k-flag">{t('discounted', { percent: plan.discount.percent, date: dayMonth(plan.discount.expiresOn) })}</span>}
+          {live && <button type="button" className="k-link k-sub" onClick={() => forms.discount(plan)}>{plan.discount === null ? t('discount') : t('editDiscount')}</button>}
+        </span>
+      </div>
+    </Sheet>
+  )
+}
+
+function Item({ plan, item, chart, forms, added }: { plan: PlanPageData; item: PlanItem; chart: PatientChart; forms: ReturnType<typeof usePlanForms>; added: boolean }) {
+  const t = useT(planMessages)
+  const words = useFindingWords()
+  const appointments = useAppointmentForms()
+  const visit = item.nextVisit
+  return (
+    <li data-testid="plan-item" className={added ? 'k-new' : undefined}>
+      <div>
+        <b className={item.status === 'Skipped' ? 'k-strike' : ''}>{forms.itemName(item)}</b> {item.isSpecial && <span className="k-flag">{t('special')}</span>}
+        <div className="k-row k-sub" style={{ gap: '2px 14px' }}>
+          <Status of="proc" value={item.status} />
+          {item.plannedSessions > 1 && <span className="k-num">{t('sessions', { done: item.sessionsDone, total: item.plannedSessions })}</span>}
+          <span className="k-num">{item.isFree ? t('free') : item.priceVnd === null ? t('noPrice') : money(item.priceVnd)}</span>
+          {visit !== null && <button type="button" className="k-link k-sub" onClick={() => void appointments.openOn(visit.date, visit.id)}><When date={visit.date} time={visit.time} /></button>}
+        </div>
+        {item.doctorNote !== null && item.doctorNote !== '' && <div className="k-sub">{item.doctorNote}</div>}
+        {item.teeth.length > 0 && (
+          <div className="k-row k-sub" style={{ gap: '2px 14px' }}>
+            {item.teeth.map(({ toothCode }) => {
+              const now = item.teeth.length > 1 ? undefined : chart.findings.find((f) => f.toothCode === toothCode && isCurrent(f))
+              return <span key={toothCode}><Link to={`/plans/${plan.id}/record/${toothCode}`}>{t('toothRecord', { code: toothCode })}</Link>{now !== undefined && `: ${words.state(now)}`}</span>
+            })}
+          </div>
+        )}
+      </div>
+      <ItemActions plan={plan} item={item} />
+    </li>
+  )
+}

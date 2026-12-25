@@ -220,6 +220,8 @@ export interface PlanningOptions {
     nameVi: string | null
     pricingBasis: string
     isSpecial: boolean
+    /** None, SingleTooth, MultiTooth, Quadrant, Arch or FullMouth: whether it is added by choosing teeth. */
+    toothScope: string
     /** Today's unit price with no material chosen; null when none is in force. */
     unitPriceVnd: number | null
     /** What it leaves on the tooth when done: the chart picks a service for a finding by it. */
@@ -254,6 +256,7 @@ export function getPlanningOptions(tx: Transactor, clock: Clock): PlanningOption
       requiresMaterialChoice: row.requires_material_choice === 1,
       pricingBasis: row.pricing_basis,
       isSpecial: row.is_special === 1,
+      toothScope: row.tooth_scope,
       resultingConditionType: row.resulting_condition_type,
     })),
     materials: listMaterials(t).map((row) => ({

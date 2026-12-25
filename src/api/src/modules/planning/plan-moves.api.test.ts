@@ -113,6 +113,36 @@ describe('the one-time fix for plans from before (db/upgrades)', () => {
 })
 
 describe('items', () => {
+  it('several teeth become one item each, added together or not at all', async () => {
+    const t = api()
+    const { id } = await draft(t)
+    const filling = (toothCode: string, surfaces: string) => ({ serviceCategoryId: 'sc-03', materialOptionId: 'mo-fill-std', teeth: [{ toothCode, surfaces }] })
+    const teeth = () => t.rows(`SELECT pt.tooth_code, pt.surfaces FROM procedure_tooth pt JOIN treatment_procedure pr ON pr.id = pt.procedure_id
+      WHERE pr.treatment_plan_id = ? ORDER BY pr.sequence`, id)
+    const count = () => t.row('SELECT count(*) AS n FROM treatment_procedure WHERE treatment_plan_id = ?', id).n
+    const before = count()
+
+    // 47 has no incisal edge: the good one before it goes too.
+    const [refused, error] = await t.post(`/plans/${id}/procedure-batches`, { procedures: [filling('46', 'MO'), filling('47', 'I')] })
+    expect([refused, error.error.code, count()]).toEqual([422, 'PROC_TOOTH_SURFACES_INVALID', before])
+
+    const [status, made] = await t.post(`/plans/${id}/procedure-batches`, { procedures: [filling('46', 'MO'), filling('47', 'O')] })
+    expect([status, made.procedures.length]).toEqual([201, 2])
+    expect(teeth()).toEqual([{ tooth_code: '46', surfaces: 'MO' }, { tooth_code: '47', surfaces: 'O' }])
+
+    t.breakWritesTo('procedure_decision')
+    expect((await t.post(`/plans/${id}/procedure-batches`, { procedures: [filling('36', 'O')] }))[0]).toBe(500)
+    expect(count()).toBe(before + 2)
+  })
+
+  it('several special items share the one justification', async () => {
+    const t = api()
+    const [, plan] = await t.post('/plans', { personId: 'u-pat04', doctorId: 'st-doc01', title: 'Two implants', paymentMode: 'PerSession' })
+    const implant = (toothCode: string) => ({ serviceCategoryId: 'sc-07', materialOptionId: 'mo-impl-oss', teeth: [{ toothCode }], clinicalJustification: 'Both missing.' })
+    expect((await t.post(`/plans/${plan.id}/procedure-batches`, { procedures: [implant('36'), implant('46')] }))[0]).toBe(201)
+    expect(proposals(t, plan.id).map((p) => p.clinical_justification)).toEqual(['Both missing.', 'Both missing.'])
+  })
+
   it('the patient agrees to several at once, written down as the patient\'s decision', async () => {
     const t = api()
     const { id, item } = await draft(t)

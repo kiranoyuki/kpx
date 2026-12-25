@@ -13,8 +13,8 @@ import { createPlan } from './create-plan.js'
 import { createPlanBody, toCreatePlanInput } from './create-plan.http.js'
 import { idParam } from '../../platform/http/fields.js'
 import { getPlanBoard, getPlanDetail, getPlanningOptions, getProcedureTrail } from './get-plans.js'
-import { proposeProcedure } from './propose-procedure.js'
-import { proposeProcedureBody, toProposeProcedureInput } from './propose-procedure.http.js'
+import { proposeProcedure, proposeProcedures } from './propose-procedure.js'
+import { proposeProcedureBody, proposeProceduresBody, toProposeProcedureInput } from './propose-procedure.http.js'
 import { recordDecision } from './record-decision.js'
 import { recordDecisionBody, toRecordDecisionInput } from './record-decision.http.js'
 import { quoteProposal } from './quote-proposal.js'
@@ -106,6 +106,13 @@ async function registerPlanning(app: FastifyInstance): Promise<void> {
       ...move(request),
     })
     return reply.status(201).send(procedure)
+  })
+
+  app.post('/plans/:id/procedure-batches', async (request, reply) => {
+    const { id } = parseRequest(idParam, request.params)
+    const body = parseRequest(proposeProceduresBody, request.body)
+    const procedures = proposeProcedures({ inputs: body.procedures.map((p) => toProposeProcedureInput(id, p)), ...move(request) })
+    return reply.status(201).send({ procedures })
   })
 
   app.get('/procedures/:id/decisions', async (request) => {

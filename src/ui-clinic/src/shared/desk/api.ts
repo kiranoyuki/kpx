@@ -205,7 +205,7 @@ export interface PlanPageData extends PlanEntry {
 }
 
 export interface PlanningOptions {
-  services: Array<{ id: string; name: string; nameVi: string | null; requiresMaterialChoice: boolean; pricingBasis: string; isSpecial: boolean; unitPriceVnd: number | null; resultingConditionType: string | null }>
+  services: Array<{ id: string; name: string; nameVi: string | null; requiresMaterialChoice: boolean; pricingBasis: string; toothScope: string; isSpecial: boolean; unitPriceVnd: number | null; resultingConditionType: string | null }>
   materials: Array<{ id: string; serviceCategoryId: string; name: string; unitPriceVnd: number | null }>
 }
 

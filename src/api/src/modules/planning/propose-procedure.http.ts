@@ -15,6 +15,9 @@ export const proposeProcedureBody = z.object({
   clinicalJustification: optionalText(2000),
 })
 
+/** One item per tooth chosen on the chart: at most every tooth there is. */
+export const proposeProceduresBody = z.object({ procedures: z.array(proposeProcedureBody).min(1).max(52) })
+
 export function toProposeProcedureInput(
   planId: string,
   body: z.infer<typeof proposeProcedureBody>,
