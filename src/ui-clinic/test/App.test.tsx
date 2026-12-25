@@ -4,6 +4,7 @@ import { App } from '../src/app/App'
 import { queryClient } from '../src/app/queryClient'
 import { setSignedOut } from '../src/shared/api/actingUser'
 import { getLanguage, setLanguage } from '../src/shared/i18n/language'
+import { setViewRole } from '../src/shared/role/viewRole'
 
 const ALL_GROUPS = ['people', 'scheduling', 'visits', 'followUps', 'planning', 'clinical', 'billing', 'inventory', 'notifications', 'attendance', 'payroll', 'ledger', 'desk']
 const manager = { id: 'u-mgr01', name: 'Nguyễn Thị Hương', role: 'Manager', groups: ALL_GROUPS }
@@ -41,6 +42,7 @@ afterEach(() => {
   cleanup()
   setLanguage('en')
   setSignedOut(false)
+  setViewRole('Manager')
   localStorage.clear()
 })
 
@@ -64,24 +66,45 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: 'Treatment plans' })).toBeInTheDocument()
   })
 
-  it('offers no way to act as a doctor or receptionist', async () => {
+  const places = () => [...screen.getByRole('navigation', { name: 'Main' }).querySelectorAll('a')].map((a) => a.getAttribute('href'))
+  const pick = async (role: string) => {
+    fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Viewing as' }))
+    fireEvent.click(await screen.findByTitle(role))
+  }
+
+  it('shows the receptionist two places, and every request is still the manager’s', async () => {
     api()
     render(<App />)
+    await pick('Receptionist')
 
-    expect(await screen.findByText('Nguyễn Thị Hương')).toBeInTheDocument()
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(places()).toEqual(['/', '/calendar'])
+    expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument()
+    expect(screen.queryByTestId('inbox-badge')).not.toBeInTheDocument()
+    expect(sessionStorage.getItem('kpx.viewRole')).toBe('Receptionist')
+    for (const [, init] of vi.mocked(fetch).mock.calls) expect(new Headers(init?.headers).get('X-Acting-User') ?? 'u-mgr01').toBe('u-mgr01')
   })
 
-  it('signs out to a choice between manager and patient, and back in', async () => {
+  it('takes the doctor from a hidden page to Treatment plans', async () => {
+    api()
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Today' })
+    await pick('Doctor')
+
+    expect(places()).toEqual(['/plans', '/patients', '/calendar', '/ledger'])
+    expect(window.location.pathname).toBe('/plans')
+  })
+
+  it('signs out to a choice of role or the patient site, and back in', async () => {
     api()
     render(<App />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
     expect(screen.getByRole('heading', { name: 'Who are you coming in as?' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Patient' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'I am a patient' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Role' })).toBeInTheDocument()
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clinic manager' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enter the clinic' }))
     expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument()
   })
 

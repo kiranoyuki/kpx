@@ -9,6 +9,7 @@ import { money, planStage, plain } from '../../shared/desk/format'
 import { Empty, PageHead, PatientLink, Sheet, Status, Waiting, When } from '../../shared/desk/parts'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
+import { useSeesMoney } from '../../shared/role/viewRole'
 import { patientMessages } from './deskMessages'
 import { usePatientForms } from './usePatientForms'
 
@@ -20,6 +21,7 @@ export function PatientsPage() {
   const query = usePatientList()
   const plans = useClinic<{ plans: PlanEntry[] }>('/plans').data?.plans ?? []
   const forms = usePatientForms()
+  const seesMoney = useSeesMoney()
   if (params.has('person')) return <Navigate replace to={`/patients/${params.get('person') ?? ''}`} />
 
   const wanted = plain(typed.trim())
@@ -33,7 +35,7 @@ export function PatientsPage() {
         <Sheet scroll>
           {shown.length === 0 ? <Empty>{t('none')}</Empty> : (
             <table>
-              <thead><tr><th>{t('col.patient')}</th><th>{t('col.plans')}</th><th>{t('col.next')}</th><th className="k-r">{t('col.owed')}</th></tr></thead>
+              <thead><tr><th>{t('col.patient')}</th><th>{t('col.plans')}</th><th>{t('col.next')}</th>{seesMoney && <th className="k-r">{t('col.owed')}</th>}</tr></thead>
               <tbody>
                 {shown.map((p) => {
                   const open = plans.filter((x) => x.personId === p.id && ['Draft', 'PendingApproval', 'Active'].includes(x.status))
@@ -42,7 +44,7 @@ export function PatientsPage() {
                       <td><b><PatientLink id={p.id} name={p.fullName} /></b><div className="k-sub k-num">{p.phone}</div></td>
                       <td>{open.length === 0 ? <span className="k-dim">{t('nothing')}</span> : open.map((x) => <div key={x.id}><Link to={`/plans/${x.id}`}>{x.title}</Link> <Status of="plan" value={planStage(x)} /></div>)}</td>
                       <td>{p.next === null ? <span className="k-dim">{t('notBooked')}</span> : <><When date={p.next.date} time={p.next.time} /><div className="k-sub">{nameOf(p.next.service, p.next.serviceVi) || p.next.notes || t('consultation')}</div></>}</td>
-                      <td className="k-r k-num">{p.owedVnd > 0 ? money(p.owedVnd) : <span className="k-dim">0 đ</span>}</td>
+                      {seesMoney && <td className="k-r k-num">{p.owedVnd > 0 ? money(p.owedVnd) : <span className="k-dim">0 đ</span>}</td>}
                     </tr>
                   )
                 })}

@@ -6,12 +6,14 @@ import { deskMessages } from '../../shared/desk/messages'
 import { Empty, Meter, PatientLink, Status, Who } from '../../shared/desk/parts'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
+import { useSeesMoney } from '../../shared/role/viewRole'
 import { planMessages } from './messages'
 
 export function PlanTable({ plans, withPatient = false }: { plans: readonly PlanEntry[]; withPatient?: boolean }) {
   const t = useT(planMessages)
   const d = useT(deskMessages)
   const nameOf = useServiceName()
+  const seesMoney = useSeesMoney()
   if (plans.length === 0) return <Empty>{t('none')}</Empty>
   const next = (p: PlanEntry): string => {
     if (p.next === null) return ''
@@ -22,7 +24,7 @@ export function PlanTable({ plans, withPatient = false }: { plans: readonly Plan
   return (
     <div className="k-scroll">
       <table>
-        <thead><tr><th>{t('col.plan')}</th><th>{t('col.status')}</th><th>{t('col.done')}</th><th>{t('col.next')}</th><th className="k-r">{t('col.value')}</th></tr></thead>
+        <thead><tr><th>{t('col.plan')}</th><th>{t('col.status')}</th><th>{t('col.done')}</th><th>{t('col.next')}</th>{seesMoney && <th className="k-r">{t('col.value')}</th>}</tr></thead>
         <tbody>
           {plans.map((p) => (
             <tr key={p.id} data-testid="plan-row">
@@ -34,7 +36,7 @@ export function PlanTable({ plans, withPatient = false }: { plans: readonly Plan
               <td><Status of="plan" value={planStage(p)} />{p.isSpecial && <div className="k-sub">{t('hasSpecial')}</div>}</td>
               <td><Meter done={p.done} total={p.total} bar={p.bar} /></td>
               <td>{next(p) || <span className="k-dim">{t('nothing')}</span>}</td>
-              <td className="k-r k-num">{money(p.valueVnd)}</td>
+              {seesMoney && <td className="k-r k-num">{money(p.valueVnd)}</td>}
             </tr>
           ))}
         </tbody>

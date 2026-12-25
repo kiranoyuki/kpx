@@ -17,6 +17,7 @@ import { useServiceName } from '../../shared/desk/useServiceName'
 import { errorText } from '../../shared/forms/fieldErrors'
 import { useLanguage } from '../../shared/i18n/language'
 import { useT } from '../../shared/i18n/messages'
+import { useSeesMoney } from '../../shared/role/viewRole'
 import type { ClinicalOptions, PatientChart } from '../clinical/api'
 import { recordMessages } from '../clinical/recordMessages'
 import { isCurrent } from '../clinical/teeth'
@@ -59,12 +60,13 @@ export function AddItems(props: AddItemsProps) {
 function ServiceButton({ service, options, on, onClick }: { service: Service; options: PlanningOptions; on: boolean; onClick: () => void }) {
   const t = useT(planMessages)
   const nameOf = useServiceName()
+  const seesMoney = useSeesMoney()
   const prices = options.materials.filter((m) => m.serviceCategoryId === service.id).flatMap((m) => m.unitPriceVnd ?? [])
   const amount = prices.length > 0 ? Math.min(...prices) : service.unitPriceVnd
   const said = amount === null ? t('noPrice') : service.pricingBasis === 'PerSurface' ? t('perSurface', { amount: money(amount) }) : new Set(prices).size > 1 ? t('from', { amount: money(amount) }) : money(amount)
   return (
     <button type="button" className="k-pick" aria-pressed={on} onClick={onClick}>
-      <b>{nameOf(service.name, service.nameVi)}</b> <small>{said}{service.isSpecial && `, ${t('special').toLowerCase()}`}</small>
+      <b>{nameOf(service.name, service.nameVi)}</b> <small>{[seesMoney && said, service.isSpecial && t('special').toLowerCase()].filter(Boolean).join(', ')}</small>
     </button>
   )
 }
@@ -77,6 +79,7 @@ function AddForm({ plan, chart, options, clinical, picked, onPick, onAdded, item
   const language = useLanguage()
   const record = useRecordForms(chart)
   const people = usePeople()
+  const seesMoney = useSeesMoney()
   const queryClient = useQueryClient()
   const { message } = App.useApp()
   const [sessions, setSessions] = useState(1)
@@ -124,7 +127,7 @@ function AddForm({ plan, chart, options, clinical, picked, onPick, onAdded, item
     ]
   })
   const doctors = people.filter((p) => p.role === 'Doctor' && (p.working || p.userId === plan.doctorUserId)).map((p) => ({ value: p.userId, label: p.name }))
-  const quote = missing === 'surface' ? t('needsSurface') : missing !== null ? t('needsService') : unitVnd === null ? t('noPrice')
+  const quote = missing === 'surface' ? t('needsSurface') : missing !== null ? t('needsService') : !seesMoney ? '' : unitVnd === null ? t('noPrice')
     : units > 1 ? t('quoteMany', { amount: money(unitVnd * units), n: units, unit: money(unitVnd) }) : t('quote', { amount: money(unitVnd) })
 
   return (
@@ -173,7 +176,7 @@ function AddForm({ plan, chart, options, clinical, picked, onPick, onAdded, item
             <Labelled id="add-material" label={t('material')}>
               <Select
                 id="add-material" value={material?.id} allowClear={!service.requiresMaterialChoice} onChange={(id: string | undefined) => onPick({ ...picked, serviceId: service.id, materialId: id })}
-                options={materials.map((m) => ({ value: m.id, label: m.unitPriceVnd === null ? m.name : `${m.name}, ${money(m.unitPriceVnd)}` }))}
+                options={materials.map((m) => ({ value: m.id, label: m.unitPriceVnd === null || !seesMoney ? m.name : `${m.name}, ${money(m.unitPriceVnd)}` }))}
               />
             </Labelled>
           )}

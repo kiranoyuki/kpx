@@ -12,6 +12,7 @@ import { allergyOf, money } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { Empty, PageHead, Sheet, Waiting, When } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
+import { useSeesMoney } from '../../shared/role/viewRole'
 import { InvoiceTable } from '../cashier/InvoiceTable'
 import { UnbilledList } from '../cashier/CashierPage'
 import { useMoneyForms } from '../cashier/useMoneyForms'
@@ -54,6 +55,7 @@ export function PatientPage() {
   const cash = useMoneyForms()
   const appointments = useAppointmentForms()
   const book = useBooking()
+  const seesMoney = useSeesMoney()
   if (query.data === undefined) return <Waiting query={query} />
 
   const p = query.data
@@ -87,13 +89,15 @@ export function PatientPage() {
               </ul>
             )}
           </Sheet>
-          {p.unbilled.length > 0 && <Sheet title={t('unbilled')}><UnbilledList plans={p.unbilled} own /></Sheet>}
-          <Sheet
-            title={t('invoices')}
-            extra={<div className="k-row"><span className="k-sub">{p.owedVnd > 0 && <>{t('owes')} <b className="k-num">{money(p.owedVnd)}</b>. </>}{t('holding')} <b className="k-num">{money(p.depositVnd)}</b></span><Button onClick={() => cash.deposit(p.id)}>{t('deposit')}</Button></div>}
-          >
-            <InvoiceTable invoices={p.invoices} own />
-          </Sheet>
+          {seesMoney && p.unbilled.length > 0 && <Sheet title={t('unbilled')}><UnbilledList plans={p.unbilled} own /></Sheet>}
+          {seesMoney && (
+            <Sheet
+              title={t('invoices')}
+              extra={<div className="k-row"><span className="k-sub">{p.owedVnd > 0 && <>{t('owes')} <b className="k-num">{money(p.owedVnd)}</b>. </>}{t('holding')} <b className="k-num">{money(p.depositVnd)}</b></span><Button onClick={() => cash.deposit(p.id)}>{t('deposit')}</Button></div>}
+            >
+              <InvoiceTable invoices={p.invoices} own />
+            </Sheet>
+          )}
         </div>
         <aside className="k-stack">
           <HealthSheet personId={p.id} />

@@ -15,6 +15,7 @@ import { allergyOf, dayMonth, money, planStage } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { PageHead, PatientLink, Sheet, Status, Waiting, Who } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
+import { useSeesMoney } from '../../shared/role/viewRole'
 import { InvoiceTable } from '../cashier/InvoiceTable'
 import { useMoneyForms } from '../cashier/useMoneyForms'
 import type { PatientChart } from '../clinical/api'
@@ -65,6 +66,7 @@ function Overview({ plan, chart }: { plan: PlanPageData; chart: UseQueryResult<P
   const d = useT(deskMessages)
   const forms = usePlanForms()
   const moneyForms = useMoneyForms()
+  const seesMoney = useSeesMoney()
   const [whole, setWhole] = useState(false)
   const history = useClinic<{ entries: LedgerEntry[]; total: number }>(`/ledger?planId=${plan.id}&limit=${whole ? '1000' : String(SHORT)}`)
   const bills = useClinic<{ invoices: InvoiceSummary[]; unbilled: UnbilledPlan | null }>(`/desk/plans/${plan.id}/invoices`)
@@ -110,17 +112,19 @@ function Overview({ plan, chart }: { plan: PlanPageData; chart: UseQueryResult<P
 
           {plan.notes !== null && plan.notes !== '' && <Sheet pad><div><h2>{t('notes')}</h2><p className="k-sub">{plan.notes}</p></div></Sheet>}
 
-          <Sheet
-            title={t('invoices')}
-            extra={bills.data?.unbilled != null && (
-              <div className="k-row">
-                <span className="k-sub">{t('ready', { amount: money(bills.data.unbilled.amountVnd) })}</span>
-                <Button onClick={() => bills.data?.unbilled != null && moneyForms.bill(bills.data.unbilled)}>{t('bill')}</Button>
-              </div>
-            )}
-          >
-            {bills.data === undefined ? <div className="k-pad"><Waiting query={bills} /></div> : <InvoiceTable invoices={bills.data.invoices} own />}
-          </Sheet>
+          {seesMoney && (
+            <Sheet
+              title={t('invoices')}
+              extra={bills.data?.unbilled != null && (
+                <div className="k-row">
+                  <span className="k-sub">{t('ready', { amount: money(bills.data.unbilled.amountVnd) })}</span>
+                  <Button onClick={() => bills.data?.unbilled != null && moneyForms.bill(bills.data.unbilled)}>{t('bill')}</Button>
+                </div>
+              )}
+            >
+              {bills.data === undefined ? <div className="k-pad"><Waiting query={bills} /></div> : <InvoiceTable invoices={bills.data.invoices} own />}
+            </Sheet>
+          )}
         </div>
 
         <aside>
@@ -128,7 +132,7 @@ function Overview({ plan, chart }: { plan: PlanPageData; chart: UseQueryResult<P
             {history.data === undefined ? <div className="k-pad"><Waiting query={history} /></div> : <LedgerList entries={history.data.entries} withPatient={false} />}
             {history.data !== undefined && history.data.total > history.data.entries.length && (
               <div className="k-pad" style={{ borderTop: '1px solid var(--line)' }}>
-                <button type="button" className="k-link" onClick={() => setWhole(true)}>{t('wholeHistory', { n: history.data.total })}</button>
+                <button type="button" className="k-link" onClick={() => setWhole(true)}>{seesMoney ? t('wholeHistory', { n: history.data.total }) : t('fullHistory')}</button>
               </div>
             )}
           </Sheet>
