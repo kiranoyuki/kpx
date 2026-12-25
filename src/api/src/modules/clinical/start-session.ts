@@ -7,6 +7,7 @@
  * | 20   | `SESSION_NEEDS_ACCEPTED` | `procedureId` | 422    |
  * | —    | `SESSION_ALREADY_OPEN`   | `procedureId` | 409    |
  * | —    | `PLAN_CLOSED`            | —             | 409    |
+ * | —    | `PLAN_SPECIAL_JUSTIFICATION_REQUIRED` | `clinicalJustification` | 422 |
  *
  * Nobody named as the performer means the plan's own doctor: the name is
  * bookkeeping, and a missing one never stops the work being recorded.
@@ -36,6 +37,7 @@ import type { Ids } from '../../shared/ids.js'
 import type { Instant } from '../../shared/time.js'
 import { advanceProcedure } from '../planning/advance-procedure.js'
 import { isPlanClosed } from '../planning/domain/plan-chain.js'
+import { justifySpecials } from '../planning/special-services.js'
 import { appendClinicalEntry } from './append-clinical-entry.js'
 import {
   insertSession,
@@ -53,6 +55,8 @@ export interface StartSessionInput {
   performedBy: string | null
   assistantId: string | null
   nextStepNote: string | null
+  /** Only for an older special item with none on file (`special-services.ts`). */
+  clinicalJustification?: string | null
 }
 
 export interface StartSessionDeps {
@@ -62,6 +66,8 @@ export interface StartSessionDeps {
   ids: Ids
   /** `app_user.id` of whoever records it — the decisions' `decided_by`. */
   actingUserId: string
+  /** The login typing it in. Defaults to `actingUserId`. */
+  recordedBy?: string
 }
 
 export interface StartedSession {
@@ -76,12 +82,12 @@ export interface StartedSession {
   procedureStatus: string
 }
 
-export function startSession({ input, tx, clock, ids, actingUserId }: StartSessionDeps): StartedSession {
-  return tx.write((t) => startSessionWithin(t, { input, at: clock.now(), ids, actingUserId }))
+export function startSession({ input, tx, clock, ids, actingUserId, recordedBy = actingUserId }: StartSessionDeps): StartedSession {
+  return tx.write((t) => startSessionWithin(t, { input, at: clock.now(), ids, actingUserId, recordedBy }))
 }
 
 /** The same, inside the caller's write (`record-session.ts`). */
-export function startSessionWithin(t: Tx, { input, at, ids, actingUserId }: { input: StartSessionInput; at: Instant; ids: Ids; actingUserId: string }): StartedSession {
+export function startSessionWithin(t: Tx, { input, at, ids, actingUserId, recordedBy }: { input: StartSessionInput; at: Instant; ids: Ids; actingUserId: string; recordedBy: string }): StartedSession {
   const procedure = procedureContext(t, input.procedureId)
   if (procedure === undefined) throw notFound('NOT_FOUND')
 
@@ -101,6 +107,9 @@ export function startSessionWithin(t: Tx, { input, at, ids, actingUserId }: { in
   }
   if (input.assistantId !== null && staffNameOf(t, input.assistantId) === undefined) {
     throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'assistantId')
+  }
+  if (procedure.is_special === 1) {
+    justifySpecials(t, { planId: procedure.plan_id, justification: input.clinicalJustification ?? null, recordedBy, at, ids })
   }
 
   const visitId = openVisitOf(t, procedure.person_id)?.id ?? null

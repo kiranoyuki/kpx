@@ -51,7 +51,7 @@ export interface TreatmentPlan {
   id: string; title: string; status: PlanStatus; doctorName: string; paymentMode: 'Upfront' | 'PerSession'; updatedAt: string
   procedures: Array<{ id: string; sequence: number; service: string; material: string | null; status: string }>
   /** Why the doctor recommends each special service. */
-  specialServices: Array<{ id: string; service: string; reason: string }>
+  specialServices: Array<{ service: string; reason: string }>
   discounts: PlanDiscount[]
 }
 

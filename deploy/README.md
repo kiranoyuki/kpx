@@ -132,8 +132,21 @@ Rebooting the VM also deploys the latest images.
 
 **Data fixes.** A database already in use keeps its data across deploys, so a
 release that changes what stored values mean comes with a script in
-`db/upgrades/`. Run it once, after deploying, with a backup taken first. Rehearse
-it on that backup before touching the live file.
+`db/upgrades/`. Run it right after deploying that release. `db/upgrade.sh` takes a
+backup, then applies all of the script or none of it.
+
+```sh
+FIX=2026-12-23-patient-decides
+
+# Rehearse on a copy. The app keeps running.
+kpx "sudo docker compose exec api sqlite3 /data/kpx.db \".backup '/data/rehearsal.db'\""
+kpx "sudo docker compose exec -e DATABASE_PATH=/data/rehearsal.db api ./db/upgrade.sh $FIX"
+
+# For real. The API is stopped, because only one process may write.
+kpx "sudo docker compose stop api && sudo docker compose run --rm --no-deps api ./db/upgrade.sh $FIX; sudo docker compose start api"
+```
+
+The backup stays in the volume as `/data/kpx.db.before-<fix>-<time>`.
 
 ## Run the stack locally
 

@@ -11,7 +11,7 @@ const PLAN: TreatmentPlan = {
     { id: 'procedure-a', sequence: 1, service: 'Implant placement', material: 'Titanium fixture', status: 'Accepted' },
     { id: 'procedure-b', sequence: 2, service: 'Final crown', material: null, status: 'Proposed' },
   ],
-  specialServices: [{ id: 'special-a', service: 'Bone graft', reason: 'Insufficient bone volume' }],
+  specialServices: [{ service: 'Bone graft', reason: 'Insufficient bone volume' }],
   discounts: [
     { id: 'discount-pending', title: 'Percentage', status: 'Pending', reason: 'Family of staff', reviewNote: null, reviewedByName: null, reviewedAt: null },
     { id: 'discount-approved', title: 'FixedAmount', status: 'Approved', reason: 'Ten years with the clinic', reviewNote: 'Approved at 10%', reviewedByName: 'Manager Hương', reviewedAt: '2026-12-02T09:30:00Z' },
@@ -90,6 +90,16 @@ describe('the patient treatment-plan portal', () => {
     expect(within(card).getAllByText('Not reviewed yet')).toHaveLength(3)
     expect(within(card).getByText('Approved at 10%')).toBeInTheDocument()
     expect(within(card).getByText('Manager Hương')).toBeInTheDocument()
+  })
+
+  it('asks nothing of the patient while the plan has nothing standing in it', async () => {
+    const declined = PLAN.procedures.map((p) => ({ ...p, status: 'Declined' }))
+    vi.stubGlobal('fetch', respond([{ ...PLAN, id: 'empty', procedures: [] }, { ...PLAN, id: 'declined', procedures: declined }]))
+    signInPatient('patient-a')
+    openPortal()
+
+    expect(await screen.findAllByText('Being prepared')).toHaveLength(2)
+    expect(screen.queryByText('Awaiting your decision')).not.toBeInTheDocument()
   })
 
   it('shows an empty account without inventing a plan', async () => {

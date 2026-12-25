@@ -94,7 +94,7 @@ async function registerPlanning(app: FastifyInstance): Promise<void> {
   app.post('/procedures/:id/appointments', async (request, reply) => {
     const { id } = parseRequest(idParam, request.params)
     const body = parseRequest(bookProcedureBody, request.body)
-    const booked = bookProcedure({ procedureId: id, input: toBookProcedureInput(body), ...move(request) })
+    const booked = bookProcedure({ procedureId: id, input: toBookProcedureInput(body), clinicalJustification: body.clinicalJustification ?? null, ...move(request) })
     return reply.status(201).send(booked)
   })
 

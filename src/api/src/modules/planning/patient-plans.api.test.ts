@@ -21,6 +21,16 @@ describe('the patient\'s own plans', () => {
       .toMatchObject({ id: 'tp-02', status: 'Active', discounts: [], specialServices: [{ service: 'Orthodontic Braces', reason: expect.stringContaining('Class II div 1') as string }] })
   })
 
+  it('gives each reason once, and none for a service the patient turned down', async () => {
+    const t = api()
+    const special = async () => (await t.inject({ method: 'GET', url: '/api/patient/plans', as: 'u-pat02' })).json<{ plans: Array<{ specialServices: unknown[] }> }>().plans[0]?.specialServices
+    t.db.sqlite.exec(`INSERT INTO special_procedure_proposal (id, treatment_plan_id, proposed_by, service_category_id, clinical_justification, status, reviewed_by, reviewed_at)
+      SELECT 'sp-again', treatment_plan_id, proposed_by, service_category_id, clinical_justification, status, reviewed_by, reviewed_at FROM special_procedure_proposal WHERE id = 'sp-02'`)
+    expect(await special()).toHaveLength(1)
+    t.db.sqlite.exec("UPDATE treatment_procedure SET status = 'Declined' WHERE id = 'pr-06'")
+    expect(await special()).toEqual([])
+  })
+
   it('scopes plans to the caller and includes discounts', async () => {
     const t = api()
     const response = await t.inject({ method: 'GET', url: '/api/patient/plans', as: 'u-pat03' })

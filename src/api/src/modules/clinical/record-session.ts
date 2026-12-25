@@ -19,14 +19,16 @@ import { completeSessionWithin, type CompletedSession } from './complete-session
 import { startSessionWithin } from './start-session.js'
 
 export interface RecordSessionDeps {
-  input: { procedureId: string; performedBy: string | null; assistantId: string | null; progressNote: string | null; nextStepNote: string | null }
+  input: { procedureId: string; performedBy: string | null; assistantId: string | null; progressNote: string | null; nextStepNote: string | null; clinicalJustification?: string | null }
   tx: Transactor
   clock: Clock
   ids: Ids
   actingUserId: string
+  /** The login typing it in. Defaults to `actingUserId`. */
+  recordedBy?: string
 }
 
-export function recordSession({ input, tx, clock, ids, actingUserId }: RecordSessionDeps): CompletedSession {
+export function recordSession({ input, tx, clock, ids, actingUserId, recordedBy = actingUserId }: RecordSessionDeps): CompletedSession {
   return tx.write((t) => {
     if (procedureContext(t, input.procedureId) === undefined) throw notFound('NOT_FOUND')
     const at = clock.now()
@@ -39,8 +41,8 @@ export function recordSession({ input, tx, clock, ids, actingUserId }: RecordSes
       setSessionStaff(t, open.id, { performedBy: input.performedBy, assistantId: input.assistantId })
     }
     const sessionId = open?.id ?? startSessionWithin(t, {
-      input: { procedureId: input.procedureId, performedBy: input.performedBy, assistantId: input.assistantId, nextStepNote: null },
-      at, ids, actingUserId,
+      input: { procedureId: input.procedureId, performedBy: input.performedBy, assistantId: input.assistantId, nextStepNote: null, clinicalJustification: input.clinicalJustification ?? null },
+      at, ids, actingUserId, recordedBy,
     }).id
     return completeSessionWithin(t, {
       input: { sessionId, progressNote: input.progressNote, nextStepNote: input.nextStepNote, dictatedBy: null },

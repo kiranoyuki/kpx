@@ -14,13 +14,16 @@ export interface PatientDiscount {
   reviewedAt: string | null
 }
 
-/** Why the doctor recommends each special service. Information, not an approval. */
-function specialServices(tx: Tx, planId: string): Array<{ id: string; service: string; reason: string }> {
-  return tx.all<{ id: string; service: string; reason: string }>(tx.qb
+/** Why the doctor recommends each special service still in the plan, each reason once. Information, not an approval. */
+function specialServices(tx: Tx, planId: string): Array<{ service: string; reason: string }> {
+  return tx.all<{ service: string; reason: string }>(tx.qb
     .selectFrom('special_procedure_proposal as sp')
     .innerJoin('service_category as sc', 'sc.id', 'sp.service_category_id')
-    .select(['sp.id as id', 'sc.name as service', 'sp.clinical_justification as reason'])
-    .where('sp.treatment_plan_id', '=', planId).where('sp.status', '!=', 'Rejected').orderBy('sp.id'))
+    .select(['sc.name as service', 'sp.clinical_justification as reason']).distinct()
+    .where('sp.treatment_plan_id', '=', planId).where('sp.status', '!=', 'Rejected')
+    .where('sp.service_category_id', 'in', tx.qb.selectFrom('treatment_procedure').select('service_category_id')
+      .where('treatment_plan_id', '=', planId).where('status', 'not in', ['Declined', 'Skipped']))
+    .orderBy('service').orderBy('reason'))
 }
 
 function discounts(tx: Tx, planId: string): PatientDiscount[] {

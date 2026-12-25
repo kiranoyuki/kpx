@@ -19,7 +19,7 @@
 
 import type { FastifyInstance } from 'fastify'
 
-import { attributedTo } from '../../platform/auth/attribution.js'
+import { attributedTo, loginOf } from '../../platform/auth/attribution.js'
 import { routeGroup } from '../../platform/auth/permissions.js'
 import { notFound, unauthorized } from '../../shared/errors/AppError.js'
 import { parseRequest } from '../../platform/http/request.js'
@@ -110,6 +110,7 @@ async function registerClinical(app: FastifyInstance): Promise<void> {
       clock: app.clock,
       ids: app.ids,
       actingUserId: attributedTo(request),
+      recordedBy: loginOf(request),
     })
     return reply.status(201).send(session)
   })
@@ -121,8 +122,9 @@ async function registerClinical(app: FastifyInstance): Promise<void> {
       input: {
         procedureId: id, performedBy: body.performedBy ?? null, assistantId: body.assistantId ?? null,
         progressNote: body.progressNote ?? null, nextStepNote: body.nextStepNote ?? null,
+        clinicalJustification: body.clinicalJustification ?? null,
       },
-      tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: attributedTo(request),
+      tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: attributedTo(request), recordedBy: loginOf(request),
     })
     return reply.status(201).send(session)
   })

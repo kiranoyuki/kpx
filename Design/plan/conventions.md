@@ -171,7 +171,8 @@ insert
 ```
 
 It also means nothing else may write to the file: no hand fixes in a SQL client against the
-live database, no scripts run directly against it.
+live database, no scripts run directly against it. The one exception is a data fix from
+`db/upgrades/`, run by `db/upgrade.sh` with the API stopped (`deploy/README.md`).
 
 If a second writer ever becomes necessary — horizontal scaling, a cron worker, a blue/green
 deploy overlap — the transaction strategy must be revisited first. The options are

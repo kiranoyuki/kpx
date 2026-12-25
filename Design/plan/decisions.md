@@ -20,14 +20,17 @@ with "Để chờ duyệt" (2026-12-22). A special service could not be booked u
 
 - The `plan_decision` row for Draft → Active names the patient.
 - A special service (Implant, Niềng răng) needs the doctor's justification when it is **added**,
-  once per plan. One added before this ruling is asked for it when the patient agrees to it.
+  once per plan. One added before this ruling is asked for it when the patient agrees to it, or,
+  if they already had, when it is booked or started.
 - Routes gone: `/plans/:id/start`, `/hold`, `/return`. Codes gone: `PLAN_EMPTY`, `PLAN_NOT_STARTED`.
 - `special_procedure_proposal` is where the justification is kept. A row is filed as `Approved`
   with the login and the time; nobody reviews it, and the patient's site shows only the reason.
 
 **Unchanged.** No table changes. `PendingApproval` stays an allowed value because old
 `plan_decision` rows name it, but nothing moves a plan there. Discounts are still the clinic's
-decision. Databases already in use need `db/upgrades/2026-12-23-patient-decides.sql` once.
+decision. Databases already in use need `db/upgrades/2026-12-23-patient-decides.sql` once
+(`db/upgrade.sh`), right after the deploy: until then a plan whose items were all agreed under the
+old rules stays "Chờ BN đồng ý" and cannot be completed.
 
 ---
 

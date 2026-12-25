@@ -135,7 +135,8 @@ CREATE TABLE discount_proposal (
 );
 
 
--- Doctor's request to include a service flagged is_special; manager approves.
+-- The doctor's justification for a service flagged is_special. Since 2026-12-23
+-- nobody approves it: a row is filed as Approved, with who recorded it and when.
 CREATE TABLE special_procedure_proposal (
     id                     TEXT PRIMARY KEY,
     treatment_plan_id      TEXT NOT NULL REFERENCES treatment_plan(id) ON DELETE CASCADE,

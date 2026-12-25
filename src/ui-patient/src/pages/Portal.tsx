@@ -142,13 +142,19 @@ function DiscountList({ plan }: { plan: TreatmentPlan }) {
   )
 }
 
+/** Before the patient's first yes, a plan with nothing standing in it asks them nothing. */
+function stageOf(plan: TreatmentPlan): PlanStatus | 'Empty' {
+  const waiting = plan.status === 'Draft' || plan.status === 'PendingApproval'
+  return waiting && plan.procedures.every((p) => p.status === 'Declined' || p.status === 'Skipped') ? 'Empty' : plan.status
+}
+
 function PlanCard({ plan }: { plan: TreatmentPlan }) {
   const t = useWords()
   const { lang } = useLang()
   return (
     <Card data-testid="treatment-plan" title={plan.title} style={{ marginBottom: 20 }}>
       <Descriptions column={{ xs: 1, sm: 2 }} size="small" style={{ marginBottom: 16 }}>
-        <Descriptions.Item label={t('portal.overall')}><Tag color={PLAN_COLORS[plan.status]}>{t(`portal.plan.${plan.status}`)}</Tag></Descriptions.Item>
+        <Descriptions.Item label={t('portal.overall')}><Tag color={PLAN_COLORS[plan.status]}>{t(`portal.plan.${stageOf(plan)}`)}</Tag></Descriptions.Item>
         <Descriptions.Item label={t('portal.doctor')}>{plan.doctorName}</Descriptions.Item>
         <Descriptions.Item label={t('portal.payment')}>{t(`portal.payment.${plan.paymentMode}`)}</Descriptions.Item>
         <Descriptions.Item label={t('portal.updatedAt')}>{formatDate(plan.updatedAt, lang)}</Descriptions.Item>

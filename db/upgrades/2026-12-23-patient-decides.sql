@@ -2,6 +2,8 @@
 -- dropped (Design/plan/decisions.md, 2026-12-23). A freshly built one does not
 -- need it. No table changes; run again, it finds nothing left to do.
 --
+-- Run it with db/upgrade.sh, never by itself: that stops at the first error.
+--
 --   · the patient already agreed to an item  → the plan is Active
 --   · otherwise, still in PendingApproval    → back to Draft
 --
@@ -12,7 +14,7 @@ PRAGMA foreign_keys = ON;
 BEGIN IMMEDIATE;
 
 CREATE TEMP TABLE plan_move AS
-SELECT tp.id AS plan_id, tp.status AS was,
+SELECT tp.id AS plan_id, 'pd-' || lower(hex(randomblob(16))) AS decision_id, tp.status AS was,
        CASE WHEN EXISTS (SELECT 1 FROM treatment_procedure pr
                          JOIN procedure_decision d ON d.procedure_id = pr.id
                          WHERE pr.treatment_plan_id = tp.id AND d.to_status = 'Accepted')
@@ -24,9 +26,12 @@ WHERE tp.status IN ('Draft', 'PendingApproval');
 DELETE FROM plan_move WHERE was = becomes;
 
 INSERT INTO plan_decision (id, treatment_plan_id, from_status, to_status, decided_by, decided_at, reason)
-SELECT 'pd-' || lower(hex(randomblob(16))), plan_id, was, becomes, by_id, at,
+SELECT decision_id, plan_id, was, becomes, by_id, at,
        CASE becomes WHEN 'Active' THEN 'Bệnh nhân đã đồng ý từ trước; bỏ bước duyệt kế hoạch.' ELSE 'Bỏ bước duyệt kế hoạch.' END
 FROM plan_move;
+
+-- Only what has its history row moves.
+DELETE FROM plan_move WHERE decision_id NOT IN (SELECT id FROM plan_decision);
 
 UPDATE treatment_plan
 SET status = (SELECT becomes FROM plan_move WHERE plan_id = treatment_plan.id),

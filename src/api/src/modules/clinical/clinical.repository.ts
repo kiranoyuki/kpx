@@ -62,7 +62,9 @@ export interface ProcedureContextRow {
   id: string
   status: string
   planned_sessions: number
+  plan_id: string
   plan_status: string
+  is_special: number
   patient_id: string
   person_id: string
   /** The plan's doctor: who did the work when nobody else is named. */
@@ -76,8 +78,9 @@ export function procedureContext(tx: Tx, procedureId: string): ProcedureContextR
       .selectFrom('treatment_procedure as pr')
       .innerJoin('treatment_plan as tp', 'tp.id', 'pr.treatment_plan_id')
       .innerJoin('patient_profile as pp', 'pp.id', 'tp.patient_id')
+      .innerJoin('service_category as sc', 'sc.id', 'pr.service_category_id')
+      .select(['tp.id as plan_id', 'tp.doctor_id as plan_doctor_id', 'sc.is_special as is_special'])
       .select([
-        'tp.doctor_id as plan_doctor_id',
         'pr.id as id',
         'pr.status as status',
         'pr.planned_sessions as planned_sessions',

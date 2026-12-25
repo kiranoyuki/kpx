@@ -120,6 +120,7 @@ describe('items', () => {
     expect((await t.post(`/plans/${id}/acceptances`, { procedureIds: [item, second.id], doneBy: 'u-pat04' }))[0]).toBe(201)
     expect([itemStatus(t, item), itemStatus(t, second.id)]).toEqual(['Accepted', 'Accepted'])
     expect(t.row("SELECT decided_by FROM procedure_decision WHERE procedure_id = ? AND to_status = 'Accepted'", item)).toEqual({ decided_by: 'u-pat04' })
+    expect(history(t, id).slice(1)).toEqual([{ from_status: 'Draft', to_status: 'Active', decided_by: 'u-pat04' }])
   })
 
   it('rolls back: one item that cannot be accepted leaves the others alone', async () => {
@@ -143,6 +144,20 @@ describe('items', () => {
     expect(page.next).toMatchObject({ kind: 'Visit', itemId: item })
     const cancelled = await t.post(`/appointments/${booked.id}/cancel`, { expectedScheduledAt: booked.scheduledAt, expectedChairId: 'ch-02', reason: 'Travelling' })
     expect([cancelled[0], itemStatus(t, item)]).toEqual([200, 'Accepted'])
+  })
+
+  it.each([
+    ['booking it', 'appointments', slot], ['starting it', 'sessions', {}], ['recording it', 'session-records', { progressNote: 'Brackets on.' }],
+  ])('a special item agreed to before it had to be justified is asked for it when %s', async (_, path, body) => {
+    const t = api()
+    const { id, item } = await draft(t, true)
+    await agree(t, id, [item])
+    t.db.sqlite.prepare('DELETE FROM special_procedure_proposal WHERE treatment_plan_id = ?').run(id)
+    const [refused, error] = await t.post(`/procedures/${item}/${path}`, body)
+    expect([refused, error.error]).toEqual([422, expect.objectContaining({ code: 'PLAN_SPECIAL_JUSTIFICATION_REQUIRED', field: 'clinicalJustification' })])
+    expect([itemStatus(t, item), proposals(t, id)]).toEqual(['Accepted', []])
+    expect((await t.post(`/procedures/${item}/${path}`, { ...body, clinicalJustification: 'Crowding.' }))[0]).toBe(201)
+    expect(proposals(t, id)).toEqual([{ status: 'Approved', clinical_justification: 'Crowding.', reviewed_by: 'u-mgr01' }])
   })
 
   it('rolls back: a booking that cannot be tied to its item is not made', async () => {
