@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 
-import type { PlanEntry } from '../../shared/desk/api'
-import { dayMonth, money, planStage, todayHere } from '../../shared/desk/format'
+import type { PlanEntry, PlanListEntry } from '../../shared/desk/api'
+import { dayMonth, money, phoneOf, planStage, todayHere } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { Empty, Meter, PatientLink, Status, Who } from '../../shared/desk/parts'
 import { useServiceName } from '../../shared/desk/useServiceName'
@@ -9,7 +9,10 @@ import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
 import { planMessages } from './messages'
 
-export function PlanTable({ plans, withPatient = false }: { plans: readonly PlanEntry[]; withPatient?: boolean }) {
+type Row = PlanEntry & Partial<PlanListEntry>
+
+/** Among everybody's plans the patient leads each row; on one patient's page the plan does. */
+export function PlanTable({ plans, withPatient = false }: { plans: readonly Row[]; withPatient?: boolean }) {
   const t = useT(planMessages)
   const d = useT(deskMessages)
   const nameOf = useServiceName()
@@ -24,13 +27,18 @@ export function PlanTable({ plans, withPatient = false }: { plans: readonly Plan
   return (
     <div className="k-scroll">
       <table>
-        <thead><tr><th>{t('col.plan')}</th><th>{t('col.status')}</th><th>{t('col.done')}</th><th>{t('col.next')}</th>{seesMoney && <th className="k-r">{t('col.value')}</th>}</tr></thead>
+        <thead><tr><th>{t(withPatient ? 'col.patient' : 'col.plan')}</th><th>{t('col.status')}</th><th>{t('col.done')}</th><th>{t('col.next')}</th>{seesMoney && <th className="k-r">{t('col.value')}</th>}</tr></thead>
         <tbody>
           {plans.map((p) => (
             <tr key={p.id} data-testid="plan-row">
               <td>
-                <Link to={`/plans/${p.id}`}><b>{p.title}</b></Link>
-                {withPatient && <div className="k-sub"><PatientLink id={p.personId} name={p.patientName} /></div>}
+                {withPatient ? (
+                  <>
+                    <b><PatientLink id={p.personId} name={p.patientName} /></b> {p.patientPhone !== undefined && <span className="k-sub k-num">{phoneOf(p.patientPhone)}</span>}
+                    <div><Link to={`/plans/${p.id}`}>{p.title}</Link></div>
+                    {p.matchedService != null && <div className="k-sub">{t('hasService', { service: nameOf(p.matchedService.name, p.matchedService.nameVi) })}</div>}
+                  </>
+                ) : <Link to={`/plans/${p.id}`}><b>{p.title}</b></Link>}
                 <div className="k-sub"><Who role="Doctor" name={p.doctorName} /></div>
               </td>
               <td><Status of="plan" value={planStage(p)} />{p.isSpecial && <div className="k-sub">{t('hasSpecial')}</div>}</td>

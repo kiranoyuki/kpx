@@ -3,8 +3,8 @@ import { defineMessages } from '../../shared/i18n/messages'
 export const planMessages = defineMessages({
   en: {
     title: 'Treatment plans', new: 'New plan', all: 'All plans',
-    'tab.open': 'Open',
-    'col.plan': 'Plan', 'col.status': 'Status', 'col.done': 'Done', 'col.next': 'Next step', 'col.value': 'Value',
+    'tab.open': 'Open', search: 'Search patient name, phone or treatment', noMatch: 'No plan here matches “{search}”.', seeIn: 'See {n} in {tab}', hasService: 'Has service: {service}', pages: 'Pages', range: '{from}–{to} of {total} plans',
+    'col.patient': 'Patient and plan', 'col.plan': 'Plan', 'col.status': 'Status', 'col.done': 'Done', 'col.next': 'Next step', 'col.value': 'Value',
     special: 'Special', hasSpecial: 'Has a special service', none: 'No plans here yet.', nothing: 'Nothing left',
     'next.AddItems': 'Add items', 'next.Working': 'In progress: {item}', 'next.Visit': '{when}: {item}', 'next.Book': 'Book: {item}', 'next.AskPatient': 'Ask the patient: {item}', 'next.Complete': 'Complete the plan',
     'pay.Upfront': 'Paid up front', 'pay.PerSession': 'Paid per session',
@@ -32,8 +32,8 @@ export const planMessages = defineMessages({
   },
   vi: {
     title: 'Kế hoạch điều trị', new: 'Kế hoạch mới', all: 'Tất cả kế hoạch',
-    'tab.open': 'Đang mở',
-    'col.plan': 'Kế hoạch', 'col.status': 'Trạng thái', 'col.done': 'Đã xong', 'col.next': 'Việc tiếp theo', 'col.value': 'Giá trị',
+    'tab.open': 'Đang mở', search: 'Tìm tên bệnh nhân, số điện thoại hoặc điều trị', noMatch: 'Không có kế hoạch nào khớp “{search}” ở mục này.', seeIn: 'Xem {n} ở {tab}', hasService: 'Có dịch vụ: {service}', pages: 'Trang', range: '{from}–{to} trong {total} kế hoạch',
+    'col.patient': 'Bệnh nhân và kế hoạch', 'col.plan': 'Kế hoạch', 'col.status': 'Trạng thái', 'col.done': 'Đã xong', 'col.next': 'Việc tiếp theo', 'col.value': 'Giá trị',
     special: 'Đặc biệt', hasSpecial: 'Có dịch vụ đặc biệt', none: 'Chưa có kế hoạch nào ở mục này.', nothing: 'Không còn',
     'next.AddItems': 'Thêm hạng mục', 'next.Working': 'Đang làm: {item}', 'next.Visit': '{when}: {item}', 'next.Book': 'Đặt lịch: {item}', 'next.AskPatient': 'Hỏi bệnh nhân: {item}', 'next.Complete': 'Hoàn tất kế hoạch',
     'pay.Upfront': 'Trả trước toàn bộ', 'pay.PerSession': 'Trả theo từng buổi',

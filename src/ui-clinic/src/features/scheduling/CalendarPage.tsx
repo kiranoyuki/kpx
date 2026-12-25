@@ -1,22 +1,21 @@
-/** "Lịch hẹn": the week at a glance, the day by chair, and the online requests waiting. */
+/** "Lịch hẹn": the week at a glance, the day by chair to book into, and the online requests waiting. */
 
 import { Button } from 'antd'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { useClinic, useToday, type Appointment } from '../../shared/desk/api'
-import { dayMonth, longDay, minutesOf, shiftDay, todayHere, weekday } from '../../shared/desk/format'
+import { dayMonth, longDay, minutesOf, shiftDay, timeOf, todayHere, weekday } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { Empty, PageHead, Sheet, Waiting } from '../../shared/desk/parts'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useLanguage } from '../../shared/i18n/language'
 import { useT } from '../../shared/i18n/messages'
 import { calendarMessages } from './deskMessages'
+import { CLOSES, freeTimes, goneUntil, OPENS, slotAt, STEP } from './slots'
 import { useAppointmentForms, type CalendarDay } from './useAppointmentForms'
 import { useBooking } from './useBooking'
 
 const HOUR = 70
-const OPENS = 8 * 60
-const CLOSES = 18 * 60
 const HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17]
 const top = (minutes: number): number => ((minutes - OPENS) / 60) * HOUR
 
@@ -40,6 +39,15 @@ export function CalendarPage() {
     ...(day.appointments.some((a) => a.chairId === null) ? [{ id: null, name: t('noChair'), down: false }] : []),
   ]
   const now = minutesOf(day.now)
+  /** An empty quarter hour: press it to book from there. "Đặt lịch" is the way in for the keyboard. */
+  const free = (chairId: string | null, chair: string) => freeTimes(day, chairId).map((at) => {
+    const slot = slotAt(day, chairId, at)
+    return (
+      <button key={at} type="button" className="k-free" tabIndex={-1} aria-label={t('bookAt', { time: slot.time, chair })} style={{ top: top(at), height: top(OPENS + STEP) }} onClick={() => void book({ slot })}>
+        <span className={slot.minutes < 30 ? 'k-short' : undefined} style={{ height: top(OPENS + slot.minutes) - 3 }}>{t('slot', { time: timeOf(at), n: slot.minutes })}</span>
+      </button>
+    )
+  })
   const event = (a: Appointment) => {
     const start = Math.min(Math.max(minutesOf(a.time), OPENS), CLOSES - 20)
     return (
@@ -75,6 +83,8 @@ export function CalendarPage() {
             <div className="k-hrs">{HOURS.map((h) => <span key={h} style={{ top: top(h * 60) }}>{h}:00</span>)}</div>
             {columns.map((c) => (
               <div key={c.name} className={`k-col${c.down ? ' k-down' : ''}`}>
+                {!c.down && <div className="k-past" style={{ height: top(goneUntil(day)) }} />}
+                {!c.down && free(c.id, c.name)}
                 {day.appointments.filter((a) => a.chairId === c.id).map(event)}
                 {day.date === day.today && now > OPENS && now < CLOSES && <div className="k-now" style={{ top: top(now) }} />}
               </div>

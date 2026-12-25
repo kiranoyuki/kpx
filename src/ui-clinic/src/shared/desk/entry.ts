@@ -22,10 +22,11 @@ export type Field =
   /** Any of a few one-letter choices, kept as the letters in the order offered: tooth surfaces, "MOD". */
   | (Named & { kind: 'letters'; options: ReadonlyArray<{ value: string; label: string }>; value?: string | null | undefined })
   /**
-   * "Ghi nhận cho": prefilled, and never required — a missing name never stops
-   * an entry. `value: null` starts empty; `undefined` offers the last one used.
+   * "Ghi nhận cho": prefilled, and a missing name never stops an entry, except
+   * where the API has nothing to record without one (`required`: a booking's
+   * doctor). `value: null` starts empty; `undefined` offers the last one used.
    */
-  | (Named & { kind: 'who'; role: Role; as?: 'user' | 'staff'; value?: string | null | undefined })
+  | (Named & { kind: 'who'; role: Role; as?: 'user' | 'staff'; value?: string | null | undefined; required?: boolean })
   /** Someone the entry is recorded for without asking, shown so it is no surprise. */
   | { kind: 'fixed'; role: Role; person: string }
   | { kind: 'node'; node: ReactNode }

@@ -33,6 +33,9 @@ export const timeOf = (minutes: number): string => `${String(Math.floor(minutes 
 export const allergyOf = (recorded: string | null): string | null =>
   recorded === null || /^(none|none known|no|nil|không|không có|chưa ghi nhận)?[\s.]*$/i.test(recorded.trim()) ? null : recorded
 
+/** `0912000201` → `0912 000 201`; anything else as it was typed. */
+export const phoneOf = (phone: string): string => phone.replace(/^(0\d{3})(\d{3})(\d{3})$/, '$1 $2 $3')
+
 /** Lower case, no diacritics: "Lan Anh" finds "lân ánh". */
 export const plain = (text: string): string => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
 

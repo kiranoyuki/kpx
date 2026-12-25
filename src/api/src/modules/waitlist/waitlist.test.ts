@@ -17,7 +17,7 @@ import { AppError } from '../../shared/errors/AppError.js'
 import { SeqIds, type Ids } from '../../shared/ids.js'
 import { TEST_NOW } from '../../../test/helpers/api.js'
 import { createTestDatabase, type TestDatabase } from '../../../test/helpers/db.js'
-import { normalisePhone, readReference, showReference } from './domain/request.js'
+import { readReference, showReference } from './domain/request.js'
 import { referenceFor } from './reference.js'
 import { submitRequest, type SubmitRequestInput } from './submit-request.js'
 
@@ -120,10 +120,6 @@ describe('what a request may ask for', () => {
 })
 
 describe('domain', () => {
-  it.each([['+84 912 000 201', '0912000201'], ['0912.000.201', '0912000201'], ['(091) 2000-201', '0912000201']])('normalisePhone(%s) = %s', (raw, phone) => {
-    expect(normalisePhone(raw)).toBe(phone)
-  })
-
   it('a reference is 8 unambiguous characters, read back however it is typed', () => {
     const code = referenceFor('anything')
     expect(code).toMatch(/^[2-9A-HJ-NP-Z]{8}$/)

@@ -178,6 +178,21 @@ export interface PlanEntry {
   next: { kind: string; itemId: string | null; item: string | null; itemVi: string | null; at: string | null } | null
 }
 
+/** A plan in the list of every plan: whose it is to call, and the service a search found it by. */
+export interface PlanListEntry extends PlanEntry {
+  patientPhone: string
+  matchedService: { name: string; nameVi: string | null } | null
+}
+
+/** One page of the plans a tab and a search leave; `counts` says what the search leaves in every tab. */
+export interface PlanList {
+  plans: PlanListEntry[]
+  page: number
+  perPage: number
+  total: number
+  counts: Record<string, number>
+}
+
 export interface PlanItem {
   id: string
   service: string

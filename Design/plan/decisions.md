@@ -5,6 +5,32 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-25 — The plan list is searched and paged; the calendar is pressed to book
+
+**Was.** Kế hoạch điều trị listed every plan at once, treatment name first, with no search. A
+booking started from "Đặt lịch", which offered the nearest free slot, and the form went back to the
+nearest free slot whenever the patient or the doctor changed.
+
+**Now.**
+
+- One search covers the patient's name, their phone, the plan's name and the services in it, without
+  accents. A row found only by a service says which. Items the patient declined or that were skipped
+  do not count, except in a cancelled plan.
+- Ten plans on a page. The number on each tab counts what the search finds there. The server does
+  the searching and sends one page (`GET /desk/plans`).
+- The patient's name leads each row and opens the patient; the treatment name under it opens the
+  plan. On a patient's own page the treatment name still leads.
+- Pressing an empty time on Lịch hẹn opens the booking form with that day, time and chair, and a
+  doctor who is working and free then. That time stays, whoever is chosen after.
+- It offers 60 minutes, or less when the chair or the doctor is booked sooner. With no doctor free
+  the field is empty and must be chosen.
+- Times gone by and chairs under repair cannot be pressed. "Đặt lịch" still takes any time typed.
+
+**Unchanged.** No table changes. The booking rules on saving are the same. `GET /plans` still answers
+with every plan, for Bệnh nhân.
+
+---
+
 ## 2026-12-25 — A role dropdown hides pages; it is not a login
 
 **Was.** The clinic app had one view, the manager's (2026-12-22).
