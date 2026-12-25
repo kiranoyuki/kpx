@@ -22,6 +22,8 @@
  * that no longer exists. `decided_at` is the server's clock, never the
  * client's (`conventions.md` §4).
  *
+ * The patient's yes also starts the plan if it has not started (`start-plan.ts`).
+ *
  * A closed plan's items are history (`PLAN_CLOSED`). Leaving the calendar has
  * consequences there, in the same `write()`: skipping an item releases its
  * future bookings and drops an unfinished session, and takes work that was
@@ -58,6 +60,7 @@ import {
   insertDecision,
   setProcedureStatus,
 } from './planning.repository.js'
+import { patientAgreed } from './start-plan.js'
 
 export interface RecordDecisionInput {
   procedureId: string
@@ -68,6 +71,8 @@ export interface RecordDecisionInput {
   /** On a refusal: whether the consequence was explained to the patient. */
   riskExplained: boolean | null
   note: string | null
+  /** Only for a special item with none on file yet. */
+  clinicalJustification?: string | null
 }
 
 export interface RecordDecisionDeps {
@@ -77,6 +82,8 @@ export interface RecordDecisionDeps {
   ids: Ids
   /** `app_user.id` of the staff member recording it — `decided_by`. */
   actingUserId: string
+  /** The login typing it in. Defaults to `actingUserId`. */
+  recordedBy?: string
 }
 
 export interface RecordedDecision {
@@ -100,16 +107,18 @@ export function recordDecision({
   clock,
   ids,
   actingUserId,
+  recordedBy = actingUserId,
 }: RecordDecisionDeps): RecordedDecision {
-  return tx.write((t) => decideWithin(t, { input, at: clock.now(), ids, actingUserId }))
+  return tx.write((t) => decideWithin(t, { input, at: clock.now(), ids, actingUserId, recordedBy }))
 }
 
 /** One decision inside the caller's write; cancelling a plan or accepting several items makes many. */
-export function decideWithin(t: Tx, { input, at: decidedAt, ids, actingUserId }: {
+export function decideWithin(t: Tx, { input, at: decidedAt, ids, actingUserId, recordedBy = actingUserId }: {
   input: RecordDecisionInput
   at: Instant
   ids: Ids
   actingUserId: string
+  recordedBy?: string
 }): RecordedDecision {
   const procedure = getProcedure(t, input.procedureId)
   if (procedure === undefined) {
@@ -172,6 +181,13 @@ export function decideWithin(t: Tx, { input, at: decidedAt, ids, actingUserId }:
     riskExplained: input.riskExplained,
     note: input.note,
   })
+
+  if (head === 'Proposed' && input.toStatus === 'Accepted') {
+    patientAgreed(t, {
+      planId: procedure.treatment_plan_id, isSpecial: procedure.is_special === 1, clinicalJustification: input.clinicalJustification ?? null,
+      by: actingUserId, recordedBy, at: decidedAt, ids,
+    })
+  }
 
   return {
     id,

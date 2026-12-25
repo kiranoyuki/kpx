@@ -82,7 +82,7 @@ User — PERSON RECORD (one row per human; credentials optional)
            │         ├──[on complete]──► InvoiceLine ──► Invoice         │
            │         └──[on complete]──► CommissionEntry (doctor + assistant)
            ├── DiscountProposal (doctor → manager approval)
-           ├── SpecialProcedureProposal (doctor → manager approval)
+           ├── SpecialProcedureProposal (the doctor's justification)
            ├── Invoice  (no longer 1:1 with the plan — stage billing allowed)
            │    ├── InvoiceLine  (frozen snapshot; negative = credit line)
            │    │    └──◄ DepositAllocation ── Deposit  [patient money held before a line]
@@ -410,7 +410,7 @@ Modelling these as separate categories — "Zirconia Crown", "PFM Crown" — wou
 ### 22. Patient acceptance and manager approval are different gates
 `TreatmentProcedure.status` gains `Proposed`, `Accepted` and `Declined`. A proposal is not a separate entity — it is a procedure that has not happened yet, which is also what makes it draw on the chart as planned work.
 
-Manager approval (`SpecialProcedureProposal`, `DiscountProposal`) is a different question with a different reviewer. Keeping them apart means a doctor can propose work to a patient without a manager in the loop, and the manager still gates the cases that need it.
+> Since 2026-12-23 the clinic approves only discounts (`DiscountProposal`). A special service needs the doctor's justification, kept on `SpecialProcedureProposal`, and no approval (`decisions.md`).
 
 A price rise lands on anything not yet invoiced: `unitPrice` resolves once, **when a procedure is first billed**, so a patient mid-root-canal does not see the rate move between visits.
 

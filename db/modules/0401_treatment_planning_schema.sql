@@ -30,6 +30,9 @@ CREATE TABLE treatment_plan (
     -- Commission follows whoever actually worked each session.
     doctor_id          TEXT NOT NULL REFERENCES staff_profile(id),
     title              TEXT NOT NULL,
+    -- Draft: the patient has agreed to nothing yet; shown as "Chờ BN đồng ý".
+    -- PendingApproval: from the approval step dropped on 2026-12-23. Nothing
+    -- writes it now; old plan_decision rows still name it.
     status             TEXT NOT NULL DEFAULT 'Draft' CHECK (status IN (
                            'Draft','PendingApproval','Active','Completed','Cancelled')),
     is_special         INTEGER NOT NULL DEFAULT 0 CHECK (is_special IN (0,1)),
@@ -132,7 +135,8 @@ CREATE TABLE discount_proposal (
 );
 
 
--- Doctor's request to include a service flagged is_special; manager approves.
+-- The doctor's justification for a service flagged is_special. Since 2026-12-23
+-- nobody approves it: a row is filed as Approved, with who recorded it and when.
 CREATE TABLE special_procedure_proposal (
     id                     TEXT PRIMARY KEY,
     treatment_plan_id      TEXT NOT NULL REFERENCES treatment_plan(id) ON DELETE CASCADE,

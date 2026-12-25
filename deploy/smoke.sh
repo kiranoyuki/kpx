@@ -45,7 +45,10 @@ check "a booking request is taken" 201 "${patient[@]}" -H 'Content-Type: applica
   -d "{\"fullName\":\"Khách Thử Nghiệm\",\"phone\":\"0903 999 $(date +%S)1\",\"preferredDate\":\"$day\",\"preferredPeriod\":\"Morning\",\"serviceCategoryId\":\"sc-01\"}" \
   "$base/api/public/booking-requests"
 reference=$(sed -n 's/.*"reference":"\([^"]*\)".*/\1/p' "$body")
-"${compose[@]}" restart api >/dev/null 2>&1
+"${compose[@]}" stop api >/dev/null 2>&1
+"${compose[@]}" run --rm --no-deps api ./db/upgrade.sh 2026-12-23-patient-decides
+echo "✓ a data fix runs from the image"
+"${compose[@]}" start api >/dev/null 2>&1
 for _ in $(seq 1 60); do
   curl -sf "${clinic[@]}" "$base/api/health" >/dev/null && break
   sleep 2

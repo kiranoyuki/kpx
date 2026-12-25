@@ -13,14 +13,16 @@ import { getPlan, proceduresOf } from './planning.repository.js'
 import { decideWithin, type RecordedDecision } from './record-decision.js'
 
 export interface AcceptProceduresDeps {
-  input: { planId: string; procedureIds: readonly string[]; note: string | null }
+  input: { planId: string; procedureIds: readonly string[]; note: string | null; clinicalJustification?: string | null }
   tx: Transactor
   clock: Clock
   ids: Ids
   actingUserId: string
+  /** The login typing it in. Defaults to `actingUserId`. */
+  recordedBy?: string
 }
 
-export function acceptProcedures({ input, tx, clock, ids, actingUserId }: AcceptProceduresDeps): RecordedDecision[] {
+export function acceptProcedures({ input, tx, clock, ids, actingUserId, recordedBy = actingUserId }: AcceptProceduresDeps): RecordedDecision[] {
   return tx.write((t) => {
     if (getPlan(t, input.planId) === undefined) throw notFound('NOT_FOUND')
     const onPlan = new Set(proceduresOf(t, input.planId).map((p) => p.id))
@@ -28,8 +30,8 @@ export function acceptProcedures({ input, tx, clock, ids, actingUserId }: Accept
     return input.procedureIds.map((procedureId) => {
       if (!onPlan.has(procedureId)) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'procedureIds')
       return decideWithin(t, {
-        input: { procedureId, fromStatus: 'Proposed', toStatus: 'Accepted', reason: null, riskExplained: null, note: input.note },
-        at, ids, actingUserId,
+        input: { procedureId, fromStatus: 'Proposed', toStatus: 'Accepted', reason: null, riskExplained: null, note: input.note, clinicalJustification: input.clinicalJustification ?? null },
+        at, ids, actingUserId, recordedBy,
       })
     })
   })

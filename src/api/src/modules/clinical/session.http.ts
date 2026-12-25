@@ -14,6 +14,7 @@ export const startSessionBody = z.object({
   performedBy: optionalId,
   assistantId: optionalId,
   nextStepNote: optionalText(1000),
+  clinicalJustification: optionalText(2000),
 })
 
 export function toStartSessionInput(procedureId: string, body: z.infer<typeof startSessionBody>): StartSessionInput {
@@ -22,6 +23,7 @@ export function toStartSessionInput(procedureId: string, body: z.infer<typeof st
     performedBy: body.performedBy ?? null,
     assistantId: body.assistantId ?? null,
     nextStepNote: body.nextStepNote ?? null,
+    clinicalJustification: body.clinicalJustification ?? null,
   }
 }
 
@@ -36,6 +38,7 @@ export const recordSessionBody = z.object({
   assistantId: optionalId,
   progressNote: optionalText(2000),
   nextStepNote: optionalText(1000),
+  clinicalJustification: optionalText(2000),
 })
 
 export function toCompleteSessionInput(

@@ -373,7 +373,7 @@ Proposed ──► Accepted ──► Scheduled ──► InProgress ──► C
 | Scheduled · InProgress · Completed | Being delivered — see `ProcedureSession` |
 | Skipped | Clinically no longer needed, e.g. the tooth was extracted so the planned filling is moot |
 
-> Patient acceptance and manager approval are **different gates**. Acceptance lives here on `status`; manager approval for special or discounted work lives on `SpecialProcedureProposal` and `DiscountProposal`.
+> The patient's answer lives here on `status` and is the only decision on the work; the first yes starts the plan (`decisions.md`, 2026-12-23). A discount is still the clinic's decision, on `DiscountProposal`.
 
 **Invariants**
 - A procedure with `remedyForFailureId` set is **non-billable**: no `InvoiceLine`, and commission falls out at zero because it is computed from a session's `billableAmount`.
@@ -704,7 +704,7 @@ The catalog of dental services/procedures the clinic offers.
 | id | UUID | PK |
 | name | string | e.g., "Implant", "Orthodontic", "Scaling", "Whitening" |
 | description | text | visible to patients on the public service list |
-| isSpecial | bool | true = requires manager approval to include in a plan |
+| isSpecial | bool | true = needs the doctor's written justification to include in a plan |
 | toothScope | enum | **None, SingleTooth, MultiTooth, Quadrant, Arch, FullMouth** — how many teeth this service applies to, and therefore how many `ProcedureTooth` rows a procedure of this type must carry |
 | pricingBasis | enum | **PerProcedure, PerTooth, PerSurface, PerQuadrant** — what the `PriceList` unit price is charged *per* |
 | vatRate | decimal | VAT percentage for this service, default 0. **Per service, not per clinic** — Vietnamese VAT treats medical treatment differently from cosmetic work, so a filling and a whitening may not carry the same rate. Confirm the actual rates with the clinic's accountant |
@@ -838,7 +838,7 @@ A doctor-requested one-off discount on a specific treatment plan; requires manag
 ---
 
 ### SpecialProcedureProposal
-A doctor's request to include a special procedure in a treatment plan; requires manager approval.
+The doctor's written justification for a special procedure in a treatment plan. Nobody approves it since 2026-12-23: it is filed as `Approved` with who recorded it and when.
 
 | Field | Type | Notes |
 |-------|------|-------|

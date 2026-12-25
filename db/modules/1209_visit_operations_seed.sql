@@ -139,7 +139,7 @@ INSERT INTO visit_handover
 ('h-04', 'v-02', 'ToDesk', 'u-ast01', NULL, 'Receptionist', 'Accepted',
  '2026-08-25 03:05:00', 'u-rec01', '2026-08-25 03:10:00', NULL,
  'Orthodontic records, photographs and study models.',
- NULL, NULL, 'Case review with Dr Quỳnh; appliance proposal pending manager approval.',
+ NULL, NULL, 'Case review with Dr Quỳnh; the patient is considering the appliance course.',
  NULL, NULL, NULL),
 ('h-05', 'v-03', 'ToDesk', 'u-ast01', NULL, 'Receptionist', 'Accepted',
  '2026-09-01 09:30:00', 'u-rec01', '2026-09-01 09:35:00', NULL,
@@ -214,7 +214,7 @@ INSERT INTO follow_up_task
  NULL, NULL, NULL),
 ('ft-04', 'pp-02', 'v-02', 'Handover', 'PaymentFollowUp',
  'Ortho appliance deposit follow-up',
- 'Call about the deposit once the manager approves the appliance course.',
+ 'Call about the deposit once the patient decides on the appliance course.',
  'u-rec01', '2026-09-06 02:00:00', 'Open', 'u-rec01', '2026-08-25 03:15:00',
  NULL, NULL, NULL);
 
@@ -250,7 +250,7 @@ INSERT INTO chair_choice
  'Patient wants to proceed with the staged implant; extraction booked for 28 Aug.'),
 ('cc-02', 'v-02', 'pr-06', 'AddNow', 'u-doc04', '2026-08-25 03:00:00',
  1, 0, 55000000, NULL,
- 'Patient wants to start the ceramic appliance course; manager approval still pending.'),
+ 'Patient is interested in the ceramic appliance course; wants a few days to decide.'),
 ('cc-03', 'v-01', 'pr-03', 'AnotherDay', 'u-doc01', '2026-08-25 02:45:00',
  1, 0, 25000000, NULL,
  'Patient wants the fixture placed after the socket heals; book in October.'),

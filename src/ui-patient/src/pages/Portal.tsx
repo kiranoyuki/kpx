@@ -1,4 +1,4 @@
-/** Mock-signed-in, read-only treatment-plan and approval portal. */
+/** Mock-signed-in, read-only treatment-plan portal. */
 
 import { Alert, Button, Card, Descriptions, Empty, Form, List, Select, Space, Spin, Tag, Typography } from 'antd'
 import { useEffect, useState } from 'react'
@@ -102,24 +102,37 @@ function ProcedureList({ plan }: { plan: TreatmentPlan }) {
   )
 }
 
-function ApprovalList({ plan }: { plan: TreatmentPlan }) {
+function SpecialServices({ plan }: { plan: TreatmentPlan }) {
   const t = useWords()
-  const { lang } = useLang()
+  if (plan.specialServices.length === 0) return null
   return (
     <>
-      <Title level={5}>{t('portal.approvals')}</Title>
+      <Title level={5}>{t('portal.special')}</Title>
       <List
-        dataSource={plan.approvals}
-        locale={{ emptyText: t('portal.noApprovals') }}
-        renderItem={(approval) => (
-          <List.Item data-testid="plan-approval">
-            <Card size="small" style={{ width: '100%' }} title={approval.title} extra={<Tag color={APPROVAL_COLORS[approval.status]}>{t(`portal.approval.${approval.status}`)}</Tag>}>
+        dataSource={plan.specialServices}
+        renderItem={(special) => <List.Item data-testid="plan-special"><List.Item.Meta title={special.service} description={special.reason} /></List.Item>}
+      />
+    </>
+  )
+}
+
+function DiscountList({ plan }: { plan: TreatmentPlan }) {
+  const t = useWords()
+  const { lang } = useLang()
+  if (plan.discounts.length === 0) return null
+  return (
+    <>
+      <Title level={5}>{t('portal.discounts')}</Title>
+      <List
+        dataSource={plan.discounts}
+        renderItem={(discount) => (
+          <List.Item data-testid="plan-discount">
+            <Card size="small" style={{ width: '100%' }} title={discount.title} extra={<Tag color={APPROVAL_COLORS[discount.status]}>{t(`portal.approval.${discount.status}`)}</Tag>}>
               <Descriptions column={1} size="small">
-                <Descriptions.Item label={t('portal.approvalKind')}>{t(`portal.kind.${approval.kind}`)}</Descriptions.Item>
-                <Descriptions.Item label={t('portal.reason')}>{approval.reason}</Descriptions.Item>
-                <Descriptions.Item label={t('portal.reviewNote')}>{approval.reviewNote ?? t('portal.notReviewed')}</Descriptions.Item>
-                <Descriptions.Item label={t('portal.reviewedBy')}>{approval.reviewedByName ?? t('portal.notReviewed')}</Descriptions.Item>
-                <Descriptions.Item label={t('portal.reviewedAt')}>{approval.reviewedAt === null ? t('portal.notReviewed') : formatDate(approval.reviewedAt, lang)}</Descriptions.Item>
+                <Descriptions.Item label={t('portal.reason')}>{discount.reason}</Descriptions.Item>
+                <Descriptions.Item label={t('portal.reviewNote')}>{discount.reviewNote ?? t('portal.notReviewed')}</Descriptions.Item>
+                <Descriptions.Item label={t('portal.reviewedBy')}>{discount.reviewedByName ?? t('portal.notReviewed')}</Descriptions.Item>
+                <Descriptions.Item label={t('portal.reviewedAt')}>{discount.reviewedAt === null ? t('portal.notReviewed') : formatDate(discount.reviewedAt, lang)}</Descriptions.Item>
               </Descriptions>
             </Card>
           </List.Item>
@@ -129,19 +142,26 @@ function ApprovalList({ plan }: { plan: TreatmentPlan }) {
   )
 }
 
+/** Before the patient's first yes, a plan with nothing standing in it asks them nothing. */
+function stageOf(plan: TreatmentPlan): PlanStatus | 'Empty' {
+  const waiting = plan.status === 'Draft' || plan.status === 'PendingApproval'
+  return waiting && plan.procedures.every((p) => p.status === 'Declined' || p.status === 'Skipped') ? 'Empty' : plan.status
+}
+
 function PlanCard({ plan }: { plan: TreatmentPlan }) {
   const t = useWords()
   const { lang } = useLang()
   return (
     <Card data-testid="treatment-plan" title={plan.title} style={{ marginBottom: 20 }}>
       <Descriptions column={{ xs: 1, sm: 2 }} size="small" style={{ marginBottom: 16 }}>
-        <Descriptions.Item label={t('portal.overall')}><Tag color={PLAN_COLORS[plan.status]}>{t(`portal.plan.${plan.status}`)}</Tag></Descriptions.Item>
+        <Descriptions.Item label={t('portal.overall')}><Tag color={PLAN_COLORS[plan.status]}>{t(`portal.plan.${stageOf(plan)}`)}</Tag></Descriptions.Item>
         <Descriptions.Item label={t('portal.doctor')}>{plan.doctorName}</Descriptions.Item>
         <Descriptions.Item label={t('portal.payment')}>{t(`portal.payment.${plan.paymentMode}`)}</Descriptions.Item>
         <Descriptions.Item label={t('portal.updatedAt')}>{formatDate(plan.updatedAt, lang)}</Descriptions.Item>
       </Descriptions>
       <ProcedureList plan={plan} />
-      <ApprovalList plan={plan} />
+      <SpecialServices plan={plan} />
+      <DiscountList plan={plan} />
     </Card>
   )
 }

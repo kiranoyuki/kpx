@@ -1,11 +1,9 @@
 /**
  * The desk quote for a plan (TT04): computes, stores nothing.
  *
- * "Mở đúng phiên bản kế hoạch bác sĩ đã duyệt" — the desk must know it is
- * quoting the plan the doctor approved. The plan's status travels with the
- * quote and `approved` says whether it is `Active`; the panel refuses to look
- * like a final figure when it is not. Submission and review live in
- * `submit-plan.ts` and `review-plan.ts`; this read only reports their result.
+ * The plan's status travels with the quote and `approved` says whether the
+ * patient has agreed to any of it yet, so a first offer does not look like a
+ * final figure.
  *
  * A read that makes a financial decision ("what is due today?") goes through
  * domain code, not SQL (`conventions.md` §2): prices, quantities and
@@ -69,7 +67,7 @@ export interface ProposalQuote {
   planId: string
   planTitle: string
   planStatus: string
-  /** The plan is `Active` — the version the doctor approved. */
+  /** The plan is `Active`: the patient has agreed to at least one item. */
   approved: boolean
   paymentMode: PaymentMode
   /** Clinic-local date the prices were read for. */

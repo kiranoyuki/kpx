@@ -415,7 +415,7 @@ NULL -> Proposed -> Accepted -> Scheduled -> InProgress -> Completed
 | Case | Rows |
 |------|------|
 | **Informed refusal and re-proposal** | `pr-09` — declined on cost with the risk explained, **re-proposed two months later**, then accepted. All four decisions survive. A `declined_at` column would have overwritten the refusal |
-| **Blocked on approval** | `tp-02` sits `PendingApproval`; its braces stay `Proposed` while `sp-02` waits on the manager |
+| **The patient has not decided** | `tp-02` is under way because its consultation was agreed; its braces stay `Proposed` until the patient decides |
 | **Staff as patient** | `tp-05` — Dr Minh treated by Dr Quỳnh, which will earn him nothing in module 8 |
 | **No prices anywhere** | All 11 procedures have `unit_price` NULL: nothing has been invoiced, so no price has bound |
 | **Material rules** | Crowns and implants carry a material; consultations and scalings do not |

@@ -1,8 +1,8 @@
 /**
  * One treatment plan, start to finish: where it stands, every item with the one
  * thing to do next, what it costs, its invoices, and who did what. The patient's
- * clinical record is its second tab. The manager makes every move here
- * (`decisions.md`, 2026-12-22).
+ * clinical record is its second tab. The only decision on a plan is the
+ * patient's: their first yes starts it (`decisions.md`, 2026-12-23).
  */
 
 import { Button } from 'antd'
@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { useClinic, type InvoiceSummary, type LedgerEntry, type PlanItem, type PlanPageData, type UnbilledPlan } from '../../shared/desk/api'
-import { allergyOf, dayMonth, money } from '../../shared/desk/format'
+import { allergyOf, dayMonth, money, planStage } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { Empty, PageHead, PatientLink, Sheet, Status, Waiting, When, Who } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
@@ -27,7 +27,7 @@ import { ItemActions } from './ItemActions'
 import { planMessages } from './messages'
 import { usePlanForms } from './usePlanForms'
 
-const TRACK = ['Draft', 'PendingApproval', 'Active', 'Completed']
+const TRACK = ['Draft', 'Active', 'Completed']
 const SHORT = 6
 
 export function PlanPage({ tab = 'plan' }: { tab?: 'plan' | 'record' }) {
@@ -70,14 +70,15 @@ function Overview({ plan, chart }: { plan: PlanPageData; chart: PatientChart | u
   const history = useClinic<{ entries: LedgerEntry[]; total: number }>(`/ledger?planId=${plan.id}&limit=${whole ? '1000' : String(SHORT)}`)
   const bills = useClinic<{ invoices: InvoiceSummary[]; unbilled: UnbilledPlan | null }>(`/desk/plans/${plan.id}/invoices`)
 
-  const live = TRACK.slice(0, 3).includes(plan.status)
-  const at = TRACK.indexOf(plan.status)
+  const live = !['Completed', 'Cancelled'].includes(plan.status)
+  // -1 only once cancelled, which draws no track.
+  const at = plan.status === 'PendingApproval' ? 0 : TRACK.indexOf(plan.status)
   const stepOf = (status: string) => plan.steps.find((s) => s.status === status)
   const under = (status: string): string => {
     if (status === 'Draft') return t('created', { date: dayMonth(plan.createdAt) })
     const step = stepOf(status)
     if (step !== undefined && TRACK.indexOf(status) <= at) return dayMonth(step.date)
-    return status === 'PendingApproval' ? t('ifReview') : ''
+    return status === 'Active' ? t('whenAgreed') : ''
   }
   const missing = live && chart !== undefined ? unplanned(chart) : []
   const only = missing.length === 1 && missing[0] !== undefined ? words.onTooth(missing[0]) : ''
@@ -93,18 +94,15 @@ function Overview({ plan, chart }: { plan: PlanPageData; chart: PatientChart | u
             ) : (
               <ol className="k-track" data-testid="plan-track">
                 {TRACK.map((s, i) => (
-                  <li key={s} className={i === at ? 'k-here' : i < at && (s !== 'PendingApproval' || stepOf(s) !== undefined) ? 'k-past' : ''} aria-current={i === at ? 'step' : undefined}>
-                    <b>{d.value('plan', s)}</b>{under(s)}
+                  <li key={s} className={i === at ? 'k-here' : i < at ? 'k-past' : ''} aria-current={i === at ? 'step' : undefined}>
+                    <b>{d.value('plan', i === 0 && at === 0 ? planStage(plan) : s)}</b>{under(s)}
                   </li>
                 ))}
               </ol>
             )}
-            {plan.status === 'PendingApproval' && plan.justification !== null && <div><h3>{t('basis')}</h3><p className="k-sub">{plan.justification}</p></div>}
+            {plan.justification !== null && <div><h3>{t('basis')}</h3><p className="k-sub">{plan.justification}</p></div>}
             {live && (
               <div className="k-row">
-                {plan.status !== 'Active' && <Button type="primary" disabled={plan.procedures.length === 0} onClick={() => forms.start(plan)}>{t('start')}</Button>}
-                {plan.status === 'Draft' && <Button disabled={plan.procedures.length === 0} onClick={() => forms.hold(plan)}>{t('hold')}</Button>}
-                {plan.status === 'PendingApproval' && <Button onClick={() => forms.giveBack(plan)}>{t('return')}</Button>}
                 {plan.status === 'Active' && <Button type={plan.open === 0 ? 'primary' : 'default'} disabled={plan.open > 0} onClick={() => forms.complete(plan)}>{t('complete')}</Button>}
                 {plan.status === 'Active' && plan.open > 0 && <span className="k-sub">{t('left', { n: plan.open })}</span>}
                 <Button danger style={{ marginLeft: 'auto' }} onClick={() => void forms.cancel(plan)}>{t('cancel')}</Button>

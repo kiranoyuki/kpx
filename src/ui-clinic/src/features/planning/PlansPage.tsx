@@ -12,7 +12,7 @@ import { PlanTable } from './PlanTable'
 import { usePlanForms } from './usePlanForms'
 
 const TABS: Record<string, readonly string[]> = {
-  open: ['PendingApproval', 'Draft', 'Active'], Draft: ['Draft'], PendingApproval: ['PendingApproval'], Active: ['Active'], Completed: ['Completed'], Cancelled: ['Cancelled'],
+  open: ['Draft', 'PendingApproval', 'Active'], Draft: ['Draft', 'PendingApproval'], Active: ['Active'], Completed: ['Completed'], Cancelled: ['Cancelled'],
 }
 
 export function PlansPage() {

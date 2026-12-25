@@ -271,7 +271,7 @@ export function insertDecision(tx: Tx, decision: NewDecision): void {
   )
 }
 
-// ---- special-procedure approval ------------------------------------------
+// ---- special-procedure justification --------------------------------------
 
 export function insertSpecialProposal(tx: Tx, proposal: {
   id: string
@@ -279,7 +279,7 @@ export function insertSpecialProposal(tx: Tx, proposal: {
   proposedBy: string
   serviceCategoryId: string
   clinicalJustification: string
-  reviewed: { by: string; at: string } | null
+  recorded: { by: string; at: string }
 }): void {
   tx.run(tx.qb.insertInto('special_procedure_proposal').values({
     id: proposal.id,
@@ -287,9 +287,10 @@ export function insertSpecialProposal(tx: Tx, proposal: {
     proposed_by: proposal.proposedBy,
     service_category_id: proposal.serviceCategoryId,
     clinical_justification: proposal.clinicalJustification,
-    status: proposal.reviewed === null ? 'Pending' : 'Approved',
-    reviewed_by: proposal.reviewed?.by ?? null,
-    reviewed_at: proposal.reviewed?.at ?? null,
+    // Nobody approves one any more; 'Approved' with a name and a time is what "on file" looks like in this table.
+    status: 'Approved',
+    reviewed_by: proposal.recorded.by,
+    reviewed_at: proposal.recorded.at,
   }))
   tx.run(tx.qb.updateTable('treatment_plan').set({ is_special: 1 }).where('id', '=', proposal.planId))
 }

@@ -40,8 +40,9 @@ RUN apt-get update \
   && mkdir -p /data && chown node:node /data
 WORKDIR /app
 # Same layout as the repo: @kpx/db is a file: dependency, linked to ../../db.
-COPY --from=build --chown=node:node /app/db/package.json /app/db/build.sh ./db/
+COPY --from=build --chown=node:node /app/db/package.json /app/db/build.sh /app/db/upgrade.sh ./db/
 COPY --from=build --chown=node:node /app/db/modules ./db/modules
+COPY --from=build --chown=node:node /app/db/upgrades ./db/upgrades
 COPY --from=build --chown=node:node /app/db/dist ./db/dist
 COPY --from=build --chown=node:node /app/db/node_modules ./db/node_modules
 COPY --from=build --chown=node:node /app/src/api/package.json ./src/api/

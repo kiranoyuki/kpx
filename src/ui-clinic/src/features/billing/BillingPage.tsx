@@ -18,6 +18,7 @@ import { useSearchParams } from 'react-router-dom'
 import type { ApiError } from '../../shared/api/client'
 import { errorText } from '../../shared/forms/fieldErrors'
 import { read, type PlanEntry } from '../../shared/desk/api'
+import { planStage } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { useT, type Worded } from '../../shared/i18n/messages'
 import { peopleApi } from '../people/api'
@@ -181,7 +182,7 @@ export function BillingPage() {
               placeholder={t('choosePlan')}
               value={planId}
               loading={plans.isFetching}
-              options={(plans.data?.plans ?? []).map((p) => ({ value: p.id, label: `${p.title} · ${tp.value('pay', p.paymentMode)} · ${d.value('plan', p.status)}` }))}
+              options={(plans.data?.plans ?? []).map((p) => ({ value: p.id, label: `${p.title} · ${tp.value('pay', p.paymentMode)} · ${d.value('plan', planStage(p))}` }))}
               onChange={(value: string) => select({ person: personId, plan: value })}
             />
           )}

@@ -13,11 +13,10 @@ export function ItemActions({ plan, item }: { plan: PlanPageData; item: PlanItem
   if (['Completed', 'Cancelled'].includes(plan.status) || ['Completed', 'Skipped'].includes(item.status)) return null
   const visit = item.nextVisit
   const recordLabel = item.plannedSessions > 1 ? t('session', { n: item.sessionsDone + 1, total: item.plannedSessions }) : t('result')
-  const locked = item.isSpecial && plan.status !== 'Active'
   return (
     <div className="k-row">
       {item.status === 'Proposed' && <><Button type="primary" onClick={() => forms.accept(plan, [item])}>{t('accept')}</Button><Button onClick={() => forms.decline(plan, item)}>{t('decline')}</Button></>}
-      {item.status === 'Accepted' && (locked ? <span className="k-sub">{t('startFirst')}</span> : <><Button type="primary" onClick={() => forms.book(plan, item)}>{t('book')}</Button><Button onClick={() => forms.startWork(plan, item)}>{t('doNow')}</Button></>)}
+      {item.status === 'Accepted' && <><Button type="primary" onClick={() => forms.book(plan, item)}>{t('book')}</Button><Button onClick={() => forms.startWork(plan, item)}>{t('doNow')}</Button></>}
       {item.status === 'Scheduled' && (
         <>
           {/* Booked in name only: its time has passed or was cancelled, so it needs a new one. */}

@@ -16,7 +16,7 @@ export interface SummaryItem {
   nextVisitAt: string | null
 }
 
-export type NextStepKind = 'AddItems' | 'Start' | 'Approve' | 'Working' | 'Visit' | 'Book' | 'AskPatient' | 'Complete'
+export type NextStepKind = 'AddItems' | 'Working' | 'Visit' | 'Book' | 'AskPatient' | 'Complete'
 
 export interface NextStep {
   kind: NextStepKind
@@ -33,8 +33,6 @@ const step = (kind: NextStepKind, item?: SummaryItem): NextStep => ({
 /** Null once the plan is closed: nothing is left to do. */
 export function nextStep(planStatus: string, items: readonly SummaryItem[]): NextStep | null {
   if (isPlanClosed(planStatus)) return null
-  if (planStatus === 'Draft') return step(items.length === 0 ? 'AddItems' : 'Start')
-  if (planStatus === 'PendingApproval') return step('Approve')
   const working = items.find((i) => i.status === 'InProgress')
   if (working !== undefined) return step('Working', working)
   const booked = items.filter((i) => i.nextVisitAt !== null).sort((a, b) => ((a.nextVisitAt ?? '') < (b.nextVisitAt ?? '') ? -1 : 1))[0]
@@ -43,7 +41,8 @@ export function nextStep(planStatus: string, items: readonly SummaryItem[]): Nex
   if (agreed !== undefined) return step('Book', agreed)
   const asked = items.find((i) => i.status === 'Proposed')
   if (asked !== undefined) return step('AskPatient', asked)
-  return step('Complete')
+  // Nothing is left to ask or do: a started plan is finished, one the patient turned down whole needs other items.
+  return step(planStatus === 'Active' ? 'Complete' : 'AddItems')
 }
 
 /** The items the plan still stands for: not the declined or skipped ones. */

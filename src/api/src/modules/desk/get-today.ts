@@ -7,7 +7,7 @@ import { addDays, clinicDateOf, clinicTimeOf, instantOfStored } from '../../shar
 import { getRequestQueue, type QueuedRequest } from '../waitlist/get-request-queue.js'
 import { daySpan } from './clinic-day.js'
 import {
-  appointmentsBetween, chairs, collectedBetween, dueFollowUps, invoices, lowStock, openPlanOf, openVisits, openWaits, pendingPlans,
+  appointmentsBetween, chairs, collectedBetween, dueFollowUps, invoices, lowStock, openPlanOf, openVisits, openWaits,
 } from './desk.repository.js'
 import { toAppointment, type AppointmentView } from './get-calendar.js'
 import { depositsHeld, invoiceSummaries, unbilledPlans, type InvoiceSummary, type UnbilledPlan } from './get-money.js'
@@ -43,7 +43,6 @@ export interface Today {
   visits: VisitCard[]
   upcoming: AppointmentView[]
   chairs: Array<{ id: string; code: string; available: boolean; occupied: boolean }>
-  pendingPlans: Array<{ id: string; title: string; personId: string; patient: string }>
   requests: QueuedRequest[]
   followUps: Array<{ id: string; title: string; personId: string; patient: string; phone: string }>
   lowStock: Array<{ id: string; name: string; unit: string; onHand: number; reorderAt: number }>
@@ -90,7 +89,6 @@ export function getToday(tx: Transactor, clock: Clock): Today {
       chairs: chairs(t).map((c) => ({
         id: c.id, code: c.code, available: c.status === 'Available', occupied: seated.some((v) => v.status === 'InChair' && v.chair_id === c.id),
       })),
-      pendingPlans: pendingPlans(t).map((p) => ({ id: p.id, title: p.title, personId: p.person_id, patient: p.patient })),
       requests,
       followUps: dueFollowUps(t, span.until).map((f) => ({ id: f.id, title: f.title, personId: f.person_id, patient: f.patient, phone: f.phone })),
       lowStock: lowStock(t).map((i) => ({ id: i.id, name: i.name, unit: i.unit, onHand: Number(i.on_hand), reorderAt: Number(i.reorder_at) })),
@@ -98,8 +96,8 @@ export function getToday(tx: Transactor, clock: Clock): Today {
   })
 }
 
-/** The three numbers beside the menu. */
-export function getBadges(tx: Transactor): { pendingPlans: number; pendingRequests: number; lowStock: number } {
+/** The numbers beside the menu. */
+export function getBadges(tx: Transactor): { pendingRequests: number; lowStock: number } {
   const pendingRequests = getRequestQueue(tx, 'Pending').requests.length
-  return tx.read((t) => ({ pendingPlans: pendingPlans(t).length, pendingRequests, lowStock: lowStock(t).length }))
+  return tx.read((t) => ({ pendingRequests, lowStock: lowStock(t).length }))
 }

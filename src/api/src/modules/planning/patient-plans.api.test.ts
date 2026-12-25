@@ -14,26 +14,30 @@ function api(): TestApi {
 }
 afterEach(async () => { for (const created of open.splice(0)) await created.close() })
 
-describe('patient plan approvals', () => {
-  it('shows pending approval, then the active plan and manager review', async () => {
-    const t = api()
-    const pending = await t.inject({ method: 'GET', url: '/api/patient/plans', as: 'u-pat02' })
-    expect(pending.json<{ plans: Array<{ id: string; status: string; approvals: Array<{ status: string }> }> }>().plans[0])
-      .toMatchObject({ id: 'tp-02', status: 'PendingApproval', approvals: [{ status: 'Pending' }] })
-
-    await t.inject({ method: 'POST', url: '/api/clinic/plans/tp-02/start', as: 'u-mgr01', payload: { note: 'Approved after record review.' } })
-    const approved = await t.inject({ method: 'GET', url: '/api/patient/plans', as: 'u-pat02' })
-    expect(approved.json<{ plans: Array<{ id: string; status: string; approvals: Array<{ status: string; reviewedByName: string }> }> }>().plans[0])
-      .toMatchObject({ id: 'tp-02', status: 'Active', approvals: [{ status: 'Approved', reviewedByName: 'Nguyễn Thị Hương' }] })
+describe('the patient\'s own plans', () => {
+  it('shows the plan under way and why the special service is recommended', async () => {
+    const plans = await api().inject({ method: 'GET', url: '/api/patient/plans', as: 'u-pat02' })
+    expect(plans.json<{ plans: unknown[] }>().plans[0])
+      .toMatchObject({ id: 'tp-02', status: 'Active', discounts: [], specialServices: [{ service: 'Orthodontic Braces', reason: expect.stringContaining('Class II div 1') as string }] })
   })
 
-  it('scopes plans to the caller and includes discount approvals', async () => {
+  it('gives each reason once, and none for a service the patient turned down', async () => {
+    const t = api()
+    const special = async () => (await t.inject({ method: 'GET', url: '/api/patient/plans', as: 'u-pat02' })).json<{ plans: Array<{ specialServices: unknown[] }> }>().plans[0]?.specialServices
+    t.db.sqlite.exec(`INSERT INTO special_procedure_proposal (id, treatment_plan_id, proposed_by, service_category_id, clinical_justification, status, reviewed_by, reviewed_at)
+      SELECT 'sp-again', treatment_plan_id, proposed_by, service_category_id, clinical_justification, status, reviewed_by, reviewed_at FROM special_procedure_proposal WHERE id = 'sp-02'`)
+    expect(await special()).toHaveLength(1)
+    t.db.sqlite.exec("UPDATE treatment_procedure SET status = 'Declined' WHERE id = 'pr-06'")
+    expect(await special()).toEqual([])
+  })
+
+  it('scopes plans to the caller and includes discounts', async () => {
     const t = api()
     const response = await t.inject({ method: 'GET', url: '/api/patient/plans', as: 'u-pat03' })
     expect(response.statusCode).toBe(200)
-    const body = response.json<{ plans: Array<{ id: string; approvals: Array<{ kind: string; status: string }> }> }>()
+    const body = response.json<{ plans: Array<{ id: string; discounts: Array<{ status: string }> }> }>()
     expect(body.plans.map((plan) => plan.id)).toEqual(['tp-03'])
-    expect(body.plans[0]?.approvals).toContainEqual(expect.objectContaining({ kind: 'Discount', status: 'Approved' }))
+    expect(body.plans[0]?.discounts).toContainEqual(expect.objectContaining({ status: 'Approved' }))
   })
 
   it('requires patient access, not merely a user or staff id', async () => {

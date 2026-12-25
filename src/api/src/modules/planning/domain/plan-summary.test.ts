@@ -8,8 +8,9 @@ const item = (id: string, status: string, over: Partial<SummaryItem> = {}): Summ
 describe('nextStep', () => {
   it.each([
     ['Draft', [], 'AddItems', null],
-    ['Draft', [item('a', 'Proposed')], 'Start', null],
-    ['PendingApproval', [item('a', 'Proposed')], 'Approve', null],
+    ['Draft', [item('a', 'Proposed')], 'AskPatient', 'a'],
+    ['Draft', [item('a', 'Declined')], 'AddItems', null],
+    ['PendingApproval', [item('a', 'Proposed')], 'AskPatient', 'a'],
     ['Active', [item('a', 'Proposed'), item('b', 'InProgress')], 'Working', 'b'],
     ['Active', [item('a', 'Accepted'), item('b', 'Scheduled', { nextVisitAt: '2026-09-05 09:00:00' })], 'Visit', 'b'],
     ['Active', [item('a', 'Proposed'), item('b', 'Accepted')], 'Book', 'b'],

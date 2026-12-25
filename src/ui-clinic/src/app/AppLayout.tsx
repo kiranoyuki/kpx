@@ -14,14 +14,13 @@ import { useT } from '../shared/i18n/messages'
 import { shellMessages } from './messages'
 
 interface Badges {
-  pendingPlans: number
   pendingRequests: number
   lowStock: number
 }
 
 const NAV: ReadonlyArray<{ to: string; label: keyof typeof shellMessages.en; badge?: keyof Badges }> = [
   { to: '/', label: 'nav.today' },
-  { to: '/plans', label: 'nav.plans', badge: 'pendingPlans' },
+  { to: '/plans', label: 'nav.plans' },
   { to: '/patients', label: 'nav.patients' },
   { to: '/calendar', label: 'nav.calendar', badge: 'pendingRequests' },
   { to: '/cashier', label: 'nav.cashier' },

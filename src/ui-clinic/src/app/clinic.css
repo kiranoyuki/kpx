@@ -73,7 +73,6 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 .k-st.k-InProgress::before, .k-st.k-Active::before { background: linear-gradient(90deg, var(--bs) 50%, #fff 50%); border-color: var(--bs); }
 .k-st.k-Completed::before { background: var(--good); border-color: var(--good); }
 .k-st.k-Declined::before, .k-st.k-Cancelled::before, .k-st.k-Skipped::before, .k-st.k-NoShow::before { background: var(--line-2); border-color: var(--line-2); }
-.k-st.k-PendingApproval::before { background: #e0a100; border-color: #e0a100; }
 .k-flag { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 4px; background: var(--warn-bg); color: var(--warn); white-space: nowrap; }
 .k-flag.k-red { background: var(--bad-bg); color: var(--bad); }
 .k-notice { padding: 10px 14px; border-radius: var(--r); background: var(--warn-bg); color: #5f3f00; }
@@ -100,7 +99,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 .k-card + .k-card { margin-top: 10px; }
 .k-lane .k-none { border: 1px dashed var(--line-2); border-radius: var(--r); padding: 18px 14px; color: var(--ink-3); }
 
-.k-track { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
+.k-track { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
 .k-track li { padding: 10px 8px 0 0; border-top: 3px solid var(--line); color: var(--ink-3); font-size: 13px; min-width: 0; }
 .k-track li b { display: block; font-size: 14px; font-weight: 600; }
 .k-track li.k-past { border-color: var(--ink); color: var(--ink-2); }
@@ -158,7 +157,6 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
   .k-board, .k-halves { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
-  .k-track { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
   .k-pair { grid-template-columns: minmax(0, 1fr); }
 }
 
