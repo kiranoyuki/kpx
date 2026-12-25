@@ -12,6 +12,7 @@ import { money, todayHere } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
+import { useSeesMoney } from '../../shared/role/viewRole'
 import type { ChartFinding, ChartTooth } from '../clinical/api'
 import { recordMessages } from '../clinical/recordMessages'
 import { useFindingWords } from '../clinical/useFindingWords'
@@ -30,6 +31,7 @@ export function usePlanForms() {
   const nameOf = useServiceName()
   const book = useBooking()
   const words = useFindingWords()
+  const seesMoney = useSeesMoney()
 
   const itemName = (i: PlanItem): string =>
     [nameOf(i.service, i.serviceVi), i.material, i.teeth.length > 0 ? `#${i.teeth.map((x) => x.toothCode).join(', ')}` : null].filter(Boolean).join(', ')
@@ -47,6 +49,7 @@ export function usePlanForms() {
   /** Said before saving: what comes off an invoice already issued, and any money to give back. */
   const removal = async (p: PlanPageData, i?: PlanItem) => {
     const { invoices } = await read<Removal>(`/plans/${p.id}/removal${i === undefined ? '' : `?procedureId=${i.id}`}`)
+    if (!seesMoney) return invoices.length > 0 && <div className="k-notice" style={{ marginTop: 10 }} data-testid="removal">{t('removeBilled')}</div>
     return invoices.map((v) => (
       <div key={v.id} className="k-notice" style={{ marginTop: 10 }} data-testid="removal">
         {t('removeCredit', { number: v.number ?? '', amount: money(v.creditVnd), total: money(v.totalVnd) })}{' '}
@@ -114,10 +117,10 @@ export function usePlanForms() {
           const n = bySurface ? Math.max(text(v['surfaces'])?.length ?? 0, 1) : 1
           return [
             { kind: 'select', name: 'serviceCategoryId', label: t('service'), blank: t('service'), value: usual?.id, options: services.filter(byTooth).map((s) => { const name = nameOf(s.name, s.nameVi); return { value: s.id, label: s.isSpecial ? t('specialMark', { name }) : name } }) },
-            offered.length > 0 && { kind: 'select', name: 'materialOptionId', label: t('material'), optional: !service?.requiresMaterialChoice, value: service?.requiresMaterialChoice === true ? offered[0]?.id : undefined, options: offered.map((m) => ({ value: m.id, label: m.unitPriceVnd === null ? m.name : `${m.name}, ${money(m.unitPriceVnd)}` })) },
+            offered.length > 0 && { kind: 'select', name: 'materialOptionId', label: t('material'), optional: !service?.requiresMaterialChoice, value: service?.requiresMaterialChoice === true ? offered[0]?.id : undefined, options: offered.map((m) => ({ value: m.id, label: m.unitPriceVnd === null || !seesMoney ? m.name : `${m.name}, ${money(m.unitPriceVnd)}` })) },
             bySurface && { kind: 'letters', name: 'surfaces', label: t('surfaces'), value: finding?.surfaces, options: [...tooth.validSurfaces].map((s) => ({ value: s, label: r.value('surface', s) })) },
             { kind: 'number', name: 'plannedSessions', label: t('plannedSessions'), value: 1, half: true },
-            unit !== null && { kind: 'node', node: <output className="k-sub">{n > 1 ? t('quoteMany', { amount: money(unit * n), n, unit: money(unit) }) : t('quote', { amount: money(unit) })}</output> },
+            seesMoney && unit !== null && { kind: 'node', node: <output className="k-sub">{n > 1 ? t('quoteMany', { amount: money(unit * n), n, unit: money(unit) }) : t('quote', { amount: money(unit) })}</output> },
             justify(p, service?.isSpecial === true),
             note, doctor(p, t('proposedBy')),
           ]
@@ -162,7 +165,7 @@ export function usePlanForms() {
     }),
     session: (p: PlanPageData, i: PlanItem) => {
       const n = i.sessionsDone + 1
-      const price = i.priceVnd === null || i.isFree || p.paymentMode === 'Upfront' ? null : Math.round(i.priceVnd / i.plannedSessions)
+      const price = !seesMoney || i.priceVnd === null || i.isFree || p.paymentMode === 'Upfront' ? null : Math.round(i.priceVnd / i.plannedSessions)
       ask({
         title: i.plannedSessions > 1 ? t('session', { n, total: i.plannedSessions }) : t('result'), ok: n >= i.plannedSessions ? t('sessionLast') : t('sessionSave'), done: t('sessionDone'),
         intro: price === null ? itemName(i) : `${itemName(i)}. ${t('quote', { amount: money(price) })}`,

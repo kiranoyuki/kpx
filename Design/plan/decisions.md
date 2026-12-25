@@ -5,6 +5,29 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-25 — A role dropdown hides pages; it is not a login
+
+**Was.** The clinic app had one view, the manager's (2026-12-22).
+
+**Now.** A dropdown in the sidebar, and on the way in after signing out, sets the role the app is
+looked at as. It is kept per browser tab and starts as Quản lý.
+
+| Role | Sees |
+|---|---|
+| Quản lý | Every page and feature |
+| Lễ tân | Hôm nay, Lịch hẹn; one patient or plan opened from a card, with its money |
+| Bác sĩ | Kế hoạch điều trị, Bệnh nhân, Lịch hẹn, Sổ ghi nhận, with no prices, invoices, deposits or payments |
+
+- A detailed page goes with the place that links to it. A hidden address leads to the role's first page.
+- Hộp thư and the link to the patient site are the manager's.
+- A doctor removing work already billed is told so without the amounts.
+
+**Unchanged.** The API. Every request is still the manager's, and the manager is still the one who
+typed each entry. Nothing here protects data: the answers a doctor's screen hides still reach the
+browser. Real access control waits for the login step.
+
+---
+
 ## 2026-12-25 — Items are added from the tooth chart on the plan
 
 **Was.** "Thêm hạng mục" opened a form where the tooth numbers were typed. Several teeth typed

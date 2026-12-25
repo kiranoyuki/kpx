@@ -12,6 +12,7 @@ import { useClinic, type PlanItem, type PlanningOptions, type PlanPageData } fro
 import { dayMonth, money } from '../../shared/desk/format'
 import { Empty, Sheet, Status, Waiting, When } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
+import { useSeesMoney } from '../../shared/role/viewRole'
 import type { ClinicalOptions, PatientChart } from '../clinical/api'
 import { Odontogram } from '../clinical/Odontogram'
 import { recordMessages } from '../clinical/recordMessages'
@@ -39,6 +40,7 @@ function Items({ plan, chart, live, options, clinical }: { plan: PlanPageData; c
   const r = useT(recordMessages)
   const words = useFindingWords()
   const forms = usePlanForms()
+  const seesMoney = useSeesMoney()
   const panel = useRef<HTMLDivElement>(null)
   const [picked, setPicked] = useState(NOTHING)
   const [milkOn, setMilkOn] = useState(false)
@@ -83,13 +85,15 @@ function Items({ plan, chart, live, options, clinical }: { plan: PlanPageData; c
           )}
         </div>
       )}
-      <div className="k-pad k-row" style={{ borderTop: '1px solid var(--line)', justifyContent: 'space-between' }}>
-        <span>{t('value')} <b className="k-num">{money(plan.valueVnd)}</b> <span className="k-dim">{t('beforeVat')}</span></span>
-        <span className="k-row">
-          {plan.discount !== null && <span className="k-flag">{t('discounted', { percent: plan.discount.percent, date: dayMonth(plan.discount.expiresOn) })}</span>}
-          {live && <button type="button" className="k-link k-sub" onClick={() => forms.discount(plan)}>{plan.discount === null ? t('discount') : t('editDiscount')}</button>}
-        </span>
-      </div>
+      {seesMoney && (
+        <div className="k-pad k-row" style={{ borderTop: '1px solid var(--line)', justifyContent: 'space-between' }}>
+          <span>{t('value')} <b className="k-num">{money(plan.valueVnd)}</b> <span className="k-dim">{t('beforeVat')}</span></span>
+          <span className="k-row">
+            {plan.discount !== null && <span className="k-flag">{t('discounted', { percent: plan.discount.percent, date: dayMonth(plan.discount.expiresOn) })}</span>}
+            {live && <button type="button" className="k-link k-sub" onClick={() => forms.discount(plan)}>{plan.discount === null ? t('discount') : t('editDiscount')}</button>}
+          </span>
+        </div>
+      )}
     </Sheet>
   )
 }
@@ -98,6 +102,7 @@ function Item({ plan, item, chart, forms, added }: { plan: PlanPageData; item: P
   const t = useT(planMessages)
   const words = useFindingWords()
   const appointments = useAppointmentForms()
+  const seesMoney = useSeesMoney()
   const visit = item.nextVisit
   return (
     <li data-testid="plan-item" className={added ? 'k-new' : undefined}>
@@ -106,7 +111,7 @@ function Item({ plan, item, chart, forms, added }: { plan: PlanPageData; item: P
         <div className="k-row k-sub" style={{ gap: '2px 14px' }}>
           <Status of="proc" value={item.status} />
           {item.plannedSessions > 1 && <span className="k-num">{t('sessions', { done: item.sessionsDone, total: item.plannedSessions })}</span>}
-          <span className="k-num">{item.isFree ? t('free') : item.priceVnd === null ? t('noPrice') : money(item.priceVnd)}</span>
+          {seesMoney && <span className="k-num">{item.isFree ? t('free') : item.priceVnd === null ? t('noPrice') : money(item.priceVnd)}</span>}
           {visit !== null && <button type="button" className="k-link k-sub" onClick={() => void appointments.openOn(visit.date, visit.id)}><When date={visit.date} time={visit.time} /></button>}
         </div>
         {item.doctorNote !== null && item.doctorNote !== '' && <div className="k-sub">{item.doctorNote}</div>}

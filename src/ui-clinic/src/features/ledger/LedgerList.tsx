@@ -6,14 +6,20 @@ import { send, type LedgerEntry } from '../../shared/desk/api'
 import { text, useAsk } from '../../shared/desk/entry'
 import { PatientLink, When, Whos } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
+import { useSeesMoney } from '../../shared/role/viewRole'
 import { ledgerMessages } from './messages'
 import { useEntryWords } from './useEntryWords'
 
-export function LedgerList({ entries, withPatient = true, none }: { entries: readonly LedgerEntry[]; withPatient?: boolean; none?: string }) {
+/** Money taken or given back: left out for a role that does not see money. */
+const MONEY = ['Payment', 'Deposit', 'DepositUse']
+
+export function LedgerList({ entries: all, withPatient = true, none }: { entries: readonly LedgerEntry[]; withPatient?: boolean; none?: string }) {
   const t = useT(ledgerMessages)
   const words = useEntryWords()
   const ask = useAsk()
   const { message } = App.useApp()
+  const seesMoney = useSeesMoney()
+  const entries = seesMoney ? all : all.filter((e) => !MONEY.includes(e.kind))
 
   const fix = (e: LedgerEntry) => {
     const people = e.people.filter((p) => p.entryKind !== null && p.role !== 'Patient')

@@ -8,6 +8,7 @@ import { plain } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { PageHead, Sheet, Waiting } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
+import { useSeesMoney } from '../../shared/role/viewRole'
 import { LedgerList } from './LedgerList'
 import { ledgerMessages } from './messages'
 
@@ -18,6 +19,7 @@ export function LedgerPage() {
   const t = useT(ledgerMessages)
   const d = useT(deskMessages)
   const people = usePeople()
+  const seesMoney = useSeesMoney()
   const [role, setRole] = useState<Role | ''>('')
   const [person, setPerson] = useState<string>()
   const [limit, setLimit] = useState(PAGE)
@@ -40,7 +42,7 @@ export function LedgerPage() {
         />
       </div>
       {query.data === undefined ? <Waiting query={query} /> : <Sheet><LedgerList entries={query.data.entries} none={t('noMatch')} /></Sheet>}
-      {left > 0 && <p style={{ marginTop: 12 }}><Button onClick={() => setLimit((n) => Math.min(n + PAGE, 1000))}>{t('more', { n: left })}</Button></p>}
+      {left > 0 && <p style={{ marginTop: 12 }}><Button onClick={() => setLimit((n) => Math.min(n + PAGE, 1000))}>{seesMoney ? t('more', { n: left }) : t('older')}</Button></p>}
     </>
   )
 }

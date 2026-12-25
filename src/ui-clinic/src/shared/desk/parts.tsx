@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { errorText } from '../forms/fieldErrors'
 import { useT } from '../i18n/messages'
+import { canOpen, homeOf, useViewRole } from '../role/viewRole'
 import type { Role } from './api'
 import { dayMonth, todayHere } from './format'
 import { deskMessages } from './messages'
@@ -53,12 +54,20 @@ export function When({ date, time }: { date: string; time: string }) {
 
 export const PatientLink = ({ id, name }: { id: string; name: string }) => <Link to={`/patients/${id}`}>{name}</Link>
 
+/** Back to where the role starts: Treatment plans for the doctor, Today for the others. */
+function HomeLink({ className }: { className?: string }) {
+  const t = useT(deskMessages)
+  const role = useViewRole()
+  return <Link className={className} to={homeOf(role)}>{t(role === 'Doctor' ? 'homePlans' : 'home')}</Link>
+}
+
 export function PageHead({ title, sub, back, children }: { title: string; sub?: ReactNode; back?: { to: string; label: string }; children?: ReactNode }) {
+  const role = useViewRole()
   useEffect(() => { document.title = `${title} · KPX` }, [title])
   return (
     <div className="k-head">
       <div>
-        {back !== undefined && <Link className="k-back" to={back.to}>{back.label}</Link>}
+        {back !== undefined && (canOpen(role, back.to) ? <Link className="k-back" to={back.to}>{back.label}</Link> : <HomeLink className="k-back" />)}
         <h1>{title}</h1>
         {sub !== undefined && <div className="k-sub">{sub}</div>}
       </div>
@@ -82,6 +91,6 @@ export const Empty = ({ children }: { children: ReactNode }) => <p className="k-
 export function Waiting({ query }: { query: UseQueryResult<unknown> }) {
   const t = useT(deskMessages)
   if (!query.isError) return <p className="k-dim">{t('loading')}</p>
-  if (query.error instanceof ApiError && query.error.status === 404) return <><h1>{t('notFound')}</h1><p><Link to="/">{t('home')}</Link></p></>
+  if (query.error instanceof ApiError && query.error.status === 404) return <><h1>{t('notFound')}</h1><p><HomeLink /></p></>
   return <div className="k-notice k-red k-row" role="alert">{errorText(query.error)}<Button size="small" onClick={() => void query.refetch()}>{t('retry')}</Button></div>
 }

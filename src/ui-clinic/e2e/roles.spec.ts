@@ -1,9 +1,9 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 /**
  * One login (`decisions.md`, 2026-12-22): the manager. The other roles are
  * names on the record, so an entry is made for a doctor, and nobody has to
- * become one to make it.
+ * become one to make it. The role dropdown (2026-12-25) only hides screens.
  */
 
 test('whatever an older version stored, every request is the manager’s; signing out leaves two ways in', async ({ page }) => {
@@ -17,9 +17,9 @@ test('whatever an older version stored, every request is the manager’s; signin
   expect([...actors]).toEqual(['u-mgr01'])
 
   await page.getByRole('button', { name: 'Sign out' }).click()
-  await expect(page.getByRole('link', { name: 'Patient' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'I am a patient' })).toBeVisible()
   await expect(page.getByRole('navigation')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Clinic manager' }).click()
+  await page.getByRole('button', { name: 'Enter the clinic' }).click()
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
 })
 
@@ -37,4 +37,54 @@ test('the record book keeps both names: who did the work, and that the manager e
   await expect(page.getByTestId('ledger-entry')).toContainText('Lâm Thị Quỳnh')
   await page.goto(`/plans/${((await forNobody.json()) as { id: string }).id}`)
   await expect(page.getByTestId('ledger-entry')).toContainText('Nguyễn Thị Hương')
+})
+
+async function viewAs(page: Page, role: string): Promise<void> {
+  await page.getByRole('combobox', { name: 'Viewing as' }).click()
+  await page.locator('.ant-select-item-option').getByText(role, { exact: true }).click()
+}
+const MONEY = /\d\s?đ(?![\p{L}])/u
+const places = (page: Page) => page.getByRole('navigation', { name: 'Main' }).getByRole('link')
+
+test('the receptionist sees Today and Appointments, and opens a patient and their invoices from a card', async ({ page }) => {
+  await page.goto('/')
+  await viewAs(page, 'Receptionist')
+  await expect(places(page)).toHaveText([/^Today/, /^Appointments/])
+
+  await page.getByTestId('visit-card').getByRole('link', { name: 'Phạm Thị Ngọc' }).click()
+  await expect(page.getByRole('heading', { name: 'Phạm Thị Ngọc', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Invoices' })).toBeVisible()
+  // The list behind this page is hidden, so the way back is Today.
+  await page.getByRole('link', { name: 'Back to Today' }).click()
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+
+  await page.goto('/patients')
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+})
+
+test('the doctor sees four places and no money on any of them', async ({ page }) => {
+  await page.goto('/cashier')
+  await viewAs(page, 'Doctor')
+  await expect(page.getByRole('heading', { name: 'Treatment plans', level: 1 })).toBeVisible()
+  await expect(places(page)).toHaveText([/^Treatment plans/, /^Patients/, /^Appointments/, /^Record book/])
+
+  for (const path of ['/plans', '/plans/tp-01', '/plans/tp-02', '/plans/tp-02/record', '/plans/tp-03', '/patients', '/patients/u-pat02', '/patients/u-pat03', '/calendar', '/ledger']) {
+    await page.goto(path)
+    await expect(page.locator('.k-main h1')).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    await expect(page.locator('.k-main')).not.toContainText(MONEY)
+    await expect(page.getByRole('heading', { name: 'Invoices' })).toHaveCount(0)
+  }
+
+  // Nor while adding an item from the tooth chart, where the others are quoted a price.
+  await page.goto('/plans/tp-03')
+  await page.getByRole('group', { name: 'Tooth chart' }).getByRole('button', { name: /^Tooth 46/ }).click()
+  const form = page.getByTestId('add-items')
+  await form.getByRole('button', { name: /^Composite Filling/ }).click()
+  await form.getByRole('checkbox', { name: /Occlusal/ }).check()
+  await expect(form.getByRole('button', { name: 'Add to plan' })).toBeEnabled()
+  await expect(page.locator('.k-main')).not.toContainText(MONEY)
+  await form.getByLabel('Material').click()
+  await expect(page.locator('.ant-select-item-option').first()).toBeVisible()
+  await expect(page.locator('body')).not.toContainText(MONEY)
 })
