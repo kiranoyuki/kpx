@@ -65,7 +65,7 @@ describe('the chart during an exam', () => {
 
   it('keeps what was treated, or marked as a mistake, apart from the new line', () => {
     const treated = chart({
-      procedures: [{ id: 'filling', planId: 'x', planTitle: 'Plan', planStatus: 'Active', sequence: 1, service: 'Filling', serviceVi: null, material: null, area: null, quantity: 1, status: 'Completed', plannedSessions: 1, linkable: false, unlinkable: false, sessions: [], materials: [] }],
+      procedures: [{ id: 'filling', planId: 'x', planTitle: 'Plan', planStatus: 'Active', sequence: 1, service: 'Filling', serviceVi: null, material: null, area: null, quantity: 1, toothScope: 'SingleTooth', leavesSomething: true, usualWork: 'Filling', status: 'Completed', plannedSessions: 1, linkable: false, unlinkable: false, sessions: [], materials: [] }],
       procedureTeeth: [{ id: 'l', procedureId: 'filling', toothCode: '17', surfaces: 'O', addressesConditionId: 'old', role: null, service: 'Filling', procedureStatus: 'Completed', planned: true }],
     })
     expect(withExam(treated, found, [back]).findings.map((f) => f.id)).toEqual(['old', '17-Caries'])

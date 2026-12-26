@@ -199,6 +199,7 @@ export interface PlanItem {
   service: string
   serviceVi: string | null
   area: string | null
+  toothScope: string
   material: string | null
   isSpecial: boolean
   isFree: boolean
@@ -224,8 +225,24 @@ export interface PlanPageData extends PlanEntry {
 }
 
 export interface PlanningOptions {
-  services: Array<{ id: string; name: string; nameVi: string | null; requiresMaterialChoice: boolean; pricingBasis: string; toothScope: string; isSpecial: boolean; unitPriceVnd: number | null; resultingConditionType: string | null; code: string | null }>
-  materials: Array<{ id: string; serviceCategoryId: string; name: string; unitPriceVnd: number | null }>
+  services: Array<{
+    id: string
+    /** The clinic's own number, DV00049; null on KPX's consultation. */
+    code: string | null
+    name: string
+    nameVi: string | null
+    group: string | null
+    toothScope: string
+    pricingBasis: string
+    isSpecial: boolean
+    unitPriceVnd: number | null
+    /** What it leaves on the tooth once done; null for nothing. */
+    resultingConditionType: string | null
+    /** What it is usually for, in the words of a condition's own; then the cavity (I to V) and the only teeth. */
+    usualWork: string | null
+    cavityClass: string | null
+    meantFor: string | null
+  }>
 }
 
 export interface LedgerPerson {

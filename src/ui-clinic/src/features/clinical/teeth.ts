@@ -27,17 +27,21 @@ export function earlier(chart: Chart, f: ChartFinding): ChartFinding[] {
 
 /**
  * The items that treat a finding: those planned against it, also as it was
- * written before, and open ones on its tooth that name no finding. An item the
- * patient declined still counts while its plan is open, because it can be
- * proposed again there.
+ * written before, open ones on its tooth that name no finding, and open ones
+ * there of the kind it needs (a scaling for the plaque as well as the tartar;
+ * but one on surfaces of its own is a separate cavity). A film treats nothing.
+ * An item the patient declined still counts while its plan is open, because it
+ * can be proposed again there.
  */
 export function itemsFor(chart: Chart, f: ChartFinding): ChartProcedure[] {
   return chart.procedures.filter((p) => {
     if (p.status === 'Skipped' || p.planStatus === 'Cancelled') return false
     const ahead = OPEN_PLAN.includes(p.planStatus) && (OPEN_ITEM.includes(p.status) || p.status === 'Declined')
+    const sameWork = f.surfaces === null && f.usualWork !== null && p.usualWork === f.usualWork
     return chart.procedureTeeth.some((x) => {
       if (x.procedureId !== p.id) return false
-      if (x.addressesConditionId === null) return ahead && x.toothCode === f.toothCode
+      if (ahead && sameWork && x.toothCode === f.toothCode) return true
+      if (x.addressesConditionId === null) return ahead && p.leavesSomething && x.toothCode === f.toothCode
       if (x.addressesConditionId === f.id) return ahead || p.status === 'Completed'
       return ahead && nowOf(chart, x.addressesConditionId)?.id === f.id
     })
@@ -84,14 +88,6 @@ export function toothLook(chart: Chart, toothCode: string): '' | 'k-gone' | 'k-c
   return on.has('Watch') ? 'k-watch' : on.has('Fixed') ? 'k-fixed' : on.has('Note') ? 'k-noted' : ''
 }
 
-/** What the usual treatment of a finding leaves on the tooth; the form offers the service that leaves it. */
-export const USUAL_RESULT: Readonly<Record<string, string>> = {
-  Caries: 'Filling', SecondaryCaries: 'Filling', Chipped: 'Filling', FillingBroken: 'Filling', Erosion: 'Filling', Abrasion: 'Filling', Attrition: 'Filling',
-  CervicalWear: 'Filling', CervicalAbrasion: 'Filling', CervicalFillingDecayed: 'Filling', ToothWear: 'Filling', Fracture: 'Crown',
-  Abscess: 'RootCanalTreated', Infection: 'RootCanalTreated', Pulpitis: 'RootCanalTreated', WornToPulp: 'RootCanalTreated',
-  Impacted: 'Missing', Supernumerary: 'Missing', NeedsExtraction: 'Missing', RetainedRoot: 'Missing', RootOnly: 'Missing',
-}
-
 const across = (right: number, left: number, count: number): string[] => {
   const n = Array.from({ length: count }, (_, i) => i + 1)
   return [...[...n].reverse().map((i) => `${String(right)}${String(i)}`), ...n.map((i) => `${String(left)}${String(i)}`)]
@@ -101,6 +97,9 @@ export const JAWS = { upper: across(1, 2, 8), upperMilk: across(5, 6, 5), lowerM
 export const isMilk = (toothCode: string): boolean => Number(toothCode.charAt(0)) > 4
 
 const ORDER = [...JAWS.upper, ...JAWS.upperMilk, ...JAWS.lowerMilk, ...JAWS.lower]
+/** In the upper jaw. */
+export const isUpper = (toothCode: string): boolean => '1256'.includes(toothCode.charAt(0))
+
 /** As the chart runs: the upper jaw from the patient's right, then the lower. */
 export const byPlace = (a: { toothCode: string }, b: { toothCode: string }): number => ORDER.indexOf(a.toothCode) - ORDER.indexOf(b.toothCode)
 

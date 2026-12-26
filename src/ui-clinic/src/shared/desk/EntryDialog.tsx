@@ -120,7 +120,6 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
       )
       case 'who': return <Select options={choices(people, f, t('dialog.manager'))} allowClear placeholder={f.required === true ? undefined : t('dialog.none')} />
       case 'check': return <Checkbox>{f.label}</Checkbox>
-      case 'letters': return <Checkbox.Group className="k-letters" options={f.options.map((o) => ({ value: o.value, label: <>{o.label} <span className="k-dim">{o.value}</span></> }))} />
       default: return <Input autoComplete="off" />
     }
   }
@@ -143,10 +142,6 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
         {...(date === undefined ? {} : {
           getValueProps: (v: string | undefined) => ({ value: v === undefined || v === '' ? null : date === 'HH:mm' ? dayjs(`2000-01-01T${v}`) : dayjs(v) }),
           normalize: (v: dayjs.Dayjs | null) => v?.format(date),
-        })}
-        {...(f.kind !== 'letters' ? {} : {
-          getValueProps: (v: string | undefined) => ({ value: [...(v ?? '')] }),
-          normalize: (v: string[]) => f.options.filter((o) => v.includes(o.value)).map((o) => o.value).join('') || undefined,
         })}
       >
         {control(f)}

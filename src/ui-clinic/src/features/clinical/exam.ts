@@ -6,7 +6,7 @@ import { flip, isCurrent } from './teeth'
 
 /** A line not saved yet. It is drawn like one on record, so it has the same shape. */
 export const lineOf = (id: string, toothCode: string, type: ConditionType): ChartFinding => ({
-  id, toothCode, conditionType: type.value, conditionName: type.name, layer: type.layer, surfaces: null, status: 'Active', decayLevel: null, grade: null, severity: null, note: null,
+  id, toothCode, conditionType: type.value, conditionName: type.name, layer: type.layer, usualWork: type.usualWork, surfaces: null, status: 'Active', decayLevel: null, grade: null, severity: null, note: null,
   observedByName: '', observedByRole: 'Doctor', observedAt: '', replacesId: null, lastEntry: null,
 })
 

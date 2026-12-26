@@ -12,7 +12,7 @@ export const proposeProcedureBody = z.object({
   materialOptionId: optionalId,
   plannedSessions: z.number().int().min(1).max(60).default(1),
   doctorNote: optionalText(2000),
-  teeth: z.array(z.object({ toothCode, surfaces: optionalSurfaces, addressesConditionId: optionalId, role: z.enum(['Abutment', 'Pontic']).nullish() })).max(32).default([]),
+  teeth: z.array(z.object({ toothCode, surfaces: optionalSurfaces, addressesConditionId: optionalId, role: z.enum(['Abutment', 'Pontic']).nullish() })).max(52).default([]),
   area: z.enum(AREAS).nullish(),
   quantity: z.number().int().min(1).max(99).default(1),
   clinicalJustification: optionalText(2000),

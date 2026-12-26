@@ -4,11 +4,11 @@ import type { ChartFinding, ChartProcedure, ChartProcedureTooth, PatientChart } 
 import { carried, earlier, itemsFor, toCheck, toothLook, unplanned } from '../src/features/clinical/teeth'
 
 const finding = (over: Partial<ChartFinding> = {}): ChartFinding => ({
-  id: 'f1', toothCode: '26', surfaces: 'O', conditionType: 'Caries', conditionName: 'Răng sâu', layer: 'Care', status: 'Active', decayLevel: null, grade: null, severity: null, note: null,
+  id: 'f1', toothCode: '26', surfaces: 'O', conditionType: 'Caries', conditionName: 'Răng sâu', layer: 'Care', usualWork: 'Filling', status: 'Active', decayLevel: null, grade: null, severity: null, note: null,
   observedByName: 'Minh', observedByRole: 'Doctor', observedAt: '2026-09-04T03:00:00.000Z', replacesId: null, lastEntry: null, ...over,
 })
 const item = (id: string, status: string, planStatus = 'Active'): ChartProcedure => ({
-  id, planId: 'p', planTitle: 'Plan', planStatus, sequence: 1, service: 'Filling', serviceVi: null, material: null, area: null, quantity: 1, status, plannedSessions: 1, linkable: true, unlinkable: true, sessions: [], materials: [],
+  id, planId: 'p', planTitle: 'Plan', planStatus, sequence: 1, service: 'Filling', serviceVi: null, material: null, area: null, quantity: 1, toothScope: 'SingleTooth', leavesSomething: true, usualWork: 'Filling', status, plannedSessions: 1, linkable: true, unlinkable: true, sessions: [], materials: [],
 })
 const link = (procedureId: string, addressesConditionId: string | null, toothCode = '26'): ChartProcedureTooth => ({
   id: `l-${procedureId}`, procedureId, toothCode, surfaces: null, addressesConditionId, role: null, service: 'Filling', procedureStatus: '', planned: true,
@@ -39,6 +39,17 @@ describe('what no plan covers yet', () => {
     expect(missing(chart([finding()], [item('a', 'Accepted', 'Cancelled')], [link('a', 'f1')]))).toEqual(['f1'])
     expect(missing(chart([finding()], [item('a', 'Declined')], [link('a', 'f1')]))).toEqual([])
     expect(missing(chart([finding()], [item('a', 'Declined', 'Completed')], [link('a', 'f1')]))).toEqual(['f1'])
+  })
+
+  it('a scaling covers the plaque as well as the tartar it names; a filling does not cover a second cavity', () => {
+    const [tartar, plaque, cavity] = [finding({ id: 't', usualWork: 'Scaling', surfaces: null }), finding({ id: 'p', usualWork: 'Scaling', surfaces: null }), finding({ id: 'c', surfaces: 'B' })]
+    const scaling = { ...item('s', 'Proposed'), usualWork: 'Scaling', leavesSomething: false }
+    expect(missing(chart([finding(), tartar, plaque], [scaling], [link('s', 't')]))).toEqual(['f1'])
+    expect(missing(chart([finding(), cavity], [item('a', 'Accepted')], [link('a', 'f1')]))).toEqual(['c'])
+  })
+
+  it('a film on the tooth covers nothing', () => {
+    expect(missing(chart([finding()], [{ ...item('film', 'Accepted'), usualWork: null, leavesSomething: false }], [link('film', null)]))).toEqual(['f1'])
   })
 
   it('finished work on the tooth does not cover a new problem it never named', () => {

@@ -1,69 +1,103 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ChartFinding, PatientChart } from '../src/features/clinical/api'
-import { NOTHING, pickTooth, price, type Picked, type Service } from '../src/features/planning/pick'
+import type { ChartFinding } from '../src/features/clinical/api'
+import { inArea, linesOf, NOTHING, pickTooth, type Picked } from '../src/features/planning/pick'
+import { hints, suggestions, type Service } from '../src/features/planning/suggest'
 
 const service = (id: string, over: Partial<Service> = {}): Service => ({
-  id, name: id, nameVi: null, requiresMaterialChoice: false, pricingBasis: 'PerTooth', toothScope: 'SingleTooth', isSpecial: false, unitPriceVnd: 100, resultingConditionType: null, code: null, ...over,
+  id, code: id, name: id, nameVi: null, group: 'Filling', toothScope: 'SingleTooth', pricingBasis: 'PerTooth', isSpecial: false, unitPriceVnd: null, resultingConditionType: null,
+  usualWork: null, cavityClass: null, meantFor: null, ...over,
 })
+const filling = (id: string, cavityClass: string | null, over: Partial<Service> = {}) => service(id, { usualWork: 'Filling', cavityClass, resultingConditionType: 'FilledHere', ...over })
+const pull = (id: string, meantFor: string | null) => service(id, { usualWork: 'Extraction', meantFor, resultingConditionType: 'Extracted' })
+const scaling = service('scaling', { usualWork: 'Scaling', toothScope: 'FullMouth' })
+const partScaling = service('part', { usualWork: 'Scaling', toothScope: 'Area' })
+const crown = service('crown', { resultingConditionType: 'PorcelainCrown' })
+const bridge = service('bridge', { toothScope: 'Bridge', resultingConditionType: 'Bridge' })
+const film = service('film')
+const pieces = service('pieces', { toothScope: 'Quantity', pricingBasis: 'PerUnit' })
 const services = [
-  service('check', { toothScope: 'None', pricingBasis: 'PerProcedure', unitPriceVnd: 200 }), service('clean', { toothScope: 'FullMouth', pricingBasis: 'PerProcedure' }),
-  service('fill', { pricingBasis: 'PerSurface', requiresMaterialChoice: true, resultingConditionType: 'Filling' }), service('crown', { resultingConditionType: 'Crown', unitPriceVnd: 5000 }),
+  ...['I', 'II', 'III', 'IV', 'V'].map((c) => filling(c, c)), filling('milk', null, { meantFor: 'Milk' }), filling('any', null), service('neck', { usualWork: 'Cervical' }),
+  pull('pull', null), pull('pullMilk', 'Milk'), pull('upper8', 'UpperWisdom'), pull('lower8', 'LowerWisdom'), pull('any8', 'Wisdom'), scaling, partScaling, crown, bridge, film, pieces,
 ]
-const materials = [{ id: 'std', serviceCategoryId: 'fill', name: 'Standard', unitPriceVnd: 800 }, { id: 'nano', serviceCategoryId: 'fill', name: 'Nano', unitPriceVnd: 1200 }]
-const finding = (id: string, toothCode: string, conditionType = 'Caries', surfaces: string | null = 'MO'): ChartFinding => ({
-  id, toothCode, surfaces, conditionType, conditionName: conditionType, layer: 'Care', status: 'Active', decayLevel: null, grade: null, severity: null, note: null, observedByName: '', observedByRole: 'Doctor', observedAt: '', replacesId: null, lastEntry: null,
+const finding = (id: string, toothCode: string, usualWork: string | null = 'Filling', surfaces: string | null = null): ChartFinding => ({
+  id, toothCode, surfaces, conditionType: 'x', conditionName: 'x', layer: 'Care', usualWork, status: 'Active', decayLevel: null, grade: null, severity: null, note: null, observedByName: '', observedByRole: 'Doctor', observedAt: '', replacesId: null, lastEntry: null,
 })
-const chart = (...findings: ChartFinding[]): PatientChart => ({ personId: 'u', patientId: 'p', patientName: '', openVisit: null, findings, procedures: [], procedureTeeth: [] })
-const pick = (codes: string[], from: Picked = NOTHING) => codes.reduce((was, code) => pickTooth(was, code, services), from)
-const of = (picked: Picked, on = chart()) => price(picked, { services, materials }, on)
+const pick = (codes: string[], from: Picked = NOTHING, open: ChartFinding[] = []) => codes.reduce((was, code) => pickTooth(was, code, services, open), from)
+const lines = (picked: Partial<Picked>, chosen: Service, open: ChartFinding[] = [], gone: string[] = []) => linesOf({ ...NOTHING, ...picked }, chosen, open, new Set(gone))
+
+describe('what is suggested', () => {
+  const offered = (toothCode: string, work: string, surfaces: string | null = null) => suggestions(services, finding('f', toothCode, work, surfaces)).map((s) => s.id)
+
+  it('fillings for the cavity the surfaces make, on a back or a front tooth', () => {
+    expect([offered('36', 'Filling', 'O'), offered('36', 'Filling', 'MO'), offered('36', 'Filling', 'B')]).toEqual([['I'], ['II'], ['I', 'V']])
+    expect([offered('11', 'Filling', 'M'), offered('11', 'Filling', 'MI'), offered('11', 'Filling', 'B')]).toEqual([['III'], ['IV'], ['V']])
+    expect([offered('36', 'Filling'), offered('11', 'Filling')]).toEqual([['I', 'II'], ['III', 'IV']])
+    expect(offered('75', 'Filling', 'O')).toEqual(['milk', 'any'])
+  })
+
+  it('the neck of a tooth: a neck repair, or a filling there', () => {
+    expect(offered('13', 'Cervical', 'B')).toEqual(['V', 'neck'])
+  })
+
+  it('milk and wisdom teeth are pulled by services of their own', () => {
+    expect([offered('36', 'Extraction'), offered('75', 'Extraction'), offered('18', 'Extraction'), offered('48', 'Extraction')]).toEqual([['pull'], ['pullMilk'], ['upper8', 'any8'], ['lower8', 'any8']])
+  })
+
+  it('for several teeth, what suits all of them, or else any', () => {
+    const open = [finding('a', '36', 'Filling', 'O'), finding('b', '37', 'Filling', 'O'), finding('c', '11', 'Extraction')]
+    expect(hints(services, open, ['36', '37', '38']).map((s) => s.id)).toEqual(['I'])
+    expect(hints(services, open, ['36', '11']).map((s) => s.id)).toEqual(['I', 'pull'])
+    expect(hints(services, open, ['38'])).toEqual([])
+  })
+})
 
 describe('choosing teeth', () => {
-  it('adds teeth up, and lets one go when it is chosen again', () => {
+  it('adds teeth up in the order of the mouth, and lets one go when it is chosen again', () => {
+    expect(pick(['36', '11', '37']).teeth).toEqual(['11', '36', '37'])
     expect(pick(['36', '37', '36']).teeth).toEqual(['37'])
-    expect(pick(['36', '36'], { ...NOTHING, serviceId: 'crown' })).toEqual({ ...NOTHING, serviceId: undefined, surfaces: {} })
   })
 
-  it('a service that is not for a tooth gives way to one, and a tooth service stays', () => {
-    expect(pick(['36'], { ...NOTHING, serviceId: 'clean' })).toEqual({ teeth: ['36'], surfaces: {} })
+  it('the service stays while it is for these teeth, and gives way when it is not', () => {
     expect(pick(['37'], { ...NOTHING, teeth: ['36'], serviceId: 'crown' })).toMatchObject({ teeth: ['36', '37'], serviceId: 'crown' })
+    expect(pick(['36'], { ...NOTHING, serviceId: 'scaling', group: 'Perio' })).toMatchObject({ teeth: ['36'], serviceId: null, group: 'Perio' })
+    expect(pick(['36'], { ...NOTHING, teeth: ['75'], serviceId: 'pullMilk' }).serviceId).toBeNull()
+  })
+
+  it('what is suggested for the teeth comes up', () => {
+    expect(pick(['36'], { ...NOTHING, group: 'Crown' }, [finding('f', '36')]).group).toBeNull()
   })
 })
 
-describe('what it comes to', () => {
-  it('nothing chosen asks for a service; one for the whole mouth is one item with no tooth', () => {
-    expect(of(pick(['36']))).toMatchObject({ missing: 'service', lines: [] })
-    expect(of({ ...NOTHING, serviceId: 'check' })).toMatchObject({ missing: null, units: 1, unitVnd: 200, lines: [{ surfaces: '' }] })
+describe('the items to add', () => {
+  it('one for each tooth, naming the condition it is for', () => {
+    const open = [finding('f', '36', 'Filling', 'O'), finding('t', '36', 'Scaling'), finding('g', '37')]
+    expect(lines({ teeth: ['36', '37'] }, services[0] as Service, open)).toEqual([{ teeth: [{ toothCode: '36', addressesConditionId: 'f' }] }, { teeth: [{ toothCode: '37', addressesConditionId: 'g' }] }])
   })
 
-  it('one item per tooth', () => {
-    const two = of({ ...pick(['36', '37']), serviceId: 'crown' })
-    expect(two.lines.map((l) => l.toothCode)).toEqual(['36', '37'])
-    expect([two.units, two.unitVnd]).toEqual([2, 5000])
+  it('work that changes the tooth is for the only condition there; with two it names neither, and a film none', () => {
+    const [one, two] = [finding('f', '36'), finding('t', '36', 'Scaling')]
+    expect(lines({ teeth: ['36'] }, crown, [one])).toEqual([{ teeth: [{ toothCode: '36', addressesConditionId: 'f' }] }])
+    expect(lines({ teeth: ['36'] }, crown, [one, two])).toEqual([{ teeth: [{ toothCode: '36' }] }])
+    expect(lines({ teeth: ['36'] }, film, [one])).toEqual([{ teeth: [{ toothCode: '36' }] }])
   })
 
-  it('a recorded condition fills in its usual service, its surfaces, and what the item treats', () => {
-    expect(of(pick(['36']), chart(finding('f', '36')))).toMatchObject({
-      service: { id: 'fill' }, usual: true, material: { id: 'std' }, units: 2, unitVnd: 800, missing: null, lines: [{ toothCode: '36', surfaces: 'MO', treats: 'f' }],
-    })
+  it('a bridge is one item: a tooth that is gone is the pontic, unless it is said otherwise', () => {
+    expect(lines({ teeth: ['24', '25', '26'], roles: { 26: 'Pontic' } }, bridge, [], ['25'])).toEqual([{ teeth: [{ toothCode: '24', role: 'Abutment' }, { toothCode: '25', role: 'Pontic' }, { toothCode: '26', role: 'Pontic' }] }])
+    expect(lines({}, bridge)).toEqual([])
   })
 
-  it('what is chosen wins over what is filled in', () => {
-    const on = chart(finding('f', '36'))
-    expect(of({ ...pick(['36']), serviceId: 'crown' }, on)).toMatchObject({ service: { id: 'crown' }, usual: false, lines: [{ surfaces: '', treats: 'f' }] })
-    expect(of({ ...pick(['36']), materialId: 'nano', surfaces: { 36: 'O' } }, on)).toMatchObject({ unitVnd: 1200, units: 1 })
+  it('a scaling is one item for every tooth it takes the tartar from, each named once', () => {
+    const open = [finding('a', '16', 'Scaling'), finding('b', '16', 'Scaling'), finding('c', '45', 'Scaling'), finding('d', '45')]
+    expect(lines({}, scaling, open)).toEqual([{ teeth: [{ toothCode: '16', addressesConditionId: 'a' }, { toothCode: '45', addressesConditionId: 'c' }] }])
+    expect(lines({ areas: ['Lower', 'Sextant1'] }, partScaling, open)).toEqual([{ area: 'Lower', teeth: [{ toothCode: '45', addressesConditionId: 'c' }] }, { area: 'Sextant1', teeth: [{ toothCode: '16', addressesConditionId: 'a' }] }])
+    expect(lines({}, partScaling, open)).toEqual([])
+    expect(lines({}, pieces, open)).toEqual([{ teeth: [] }])
   })
 
-  it('a filling needs a surface on every tooth', () => {
-    const on = chart(finding('f', '36'))
-    expect(of(pick(['36', '37']), on).missing).toBe('surface')
-    expect(of({ ...pick(['36']), surfaces: { 36: '' } }, on).missing).toBe('surface')
-    expect(of({ ...pick(['36', '37']), surfaces: { 37: 'O' } }, on)).toMatchObject({ missing: null, units: 3 })
-  })
-
-  it('with two conditions on a tooth, names the one the service is for, or neither', () => {
-    const on = chart(finding('caries', '36'), finding('broken', '36', 'Fracture', null))
-    expect(of({ ...pick(['36']), serviceId: 'crown' }, on).lines[0]?.treats).toBe('broken')
-    expect(of({ ...pick(['36']), serviceId: 'clean' }, on).lines[0]?.treats).toBeUndefined()
+  it('knows the sextant of every tooth, milk teeth too', () => {
+    const at = (code: string) => ['1', '2', '3', '4', '5', '6'].find((n) => inArea(code, `Sextant${n}`))
+    expect(['18', '14', '13', '23', '24', '38', '34', '33', '43', '44', '48'].map(at)).toEqual(['1', '1', '2', '2', '3', '4', '4', '5', '5', '6', '6'])
+    expect(['55', '53', '65', '75', '73', '85'].map(at)).toEqual(['1', '2', '3', '4', '5', '6'])
   })
 })

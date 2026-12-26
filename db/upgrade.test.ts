@@ -141,13 +141,13 @@ describe('2026-12-26-clinic-services', () => {
         vat_rate NUMERIC NOT NULL DEFAULT 0, requires_material_choice INTEGER NOT NULL DEFAULT 0, required_chair_type_id TEXT REFERENCES chair_type(id), warranty_days INTEGER,
         resulting_condition_type TEXT CHECK (resulting_condition_type IS NULL OR resulting_condition_type IN ('Filling','Crown','Veneer','BridgeAbutment','BridgePontic','Implant','RootCanalTreated','Denture','Missing')),
         is_active INTEGER NOT NULL DEFAULT 1, display_order INTEGER NOT NULL DEFAULT 0);
-      INSERT INTO was SELECT ${OLD} FROM service_category;
+      INSERT INTO was SELECT ${OLD} FROM service_category; UPDATE was SET is_active = 1;
       DROP TABLE service_category; ALTER TABLE was RENAME TO service_category; CREATE INDEX idx_service_chairtype ON service_category(required_chair_type_id);`)
     db.pragma('legacy_alter_table = OFF')
     db.pragma('foreign_keys = ON')
   }
 
-  it('ends with the schema and the services a fresh build has; every price, plan item and rule still has its own', () => {
+  it('ends, with the one for the picker, as a fresh build is; every price, plan item and rule still has its own', () => {
     const fresh = [schema(), rows()]
     before()
     expect(schema()).not.toEqual(fresh[0])
@@ -155,6 +155,7 @@ describe('2026-12-26-clinic-services', () => {
     const ran = upgrade(SERVICES)
     expect([ran.status, ran.stderr]).toEqual([0, ''])
     expect(schema()).toEqual(fresh[0])
+    expect(upgrade('2026-12-26-service-picker').status).toBe(0)
     expect(rows()).toEqual(fresh[1])
   })
 
