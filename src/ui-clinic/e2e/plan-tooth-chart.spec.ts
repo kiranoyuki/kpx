@@ -93,7 +93,7 @@ test('a bridge is one item, with the missing tooth as its pontic', async ({ page
 
 test('one scaling is for every tooth with tartar or plaque', async ({ page }) => {
   await openPlan(page, [{ toothCode: '16', conditionType: 'Calculus' }, { toothCode: '16', conditionType: 'Plaque' }, { toothCode: '31', conditionType: 'Calculus' }])
-  await expect(page.getByTestId('unplanned')).toContainText('3 recorded conditions are not in any plan yet.')
+  await expect(page.getByTestId('unplanned')).toContainText('3 recorded conditions are not in the plan yet')
   await form(page).getByRole('button', { name: /^Scaling, gums/ }).click()
   await list(page).getByRole('button', { name: /DV00049/ }).click()
   await form(page).getByRole('button', { name: 'Add to plan' }).click()

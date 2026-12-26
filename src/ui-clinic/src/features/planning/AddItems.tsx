@@ -5,17 +5,14 @@
  * condition can be recorded from here too, and then services are suggested.
  */
 
-import { Alert, App, Button, Input, InputNumber, Select } from 'antd'
-import { useQueryClient } from '@tanstack/react-query'
+import { Alert, Button, Input, InputNumber, Select } from 'antd'
 import { useState, type ReactNode, type Ref } from 'react'
 import { Link } from 'react-router-dom'
 
-import { ApiError } from '../../shared/api/client'
 import { deskMessages } from '../../shared/desk/messages'
-import { send, usePeople, type PlanItem, type PlanningOptions, type PlanPageData } from '../../shared/desk/api'
+import { usePeople, type PlanItem, type PlanningOptions, type PlanPageData } from '../../shared/desk/api'
 import { money } from '../../shared/desk/format'
 import { useServiceName } from '../../shared/desk/useServiceName'
-import { errorText } from '../../shared/forms/fieldErrors'
 import { useLanguage } from '../../shared/i18n/language'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
@@ -28,6 +25,7 @@ import { planMessages } from './messages'
 import { byTooth, linesOf, NOTHING, PLACES, roleOf, type Picked } from './pick'
 import { ServicePicker } from './ServicePicker'
 import { hints } from './suggest'
+import { useAddBatch } from './useAddBatch'
 
 interface AddItemsProps {
   plan: PlanPageData
@@ -50,16 +48,13 @@ export function AddItems({ plan, chart, options, clinical, picked, onPick, onAdd
   const language = useLanguage()
   const people = usePeople()
   const seesMoney = useSeesMoney()
-  const queryClient = useQueryClient()
-  const { message } = App.useApp()
+  const { add, saving, problem } = useAddBatch(plan.id, onAdded)
   const [quantity, setQuantity] = useState(1)
   const [sessions, setSessions] = useState(1)
   const [note, setNote] = useState('')
   const [why, setWhy] = useState('')
   const [doneBy, setDoneBy] = useState<string | undefined>(plan.doctorUserId)
-  const [saving, setSaving] = useState(false)
   const [recording, setRecording] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
 
   const open = unplanned(chart)
   const gone = new Set(chart.findings.filter((f) => isCurrent(f) && f.layer === 'Gone').map((f) => f.toothCode))
@@ -70,24 +65,6 @@ export function AddItems({ plan, chart, options, clinical, picked, onPick, onAdd
   const toothOf = (code: string) => clinical.teeth.find((x) => x.code === code)
   const only = picked.teeth.length === 1 ? toothOf(picked.teeth[0] ?? '') : undefined
   const needsWhy = service?.isSpecial === true && plan.justification === null
-
-  const add = async () => {
-    if (service === undefined) return
-    setSaving(true)
-    setProblem(null)
-    try {
-      const { procedures } = await send<{ procedures: Array<{ id: string }> }>(`/plans/${plan.id}/procedure-batches`, {
-        doneBy,
-        procedures: lines.map((line) => ({ ...line, serviceCategoryId: service.id, quantity: pieces, plannedSessions: sessions, doctorNote: note, ...(needsWhy ? { clinicalJustification: why } : {}) })),
-      })
-      await queryClient.invalidateQueries()
-      void message.success(procedures.length > 1 ? t('addedMany', { n: procedures.length }) : t('addDone'))
-      onAdded(procedures.map((p) => p.id))
-    } catch (error) {
-      setProblem(error instanceof ApiError && error.code !== 'NETWORK_ERROR' ? error.message : errorText(error))
-      setSaving(false)
-    }
-  }
 
   const facts = picked.teeth.flatMap((code) => {
     const before = only === undefined ? `${r('tooth', { code })}: ` : ''
@@ -156,7 +133,7 @@ export function AddItems({ plan, chart, options, clinical, picked, onPick, onAdd
       {problem !== null && <Alert type="error" showIcon title={problem} />}
       <div className="k-row" style={{ justifyContent: 'space-between' }}>
         <output className="k-sub">{says}</output>
-        <Button type="primary" disabled={lines.length === 0 || (needsWhy && why.trim() === '')} loading={saving} onClick={() => void add()}>{lines.length > 1 ? t('addMany', { n: lines.length }) : t('addOk')}</Button>
+        <Button type="primary" disabled={lines.length === 0 || (needsWhy && why.trim() === '')} loading={saving} onClick={() => { if (service !== undefined) void add(lines.map((line) => ({ ...line, serviceCategoryId: service.id, quantity: pieces, plannedSessions: sessions, doctorNote: note, ...(needsWhy ? { clinicalJustification: why } : {}) })), doneBy) }}>{lines.length > 1 ? t('addMany', { n: lines.length }) : t('addOk')}</Button>
       </div>
     </div>
   )

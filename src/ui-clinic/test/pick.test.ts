@@ -3,26 +3,8 @@ import { describe, expect, it } from 'vitest'
 import type { ChartFinding } from '../src/features/clinical/api'
 import { inArea, linesOf, NOTHING, pickTooth, type Picked } from '../src/features/planning/pick'
 import { hints, suggestions, type Service } from '../src/features/planning/suggest'
+import { bridge, crown, film, finding, partScaling, pieces, scaling, services } from './planning.fixtures'
 
-const service = (id: string, over: Partial<Service> = {}): Service => ({
-  id, code: id, name: id, nameVi: null, group: 'Filling', toothScope: 'SingleTooth', pricingBasis: 'PerTooth', isSpecial: false, unitPriceVnd: null, resultingConditionType: null,
-  usualWork: null, cavityClass: null, meantFor: null, ...over,
-})
-const filling = (id: string, cavityClass: string | null, over: Partial<Service> = {}) => service(id, { usualWork: 'Filling', cavityClass, resultingConditionType: 'FilledHere', ...over })
-const pull = (id: string, meantFor: string | null) => service(id, { usualWork: 'Extraction', meantFor, resultingConditionType: 'Extracted' })
-const scaling = service('scaling', { usualWork: 'Scaling', toothScope: 'FullMouth' })
-const partScaling = service('part', { usualWork: 'Scaling', toothScope: 'Area' })
-const crown = service('crown', { resultingConditionType: 'PorcelainCrown' })
-const bridge = service('bridge', { toothScope: 'Bridge', resultingConditionType: 'Bridge' })
-const film = service('film')
-const pieces = service('pieces', { toothScope: 'Quantity', pricingBasis: 'PerUnit' })
-const services = [
-  ...['I', 'II', 'III', 'IV', 'V'].map((c) => filling(c, c)), filling('milk', null, { meantFor: 'Milk' }), filling('any', null), service('neck', { usualWork: 'Cervical' }),
-  pull('pull', null), pull('pullMilk', 'Milk'), pull('upper8', 'UpperWisdom'), pull('lower8', 'LowerWisdom'), pull('any8', 'Wisdom'), scaling, partScaling, crown, bridge, film, pieces,
-]
-const finding = (id: string, toothCode: string, usualWork: string | null = 'Filling', surfaces: string | null = null): ChartFinding => ({
-  id, toothCode, surfaces, conditionType: 'x', conditionName: 'x', layer: 'Care', usualWork, status: 'Active', decayLevel: null, grade: null, severity: null, note: null, observedByName: '', observedByRole: 'Doctor', observedAt: '', replacesId: null, lastEntry: null,
-})
 const pick = (codes: string[], from: Picked = NOTHING, open: ChartFinding[] = []) => codes.reduce((was, code) => pickTooth(was, code, services, open), from)
 const lines = (picked: Partial<Picked>, chosen: Service, open: ChartFinding[] = [], gone: string[] = []) => linesOf({ ...NOTHING, ...picked }, chosen, open, new Set(gone))
 

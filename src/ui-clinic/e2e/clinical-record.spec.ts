@@ -54,7 +54,8 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
 
   // The plan says it is not covered, and still leads back to the tooth's record.
   await page.getByRole('link', { name: 'Plan', exact: true }).click()
-  await expect(page.getByTestId('unplanned')).toContainText('Tooth 26, Sâu răng S2 MO, class 1. Not in any plan yet.')
+  await expect(page.getByTestId('unplanned')).toContainText('1 recorded condition is not in the plan yet')
+  await expect(page.getByTestId('unplanned-row')).toHaveText(/^26Sâu răng S2 MO, class 1/)
   await main(page).getByRole('button', { name: 'Choose tooth 26' }).click()
   await page.getByRole('link', { name: 'See the record' }).click()
 

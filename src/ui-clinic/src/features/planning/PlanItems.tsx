@@ -22,6 +22,7 @@ import { isCurrent, isMilk, unplanned } from '../clinical/teeth'
 import { useFindingWords } from '../clinical/useFindingWords'
 import { useAppointmentForms } from '../scheduling/useAppointmentForms'
 import { AddItems } from './AddItems'
+import { FromRecord } from './FromRecord'
 import { ItemActions } from './ItemActions'
 import { ItemCheck } from './ItemCheck'
 import { planMessages } from './messages'
@@ -41,7 +42,6 @@ export function PlanItems({ plan, chart, live }: { plan: PlanPageData; chart: Us
 function Items({ plan, chart, live, options, clinical }: { plan: PlanPageData; chart: PatientChart; live: boolean; options: PlanningOptions; clinical: ClinicalOptions }) {
   const t = useT(planMessages)
   const r = useT(recordMessages)
-  const words = useFindingWords()
   const forms = usePlanForms()
   const seesMoney = useSeesMoney()
   const panel = useRef<HTMLDivElement>(null)
@@ -56,22 +56,11 @@ function Items({ plan, chart, live, options, clinical }: { plan: PlanPageData; c
   const planned = new Set(plan.procedures.filter((i) => !['Declined', 'Skipped'].includes(i.status)).flatMap((i) => i.teeth.map((x) => x.toothCode)))
   // Never hidden while one of them holds something or is chosen.
   const milkNeeded = [...picked.teeth, ...planned].some(isMilk) || chart.findings.some((f) => isCurrent(f) && isMilk(f.toothCode))
-  const first = missing[0]
-  const only = missing.length === 1 && first !== undefined ? words.onTooth(first) : ''
   // The latest first: an item just added is right under the form.
   const newest = [...plan.procedures].reverse()
   const proposed = plan.procedures.filter((i) => i.status === 'Proposed')
 
   const choose = (code: string) => { setPicked(pickTooth(NOTHING, code, options.services, missing)); requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'center' })) }
-
-  const nudge = first !== undefined && (
-    <div className="k-pad k-row k-nudge" data-testid="unplanned">
-      <span>{missing.length > 1 ? t('manyUnplanned', { n: missing.length }) : t('oneUnplanned', { what: only.charAt(0).toUpperCase() + only.slice(1) })}</span>
-      {!picked.teeth.includes(first.toothCode) && (
-        <Button onClick={() => choose(first.toothCode)}>{t('chooseTooth', { code: first.toothCode })}</Button>
-      )}
-    </div>
-  )
 
   return (
     <>
@@ -81,7 +70,7 @@ function Items({ plan, chart, live, options, clinical }: { plan: PlanPageData; c
       >
         {live && <p className="k-pad" style={{ paddingBottom: 0 }}>{t('pickTeeth')}</p>}
         <Odontogram chart={chart} planned={planned} selected={picked.teeth} milk={milkOn || milkNeeded} onPick={live ? (code) => setPicked(pickTooth(picked, code, options.services, missing)) : undefined} />
-        {nudge}
+        <FromRecord plan={plan} services={options.services} open={missing} onChooseTooth={choose} onAdded={setAdded} />
         {live && (
           <AddItems
             key={added[0]} // a new form after each adding; the teeth stay chosen, one often needs more than one service
