@@ -4,7 +4,7 @@ import type { ChartFinding, ChartProcedure, ChartProcedureTooth, PatientChart } 
 import { itemsFor, toothLook, unplanned } from '../src/features/clinical/teeth'
 
 const finding = (over: Partial<ChartFinding> = {}): ChartFinding => ({
-  id: 'f1', toothCode: '26', surfaces: 'O', conditionType: 'Caries', layer: 'finding', status: 'Active', severity: null, note: null,
+  id: 'f1', toothCode: '26', surfaces: 'O', conditionType: 'Caries', conditionName: 'Răng sâu', layer: 'Care', status: 'Active', decayLevel: null, grade: null, severity: null, note: null,
   observedByName: 'Minh', observedByRole: 'Doctor', observedAt: '2026-09-04T03:00:00.000Z', lastEntry: null, ...over,
 })
 const item = (id: string, status: string, planStatus = 'Active'): ChartProcedure => ({
@@ -19,10 +19,11 @@ const chart = (findings: ChartFinding[], procedures: ChartProcedure[] = [], proc
 const missing = (c: PatientChart) => unplanned(c).map((f) => f.id)
 
 describe('what no plan covers yet', () => {
-  it('a problem with no item, but not one only watched, treated, mistaken or already restored', () => {
+  it('a problem with no item, but not one only watched or noted, treated, mistaken or already restored', () => {
     expect(missing(chart([
       finding(), finding({ id: 'watched', status: 'Monitoring' }), finding({ id: 'treated', status: 'Resolved' }), finding({ id: 'wrong', status: 'EnteredInError' }),
-      finding({ id: 'filled', conditionType: 'Filling', layer: 'existing' }), finding({ id: 'gone', conditionType: 'Missing', surfaces: null }),
+      finding({ id: 'filled', conditionType: 'FilledHere', layer: 'Fixed' }), finding({ id: 'gone', conditionType: 'Missing', layer: 'Gone', surfaces: null }),
+      finding({ id: 'leans', conditionType: 'TiltedBuccal', layer: 'Note', surfaces: null }), finding({ id: 'attention', conditionType: 'Attention', layer: 'Watch', surfaces: null }),
     ]))).toEqual(['f1'])
   })
 
@@ -53,10 +54,12 @@ describe('how a tooth is drawn', () => {
   })
 
   it('watched, missing, replaced, and nothing recorded', () => {
-    const gone = finding({ conditionType: 'Missing', surfaces: null })
+    const gone = finding({ conditionType: 'Missing', layer: 'Gone', surfaces: null })
     expect(toothLook(chart([finding({ status: 'Monitoring' })]), '26')).toBe('k-watch')
     expect(toothLook(chart([gone]), '26')).toBe('k-gone')
-    expect(toothLook(chart([gone, finding({ id: 'i', conditionType: 'Implant', layer: 'existing' })]), '26')).toBe('k-fixed')
+    expect(toothLook(chart([gone, finding({ id: 'i', conditionType: 'Implant', layer: 'Fixed' })]), '26')).toBe('k-fixed')
     expect(toothLook(chart([finding()]), '27')).toBe('')
+    expect(toothLook(chart([finding({ conditionType: 'TiltedBuccal', layer: 'Note', surfaces: null })]), '26')).toBe('')
+    expect(toothLook(chart([finding({ conditionType: 'Attention', layer: 'Watch', surfaces: null })]), '26')).toBe('k-watch')
   })
 })
