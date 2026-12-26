@@ -89,6 +89,51 @@ export function getFinding(tx: Tx, id: string): FindingHeadRow | undefined {
   )
 }
 
+/** A finding as it stands now: the row itself, or the last one that took its place. */
+export function latestVersionOf(tx: Tx, id: string): FindingHeadRow | undefined {
+  const next = tx.get<{ id: string }>(tx.qb.selectFrom('tooth_condition').select('id').where('replaces_id', '=', id))
+  return next === undefined ? getFinding(tx, id) : latestVersionOf(tx, next.id)
+}
+
+export interface OpenFindingRow {
+  id: string
+  surfaces: string | null
+  status: 'Active' | 'Monitoring'
+  decay_level: number | null
+  grade: number | null
+  severity: string | null
+  note: string | null
+  observed_by: string
+  observed_at: string
+}
+
+/**
+ * This condition on this tooth, if it is on record and still open. One that
+ * finished work was already for is not: found again, it is a new problem.
+ */
+export function openFindingOf(tx: Tx, patientId: string, toothCode: string, conditionType: string): OpenFindingRow | undefined {
+  return tx.get<OpenFindingRow>(
+    tx.qb
+      .selectFrom('tooth_condition as c')
+      .select(['c.id', 'c.surfaces', 'c.status', 'c.decay_level', 'c.grade', 'c.severity', 'c.note', 'c.observed_by', 'c.observed_at'])
+      .where('c.patient_id', '=', patientId)
+      .where('c.tooth_code', '=', toothCode)
+      .where('c.condition_type', '=', conditionType)
+      .where('c.status', 'in', ['Active', 'Monitoring'])
+      .where((eb) => eb.not(eb.exists(
+        eb
+          .selectFrom('procedure_tooth as pt')
+          .innerJoin('treatment_procedure as pr', 'pr.id', 'pt.procedure_id')
+          .select('pt.id')
+          .whereRef('pt.addresses_condition_id', '=', 'c.id')
+          .where('pr.status', '=', 'Completed'),
+      )))
+      .orderBy('c.observed_at', 'desc')
+      .orderBy('c.id', 'desc')
+      .limit(1),
+  )
+}
+
 export interface ProcedureContextRow {
   id: string
   status: string
@@ -227,6 +272,10 @@ export interface NewFinding {
   observedAt: string
   /** The item whose finished work put it there. */
   observedDuringProcedureId?: string
+  /** The finding this one takes the place of. */
+  replacesId?: string | null
+  /** The Mức độ that one was given, before there was Phân loại. */
+  severity?: string | null
 }
 
 export function insertFinding(tx: Tx, finding: NewFinding): void {
@@ -244,6 +293,8 @@ export function insertFinding(tx: Tx, finding: NewFinding): void {
       observed_by: finding.observedBy,
       observed_at: finding.observedAt,
       observed_during_procedure_id: finding.observedDuringProcedureId ?? null,
+      replaces_id: finding.replacesId ?? null,
+      severity: finding.severity ?? null,
     }),
   )
 }
@@ -251,6 +302,12 @@ export function insertFinding(tx: Tx, finding: NewFinding): void {
 /** Treated: the row stays, with the time the work that treated it was finished. */
 export function resolveFinding(tx: Tx, id: string, at: string): void {
   tx.run(tx.qb.updateTable('tooth_condition').set({ status: 'Resolved', resolved_at: at }).where('id', '=', id))
+}
+
+/** The old version stays as it was, and the work planned against it follows the new one. */
+export function replaceFinding(tx: Tx, id: string, byId: string): void {
+  tx.run(tx.qb.updateTable('tooth_condition').set({ status: 'Replaced' }).where('id', '=', id))
+  tx.run(tx.qb.updateTable('procedure_tooth').set({ addresses_condition_id: byId }).where('addresses_condition_id', '=', id))
 }
 
 /** Rule 15's answer to a mistake: the row stays, marked as one. */

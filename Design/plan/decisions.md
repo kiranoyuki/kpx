@@ -5,6 +5,26 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-26 — The chart is drawn, and a condition is one line on its tooth
+
+**Was.** A tooth was a numbered box, coloured by the most pressing thing on it. The same condition
+recorded twice on a tooth was two lines.
+
+**Now.**
+
+- The chart draws every tooth with its roots, the letters of what is on it, and the ring of its five
+  surfaces, as in the clinic's previous program. A tooth with nothing to do but something noted has
+  its own look, "Chỉ ghi nhận". "Bệnh lý" lists the same lines by condition.
+- Ghi tình trạng records on one tooth, or on several chosen in the plan. Surfaces are pressed on the ring.
+- **A condition still open on a tooth is one line.** Found again, its surfaces add up and the rest is
+  as last said; the line before is kept, marked Replaced, and the item planned for it follows. Found
+  again after its treatment is finished, it is a new line. With nothing new to say, nothing is written.
+
+**Consequences.** No change to the database beyond the entry below. `POST /patients/:id/findings`
+answers with the line as it now stands, which can be one already there.
+
+---
+
 ## 2026-12-26 — A tooth can carry any of the clinic's 68 conditions
 
 **Was.** Ghi tình trạng offered 21 conditions fixed in the code, with a Mức độ of nhẹ, trung bình or
@@ -29,9 +49,9 @@ after this release, before anyone opens a patient; it changes no entry. `CONDITI
 is gone: an unknown condition is `REFERENCED_ROW_MISSING`, and a level on anything but decay is
 `DECAY_LEVEL_NOT_DECAY`.
 
-**Still to come,** as agreed on the mockup: the drawn chart and one-pass exam, "Sửa" on an entry, the
-clinic's 294 services without prices, and the plan built from the record. The whole-mouth exam note
-is a later change of its own (`REMAINING_WORK.md`).
+**Still to come,** as agreed on the mockup: the one-pass exam, "Sửa" on an entry, the clinic's 294
+services without prices, and the plan built from the record. The whole-mouth exam note is a later
+change of its own (`REMAINING_WORK.md`).
 
 ---
 
