@@ -47,6 +47,9 @@ const inSextant = (code: string): string => {
 }
 export const inArea = (code: string, area: string): boolean => (area === 'Upper' ? isUpper(code) : area === 'Lower' ? !isUpper(code) : inSextant(code) === area)
 
+/** The places of a service that hold any of these teeth: jaws where it can be done on one. */
+export const placesOf = (s: Service, teeth: readonly string[]): string[] => (s.toothScope === 'Sextant' ? SEXTANTS : JAW).filter((area) => teeth.some((code) => inArea(code, area)))
+
 export interface Line { area?: string; teeth: Array<{ toothCode: string; role?: Role; addressesConditionId?: string }> }
 
 /** The items to add, one entry each. */

@@ -22,6 +22,10 @@ accents.
   needs the same kind of work. A condition on surfaces of its own is a separate cavity, and stays
   open until it has an item too. A film covers nothing.
 - **"Thêm vào kế hoạch" on the clinical record** opens the plan with that tooth chosen.
+- **A whole plan can be made from the record in one go.** What no plan covers yet is listed under the
+  chart, one line for each piece of work, with the services that suit it. A service chosen for one
+  tooth can be used for the others with the same need, and all are added together, or none. Teeth that
+  need a scaling share one line.
 - **KPX's eight example services are retired;** Khám và tư vấn stays. Plans that have one keep it, with
   its price. Until the clinic's services have prices, Khám và tư vấn is the only one patients see on
   the services and booking pages.
@@ -134,7 +138,7 @@ after this release, before anyone opens a patient; it changes no entry. `CONDITI
 is gone: an unknown condition is `REFERENCED_ROW_MISSING`, and a level on anything but decay is
 `DECAY_LEVEL_NOT_DECAY`.
 
-**Still to come,** as agreed on the mockup: the plan built from the record in one go. The whole-mouth exam note is a later change of its own (`REMAINING_WORK.md`).
+The whole-mouth exam note is a later change of its own (`REMAINING_WORK.md`).
 
 ---
 
