@@ -33,7 +33,7 @@ import type { Transactor, Tx } from '@kpx/db'
 import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
 import {
-  getFinding,
+  latestVersionOf,
   getTooth,
   insertProcedureTooth,
   procedureContext,
@@ -76,8 +76,10 @@ export function linkToothWithin(t: Tx, { input, ids }: { input: LinkProcedureToo
   const tooth = getTooth(t, input.toothCode)
   if (tooth === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'toothCode')
 
+  let addressesConditionId: string | null = null
   if (input.addressesConditionId !== null) {
-    const finding = getFinding(t, input.addressesConditionId)
+    // What was chosen may have been added to since: the work is for how it stands now.
+    const finding = latestVersionOf(t, input.addressesConditionId)
     if (finding === undefined) {
       throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'addressesConditionId')
     }
@@ -92,6 +94,7 @@ export function linkToothWithin(t: Tx, { input, ids }: { input: LinkProcedureToo
     if (finding.status === 'EnteredInError') {
       throw unprocessable('FINDING_ENTERED_IN_ERROR', undefined, 'addressesConditionId')
     }
+    addressesConditionId = finding.id
   }
 
   // Rule 19 — canonical, and on this tooth's own surfaces.
@@ -104,6 +107,7 @@ export function linkToothWithin(t: Tx, { input, ids }: { input: LinkProcedureToo
   }
 
   const id = ids.next()
-  insertProcedureTooth(t, { id, ...input })
-  return { id, ...input }
+  const link = { ...input, id, addressesConditionId }
+  insertProcedureTooth(t, link)
+  return link
 }

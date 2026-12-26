@@ -161,18 +161,75 @@ describe('recordFindings', () => {
     expect(offered.filter((c) => c.group !== 'Other')).toHaveLength(68 - 4)
     expect(offered).toHaveLength(68 - 4 + 8)
 
-    const levels = [1, 2, 3, 4].map((decayLevel) => ({ conditionType: 'Caries', surfaces: 'O', decayLevel }))
-    const all = [...offered.map((c) => ({ conditionType: c.value, surfaces: c.bySurface ? 'O' : null })), ...levels]
+    const all = offered.map((c) => ({ conditionType: c.value, surfaces: c.bySurface ? 'O' : null }))
     chart(db, all.map((one) => ({ toothCode: '24', ...one })))
     const found = getPatientChart(db.tx, 'u-pat03')?.findings.filter((f) => f.observedAt.startsWith('2026-09-04')) ?? []
     expect(new Set(found.map((f) => f.toothCode))).toEqual(new Set(['24']))
-    expect(new Set(found.map((f) => `${f.conditionName} ${String(f.decayLevel)}`)).size).toBe(all.length)
+    expect(new Set(found.map((f) => f.conditionName)).size).toBe(all.length)
+    for (const decayLevel of [1, 2, 3, 4]) {
+      expect(chart(db, [{ toothCode: '24', surfaces: null, decayLevel }], { ids: SeqIds(`tc-s${String(decayLevel)}`) })[0]).toMatchObject({ surfaces: 'O', decayLevel })
+    }
   })
 
   it('refuses a condition that is not on the list, and a level on anything but decay', () => {
     const db = database()
     expect(refusal(() => chart(db, [{ conditionType: 'Cavity' }]))).toMatchObject({ code: 'REFERENCED_ROW_MISSING', field: 'findings.0.conditionType' })
     expect(refusal(() => chart(db, [{ conditionType: 'Chipped', decayLevel: 2 }]))).toMatchObject({ code: 'DECAY_LEVEL_NOT_DECAY', field: 'findings.0.decayLevel' })
+  })
+
+  it('a condition found again on a tooth adds to its line; the old one stays, and the plan follows', () => {
+    const db = database()
+    const [first] = chart(db, [{ toothCode: '26', surfaces: 'O', decayLevel: 1, note: 'Sticky' }])
+    db.sqlite.prepare("INSERT INTO procedure_tooth (id, procedure_id, tooth_code, addresses_condition_id) VALUES ('pt-new', 'pr-08', '26', ?)").run(first?.id)
+
+    const [second] = chart(db, [{ toothCode: '26', surfaces: 'MB', decayLevel: 3 }], { ids: SeqIds('tc-more') })
+    expect(second).toMatchObject({ surfaces: 'MOB', decayLevel: 3, note: 'Sticky' })
+    const on26 = getPatientChart(db.tx, 'u-pat03')?.findings.filter((f) => f.toothCode === '26').map((f) => [f.id, f.surfaces, f.decayLevel, f.status])
+    expect(on26).toEqual(expect.arrayContaining([[first?.id, 'O', 1, 'Replaced'], [second?.id, 'MOB', 3, 'Active']]))
+    expect(row(db, "SELECT addresses_condition_id AS id FROM procedure_tooth WHERE id = 'pt-new'")).toEqual({ id: second?.id })
+    expect(db.sqlite.prepare("SELECT entity_id, action FROM clinical_entry_log WHERE entity_id IN (?, ?) ORDER BY rowid").all(first?.id, second?.id)).toEqual([
+      { entity_id: first?.id, action: 'Created' }, { entity_id: first?.id, action: 'Updated' }, { entity_id: second?.id, action: 'Created' },
+    ])
+
+    // An item chosen for the old line is for how it stands now.
+    db.sqlite.prepare("DELETE FROM procedure_tooth WHERE id = 'pt-new'").run()
+    expect(link(db, { procedureId: 'pr-08', toothCode: '26', addressesConditionId: first?.id ?? '' }).addressesConditionId).toBe(second?.id)
+  })
+
+  it('an old line keeps its Mức độ when it grows, until it is given a Phân loại', () => {
+    const db = database()
+    const now = () => getPatientChart(db.tx, 'u-pat03')?.findings.find((f) => f.toothCode === '35' && f.status !== 'Replaced')
+    const sensitivity = { toothCode: '35', surfaces: null, conditionType: 'Sensitivity' }
+    chart(db, [{ ...sensitivity, note: 'Worse with cold' }])
+    expect(now()).toMatchObject({ severity: 'Mild', grade: null, status: 'Active' })
+    chart(db, [{ ...sensitivity, grade: 2 }], { ids: SeqIds('tc-graded') })
+    expect(now()).toMatchObject({ severity: null, grade: 2, note: 'Worse with cold' })
+  })
+
+  it('with nothing new to say it writes nothing', () => {
+    const db = database()
+    const again = () => chart(db, [{ toothCode: '26', surfaces: 'O' }])[0]
+    const first = again()
+    expect(first?.id).toBe('tc-new-1')
+    const before = count(db, 'SELECT count(*) AS n FROM clinical_entry_log')
+    expect(again()).toEqual(first)
+    expect(count(db, 'SELECT count(*) AS n FROM clinical_entry_log')).toBe(before)
+  })
+
+  it('decay on a tooth whose filling is done is a new problem, with a line of its own', () => {
+    const db = database()
+    // tc-08 is the caries that pr-09, a finished filling, was for.
+    const [again] = chart(db, [{ toothCode: '37', surfaces: 'B' }])
+    expect(again?.surfaces).toBe('B')
+    expect(row(db, "SELECT status FROM tooth_condition WHERE id = 'tc-08'")).toEqual({ status: 'Active' })
+  })
+
+  it('rolls back: when the new line cannot be logged, the old one is still the open one', () => {
+    const db = database()
+    const [first] = chart(db, [{ toothCode: '26', surfaces: 'O' }])
+    const used = row<{ id: string }>(db, 'SELECT id FROM clinical_entry_log LIMIT 1').id
+    expect(() => chart(db, [{ toothCode: '26', surfaces: 'M' }], { ids: queuedIds('tc-new-9', used) })).toThrow(/UNIQUE|PRIMARY KEY/i)
+    expect(db.sqlite.prepare("SELECT id, status FROM tooth_condition WHERE patient_id = 'pp-03' AND tooth_code = '26'").all()).toEqual([{ id: first?.id, status: 'Active' }])
   })
 
   it('refuses a tooth that does not exist, on its own row', () => {
@@ -190,7 +247,7 @@ describe('recordFindings', () => {
   it('rolls back: a failed second insert leaves the first finding unwritten', () => {
     const db = database()
     // tc-01 is a seed id, so the second insert collides on the primary key.
-    expect(() => chart(db, [{}, { toothCode: '36' }], { ids: queuedIds('tc-new-1', 'tc-01') })).toThrow(
+    expect(() => chart(db, [{ toothCode: '38' }, { toothCode: '36', conditionType: 'Chipped' }], { ids: queuedIds('tc-new-1', 'tc-01') })).toThrow(
       /UNIQUE|PRIMARY KEY/i,
     )
     expect(count(db, "SELECT count(*) AS n FROM tooth_condition WHERE id = 'tc-new-1'")).toBe(0)

@@ -1,0 +1,25 @@
+/** What can be recorded on a tooth, as a list to choose from. */
+
+import { typedSearch } from '../../shared/desk/format'
+import type { ConditionType } from './api'
+
+/** The one condition with a depth, S1 to S4. */
+export const DECAY = 'Caries'
+/** Decay with its depth goes by its own name on the clinic's list, not "Răng sâu". */
+export const decayAt = (level: number): string => `Sâu răng S${String(level)}`
+
+/** One entry in the list to choose from. S1 to S4 are entries of their own. */
+export interface Choice { key: string; type: ConditionType; level: number | null; name: string; badge: string | null }
+
+export function choicesOf(types: readonly ConditionType[]): Choice[] {
+  return types.filter((type) => type.offered).flatMap((type) => [
+    { key: type.value, type, level: null, name: type.name, badge: type.badge },
+    ...(type.value === DECAY ? [1, 2, 3, 4].map((level) => ({ key: `${type.value}-${String(level)}`, type, level, name: decayAt(level), badge: `S${String(level)}` })) : []),
+  ])
+}
+
+/** The entries that match what is typed, by name, letters or other words, the closest first. */
+export function searchChoices(choices: readonly Choice[], typed: string): Choice[] {
+  const option = (c: Choice) => ({ label: c.name, search: `${c.badge ?? ''} ${c.type.searchWords ?? ''}` })
+  return choices.filter((c) => typedSearch.filterOption(typed, option(c))).sort((a, b) => typedSearch.filterSort(option(a), option(b), { searchValue: typed }))
+}

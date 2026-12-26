@@ -4,7 +4,7 @@
  *
  * | Rule | Code                                 | Field                  | Status |
  * |------|--------------------------------------|------------------------|--------|
- * | 15   | — append-only: this only ever inserts; see `mark-finding-entered-in-error` |
+ * | 15   | — append-only: what was recorded is never rewritten, see below |
  * | 16   | `FINDING_SURFACES_INVALID`           | `findings.<i>.surfaces`| 422    |
  * | —    | `WHOLE_TOOTH_CONDITION_HAS_SURFACES` | `findings.<i>.surfaces`| 422    |
  * | —    | `DECAY_LEVEL_NOT_DECAY`              | `findings.<i>.decayLevel`| 422  |
@@ -18,6 +18,11 @@
  * `write()`: an exam is never half-charted. `observed_at` is the server's
  * clock and `observed_by` the acting user (`conventions.md` §4).
  *
+ * A condition still open on a tooth is one line, however many times it is found:
+ * its surfaces add up, and what is said again takes the place of what was said
+ * before. That is a new row; the old one stays as it was, marked Replaced, and
+ * the work planned against it follows. Nothing new to say writes nothing.
+ *
  * Each finding gets its trail row (rule 127, `append-clinical-entry.ts`) in
  * the same `write()`, after every finding is in.
  */
@@ -28,7 +33,7 @@ import type { Clock } from '../../shared/clock.js'
 import { notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
 import { appendClinicalEntry } from './append-clinical-entry.js'
-import { getConditionType, getTooth, insertFinding, patientOfPerson } from './clinical.repository.js'
+import { getConditionType, getTooth, insertFinding, openFindingOf, patientOfPerson, replaceFinding, type OpenFindingRow } from './clinical.repository.js'
 import { DECAY } from './domain/conditions.js'
 import { isCanonicalSurfaceSet, type ValidSurfaces } from './domain/surfaces.js'
 
@@ -72,7 +77,7 @@ export function recordFindings({ input, tx, clock, ids, actingUserId }: RecordFi
     const patient = patientOfPerson(t, input.personId)
     if (patient === undefined) throw notFound('NOT_FOUND')
 
-    input.findings.forEach((finding, i) => {
+    const valid = input.findings.map((finding, i) => {
       const tooth = getTooth(t, finding.toothCode)
       if (tooth === undefined) {
         throw unprocessable('REFERENCED_ROW_MISSING', undefined, `findings.${String(i)}.toothCode`)
@@ -82,57 +87,61 @@ export function recordFindings({ input, tx, clock, ids, actingUserId }: RecordFi
       if (finding.decayLevel !== null && type.code !== DECAY) {
         throw unprocessable('DECAY_LEVEL_NOT_DECAY', undefined, `findings.${String(i)}.decayLevel`)
       }
-      if (finding.surfaces === null) return
+      const surfaces = tooth.valid_surfaces as ValidSurfaces
+      if (finding.surfaces === null) return surfaces
       if (!type.bySurface) {
         throw unprocessable('WHOLE_TOOTH_CONDITION_HAS_SURFACES', undefined, `findings.${String(i)}.surfaces`)
       }
       // Rule 16 — canonical, and on this tooth's own surfaces.
-      if (!isCanonicalSurfaceSet(tooth.valid_surfaces as ValidSurfaces, finding.surfaces)) {
+      if (!isCanonicalSurfaceSet(surfaces, finding.surfaces)) {
         throw unprocessable('FINDING_SURFACES_INVALID', undefined, `findings.${String(i)}.surfaces`)
       }
+      return surfaces
     })
 
     const observedAt = clock.now()
-    const recorded = input.findings.map((finding) => {
-      const id = ids.next()
-      insertFinding(t, {
-        id,
-        patientId: patient.id,
-        toothCode: finding.toothCode,
-        surfaces: finding.surfaces,
-        conditionType: finding.conditionType,
-        status: finding.status,
-        decayLevel: finding.decayLevel,
-        grade: finding.grade,
-        note: finding.note,
-        observedBy: actingUserId,
-        observedAt,
-      })
-      return {
-        ...finding,
-        id,
-        patientId: patient.id,
-        observedBy: actingUserId,
-        observedAt,
+    const recorded: RecordedFinding[] = []
+    const written: Array<{ finding: RecordedFinding; was: OpenFindingRow | undefined }> = []
+    input.findings.forEach((said, i) => {
+      const was = openFindingOf(t, patient.id, said.toothCode, said.conditionType)
+      const now = was === undefined ? said : together(was, said, valid[i] ?? '')
+      if (was !== undefined && isSame(was, now)) {
+        recorded.push({ ...now, id: was.id, patientId: patient.id, observedBy: was.observed_by, observedAt: was.observed_at })
+        return
       }
+      const finding = { ...now, id: ids.next(), patientId: patient.id, observedBy: actingUserId, observedAt }
+      insertFinding(t, { ...finding, replacesId: was?.id ?? null, severity: finding.grade === null ? (was?.severity ?? null) : null })
+      if (was !== undefined) replaceFinding(t, was.id, finding.id)
+      recorded.push(finding)
+      written.push({ finding, was })
     })
 
-    for (const finding of recorded) {
+    const log = (entityId: string, action: 'Created' | 'Updated', summary: string, change: { before?: string | null; after: string | null }) =>
       appendClinicalEntry(t, {
-        patientId: patient.id,
-        entityType: 'ToothCondition',
-        entityId: finding.id,
-        action: 'Created',
-        recordedBy: actingUserId,
-        at: observedAt,
-        summary: `Charted ${describeFinding(finding)}.`,
-        afterSummary: finding.note,
-        ids,
+        patientId: patient.id, entityType: 'ToothCondition', entityId, action, recordedBy: actingUserId, at: observedAt, summary,
+        beforeSummary: change.before ?? null, afterSummary: change.after, ids,
       })
+    for (const { finding, was } of written) {
+      if (was !== undefined) {
+        log(was.id, 'Updated', `Replaced ${describeFinding({ ...finding, surfaces: was.surfaces })}: found again.`, { before: was.status, after: 'Replaced' })
+      }
+      log(finding.id, 'Created', `Charted ${describeFinding(finding)}.`, { before: was?.note ?? null, after: finding.note })
     }
     return recorded
   })
 }
+
+/** What is on record with what is found now: surfaces add up, and the rest is as last said. */
+function together(was: OpenFindingRow, now: FindingInput, valid: string): FindingInput {
+  const surfaces = [...valid].filter((s) => was.surfaces?.includes(s) === true || now.surfaces?.includes(s) === true).join('')
+  return {
+    ...now, surfaces: surfaces === '' ? null : surfaces,
+    decayLevel: now.decayLevel ?? was.decay_level, grade: now.grade ?? was.grade, note: now.note ?? was.note,
+  }
+}
+
+const isSame = (was: OpenFindingRow, now: FindingInput): boolean =>
+  was.surfaces === now.surfaces && was.status === now.status && was.decay_level === now.decayLevel && was.grade === now.grade && was.note === now.note
 
 /** "Caries on 37 (MO)" — the trail's plain-words name for a finding. */
 export function describeFinding(finding: { conditionType: string; toothCode: string; surfaces: string | null }): string {

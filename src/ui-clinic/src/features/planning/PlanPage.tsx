@@ -56,7 +56,7 @@ function Plan({ plan, tab, tooth }: { plan: PlanPageData; tab: 'plan' | 'record'
         <Link to={here} aria-current={tab === 'plan' ? 'page' : undefined}>{t('plan')}</Link>
         <Link to={`${here}/record`} aria-current={tab === 'record' ? 'page' : undefined}>{r('title')}{missing > 0 && <> <b className="k-count" title={t('unplannedCount')}>{missing}</b></>}</Link>
       </nav>
-      {tab === 'record' ? <PatientRecord personId={plan.personId} base={`${here}/record`} tooth={tooth} plan={plan} /> : <Overview plan={plan} chart={chartQuery} />}
+      {tab === 'record' ? <PatientRecord key={plan.personId} personId={plan.personId} base={`${here}/record`} tooth={tooth} plan={plan} /> : <Overview plan={plan} chart={chartQuery} />}
     </>
   )
 }
