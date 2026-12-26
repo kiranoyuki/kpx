@@ -90,6 +90,9 @@ export interface ChartProcedure {
   service: string
   serviceVi: string | null
   material: string | null
+  /** The jaw or sextant it is done on, and how many when it is counted in pieces. */
+  area: string | null
+  quantity: number
   status: string
   plannedSessions: number
   /** A tooth can still be linked to it (`domain/tooth-links.ts`). */
@@ -168,6 +171,8 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
         service: row.service,
         serviceVi: vietnameseName(row.service_description),
         material: row.material,
+        area: row.area,
+        quantity: row.quantity,
         status: row.status,
         plannedSessions: row.planned_sessions,
         linkable: toothLinkRefusal(row.status, row.plan_status) === null,

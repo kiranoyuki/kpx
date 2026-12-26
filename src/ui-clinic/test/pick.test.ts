@@ -4,7 +4,7 @@ import type { ChartFinding, PatientChart } from '../src/features/clinical/api'
 import { NOTHING, pickTooth, price, type Picked, type Service } from '../src/features/planning/pick'
 
 const service = (id: string, over: Partial<Service> = {}): Service => ({
-  id, name: id, nameVi: null, requiresMaterialChoice: false, pricingBasis: 'PerTooth', toothScope: 'SingleTooth', isSpecial: false, unitPriceVnd: 100, resultingConditionType: null, ...over,
+  id, name: id, nameVi: null, requiresMaterialChoice: false, pricingBasis: 'PerTooth', toothScope: 'SingleTooth', isSpecial: false, unitPriceVnd: 100, resultingConditionType: null, code: null, ...over,
 })
 const services = [
   service('check', { toothScope: 'None', pricingBasis: 'PerProcedure', unitPriceVnd: 200 }), service('clean', { toothScope: 'FullMouth', pricingBasis: 'PerProcedure' }),

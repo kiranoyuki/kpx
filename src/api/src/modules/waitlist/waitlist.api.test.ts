@@ -45,6 +45,8 @@ describe('submit → look it up, with no sign-in', () => {
   it('the services list carries names and a "from" price, for the patient app', async () => {
     const r = await api().inject({ method: 'GET', url: '/api/public/services' })
     expect(r.json().services[0]).toMatchObject({ id: 'sc-01', name: 'Consultation', fromPriceVnd: expect.any(Number) })
+    // The clinic's 294 have no price yet: they are for staff to plan.
+    expect(r.json().services.filter((s: { fromPriceVnd: number | null }) => s.fromPriceVnd === null)).toEqual([])
   })
 })
 

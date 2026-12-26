@@ -10,6 +10,7 @@ import { read, send, usePatientList, usePeople, type PlanItem, type PlanningOpti
 import { text, useAsk, type Field, type Values } from '../../shared/desk/entry'
 import { money, todayHere } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
+import { useItemWords } from '../../shared/desk/useItemWords'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
@@ -18,7 +19,7 @@ import { recordMessages } from '../clinical/recordMessages'
 import { useFindingWords } from '../clinical/useFindingWords'
 import { useBooking } from '../scheduling/useBooking'
 import { planMessages } from './messages'
-import { byTooth, usualFor } from './pick'
+import { byTooth, onScreen, usualFor } from './pick'
 
 export function usePlanForms() {
   const t = useT(planMessages)
@@ -29,12 +30,13 @@ export function usePlanForms() {
   const patients = usePatientList().data?.patients ?? []
   const people = usePeople()
   const nameOf = useServiceName()
+  const where = useItemWords()
   const book = useBooking()
   const words = useFindingWords()
   const seesMoney = useSeesMoney()
 
   const itemName = (i: PlanItem): string =>
-    [nameOf(i.service, i.serviceVi), i.material, i.teeth.length > 0 ? `#${i.teeth.map((x) => x.toothCode).join(', ')}` : null].filter(Boolean).join(', ')
+    [nameOf(i.service, i.serviceVi), i.material, ...where(i)].filter(Boolean).join(', ')
   const userOf = (staffId: Values[string]) => people.find((p) => p.staffId === staffId)?.userId
   /** Work at the chair is entered for whoever did it. */
   const treated = (v: Values): Values => ({ ...v, doneBy: userOf(v['performedBy']) })
@@ -102,7 +104,8 @@ export function usePlanForms() {
 
     /** From the clinical record: an item for one tooth, and the finding it treats. The plan page adds from its chart (`AddItems.tsx`). */
     add: async (p: PlanPageData, tooth: ChartTooth, finding?: ChartFinding) => {
-      const { services, materials } = await read<PlanningOptions>('/planning-options')
+      const { services: listed, materials } = await read<PlanningOptions>('/planning-options')
+      const services = listed.filter(onScreen)
       const serviceOf = (v: Values) => services.find((s) => s.id === v['serviceCategoryId'])
       const materialsOf = (v: Values) => materials.filter((m) => m.serviceCategoryId === v['serviceCategoryId'])
       const usual = finding === undefined ? undefined : usualFor(services, finding)

@@ -29,7 +29,7 @@ import {
   type Vnd,
 } from '../../../shared/money.js'
 
-export type PricingBasis = 'PerProcedure' | 'PerTooth' | 'PerSurface' | 'PerQuadrant'
+export type PricingBasis = 'PerProcedure' | 'PerTooth' | 'PerSurface' | 'PerQuadrant' | 'PerUnit'
 export type PaymentMode = 'Upfront' | 'PerSession'
 
 export interface PriceRow {
@@ -75,11 +75,15 @@ export interface ToothLink {
 export function quantityFor(
   basis: PricingBasis,
   teeth: readonly ToothLink[],
+  /** `treatment_procedure.quantity`: the pieces, for a service counted in them. */
+  pieces = 1,
 ): { quantity: number; assumed: boolean } {
   const counted = (() => {
     switch (basis) {
       case 'PerProcedure':
         return 1
+      case 'PerUnit':
+        return pieces
       case 'PerTooth':
         return teeth.length
       case 'PerSurface':

@@ -88,22 +88,36 @@ CREATE TABLE chair (
 -- -----------------------------------------------------------------------------
 CREATE TABLE service_category (
     id                        TEXT PRIMARY KEY,
-    name                      TEXT NOT NULL UNIQUE,
+    -- the number the clinic knows it by, DV00049; NULL on KPX's own services
+    code                      TEXT UNIQUE,
+    -- not unique: DV00190 to DV00193 are four services with one name
+    name                      TEXT NOT NULL,
     description               TEXT,                       -- patient-facing
     is_special                INTEGER NOT NULL DEFAULT 0 CHECK (is_special IN (0,1)),
+    -- where the clinic's list files it
+    service_group             TEXT CHECK (service_group IS NULL OR service_group IN (
+                                  'Exam','Perio','Filling','Endodontic','Extraction','Child','Crown','Implant',
+                                  'Denture','Orthodontic','Bite','Whitening','Imaging')),
+    -- Bridge: several teeth, each an abutment or a pontic · Arch, Sextant, Area
+    -- (either of the two): a place, no teeth · Quantity: pieces, no teeth
     tooth_scope               TEXT NOT NULL DEFAULT 'None' CHECK (tooth_scope IN (
-                                  'None','SingleTooth','MultiTooth','Quadrant','Arch','FullMouth')),
+                                  'None','SingleTooth','MultiTooth','Bridge','Quadrant','Arch','Sextant','Area','FullMouth','Quantity')),
     pricing_basis             TEXT NOT NULL DEFAULT 'PerProcedure' CHECK (pricing_basis IN (
-                                  'PerProcedure','PerTooth','PerSurface','PerQuadrant')),
+                                  'PerProcedure','PerTooth','PerSurface','PerQuadrant','PerUnit')),
     vat_rate                  NUMERIC NOT NULL DEFAULT 0 CHECK (vat_rate BETWEEN 0 AND 100),
     requires_material_choice  INTEGER NOT NULL DEFAULT 0 CHECK (requires_material_choice IN (0,1)),
     -- null means any chair will do; set only where the work needs the equipment
     required_chair_type_id    TEXT REFERENCES chair_type(id),
     warranty_days             INTEGER CHECK (warranty_days IS NULL OR warranty_days > 0),
     -- what this service leaves on the chart once completed
-    resulting_condition_type  TEXT CHECK (resulting_condition_type IS NULL OR resulting_condition_type IN (
-                                  'Filling','Crown','Veneer','BridgeAbutment','BridgePontic',
-                                  'Implant','RootCanalTreated','Denture','Missing')),
+    resulting_condition_type  TEXT REFERENCES condition_type(code),
+    -- what it is usually for, in condition_type's words; the plan suggests by it
+    usual_work                TEXT CHECK (usual_work IS NULL OR usual_work IN (
+                                  'Filling','Cervical','Build','Endodontic','Extraction','Scaling','Curettage','Desensitise')),
+    -- the cavity a filling is for (xoang I to V)
+    cavity_class              TEXT CHECK (cavity_class IS NULL OR cavity_class IN ('I','II','III','IV','V')),
+    -- the only teeth it makes sense on; NULL: any
+    meant_for                 TEXT CHECK (meant_for IS NULL OR meant_for IN ('Milk','Wisdom','UpperWisdom','LowerWisdom')),
     is_active                 INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0,1)),
     display_order             INTEGER NOT NULL DEFAULT 0,
 

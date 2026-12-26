@@ -195,8 +195,10 @@ export interface PlanList {
 
 export interface PlanItem {
   id: string
+  serviceCode: string | null
   service: string
   serviceVi: string | null
+  area: string | null
   material: string | null
   isSpecial: boolean
   isFree: boolean
@@ -204,7 +206,9 @@ export interface PlanItem {
   plannedSessions: number
   sessionsDone: number
   openSession: { id: string; performedBy: string; assistantId: string | null } | null
-  teeth: Array<{ toothCode: string; surfaces: string | null }>
+  teeth: Array<{ toothCode: string; surfaces: string | null; role: string | null }>
+  /** What the price is multiplied by: pieces, teeth or surfaces. */
+  quantity: number
   unitPriceVnd: number | null
   priceVnd: number | null
   doctorNote: string | null
@@ -220,7 +224,7 @@ export interface PlanPageData extends PlanEntry {
 }
 
 export interface PlanningOptions {
-  services: Array<{ id: string; name: string; nameVi: string | null; requiresMaterialChoice: boolean; pricingBasis: string; toothScope: string; isSpecial: boolean; unitPriceVnd: number | null; resultingConditionType: string | null }>
+  services: Array<{ id: string; name: string; nameVi: string | null; requiresMaterialChoice: boolean; pricingBasis: string; toothScope: string; isSpecial: boolean; unitPriceVnd: number | null; resultingConditionType: string | null; code: string | null }>
   materials: Array<{ id: string; serviceCategoryId: string; name: string; unitPriceVnd: number | null }>
 }
 

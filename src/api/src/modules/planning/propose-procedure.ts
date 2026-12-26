@@ -9,6 +9,10 @@
  * | 13   | `PROC_MATERIAL_REQUIRED`       | `materialOptionId` |
  * | 14   | `PROC_MATERIAL_WRONG_CATEGORY` | `materialOptionId` |
  *
+ * A service done on a jaw or a sextant says which one, and only a service counted
+ * in pieces has a quantity (`domain/item-place.ts`: `PROC_AREA_REQUIRED`,
+ * `PROC_AREA_INVALID`, `PROC_QUANTITY_INVALID`).
+ *
  * A closed plan takes no new work (`PLAN_CLOSED`). A special service
  * goes on file as it is added, so it needs the doctor's justification
  * (`PLAN_SPECIAL_JUSTIFICATION_REQUIRED`) unless the plan already carries one.
@@ -29,6 +33,7 @@ import { conflict, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
 import type { Instant } from '../../shared/time.js'
 import { linkToothWithin } from '../clinical/link-procedure-tooth.js'
+import { placeRefusal, type Area } from './domain/item-place.js'
 import { isPlanClosed } from './domain/plan-chain.js'
 import {
   getMaterial,
@@ -47,8 +52,12 @@ export interface ProposeProcedureInput {
   materialOptionId: string | null
   plannedSessions: number
   doctorNote: string | null
-  /** The teeth worked on, with surfaces where the service is priced by surface, and the finding each is for. */
-  teeth?: ReadonlyArray<{ toothCode: string; surfaces: string | null; addressesConditionId?: string | null }>
+  /** The teeth worked on, with surfaces where the service is priced by surface, the finding each is for, and its part in a bridge. */
+  teeth?: ReadonlyArray<{ toothCode: string; surfaces: string | null; addressesConditionId?: string | null; role?: 'Abutment' | 'Pontic' | null }>
+  /** The jaw or sextant, for a service done on one. */
+  area?: Area | null
+  /** How many, for a service counted in pieces. */
+  quantity?: number
   clinicalJustification?: string | null
 }
 
@@ -72,6 +81,8 @@ export interface ProposedProcedure {
   status: 'Proposed'
   plannedSessions: number
   doctorNote: string | null
+  area: Area | null
+  quantity: number
   decisionId: string
   proposedAt: string
 }
@@ -120,6 +131,11 @@ export function proposeWithin(t: Tx, { input, proposedAt, ids, actingUserId, rec
     throw unprocessable('PROC_MATERIAL_WRONG_CATEGORY', undefined, 'materialOptionId')
   }
 
+  const area = input.area ?? null
+  const quantity = input.quantity ?? 1
+  const misplaced = placeRefusal(service.tooth_scope, { area, quantity })
+  if (misplaced !== null) throw unprocessable(misplaced.code, undefined, misplaced.field)
+
   const id = ids.next()
   const sequence = nextSequence(t, input.planId)
   insertProcedure(t, {
@@ -130,11 +146,13 @@ export function proposeWithin(t: Tx, { input, proposedAt, ids, actingUserId, rec
     sequence,
     plannedSessions: input.plannedSessions,
     doctorNote: input.doctorNote,
+    area,
+    quantity,
   })
 
   for (const tooth of input.teeth ?? []) {
     linkToothWithin(t, {
-      input: { procedureId: id, toothCode: tooth.toothCode, surfaces: tooth.surfaces, addressesConditionId: tooth.addressesConditionId ?? null, role: null, note: null },
+      input: { procedureId: id, toothCode: tooth.toothCode, surfaces: tooth.surfaces, addressesConditionId: tooth.addressesConditionId ?? null, role: tooth.role ?? null, note: null },
       ids,
     })
   }
@@ -168,6 +186,8 @@ export function proposeWithin(t: Tx, { input, proposedAt, ids, actingUserId, rec
     status: 'Proposed',
     plannedSessions: input.plannedSessions,
     doctorNote: input.doctorNote,
+    area,
+    quantity,
     decisionId,
     proposedAt,
   }
