@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest'
+
+import type { ChartFinding, ConditionType, PatientChart } from '../src/features/clinical/api'
+import { choicesOf } from '../src/features/clinical/conditions'
+import { lineOf, press, withExam } from '../src/features/clinical/exam'
+
+const type = (value: string, over: Partial<ConditionType> = {}): ConditionType => ({
+  value, name: value, badge: value, group: 'Tooth', layer: 'Care', bySurface: false, drawing: null, usualWork: null, searchWords: null, offered: true, ...over,
+})
+const TYPES = [type('Mobility'), type('Caries', { name: 'Răng sâu', group: 'Surface', bySurface: true })]
+const choice = (key: string) => {
+  const found = choicesOf(TYPES).find((c) => c.key === key)
+  if (found === undefined) throw new Error(key)
+  return found
+}
+const [mobility, caries, s2, s3] = [choice('Mobility'), choice('Caries'), choice('Caries-2'), choice('Caries-3')]
+const back = { code: '17', validSurfaces: 'MODBL' as const }
+const said = (lines: readonly ChartFinding[]) => lines.map((f) => [f.toothCode, f.conditionType, f.surfaces, f.decayLevel, f.grade])
+
+describe('pressing a tooth in an exam', () => {
+  it('puts the condition on that tooth, and takes it off when pressed again', () => {
+    const one = press([], mobility, back, null, null)
+    expect(said(one)).toEqual([['17', 'Mobility', null, null, null]])
+    expect(said(press(one, mobility, { ...back, code: '16' }, null, null))).toHaveLength(2)
+    expect(press(one, mobility, back, null, null)).toEqual([])
+  })
+
+  it('keeps one line for a tooth, its surfaces in the order they are written', () => {
+    const two = press(press([], caries, back, 'O', null), caries, back, 'M', null)
+    expect(said(two)).toEqual([['17', 'Caries', 'MO', null, null]])
+    expect(press(press(two, caries, back, 'O', null), caries, back, 'M', null)).toEqual([])
+  })
+
+  it('S2 goes on the decay already there; another level takes its place, the same one comes off', () => {
+    const line = press(press([], caries, back, 'O', null), s2, back, null, null)
+    expect(said(line)).toEqual([['17', 'Caries', 'O', 2, null]])
+    expect(said(press(line, s3, back, null, null))).toEqual([['17', 'Caries', 'O', 3, null]])
+    expect(said(press(line, s3, back, 'O', null))).toEqual([['17', 'Caries', 'O', 3, null]])
+    expect(said(press(line, s2, back, null, null))).toEqual([['17', 'Caries', 'O', null, null]])
+    expect(press(press([], s2, back, null, null), s2, back, null, null)).toEqual([])
+  })
+
+  it('S2 pressed on a surface marks that surface too', () => {
+    expect(said(press([], s2, back, 'D', null))).toEqual([['17', 'Caries', 'D', 2, null]])
+    expect(said(press(press([], caries, back, 'O', null), s2, back, 'M', null))).toEqual([['17', 'Caries', 'MO', 2, null]])
+  })
+
+  it('a new Phân loại changes the line rather than taking it off', () => {
+    const graded = press([], mobility, back, null, 1)
+    expect(said(press(graded, mobility, back, null, 3))).toEqual([['17', 'Mobility', null, null, 3]])
+    expect(press(graded, mobility, back, null, 1)).toEqual([])
+  })
+})
+
+describe('the chart during an exam', () => {
+  const decay = type('Caries', { name: 'Răng sâu', bySurface: true })
+  const onRecord: ChartFinding = { ...lineOf('old', '17', decay), surfaces: 'O', decayLevel: 2, grade: 1 }
+  const chart = (over: Partial<PatientChart> = {}): PatientChart => ({ personId: 'u', patientId: 'p', patientName: 'Ngọc', openVisit: null, findings: [onRecord], procedures: [], procedureTeeth: [], ...over })
+  const found = press([], caries, back, 'M', null)
+
+  it('shows a condition found again as the one line it will be', () => {
+    expect(said(withExam(chart(), found, [back]).findings)).toEqual([['17', 'Caries', 'MO', 2, 1]])
+    expect(said(withExam(chart(), press([], mobility, back, null, null), [back]).findings)).toHaveLength(2)
+  })
+
+  it('keeps what was treated, or marked as a mistake, apart from the new line', () => {
+    const treated = chart({
+      procedures: [{ id: 'filling', planId: 'x', planTitle: 'Plan', planStatus: 'Active', sequence: 1, service: 'Filling', serviceVi: null, material: null, status: 'Completed', plannedSessions: 1, linkable: false, unlinkable: false, sessions: [], materials: [] }],
+      procedureTeeth: [{ id: 'l', procedureId: 'filling', toothCode: '17', surfaces: 'O', addressesConditionId: 'old', role: null, service: 'Filling', procedureStatus: 'Completed', planned: true }],
+    })
+    expect(withExam(treated, found, [back]).findings.map((f) => f.id)).toEqual(['old', '17-Caries'])
+    expect(withExam(chart({ findings: [{ ...onRecord, status: 'EnteredInError' }] }), found, [back]).findings).toHaveLength(2)
+  })
+})
