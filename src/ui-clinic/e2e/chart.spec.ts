@@ -37,7 +37,7 @@ test('the chart opens on the patient: 52 teeth, findings, planned work and the r
   // 36: the deep caries, with the root canal and the crown planned on it
   await expect(chart.getByRole('button', { name: 'Tooth 36' })).toHaveAttribute('data-planned', 'true')
   const tooth = card(page, 'Tooth 36')
-  await expect(tooth).toContainText('Caries MOD')
+  await expect(tooth).toContainText('Răng sâu MOD')
   await expect(tooth).toContainText('Root Canal Therapy MOD')
 
   // the finding entered in error is off the chart but kept on the record
@@ -51,24 +51,24 @@ test('chart a caries on 37; a mistaken finding is marked, not removed', async ({
   // the first visit to /chart in a run compiles the page in the dev server
   await expect(findingCard.getByRole('combobox', { name: 'Finding tooth' })).toBeVisible({ timeout: 20_000 })
 
-  await choose(page, 'Condition', 'Caries')
+  await choose(page, 'Condition', 'Răng sâu')
   await findingCard.getByRole('textbox', { name: 'Finding surfaces' }).fill('b')
   const charted = page.waitForResponse((r) => r.url().endsWith('/api/clinic/patients/u-pat03/findings') && r.status() === 201)
   await findingCard.getByRole('button', { name: 'Chart finding' }).click()
   const { findings } = (await (await charted).json()) as { findings: Array<{ id: string }> }
   const caries = findings[0]?.id ?? ''
   // the UI shows an API id by its first 8 characters
-  await expect(page.getByText(`Charted Caries on 37 B (${caries.slice(0, 8)})`)).toBeVisible()
+  await expect(page.getByText(`Charted Răng sâu on 37 B (${caries.slice(0, 8)})`)).toBeVisible()
   // Worded when shown: the toggle rewords the notice, the condition included.
   await page.getByTestId('language-switcher').getByText('Tiếng Việt').click()
-  await expect(page.getByText(`Đã ghi nhận Sâu răng trên răng 37 B (${caries.slice(0, 8)})`)).toBeVisible()
+  await expect(page.getByText(`Đã ghi nhận Răng sâu trên răng 37 B (${caries.slice(0, 8)})`)).toBeVisible()
   await page.getByTestId('language-switcher').getByText('English').click()
-  await expect(page.getByText(`Charted Caries on 37 B (${caries.slice(0, 8)})`)).toBeVisible()
-  await expect(card(page, 'Tooth 37')).toContainText('Caries B')
+  await expect(page.getByText(`Charted Răng sâu on 37 B (${caries.slice(0, 8)})`)).toBeVisible()
+  await expect(card(page, 'Tooth 37')).toContainText('Răng sâu B')
 
   // A fracture charted on the wrong tooth is marked as a mistake.
   await page.getByRole('button', { name: 'Tooth 38' }).click()
-  await choose(page, 'Condition', 'Fracture')
+  await choose(page, 'Condition', 'Gãy răng')
   const mistaken = page.waitForResponse((r) => r.url().endsWith('/findings') && r.status() === 201)
   await findingCard.getByRole('button', { name: 'Chart finding' }).click()
   const mistake = ((await (await mistaken).json()) as { findings: Array<{ id: string }> }).findings[0]?.id ?? ''
@@ -84,7 +84,7 @@ test('16 — surfaces in the wrong order are refused on the surfaces field', asy
   const findingCard = card(page, 'Chart a finding')
   // the first visit to /chart in a run compiles the page in the dev server
   await expect(findingCard.getByRole('combobox', { name: 'Finding tooth' })).toBeVisible({ timeout: 20_000 })
-  await choose(page, 'Condition', 'Caries')
+  await choose(page, 'Condition', 'Răng sâu')
   await findingCard.getByRole('textbox', { name: 'Finding surfaces' }).fill('DOM')
 
   const refused = page.waitForResponse((r) => r.url().endsWith('/findings') && r.status() === 422)
@@ -108,7 +108,7 @@ async function chartCaries37(page: Page): Promise<string> {
   const findingCard = card(page, 'Chart a finding')
   // the first visit to /chart in a run compiles the page in the dev server
   await expect(findingCard.getByRole('combobox', { name: 'Finding tooth' })).toBeVisible({ timeout: 20_000 })
-  await choose(page, 'Condition', 'Caries')
+  await choose(page, 'Condition', 'Răng sâu')
   await findingCard.getByRole('textbox', { name: 'Finding surfaces' }).fill('B')
   const charted = page.waitForResponse((r) => r.url().endsWith('/api/clinic/patients/u-pat03/findings') && r.status() === 201)
   await findingCard.getByRole('button', { name: 'Chart finding' }).click()

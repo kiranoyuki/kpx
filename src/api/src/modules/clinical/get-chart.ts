@@ -3,9 +3,8 @@
  * findings, the work planned on each tooth, and every procedure with its
  * sessions — plus the option lists the chart's forms need.
  *
- * Simple projections (`conventions.md` §2). The layer split is
- * `v_tooth_chart`'s, taken from `domain/conditions.ts` so the chart and the
- * view cannot drift. Each finding and session carries its latest clinical
+ * Simple projections (`conventions.md` §2). What a condition means for the
+ * tooth is `condition_type`'s layer, as in `v_tooth_chart`. Each finding and session carries its latest clinical
  * trail entry (slice S13), so the page can say who entered it.
  */
 
@@ -16,6 +15,7 @@ import { vietnameseName } from '../planning/get-plans.js'
 import {
   findingsOf,
   listClinicalStaff,
+  listConditionTypes,
   listTeeth,
   materialsUsedIn,
   openVisitOf,
@@ -26,15 +26,7 @@ import {
   sessionsFor,
 } from './clinical.repository.js'
 import { lastEntryByRecord, trailEntries, type LastEntry } from './get-clinical-trail.js'
-import {
-  CHARTABLE_STATUSES,
-  CONDITION_TYPES,
-  SEVERITIES,
-  isWholeTooth,
-  layerOf,
-  type ChartLayer,
-  type ConditionType,
-} from './domain/conditions.js'
+import { CHARTABLE_STATUSES, type Layer } from './domain/conditions.js'
 import { isOpenProcedure, toothLinkRefusal, toothUnlinkRefusal } from './domain/tooth-links.js'
 
 export interface ChartFinding {
@@ -42,8 +34,14 @@ export interface ChartFinding {
   toothCode: string
   surfaces: string | null
   conditionType: string
-  layer: ChartLayer
+  conditionName: string
+  layer: Layer
   status: string
+  /** S1 to S4, on decay. */
+  decayLevel: number | null
+  /** The clinic's Phân loại, 0 to 4. */
+  grade: number | null
+  /** What an entry from before Phân loại (2026-12-26) said instead. */
   severity: string | null
   note: string | null
   observedByName: string
@@ -135,8 +133,11 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
         toothCode: row.tooth_code,
         surfaces: row.surfaces,
         conditionType: row.condition_type,
-        layer: layerOf(row.condition_type as ConditionType),
+        conditionName: row.condition_name,
+        layer: row.layer,
         status: row.status,
+        decayLevel: row.decay_level,
+        grade: row.grade,
         severity: row.severity,
         note: row.note,
         observedByName: row.observed_by_name,
@@ -202,8 +203,21 @@ export interface ClinicalOptions {
     name: string
     nameVi: string
   }>
-  conditionTypes: Array<{ value: string; layer: ChartLayer; wholeTooth: boolean }>
-  severities: readonly string[]
+  conditionTypes: Array<{
+    value: string
+    name: string
+    /** The letters on the chart; null where an arrow says it. */
+    badge: string | null
+    group: string
+    layer: Layer
+    bySurface: boolean
+    drawing: string | null
+    /** The kind of work it usually needs; null for none. */
+    usualWork: string | null
+    searchWords: string | null
+    /** False: shown where it was recorded, no longer offered. */
+    offered: boolean
+  }>
   chartableStatuses: readonly string[]
   staff: Array<{ id: string; fullName: string; role: string; employmentStatus: string }>
 }
@@ -222,12 +236,18 @@ export function getClinicalOptions(tx: Transactor): ClinicalOptions {
       name: row.name,
       nameVi: row.name_vi,
     })),
-    conditionTypes: CONDITION_TYPES.map((value) => ({
-      value,
-      layer: layerOf(value),
-      wholeTooth: isWholeTooth(value),
+    conditionTypes: listConditionTypes(t).map((row) => ({
+      value: row.code,
+      name: row.name_vi,
+      badge: row.badge,
+      group: row.chart_group,
+      layer: row.layer,
+      bySurface: row.by_surface === 1,
+      drawing: row.drawing,
+      usualWork: row.usual_work,
+      searchWords: row.search_words,
+      offered: row.is_active === 1,
     })),
-    severities: SEVERITIES,
     chartableStatuses: CHARTABLE_STATUSES,
     staff: listClinicalStaff(t).map((row) => ({
       id: row.id,

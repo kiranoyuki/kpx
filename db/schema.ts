@@ -187,6 +187,20 @@ export interface CommissionRule {
   staff_id: string | null;
 }
 
+export interface ConditionType {
+  badge: string | null;
+  by_surface: number;
+  chart_group: string;
+  code: string | null;
+  display_order: number;
+  drawing: string | null;
+  is_active: Generated<number>;
+  layer: string;
+  name_vi: string;
+  search_words: string | null;
+  usual_work: string | null;
+}
+
 export interface ContactAttempt {
   attempted_at: Generated<string>;
   attempted_by: string;
@@ -650,12 +664,15 @@ export interface Tooth {
 
 export interface ToothCondition {
   condition_type: string;
+  decay_level: number | null;
+  grade: number | null;
   id: string | null;
   note: string | null;
   observed_at: Generated<string>;
   observed_by: string;
   observed_during_procedure_id: string | null;
   patient_id: string;
+  replaces_id: string | null;
   resolved_at: string | null;
   severity: string | null;
   status: Generated<string>;
@@ -1389,6 +1406,7 @@ export interface DB {
   clinical_entry_log: ClinicalEntryLog;
   commission_entry: CommissionEntry;
   commission_rule: CommissionRule;
+  condition_type: ConditionType;
   contact_attempt: ContactAttempt;
   deposit: Deposit;
   deposit_allocation: DepositAllocation;

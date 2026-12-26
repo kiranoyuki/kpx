@@ -114,17 +114,17 @@ CREATE TABLE tooth_condition (
     -- canonical-ordered subset of that tooth's valid_surfaces; NULL for
     -- whole-tooth findings
     surfaces       TEXT,
-    condition_type TEXT NOT NULL CHECK (condition_type IN (
-                       -- pathology
-                       'Caries','Fracture','Attrition','Erosion','Abrasion',
-                       'Abscess','Mobility','Sensitivity','Discolouration',
-                       -- existing restoration
-                       'Filling','Crown','Veneer','BridgeAbutment','BridgePontic',
-                       'Implant','RootCanalTreated','Denture',
-                       -- absence and eruption
-                       'Missing','Unerupted','Impacted','Supernumerary')),
+    -- what can be recorded, and whether it takes surfaces, is condition_type's
+    -- to say; the API checks the second
+    condition_type TEXT NOT NULL REFERENCES condition_type(code),
+    -- Replaced: corrected by a later row, which names it in replaces_id
     status         TEXT NOT NULL DEFAULT 'Active'
-                       CHECK (status IN ('Active','Monitoring','Resolved','EnteredInError')),
+                       CHECK (status IN ('Active','Monitoring','Resolved','EnteredInError','Replaced')),
+    -- S1 to S4, on decay only
+    decay_level    INTEGER CHECK (decay_level IS NULL OR decay_level BETWEEN 1 AND 4),
+    -- the clinic's "Phân loại"
+    grade          INTEGER CHECK (grade IS NULL OR grade BETWEEN 0 AND 4),
+    -- what grade took the place of on 2026-12-26: kept where written, never new
     severity       TEXT CHECK (severity IS NULL OR severity IN ('Mild','Moderate','Severe')),
     note           TEXT,
     -- the visit these findings were charted at, usually a Consultation. This is
@@ -133,15 +133,13 @@ CREATE TABLE tooth_condition (
     observed_by    TEXT NOT NULL REFERENCES app_user(id),
     observed_at    TEXT NOT NULL DEFAULT (datetime('now')),
     resolved_at    TEXT,
+    -- the row this one corrects; that one is kept as it was, marked Replaced
+    replaces_id    TEXT UNIQUE REFERENCES tooth_condition(id),
 
     CONSTRAINT ck_cond_resolved_has_date CHECK (
         (status = 'Resolved') = (resolved_at IS NOT NULL)),
-    -- a whole-tooth finding cannot name surfaces
-    CONSTRAINT ck_cond_wholetooth_no_surfaces CHECK (
-        condition_type NOT IN ('Missing','Unerupted','Impacted','Supernumerary',
-                               'Implant','Crown','Denture','RootCanalTreated',
-                               'BridgeAbutment','BridgePontic','Mobility')
-        OR surfaces IS NULL)
+    CONSTRAINT ck_cond_decay_level CHECK (
+        decay_level IS NULL OR condition_type = 'Caries')
 );
 
 
@@ -228,12 +226,11 @@ CREATE INDEX idx_session_status    ON procedure_session(status);
 CREATE VIEW v_tooth_chart AS
 -- layer 1 + 2: existing state and findings to treat
 SELECT u.full_name AS patient, c.patient_id, t.code AS tooth, t.name AS tooth_name,
-       CASE WHEN c.condition_type IN ('Filling','Crown','Veneer','Implant',
-                                      'RootCanalTreated','Denture','BridgeAbutment','BridgePontic')
-            THEN 'existing' ELSE 'finding' END AS layer,
+       CASE ct.layer WHEN 'Fixed' THEN 'existing' ELSE 'finding' END AS layer,
        c.condition_type, COALESCE(c.surfaces,'whole tooth') AS surfaces,
        COALESCE(c.severity,'') AS severity, c.status, c.observed_at AS as_of
 FROM tooth_condition c
+JOIN condition_type ct  ON ct.code = c.condition_type
 JOIN tooth t            ON t.code = c.tooth_code
 JOIN patient_profile pp ON pp.id = c.patient_id
 JOIN app_user u         ON u.id = pp.user_id
@@ -265,7 +262,7 @@ JOIN app_user u         ON u.id = pp.user_id
 LEFT JOIN procedure_tooth pt      ON pt.addresses_condition_id = c.id
 LEFT JOIN treatment_procedure pr  ON pr.id = pt.procedure_id
 LEFT JOIN service_category sc     ON sc.id = pr.service_category_id
-WHERE c.status <> 'EnteredInError'
+WHERE c.status NOT IN ('EnteredInError','Replaced')
 GROUP BY c.id
 ORDER BY addressed_by_n DESC, u.full_name, c.tooth_code;
 

@@ -495,7 +495,9 @@ export const CATALOGUE = {
   SPECIAL_REVIEW_STATE_MISMATCH: { rule: null, en: 'a Pending special-procedure proposal has no reviewer; a reviewed one names both reviewer and time', vi: 'đề xuất thủ thuật đặc biệt đang Chờ duyệt không có người duyệt; đề xuất đã duyệt phải ghi cả người duyệt và thời điểm' },
   /** `ck_cond_resolved_has_date` */
   CONDITION_RESOLVED_NEEDS_DATE: { rule: null, en: 'a resolved date belongs to a Resolved condition, and only to one', vi: 'ngày xử lý xong chỉ dành cho tình trạng Đã xử lý, và tình trạng Đã xử lý phải có ngày này' },
-  /** `ck_cond_wholetooth_no_surfaces` */
+  /** `ck_cond_decay_level` — S1 to S4 say how deep decay is */
+  DECAY_LEVEL_NOT_DECAY: { rule: null, en: 'only decay has a level from S1 to S4', vi: 'chỉ răng sâu mới có mức S1 đến S4' },
+  /** `condition_type.by_surface` is 0 */
   WHOLE_TOOTH_CONDITION_HAS_SURFACES: { rule: null, en: 'a whole-tooth condition cannot name surfaces', vi: 'tình trạng toàn bộ răng không được ghi mặt răng' },
   /** `ck_session_completed_has_time` */
   SESSION_COMPLETED_NEEDS_TIME: { rule: null, en: 'a completion time belongs to a Completed session, and only to one', vi: 'thời điểm hoàn tất chỉ dành cho buổi điều trị đã Hoàn tất, và buổi đã Hoàn tất phải có thời điểm này' },

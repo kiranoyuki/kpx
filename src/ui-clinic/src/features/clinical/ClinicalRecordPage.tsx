@@ -41,6 +41,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useActingUser } from '../../shared/api/actingUser'
 import type { ApiError } from '../../shared/api/client'
 import { applyFieldError, errorText, type FieldFor } from '../../shared/forms/fieldErrors'
+import { typedSearch } from '../../shared/desk/format'
 import { useLanguage } from '../../shared/i18n/language'
 import { useT, type Translate, type Worded } from '../../shared/i18n/messages'
 import { peopleApi } from '../people/api'
@@ -90,7 +91,7 @@ interface FindingValues {
   toothCode: string
   conditionType: string
   surfaces?: string
-  severity?: string
+  grade?: number
   status: string
   note?: string
 }
@@ -139,7 +140,7 @@ function procedureLabel(t: T, p: ChartProcedure): string {
 }
 
 function findingLabel(t: T, f: ChartFinding): string {
-  return `${f.toothCode} ${f.surfaces ?? t('wholeTooth')} ${t.value('condition', f.conditionType)} (${shortId(f.id)})`
+  return `${f.toothCode} ${f.surfaces ?? t('wholeTooth')} ${f.conditionName} (${shortId(f.id)})`
 }
 
 export function ClinicalRecordPage() {
@@ -209,16 +210,16 @@ export function ClinicalRecordPage() {
         toothCode: values.toothCode,
         conditionType: values.conditionType,
         surfaces: blank(values.surfaces),
-        severity: values.severity ?? null,
+        grade: values.grade ?? null,
         status: values.status,
         note: blank(values.note),
       }),
     onSuccess: async ({ findings }) => {
       const f = findings[0]
-      findingForm.resetFields(['conditionType', 'surfaces', 'severity', 'note'])
+      findingForm.resetFields(['conditionType', 'surfaces', 'grade', 'note'])
       await succeed((tr) =>
         tr('notice.charted', {
-          condition: f === undefined ? '' : tr.value('condition', f.conditionType),
+          condition: options.data?.conditionTypes.find((x) => x.value === f?.conditionType)?.name ?? '',
           tooth: f?.toothCode ?? '',
           surfaces: f?.surfaces ?? '',
           id: shortId(f?.id ?? ''),
@@ -226,7 +227,7 @@ export function ClinicalRecordPage() {
       )
     },
     onError: (error) => {
-      if (!applyFieldError(findingForm, error, inForm(['toothCode', 'surfaces', 'conditionType', 'severity']))) {
+      if (!applyFieldError(findingForm, error, inForm(['toothCode', 'surfaces', 'conditionType', 'grade']))) {
         setPageError(errorText(error))
       }
     },
@@ -335,9 +336,8 @@ export function ClinicalRecordPage() {
     { title: t('column.surfaces'), key: 'surfaces', width: 90, render: (_, f) => f.surfaces ?? t('wholeTooth') },
     {
       title: t('column.condition'),
-      dataIndex: 'conditionType',
+      dataIndex: 'conditionName',
       key: 'type',
-      render: (value: string) => t.value('condition', value),
     },
     {
       title: t('column.status'),
@@ -346,9 +346,10 @@ export function ClinicalRecordPage() {
       render: (value: string) => <Tag color={STATUS_COLOR[value]}>{t.value('finding', value)}</Tag>,
     },
     {
-      title: t('column.severity'),
-      key: 'severity',
-      render: (_, f) => (f.severity === null ? '—' : t.value('severity', f.severity)),
+      title: t('column.grade'),
+      key: 'grade',
+      // Entries from before Phân loại keep the word they were given.
+      render: (_, f) => f.grade ?? (f.severity === null ? '—' : t.value('severity', f.severity)),
     },
     {
       title: t('column.charted'),
@@ -530,7 +531,7 @@ export function ClinicalRecordPage() {
                     {onTooth.map((f) => (
                       <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <span style={{ textDecoration: f.status === 'EnteredInError' ? 'line-through' : 'none' }}>
-                          {t.value('condition', f.conditionType)} {f.surfaces ?? t('wholeTooth')}
+                          {f.conditionName} {f.surfaces ?? t('wholeTooth')}
                         </span>
                         <Tag color={STATUS_COLOR[f.status]}>{t.value('finding', f.status)}</Tag>
                         <Text type="secondary">{shortId(f.id)}</Text>
@@ -595,14 +596,10 @@ export function ClinicalRecordPage() {
                       <Form.Item label={t('finding.condition')} name="conditionType" rules={[{ required: true, message: t('finding.ruleCondition') }]}>
                         <Select
                           aria-label={t('finding.condition')}
-                          showSearch
-                          // search what is shown: the Vietnamese name, not the schema value
-                          optionFilterProp="label"
-                          options={(options.data?.conditionTypes ?? []).map((c) => ({
+                          showSearch={typedSearch}
+                          options={(options.data?.conditionTypes ?? []).filter((c) => c.offered).map((c) => ({
                             value: c.value,
-                            label: c.wholeTooth
-                              ? t('finding.wholeToothOption', { condition: t.value('condition', c.value) })
-                              : t.value('condition', c.value),
+                            label: c.bySurface ? c.name : t('finding.wholeToothOption', { condition: c.name }),
                           }))}
                         />
                       </Form.Item>
@@ -613,13 +610,13 @@ export function ClinicalRecordPage() {
                       </Form.Item>
                     </Col>
                     <Col span={8}>
-                      <Form.Item label={t('finding.severity')} name="severity">
+                      <Form.Item label={t('finding.grade')} name="grade">
                         <Select
-                          aria-label={t('finding.severity')}
+                          aria-label={t('finding.grade')}
                           allowClear
                           showSearch
                           optionFilterProp="label"
-                          options={(options.data?.severities ?? []).map((s) => ({ value: s, label: t.value('severity', s) }))}
+                          options={[0, 1, 2, 3, 4].map((n) => ({ value: n, label: String(n) }))}
                         />
                       </Form.Item>
                     </Col>

@@ -131,12 +131,13 @@ kpx 'sudo docker compose down && sudo docker volume rm kpx-staging_kpx-data && s
 Rebooting the VM also deploys the latest images.
 
 **Data fixes.** A database already in use keeps its data across deploys, so a
-release that changes what stored values mean comes with a script in
-`db/upgrades/`. Run it right after deploying that release. `db/upgrade.sh` takes a
+release that changes the tables, or what stored values mean, comes with a script
+in `db/upgrades/`. Run it right after deploying that release: where the tables
+changed, the pages that read them fail until it has run. `db/upgrade.sh` takes a
 backup, then applies all of the script or none of it.
 
 ```sh
-FIX=2026-12-23-patient-decides
+FIX=2026-12-26-tooth-conditions
 
 # Rehearse on a copy. The app keeps running.
 kpx "sudo docker compose exec api sqlite3 /data/kpx.db \".backup '/data/rehearsal.db'\""

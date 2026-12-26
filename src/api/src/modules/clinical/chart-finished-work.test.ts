@@ -38,7 +38,7 @@ afterEach(() => {
 const chart = (deps: Deps, finding: Partial<FindingInput>): string =>
   recordFindings({
     ...deps,
-    input: { personId: 'u-pat03', findings: [{ toothCode: '26', surfaces: 'O', conditionType: 'Caries', status: 'Active', severity: null, note: null, ...finding }] },
+    input: { personId: 'u-pat03', findings: [{ toothCode: '26', surfaces: 'O', conditionType: 'Caries', status: 'Active', decayLevel: null, grade: null, note: null, ...finding }] },
   })[0]?.id ?? ''
 
 /** An item on `tp-03`, agreed by the patient. */
@@ -72,13 +72,14 @@ describe('finished work on the chart', () => {
     expect(trail).toEqual([{ action: 'Created', recorded_by: 'u-doc01' }, { action: 'Updated', recorded_by: 'u-doc01' }])
   })
 
-  it('an item that names no finding resolves the open problems on its tooth, not what is only watched', () => {
+  it('an item that names no finding resolves the open problems on its tooth, not what is only watched or noted', () => {
     const { db, deps } = setup()
     chart(deps, {})
+    chart(deps, { conditionType: 'TiltedBuccal', surfaces: null })
     chart(deps, { conditionType: 'Sensitivity', surfaces: null, status: 'Monitoring' })
     finish(deps, item(deps, 'sc-03', { toothCode: '26', surfaces: 'MO' }))
 
-    expect(onTooth(db, '26')).toEqual(expect.arrayContaining([['Caries', 'O', 'Resolved'], ['Sensitivity', null, 'Monitoring'], ['Filling', 'MO', 'Active']]))
+    expect(onTooth(db, '26')).toEqual(expect.arrayContaining([['Caries', 'O', 'Resolved'], ['Sensitivity', null, 'Monitoring'], ['TiltedBuccal', null, 'Active'], ['Filling', 'MO', 'Active']]))
   })
 
   it('caries under a root canal and a crown is resolved only when both are done', () => {
@@ -132,7 +133,7 @@ describe('finished work on the chart', () => {
 })
 
 describe('treatedBy', () => {
-  const caries: CurrentFinding = { id: 'a', toothCode: '26', surfaces: 'O', conditionType: 'Caries', status: 'Active' }
+  const caries: CurrentFinding = { id: 'a', toothCode: '26', surfaces: 'O', conditionType: 'Caries', layer: 'Care', status: 'Active' }
 
   it('a service that leaves nothing behind treats only the finding it names', () => {
     const tooth = { result: null, current: [caries], stillNeeded: new Set<string>() }

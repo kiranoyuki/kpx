@@ -53,7 +53,7 @@ describe('AT03 — chart, plan against the finding, work at the chair', () => {
 
     // Chart the finding.
     const charted = await post(t, '/api/clinic/patients/u-pat03/findings', {
-      findings: [{ toothCode: '37', surfaces: 'mo', conditionType: 'Caries', severity: 'Moderate' }],
+      findings: [{ toothCode: '37', surfaces: 'mo', conditionType: 'Caries', decayLevel: 2, grade: '1' }],
     })
     expect(charted.statusCode).toBe(201)
     const finding = charted.json<{ findings: Array<{ id: string; surfaces: string }> }>().findings[0]
@@ -95,7 +95,7 @@ describe('AT03 — chart, plan against the finding, work at the chair', () => {
 
     // The record: the finding, now treated, the work against it, the session on the visit.
     const chart = (await get(t, '/api/clinic/patients/u-pat03/chart')).json<Chart>()
-    expect(chart.findings.find((f) => f.id === finding?.id)).toMatchObject({ toothCode: '37', layer: 'finding', status: 'Resolved' })
+    expect(chart.findings.find((f) => f.id === finding?.id)).toMatchObject({ toothCode: '37', layer: 'Care', status: 'Resolved' })
     expect(chart.procedureTeeth.find((p) => p.procedureId === procedureId)).toMatchObject({
       toothCode: '37',
       addressesConditionId: finding?.id,
@@ -155,11 +155,11 @@ describe('the chart', () => {
     ])
   })
 
-  it('splits existing work from findings, as v_tooth_chart does', async () => {
+  it('says what each finding means for the tooth, and keeps the old severity of an old entry', async () => {
     const t = api()
     const chart = (await get(t, '/api/clinic/patients/u-pat01/chart')).json<Chart>()
-    expect(chart.findings.find((f) => f.id === 'tc-03')).toMatchObject({ toothCode: '16', layer: 'existing' })
-    expect(chart.findings.find((f) => f.id === 'tc-04')).toMatchObject({ toothCode: '26', layer: 'finding' })
+    expect(chart.findings.find((f) => f.id === 'tc-03')).toMatchObject({ toothCode: '16', conditionName: 'Miếng trám', layer: 'Fixed' })
+    expect(chart.findings.find((f) => f.id === 'tc-04')).toMatchObject({ toothCode: '26', conditionName: 'Răng sâu', layer: 'Care', severity: 'Mild', grade: null })
     expect(chart.openVisit).toBeNull()
   })
 
@@ -174,12 +174,12 @@ describe('charting findings', () => {
     const t = api()
 
     const charted = await post(t, '/api/clinic/patients/u-pat03/findings', {
-      findings: [{ toothCode: '37', surfaces: 'b', conditionType: 'Caries', severity: 'Moderate' }],
+      findings: [{ toothCode: '37', surfaces: 'b', conditionType: 'Caries', decayLevel: 2, grade: '1' }],
     })
 
     expect(charted.statusCode).toBe(201)
-    const finding = charted.json<{ findings: Array<{ id: string; surfaces: string; layer: string }> }>().findings[0]
-    expect(finding).toMatchObject({ surfaces: 'B', layer: 'finding' })
+    const finding = charted.json<{ findings: Array<{ id: string; surfaces: string }> }>().findings[0]
+    expect(finding).toMatchObject({ surfaces: 'B', decayLevel: 2, grade: 1 })
     const chart = (await get(t, '/api/clinic/patients/u-pat03/chart')).json<Chart>()
     expect(chart.findings.find((f) => f.id === finding?.id)).toMatchObject({ toothCode: '37', status: 'Active' })
   })
@@ -193,13 +193,13 @@ describe('charting findings', () => {
     expect(response.json()).toMatchObject({ error: { code: 'FINDING_SURFACES_INVALID', field: 'findings.0.surfaces' } })
   })
 
-  it('400 VALIDATION_FAILED names an unknown condition type', async () => {
+  it.each([['decayLevel', 5], ['grade', 5], ['grade', -1]])('400 VALIDATION_FAILED: %s cannot be %i', async (field, value) => {
     const t = api()
     const response = await post(t, '/api/clinic/patients/u-pat03/findings', {
-      findings: [{ toothCode: '37', conditionType: 'Cavity' }],
+      findings: [{ toothCode: '37', conditionType: 'Caries', [field]: value }],
     })
     expect(response.statusCode).toBe(400)
-    expect(response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED', field: 'findings.0.conditionType' } })
+    expect(response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED', field: `findings.0.${field}` } })
   })
 
   it('15 — a mistaken finding is marked, not removed', async () => {

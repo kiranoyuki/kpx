@@ -4,19 +4,20 @@
  * are resolved. Pure functions; `chart-finished-work.ts` does the writing.
  */
 
-import { layerOf, type ConditionType } from './conditions.js'
+import type { ConditionType, Layer } from './conditions.js'
 
 export interface CurrentFinding {
   id: string
   toothCode: string
   surfaces: string | null
-  conditionType: ConditionType
+  conditionType: string
+  layer: Layer
   status: string
 }
 
 export interface FinishedTooth {
   /** `service_category.resulting_condition_type`; null for a service that leaves nothing on the tooth. */
-  result: ConditionType | null
+  result: Pick<ConditionType, 'code' | 'layer'> | null
   /** The finding this work was planned against, if one was named. */
   addressesConditionId: string | null
   /** Active and watched findings on this tooth. */
@@ -32,9 +33,9 @@ export interface FinishedTooth {
  * crown is treated when both are done.
  */
 export function treatedBy({ result, addressesConditionId, current, stillNeeded }: FinishedTooth): CurrentFinding[] {
-  if (result === 'Missing') return current.filter((f) => f.conditionType !== 'Missing')
+  if (result?.layer === 'Gone') return current.filter((f) => f.conditionType !== result.code)
   const waiting = current.filter((f) => !stillNeeded.has(f.id))
   if (addressesConditionId !== null) return waiting.filter((f) => f.id === addressesConditionId)
   if (result === null) return []
-  return waiting.filter((f) => f.status === 'Active' && layerOf(f.conditionType) === 'finding')
+  return waiting.filter((f) => f.status === 'Active' && (f.layer === 'Care' || f.layer === 'Gone'))
 }
