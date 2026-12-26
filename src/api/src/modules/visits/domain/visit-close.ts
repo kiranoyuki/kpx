@@ -9,13 +9,14 @@
  * | —    | `VISIT_NOT_AT_CHECKOUT` | the patient has not left the chair yet |
  * | 95   | `VISIT_CLOSE_BLOCKED`   | a wait is still open, a handover still waits for an answer, or the desk has not accepted the chair's handover |
  * | 96   | `VISIT_CLOSE_BALANCE`   | money is still owed on the visit and nobody owns collecting it (an open payment follow-up task) |
+ * | —    | `VISIT_WORK_NOT_INVOICED` | work finished on this visit is on no invoice, and nobody owns collecting it either |
  *
  * `closeBlockers` lists every reason that applies, in this order, so the
  * checkout screen can show them all before the button is pressed; the close
  * command refuses with the first.
  */
 
-export type CloseRefusal = 'VISIT_NOT_OPEN' | 'VISIT_NOT_AT_CHECKOUT' | 'VISIT_CLOSE_BLOCKED' | 'VISIT_CLOSE_BALANCE'
+export type CloseRefusal = 'VISIT_NOT_OPEN' | 'VISIT_NOT_AT_CHECKOUT' | 'VISIT_CLOSE_BLOCKED' | 'VISIT_CLOSE_BALANCE' | 'VISIT_WORK_NOT_INVOICED'
 
 export interface CloseFacts {
   status: string
@@ -23,6 +24,8 @@ export interface CloseFacts {
   pendingHandovers: number
   deskHandoverAccepted: boolean
   balanceVnd: number
+  /** Work finished on this visit is on no invoice, so `balanceVnd` does not know of it. */
+  workNotInvoiced: boolean
   /** An Open or InProgress PaymentFollowUp / UnconfirmedTransfer task on this visit. */
   paymentFollowUpOpen: boolean
 }
@@ -38,6 +41,7 @@ export function closeBlockers(f: CloseFacts): CloseRefusal[] {
   if (f.status !== 'Checkout') out.push('VISIT_NOT_AT_CHECKOUT')
   if (f.openWaits > 0 || f.pendingHandovers > 0 || !f.deskHandoverAccepted) out.push('VISIT_CLOSE_BLOCKED')
   if (f.balanceVnd > 0 && !f.paymentFollowUpOpen) out.push('VISIT_CLOSE_BALANCE')
+  if (f.workNotInvoiced && !f.paymentFollowUpOpen) out.push('VISIT_WORK_NOT_INVOICED')
   return out
 }
 

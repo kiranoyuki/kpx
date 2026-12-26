@@ -102,7 +102,7 @@ function Card({ visit: v, day }: { visit: VisitCard; day: Today }) {
       {v.lane === 'Checkout' && (
         <>
           {v.deskNote !== null && <div className="k-sub">{v.deskNote}</div>}
-          <div>{v.owedVnd > 0 ? <>{t('left')} <b className="k-num">{money(v.owedVnd)}</b></> : unbilled !== undefined ? <>{t('toBill')} <b className="k-num">{money(unbilled.amountVnd)}</b></> : t('settled')}</div>
+          <div>{v.owedVnd > 0 ? <>{t('left')} <b className="k-num">{money(v.owedVnd)}</b></> : unbilled !== undefined ? <>{t('toBill')}{unbilled.amountVnd > 0 ? <> <b className="k-num">{money(unbilled.amountVnd)}</b></> : `, ${t('unpriced')}`}</> : v.nothingRecorded ? <span className="k-flag">{t('notRecorded')}</span> : t('settled')}</div>
         </>
       )}
       {v.plan !== null && <div className="k-sub">{t('plan')}: <Link to={`/plans/${v.plan.id}`}>{v.plan.title}</Link></div>}

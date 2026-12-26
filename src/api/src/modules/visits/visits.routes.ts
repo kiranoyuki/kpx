@@ -29,7 +29,7 @@ import { openVisitBody, toOpenVisitInput } from './open-visit.http.js'
 import { finishVisit } from './finish-visit.js'
 import { leaveChairForDesk } from './leave-chair.js'
 import { seatPatient } from './seat-patient.js'
-import { declineHandoverBody, leaveChairBody, newIssueBody, seatBody, sendToChairBody } from './handovers.http.js'
+import { declineHandoverBody, finishBody, leaveChairBody, newIssueBody, seatBody, sendToChairBody } from './handovers.http.js'
 import { reportNewIssue } from './report-new-issue.js'
 import { recordChairChoice } from './record-chair-choice.js'
 import { requestStaffChange } from './request-staff-change.js'
@@ -147,7 +147,11 @@ async function registerVisits(app: FastifyInstance): Promise<void> {
 
   app.post('/visits/:id/finish', async (request) => {
     const visitId = (request.params as { id: string }).id
-    return finishVisit({ visitId, tx: app.tx, clock: app.clock, ids: app.ids, staffId: attributedTo(request) })
+    const body = parseRequest(finishBody, request.body ?? {})
+    return finishVisit({
+      visitId, notInvoicedReason: body.notInvoicedReason ?? null,
+      tx: app.tx, clock: app.clock, ids: app.ids, staffId: attributedTo(request),
+    })
   })
 
   // ---- A mid-visit staff change (S8.5) ----

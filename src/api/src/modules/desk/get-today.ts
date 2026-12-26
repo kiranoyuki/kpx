@@ -5,6 +5,7 @@ import type { Transactor } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import { addDays, clinicDateOf, clinicTimeOf, instantOfStored } from '../../shared/time.js'
 import { getRequestQueue, type QueuedRequest } from '../waitlist/get-request-queue.js'
+import { hasPaymentFollowUp, visitWorkOf } from '../visits/checkout.repository.js'
 import { daySpan } from './clinic-day.js'
 import {
   appointmentsBetween, chairs, collectedBetween, dueFollowUps, invoices, lowStock, openPlanOf, openVisits, openWaits,
@@ -33,7 +34,12 @@ export interface VisitCard {
   owedVnd: number
   depositVnd: number
   invoice: InvoiceSummary | null
+  /** The plans with work done on this visit come first. */
   unbilled: UnbilledPlan[]
+  /** Work done on this visit is on no invoice and nobody owns it: finishing asks for one, or for a reason. */
+  workNotInvoiced: boolean
+  /** Nothing done or charged on this visit is written down yet. */
+  nothingRecorded: boolean
 }
 
 export interface Today {
@@ -61,6 +67,8 @@ export function getToday(tx: Transactor, clock: Clock): Today {
     const deposits = depositsHeld(t)
     const visits = seated.map((v): VisitCard => {
       const arrived = instantOfStored(v.arrived_at)
+      const work = visitWorkOf(t, v.id)
+      const ofThisVisit = (u: UnbilledPlan): number => (work.uninvoicedPlanIds.includes(u.planId) ? 0 : 1)
       const bills = invoices(t, { personId: v.person_id }).filter((i) => Number(i.balance) > 0)
       return {
         id: v.id, lane: LANE[v.status] ?? 'Waiting', personId: v.person_id, patient: v.patient, allergies: v.allergies, reason: v.reason,
@@ -79,7 +87,9 @@ export function getToday(tx: Transactor, clock: Clock): Today {
         owedVnd: bills.reduce((n, i) => n + Number(i.balance), 0),
         depositVnd: deposits.find((d) => d.personId === v.person_id)?.remainingVnd ?? 0,
         invoice: invoiceSummaries(t, bills.slice(0, 1))[0] ?? null,
-        unbilled: unbilledPlans(t, today, v.person_id),
+        unbilled: unbilledPlans(t, today, v.person_id).sort((a, b) => ofThisVisit(a) - ofThisVisit(b)),
+        workNotInvoiced: work.uninvoicedPlanIds.length > 0 && !hasPaymentFollowUp(t, v.id),
+        nothingRecorded: !work.recorded,
       }
     })
     return {

@@ -209,6 +209,8 @@ export const CATALOGUE = {
   VISIT_CLOSE_BLOCKED: { rule: 95, en: 'the visit still has an open blocker or an unaccepted desk handover', vi: 'lượt khám vẫn còn việc đang chờ hoặc phiếu bàn giao về quầy chưa được nhận' },
   /** Rule 96 — money still owed needs someone owning its collection */
   VISIT_CLOSE_BALANCE: { rule: 96, en: 'the visit still has an unpaid balance and no agreed follow-up', vi: 'lượt khám vẫn còn số dư chưa thanh toán và chưa có việc theo dõi đã thống nhất' },
+  /** Work done on the visit and on no invoice is in nobody's balance, so rule 96 cannot see it */
+  VISIT_WORK_NOT_INVOICED: { rule: null, en: 'work done on this visit is not invoiced yet; create the invoice, or say why it is left for later', vi: 'việc đã làm trong lượt khám này chưa lập hoá đơn; hãy lập hoá đơn, hoặc ghi lý do để lại sau' },
   /** Only a patient still in the chair is handed back to the desk (slice S11) */
   VISIT_NOT_IN_CHAIR: { rule: null, en: 'that patient is not in the chair', vi: 'bệnh nhân này không ở trên ghế' },
   /** A visit closes from checkout, once the patient has left the chair (slice S11) */
