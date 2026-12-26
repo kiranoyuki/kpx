@@ -19,7 +19,7 @@ export const deskMessages = defineMessages({
   vi: {
     'role.Doctor': 'Bác sĩ', 'role.Assistant': 'Điều dưỡng', 'role.Receptionist': 'Lễ tân', 'role.Accountant': 'Thu ngân', 'role.Patient': 'Bệnh nhân', 'role.Manager': 'Quản lý',
     'mark.Doctor': 'BS', 'mark.Assistant': 'ĐD', 'mark.Receptionist': 'LT', 'mark.Accountant': 'TN', 'mark.Patient': 'BN', 'mark.Manager': 'QL',
-    'plan.Empty': 'Chưa có hạng mục', 'plan.Draft': 'Chờ BN đồng ý', 'plan.Active': 'Đang điều trị', 'plan.Completed': 'Hoàn tất', 'plan.Cancelled': 'Đã huỷ',
+    'plan.Empty': 'Chưa có dịch vụ', 'plan.Draft': 'Chờ BN đồng ý', 'plan.Active': 'Đang điều trị', 'plan.Completed': 'Hoàn tất', 'plan.Cancelled': 'Đã huỷ',
     'proc.Proposed': 'Chờ BN quyết định', 'proc.Accepted': 'Đã đồng ý', 'proc.Scheduled': 'Đã đặt lịch', 'proc.InProgress': 'Đang làm', 'proc.Completed': 'Đã xong', 'proc.Declined': 'BN từ chối', 'proc.Skipped': 'Bỏ qua',
     'appt.Scheduled': 'Đã đặt', 'appt.Confirmed': 'Đã xác nhận', 'appt.InProgress': 'Đang khám', 'appt.Completed': 'Đã xong', 'appt.Cancelled': 'Đã huỷ', 'appt.NoShow': 'Không đến',
     'method.Cash': 'Tiền mặt', 'method.BankTransfer': 'Chuyển khoản', 'method.Card': 'Thẻ', 'method.Other': 'Khác', 'method.Deposit': 'Trừ tiền cọc',
@@ -28,6 +28,6 @@ export const deskMessages = defineMessages({
     'dialog.manager': 'Quản lý tự làm', 'dialog.choosePatient': 'Chọn bệnh nhân', 'dialog.note': 'Ghi chú', 'dialog.reason': 'Lý do', 'dialog.minutes': 'Số phút', 'dialog.date': 'Ngày', 'dialog.time': 'Giờ', 'dialog.chair': 'Ghế',
     pieces: '{n} cái', 'part.Abutment': 'trụ', 'part.Pontic': 'nhịp', 'area.Upper': 'hàm trên', 'area.Lower': 'hàm dưới',
     'area.Sextant1': 'vùng 1 (18–14)', 'area.Sextant2': 'vùng 2 (13–23)', 'area.Sextant3': 'vùng 3 (24–28)', 'area.Sextant4': 'vùng 4 (38–34)', 'area.Sextant5': 'vùng 5 (33–43)', 'area.Sextant6': 'vùng 6 (44–48)',
-    'who.nobody': 'Chưa ghi ai', today: 'Hôm nay', loading: 'Đang tải…', retry: 'Thử lại', notFound: 'Không tìm thấy trang này', home: 'Về Hôm nay', homePlans: 'Về Kế hoạch điều trị', allergy: 'Dị ứng: {what}', save: 'Lưu',
+    'who.nobody': 'Chưa ghi ai', today: 'Hôm nay', loading: 'Đang tải…', retry: 'Thử lại', notFound: 'Không tìm thấy trang này', home: 'Về Hôm nay', homePlans: 'Về Dịch vụ điều trị', allergy: 'Dị ứng: {what}', save: 'Lưu',
   },
 })

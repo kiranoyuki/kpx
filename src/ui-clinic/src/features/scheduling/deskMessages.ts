@@ -16,6 +16,6 @@ export const calendarMessages = defineMessages({
     book: 'Đặt lịch', bookTitle: 'Đặt lịch hẹn', bookIntro: 'Đã điền sẵn khung trống gần nhất của bác sĩ.', booked: 'Đã đặt lịch.', about: 'Nội dung', 'f.patient': 'Bệnh nhân', bookedBy: 'Lễ tân đặt lịch', minutesShort: '{n} phút',
     bookAt: 'Đặt lịch {time}, {chair}', slot: '{time}, {n} phút', slotIntro: '{day}, {time}, {chair}.', nobodyFree: 'Không có bác sĩ nào làm việc và rảnh lúc {time}. Chọn bác sĩ hoặc đổi giờ.',
     bookRequest: 'Đặt lịch từ yêu cầu', requestIntro: '{name}, {phone}. Muốn đến {day}, {period}. Đã điền khung trống gần nhất từ ngày đó.', decline: 'Từ chối', declineTitle: 'Từ chối yêu cầu', declined: 'Đã từ chối yêu cầu.',
-    move: 'Đổi lịch', moved: 'Đã đổi lịch.', movedBy: 'Lễ tân đổi lịch', cancel: 'Huỷ lịch', cancelled: 'Đã huỷ lịch.', missed: 'Không đến', missedTitle: 'Bệnh nhân không đến', missedOk: 'Ghi không đến', missedDone: 'Đã ghi không đến.', contacted: 'Đã liên hệ thế nào', seePlan: 'Xem kế hoạch', consultation: 'Tư vấn',
+    move: 'Đổi lịch', moved: 'Đã đổi lịch.', movedBy: 'Lễ tân đổi lịch', cancel: 'Huỷ lịch', cancelled: 'Đã huỷ lịch.', missed: 'Không đến', missedTitle: 'Bệnh nhân không đến', missedOk: 'Ghi không đến', missedDone: 'Đã ghi không đến.', contacted: 'Đã liên hệ thế nào', seePlan: 'Xem dịch vụ điều trị', consultation: 'Tư vấn',
   },
 })

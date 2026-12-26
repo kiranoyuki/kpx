@@ -12,7 +12,7 @@ export const savedLang = (): Lang => (localStorage.getItem(KEY) === 'en' ? 'en' 
 export const saveLang = (lang: Lang): void => localStorage.setItem(KEY, lang)
 
 const vi = {
-  'nav.home': 'Trang chủ', 'nav.services': 'Dịch vụ', 'nav.book': 'Đặt lịch', 'nav.check': 'Kiểm tra yêu cầu', 'nav.visit': 'Địa chỉ', 'nav.contact': 'Liên hệ', 'nav.portal': 'Kế hoạch điều trị',
+  'nav.home': 'Trang chủ', 'nav.services': 'Dịch vụ', 'nav.book': 'Đặt lịch', 'nav.check': 'Kiểm tra yêu cầu', 'nav.visit': 'Địa chỉ', 'nav.contact': 'Liên hệ', 'nav.portal': 'Dịch vụ điều trị của tôi',
   'home.title': 'Nha khoa gần bạn, lịch hẹn theo ý bạn',
   'home.lead': 'Gửi yêu cầu đặt lịch trong một phút. Phòng khám sẽ chọn bác sĩ và giờ phù hợp rồi gọi lại cho bạn.',
   'home.book': 'Gửi yêu cầu đặt lịch', 'home.check': 'Tôi đã có mã yêu cầu',
@@ -29,10 +29,10 @@ const vi = {
   'check.title': 'Kiểm tra yêu cầu', 'check.lead': 'Nhập mã bạn nhận được khi gửi yêu cầu.', 'check.field': 'Mã yêu cầu', 'check.submit': 'Kiểm tra',
   'status.Pending': 'Đang chờ phòng khám xử lý.', 'status.Booked': 'Đã đặt lịch. Phòng khám sẽ liên hệ để xác nhận giờ khám.',
   'status.Declined': 'Phòng khám chưa sắp xếp được lịch theo yêu cầu này. Vui lòng gọi {phone} để chọn thời gian khác.', 'status.Withdrawn': 'Yêu cầu đã được rút lại.',
-  'portal.title': 'Kế hoạch điều trị của tôi', 'portal.signInLead': 'Chọn một hồ sơ mô phỏng để xem dữ liệu thử nghiệm của bệnh nhân đó.', 'portal.mock': 'Đăng nhập mô phỏng',
+  'portal.title': 'Dịch vụ điều trị của tôi', 'portal.signInLead': 'Chọn một hồ sơ mô phỏng để xem dữ liệu thử nghiệm của bệnh nhân đó.', 'portal.mock': 'Đăng nhập mô phỏng',
   'portal.patient': 'Bệnh nhân', 'portal.choosePatient': 'Chọn bệnh nhân', 'portal.noPatients': 'Không có bệnh nhân mô phỏng', 'portal.signIn': 'Đăng nhập mô phỏng', 'portal.signOut': 'Đăng xuất',
-  'portal.lead': 'Xem kế hoạch điều trị của bạn. Trang này chỉ để xem.', 'portal.readOnly': 'Chỉ xem', 'portal.loading': 'Đang tải kế hoạch điều trị…',
-  'portal.signedInAs': 'Đang xem hồ sơ của {name}.', 'portal.empty': 'Bạn chưa có kế hoạch điều trị nào.',
+  'portal.lead': 'Xem dịch vụ điều trị của bạn. Trang này chỉ để xem.', 'portal.readOnly': 'Chỉ xem', 'portal.loading': 'Đang tải dịch vụ điều trị…',
+  'portal.signedInAs': 'Đang xem hồ sơ của {name}.', 'portal.empty': 'Bạn chưa có dịch vụ điều trị nào.',
   'portal.unavailable': 'Cổng bệnh nhân cần đăng nhập thật. Bản dựng này không bật đăng nhập mô phỏng.',
   'portal.overall': 'Trạng thái', 'portal.doctor': 'Bác sĩ phụ trách', 'portal.payment': 'Hình thức thanh toán', 'portal.updatedAt': 'Cập nhật',
   'portal.procedures': 'Các thủ thuật', 'portal.noProcedures': 'Chưa có thủ thuật nào.', 'portal.material': 'Vật liệu', 'portal.noMaterial': 'Không dùng vật liệu',

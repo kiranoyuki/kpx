@@ -50,7 +50,7 @@ export const CATALOGUE = {
   NOT_FOUND: { rule: null, en: 'no such route', vi: 'không có đường dẫn này' },
   INTERNAL: { rule: null, en: 'internal server error', vi: 'lỗi máy chủ nội bộ' },
   STAFF_AUTH_REQUIRED: { rule: null, en: 'this endpoint is for clinic staff', vi: 'chức năng này chỉ dành cho nhân viên phòng khám' },
-  PATIENT_AUTH_REQUIRED: { rule: null, en: 'sign in to view your treatment plans', vi: 'vui lòng đăng nhập để xem kế hoạch điều trị của bạn' },
+  PATIENT_AUTH_REQUIRED: { rule: null, en: 'sign in to view your treatment plans', vi: 'vui lòng đăng nhập để xem dịch vụ điều trị của bạn' },
   /** Slice S14 — the caller is staff, but their role does not work in this part of the clinic (`platform/auth/permissions.ts`) */
   ROLE_NOT_PERMITTED: { rule: null, en: 'your role does not have access to this part of the clinic', vi: 'vai trò của bạn không được truy cập phần này của phòng khám' },
 
@@ -163,7 +163,7 @@ export const CATALOGUE = {
   /** The key was already used for a different request */
   IDEMPOTENCY_KEY_REUSED: { rule: null, en: 'that Idempotency-Key was already used for a different request', vi: 'Idempotency-Key đó đã được dùng cho một yêu cầu khác' },
   /** A line bills work on the invoice's own plan */
-  LINE_OTHER_PLAN: { rule: null, en: "that work belongs to a different treatment plan from this invoice's", vi: 'công việc đó thuộc một kế hoạch điều trị khác với kế hoạch của hoá đơn này' },
+  LINE_OTHER_PLAN: { rule: null, en: "that work belongs to a different treatment plan from this invoice's", vi: 'công việc đó thuộc một dịch vụ điều trị khác với hoá đơn này' },
   /** Work is billed once */
   LINE_ALREADY_BILLED: { rule: null, en: 'that work is already on an invoice', vi: 'công việc đó đã có trên một hoá đơn' },
   /** No price in force for the service and material on the billing date */
@@ -186,7 +186,7 @@ export const CATALOGUE = {
   /** Only a service counted in pieces has a quantity */
   PROC_QUANTITY_INVALID: { rule: null, en: 'this service has no quantity', vi: 'dịch vụ này không tính theo số lượng' },
   /** Moving an item follows a corrected finding, and none of its findings was corrected */
-  PROC_TOOTH_UP_TO_DATE: { rule: null, en: 'this item is already for the condition as it is recorded', vi: 'hạng mục này đã đúng với tình trạng đang ghi' },
+  PROC_TOOTH_UP_TO_DATE: { rule: null, en: 'this item is already for the condition as it is recorded', vi: 'dịch vụ này đã đúng với tình trạng đang ghi' },
   /** Only a Scheduled (open) session can be completed */
   SESSION_NOT_OPEN: { rule: null, en: 'that session is already closed', vi: 'buổi điều trị đó đã đóng' },
   /** One open session per procedure: complete the open one before starting another */
@@ -298,7 +298,7 @@ export const CATALOGUE = {
   /** Rule 111 — a deposit pays only its own patient's lines */
   DEPOSIT_LINE_OTHER_PATIENT: { rule: 111, en: 'that invoice line belongs to a different patient', vi: 'dòng hoá đơn này thuộc về bệnh nhân khác' },
   /** Rule 112 — a deposit is held against its own patient's plan */
-  DEPOSIT_PLAN_OTHER_PATIENT: { rule: 112, en: 'that treatment plan belongs to a different patient', vi: 'kế hoạch điều trị này thuộc về bệnh nhân khác' },
+  DEPOSIT_PLAN_OTHER_PATIENT: { rule: 112, en: 'that treatment plan belongs to a different patient', vi: 'dịch vụ điều trị này thuộc về bệnh nhân khác' },
   /** Rule 113 — a refund points at the money received */
   DEPOSIT_REFUND_NOT_ORIGINAL: { rule: 113, en: 'a refund must point at the original deposit, not at another refund', vi: 'khoản hoàn phải gắn với khoản cọc gốc, không gắn với một khoản hoàn khác' },
   /** Rule 114 — a line is never funded beyond what it is owed */
@@ -372,13 +372,13 @@ export const CATALOGUE = {
   /** Rules 75–78 — a patient hears only about their own records (`modules/people/owner-of.ts`) */
   NOTIF_APPOINTMENT_OTHER_PATIENT: { rule: 75, en: 'that appointment belongs to another patient', vi: 'lịch hẹn này thuộc về bệnh nhân khác' },
   NOTIF_INVOICE_OTHER_PATIENT: { rule: 76, en: 'that invoice belongs to another patient', vi: 'hoá đơn này thuộc về bệnh nhân khác' },
-  NOTIF_PLAN_OTHER_PATIENT: { rule: 77, en: 'that treatment plan belongs to another patient', vi: 'kế hoạch điều trị này thuộc về bệnh nhân khác' },
+  NOTIF_PLAN_OTHER_PATIENT: { rule: 77, en: 'that treatment plan belongs to another patient', vi: 'dịch vụ điều trị này thuộc về bệnh nhân khác' },
   NOTIF_PROCEDURE_OTHER_PATIENT: { rule: 78, en: 'that procedure belongs to another patient', vi: 'thủ thuật này thuộc về bệnh nhân khác' },
   /** Rule 79 — kept by structure: no route un-reads, and `markRead` only ever sets read */
   NOTIF_READ_ONE_WAY: { rule: 79, en: 'a notification cannot be un-read', vi: 'không thể đánh dấu thông báo là chưa đọc' },
   /** Rules 80–87 — the polymorphic pointer names a row that exists, one code per target type */
   NOTIF_TARGET_MISSING_APPOINTMENT: { rule: 80, en: 'the appointment this notification refers to does not exist', vi: 'lịch hẹn mà thông báo này nhắc tới không tồn tại' },
-  NOTIF_TARGET_MISSING_PLAN: { rule: 81, en: 'the treatment plan this notification refers to does not exist', vi: 'kế hoạch điều trị mà thông báo này nhắc tới không tồn tại' },
+  NOTIF_TARGET_MISSING_PLAN: { rule: 81, en: 'the treatment plan this notification refers to does not exist', vi: 'dịch vụ điều trị mà thông báo này nhắc tới không tồn tại' },
   NOTIF_TARGET_MISSING_PROCEDURE: { rule: 82, en: 'the procedure this notification refers to does not exist', vi: 'thủ thuật mà thông báo này nhắc tới không tồn tại' },
   NOTIF_TARGET_MISSING_INVOICE: { rule: 83, en: 'the invoice this notification refers to does not exist', vi: 'hoá đơn mà thông báo này nhắc tới không tồn tại' },
   NOTIF_TARGET_MISSING_FAILURE: { rule: 84, en: 'the treatment failure this notification refers to does not exist', vi: 'ca điều trị thất bại mà thông báo này nhắc tới không tồn tại' },
@@ -485,17 +485,17 @@ export const CATALOGUE = {
   SELF_BOOKED_MUST_BE_ONLINE: { rule: null, en: 'an appointment with no creator must be an online self-booking', vi: 'lịch hẹn không có người tạo phải là lịch bệnh nhân tự đặt trực tuyến' },
   PLAN_ILLEGAL_TRANSITION: { rule: null, en: 'the plan cannot go there from its current status', vi: 'không thể chuyển kế hoạch từ trạng thái hiện tại sang trạng thái này' },
   PLAN_CLOSED: { rule: null, en: 'the plan is Completed or Cancelled; nothing on it changes any more', vi: 'kế hoạch đã Hoàn tất hoặc Đã huỷ nên không thay đổi được nữa' },
-  PLAN_HAS_OPEN_WORK: { rule: null, en: 'the plan still has items that are not finished', vi: 'kế hoạch vẫn còn hạng mục chưa xong' },
+  PLAN_HAS_OPEN_WORK: { rule: null, en: 'the plan still has items that are not finished', vi: 'kế hoạch vẫn còn dịch vụ chưa xong' },
   /** `ck_plan_decision_reason` */
   PLAN_REASON_REQUIRED: { rule: null, en: 'say why', vi: 'hãy ghi lý do' },
-  BOOKING_NEEDS_ACCEPTED: { rule: null, en: 'only an agreed, unfinished item can be booked', vi: 'chỉ đặt lịch được cho hạng mục bệnh nhân đã đồng ý và chưa xong' },
+  BOOKING_NEEDS_ACCEPTED: { rule: null, en: 'only an agreed, unfinished item can be booked', vi: 'chỉ đặt lịch được cho dịch vụ bệnh nhân đã đồng ý và chưa xong' },
   DISCOUNT_ALREADY_EXPIRED: { rule: null, en: 'the last day of the discount is already past', vi: 'ngày cuối áp dụng giảm giá đã qua' },
   /** `ck_attribution_changes_person` */
   ATTRIBUTION_UNCHANGED: { rule: null, en: 'that person is already on this entry', vi: 'dòng này đang ghi đúng người đó rồi' },
   CHAIR_OCCUPIED: { rule: null, en: 'someone is in that chair now', vi: 'ghế này đang có người' },
   PLAN_SPECIAL_JUSTIFICATION_REQUIRED: { rule: null, en: 'a special procedure needs a clinical justification', vi: 'thủ thuật đặc biệt cần có căn cứ lâm sàng' },
   /** `ck_plan_dates` */
-  PLAN_END_BEFORE_START: { rule: null, en: 'a treatment plan cannot be estimated to end before it starts', vi: 'kế hoạch điều trị không thể dự kiến kết thúc trước khi bắt đầu' },
+  PLAN_END_BEFORE_START: { rule: null, en: 'a treatment plan cannot be estimated to end before it starts', vi: 'dịch vụ điều trị không thể dự kiến kết thúc trước khi bắt đầu' },
   /** `ck_proc_completed_has_date` */
   PROCEDURE_COMPLETED_NEEDS_DATE: { rule: null, en: 'a completion date belongs to a Completed procedure, and only to one', vi: 'ngày hoàn tất chỉ dành cho thủ thuật đã Hoàn tất, và thủ thuật đã Hoàn tất phải có ngày này' },
   /** `ck_decision_reason_required` */
