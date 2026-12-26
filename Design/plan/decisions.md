@@ -19,7 +19,8 @@ planned for it went on pointing at the mistake.
   Otherwise **the plan asks whether the service still suits**: keep it, do it where the condition
   really is, or change the service. The same goes for a condition found again on more surfaces.
 - Moving an item drops it, with the reason, and adds the same service for the condition as it is now.
-  The patient agreed to something else, so they are asked again; the price and any booking follow.
+  The patient agreed to something else, so they are asked again. A booking for the old item is
+  released, not moved.
 - Work already started is not moved. Finishing an item nobody checked does not mark the corrected
   condition as treated.
 
