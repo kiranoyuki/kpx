@@ -39,6 +39,8 @@ export function markFindingEnteredInError({
     const finding = getFinding(t, input.findingId)
     if (finding === undefined) throw notFound('NOT_FOUND')
     if (finding.status === 'EnteredInError') throw conflict('FINDING_ENTERED_IN_ERROR')
+    // What was replaced is history already: the line in its place is the one to mark.
+    if (finding.status === 'Replaced') throw conflict('FINDING_NOT_CURRENT')
     markRow(t, finding.id)
     appendClinicalEntry(t, {
       patientId: finding.patient_id,

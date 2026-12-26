@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ConditionType } from '../src/features/clinical/api'
-import { choicesOf, searchChoices } from '../src/features/clinical/conditions'
+import { choiceOf, choicesOf, searchChoices } from '../src/features/clinical/conditions'
 
 const type = (value: string, over: Partial<ConditionType> = {}): ConditionType => ({
   value, name: value, badge: value, group: 'Tooth', layer: 'Care', bySurface: false, drawing: null, usualWork: null, searchWords: null, offered: true, ...over,
@@ -28,5 +28,13 @@ describe('finding one by typing', () => {
   it('the letters on the chart typed in full come before any name', () => {
     expect(found('s2')).toEqual(['Sâu răng S2'])
     expect(found('s')[0]).toBe('Răng sâu')
+  })
+})
+
+describe('correcting an entry', () => {
+  it('starts from what was chosen, also when that is no longer offered', () => {
+    expect(choiceOf(TYPES, { conditionType: 'Caries', decayLevel: 3 })?.key).toBe('Caries-3')
+    expect(choiceOf(TYPES, { conditionType: 'Filling', decayLevel: null })?.key).toBe('Filling')
+    expect(choiceOf(TYPES, { conditionType: 'Unknown', decayLevel: null })).toBeNull()
   })
 })

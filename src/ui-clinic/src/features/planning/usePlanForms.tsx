@@ -145,12 +145,16 @@ export function usePlanForms() {
     repropose: (p: PlanPageData, i: PlanItem) => ask({
       title: t('repropose'), ok: t('repropose'), done: t('reproposeDone'), intro: itemName(i), fields: [note, doctor(p)], submit: (v) => decide(i, 'Proposed', v),
     }),
-    skip: async (p: PlanPageData, i: PlanItem) => {
+    /** The same service for the condition as it stands: a new item, so the patient is asked again. */
+    move: (p: PlanPageData, i: PlanItem, title: string, why: string) => ask({
+      title, ok: title, done: t('moveDone'), intro: t('moveIntro', { item: itemName(i) }), fields: [], submit: () => send(`/procedures/${i.id}/moves`, { reason: why, doneBy: p.doctorUserId }),
+    }),
+    skip: async (p: PlanPageData, i: PlanItem, then?: () => void) => {
       const credits = await removal(p, i)
       ask({
         title: t('skipTitle'), ok: t('skip'), danger: true, done: t('skipDone'), intro: <>{t('skipIntro', { item: itemName(i) })}{credits}</>,
         fields: [reason(), { kind: 'select', name: 'doneBy', label: t('cancelBy'), value: p.doctorUserId, optional: true, options: [{ value: p.doctorUserId, label: t('by.doctor') }, { value: p.personId, label: t('by.patient') }] }],
-        submit: (v) => decide(i, 'Skipped', v),
+        submit: async (v) => { await decide(i, 'Skipped', v); then?.() },
       })
     },
     book: (p: PlanPageData, i: PlanItem) => void book({
