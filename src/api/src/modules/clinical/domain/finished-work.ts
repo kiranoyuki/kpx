@@ -26,6 +26,10 @@ export interface FinishedTooth {
   stillNeeded: ReadonlySet<string>
 }
 
+/** A bridge leaves a different thing on each of its teeth: the ones that carry it, and the ones it stands in for. */
+export const leftOn = (result: string | null, role: string | null): string | null =>
+  result !== 'Bridge' ? result : role === 'Abutment' ? 'BridgeAbutment' : role === 'Pontic' ? 'BridgePontic' : result
+
 /**
  * Pulling the tooth ends everything on it. Otherwise it is the finding the
  * work names, and with none named the open problems on the tooth. A finding

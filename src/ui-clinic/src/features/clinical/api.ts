@@ -133,6 +133,8 @@ export interface ChartProcedure {
   service: string
   serviceVi: string | null
   material: string | null
+  area: string | null
+  quantity: number
   status: string
   plannedSessions: number
   /** A tooth can still be linked: planned work on an open plan. */

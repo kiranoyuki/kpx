@@ -445,11 +445,11 @@ export function resultingConditionOf(tx: Tx, procedureId: string): string | null
 export function teethOfProcedure(
   tx: Tx,
   procedureId: string,
-): Array<{ tooth_code: string; surfaces: string | null; addresses_condition_id: string | null }> {
-  return tx.all<{ tooth_code: string; surfaces: string | null; addresses_condition_id: string | null }>(
+): Array<{ tooth_code: string; surfaces: string | null; addresses_condition_id: string | null; role: string | null }> {
+  return tx.all<{ tooth_code: string; surfaces: string | null; addresses_condition_id: string | null; role: string | null }>(
     tx.qb
       .selectFrom('procedure_tooth')
-      .select(['tooth_code', 'surfaces', 'addresses_condition_id'])
+      .select(['tooth_code', 'surfaces', 'addresses_condition_id', 'role'])
       .where('procedure_id', '=', procedureId)
       .orderBy('tooth_code'),
   )
@@ -619,6 +619,8 @@ export interface PatientProcedureRow {
   material: string | null
   status: string
   planned_sessions: number
+  area: string | null
+  quantity: number
 }
 
 export function proceduresOfPatient(tx: Tx, patientId: string): PatientProcedureRow[] {
@@ -639,6 +641,8 @@ export function proceduresOfPatient(tx: Tx, patientId: string): PatientProcedure
         'mo.name as material',
         'pr.status as status',
         'pr.planned_sessions as planned_sessions',
+        'pr.area as area',
+        'pr.quantity as quantity',
       ])
       .where('tp.patient_id', '=', patientId)
       .orderBy('tp.created_at', 'desc')

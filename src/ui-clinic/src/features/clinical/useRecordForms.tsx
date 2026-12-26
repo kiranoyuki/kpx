@@ -2,6 +2,7 @@
 
 import { read, send, usePeople } from '../../shared/desk/api'
 import { useAsk } from '../../shared/desk/entry'
+import { useItemWords } from '../../shared/desk/useItemWords'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
 import type { ChartFinding, ChartProcedure, ChartSession, PatientChart } from './api'
@@ -14,13 +15,12 @@ export function useRecordForms(chart: PatientChart) {
   const people = usePeople()
   const words = useFindingWords()
   const nameOf = useServiceName()
+  const where = useItemWords()
 
-  const itemName = (p: ChartProcedure): string => [nameOf(p.service, p.serviceVi), p.material].filter(Boolean).join(', ')
+  const itemName = (p: ChartProcedure): string => [nameOf(p.service, p.serviceVi), p.material, ...where({ ...p, teeth: [] })].filter(Boolean).join(', ')
   /** With its teeth, as the plan writes it: for where the tooth is not already said. */
-  const fullName = (p: ChartProcedure): string => {
-    const teeth = chart.procedureTeeth.filter((x) => x.procedureId === p.id).map((x) => x.toothCode)
-    return teeth.length === 0 ? itemName(p) : `${itemName(p)}, #${teeth.join(', ')}`
-  }
+  const fullName = (p: ChartProcedure): string =>
+    [nameOf(p.service, p.serviceVi), p.material, ...where({ ...p, teeth: chart.procedureTeeth.filter((x) => x.procedureId === p.id) })].filter(Boolean).join(', ')
 
   return {
     itemName,

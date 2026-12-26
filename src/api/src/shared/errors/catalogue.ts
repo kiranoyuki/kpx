@@ -180,6 +180,11 @@ export const CATALOGUE = {
   FINDING_ALREADY_ON_TOOTH: { rule: null, en: 'that tooth already has this condition; correct that entry instead', vi: 'răng này đã có tình trạng đó; hãy sửa dòng đó thay vì ghi thêm một dòng trùng' },
   /** A correction says something else than the entry does */
   FINDING_UNCHANGED: { rule: null, en: 'nothing was changed', vi: 'chưa có gì thay đổi' },
+  /** A service done on a jaw or a sextant says which one */
+  PROC_AREA_REQUIRED: { rule: null, en: 'choose where this service is done', vi: 'hãy chọn vị trí làm dịch vụ này' },
+  PROC_AREA_INVALID: { rule: null, en: 'this service is not done there', vi: 'dịch vụ này không làm ở vị trí đó' },
+  /** Only a service counted in pieces has a quantity */
+  PROC_QUANTITY_INVALID: { rule: null, en: 'this service has no quantity', vi: 'dịch vụ này không tính theo số lượng' },
   /** Moving an item follows a corrected finding, and none of its findings was corrected */
   PROC_TOOTH_UP_TO_DATE: { rule: null, en: 'this item is already for the condition as it is recorded', vi: 'hạng mục này đã đúng với tình trạng đang ghi' },
   /** Only a Scheduled (open) session can be completed */

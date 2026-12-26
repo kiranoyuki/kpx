@@ -26,6 +26,7 @@ import { completedSessionCount, latestVersionOf, teethOfProcedure } from '../cli
 import { isCurrentFinding } from '../clinical/domain/conditions.js'
 import { toothUnlinkRefusal } from '../clinical/domain/tooth-links.js'
 import type { ProcedureStatus } from './domain/decision-chain.js'
+import type { Area } from './domain/item-place.js'
 import { getProcedure, proceduresOf } from './planning.repository.js'
 import { proposeWithin, type ProposedProcedure } from './propose-procedure.js'
 import { decideWithin } from './record-decision.js'
@@ -40,6 +41,8 @@ export interface MoveProcedureDeps {
   recordedBy?: string
 }
 
+const partInBridge = (role: string | null): 'Abutment' | 'Pontic' | null => (role === 'Abutment' || role === 'Pontic' ? role : null)
+
 export function moveProcedure({ input, tx, clock, ids, actingUserId, recordedBy = actingUserId }: MoveProcedureDeps): ProposedProcedure {
   return tx.write((t) => {
     const procedure = getProcedure(t, input.procedureId)
@@ -52,13 +55,13 @@ export function moveProcedure({ input, tx, clock, ids, actingUserId, recordedBy 
     const teeth = teethOfProcedure(t, procedure.id).map((link) => {
       const now = link.addresses_condition_id === null ? undefined : latestVersionOf(t, link.addresses_condition_id)
       if (now === undefined || now.id === link.addresses_condition_id) {
-        return { toothCode: link.tooth_code, surfaces: link.surfaces, addressesConditionId: link.addresses_condition_id }
+        return { toothCode: link.tooth_code, surfaces: link.surfaces, addressesConditionId: link.addresses_condition_id, role: partInBridge(link.role) }
       }
       if (!isCurrentFinding(now.status)) throw conflict('FINDING_NOT_CURRENT')
       const bySurface = item.pricing_basis === 'PerSurface'
       if (bySurface && now.surfaces === null) throw unprocessable('PROC_TOOTH_SURFACES_INVALID', undefined, 'surfaces')
       corrected = true
-      return { toothCode: now.tooth_code, surfaces: bySurface ? now.surfaces : null, addressesConditionId: now.id }
+      return { toothCode: now.tooth_code, surfaces: bySurface ? now.surfaces : null, addressesConditionId: now.id, role: partInBridge(link.role) }
     })
     if (!corrected) throw conflict('PROC_TOOTH_UP_TO_DATE', undefined, 'procedureId')
 
@@ -70,7 +73,7 @@ export function moveProcedure({ input, tx, clock, ids, actingUserId, recordedBy 
     return proposeWithin(t, {
       input: {
         planId: procedure.treatment_plan_id, serviceCategoryId: item.service_category_id, materialOptionId: item.material_option_id,
-        plannedSessions: item.planned_sessions, doctorNote: item.doctor_note,
+        plannedSessions: item.planned_sessions, doctorNote: item.doctor_note, area: item.area as Area | null, quantity: item.quantity,
         // One row for each tooth, also when two of them turn out to be the same one.
         teeth: teeth.filter((one, i) => teeth.findIndex((other) => other.toothCode === one.toothCode) === i),
       },
