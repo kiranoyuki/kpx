@@ -5,6 +5,8 @@ import { z } from 'zod'
 import { id, isCalendarDate, optionalText } from '../../platform/http/fields.js'
 
 export const reasonBody = z.object({ reason: optionalText(2000) })
+/** Why the old item is dropped: the plan's history says so. */
+export const moveBody = z.object({ reason: z.string().trim().min(1).max(2000) })
 export const noteBody = z.object({ note: optionalText(2000) })
 export const acceptBody = z.object({ procedureIds: z.array(id).min(1).max(100), note: optionalText(1000), clinicalJustification: optionalText(2000) })
 export const discountBody = z.object({

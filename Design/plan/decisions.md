@@ -5,6 +5,31 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-26 — A saved condition can be corrected, and the plan asks about its item
+
+**Was.** "Ghi nhầm" was the only way back: mark the entry as a mistake and record it again. An item
+planned for it went on pointing at the mistake.
+
+**Now.**
+
+- **Sửa**, beside Ghi nhầm, opens the entry as it was typed: tooth, condition, surfaces, Phân loại,
+  note and "Chỉ theo dõi". Saving writes a new entry in its place. The old one is kept, marked
+  Replaced, and can be read under the new one. Only what is on the tooth now can be corrected.
+- An item planned for it follows by itself while the tooth, condition and surfaces are the same.
+  Otherwise **the plan asks whether the service still suits**: keep it, do it where the condition
+  really is, or change the service. The same goes for a condition found again on more surfaces.
+- Moving an item drops it, with the reason, and adds the same service for the condition as it is now.
+  The patient agreed to something else, so they are asked again. A booking for the old item is
+  released, not moved.
+- Work already started is not moved. Finishing an item nobody checked does not mark the corrected
+  condition as treated.
+
+**Consequences.** `POST /findings/:id/corrections`, `POST /procedures/:id/teeth/:linkId/confirmation`
+and `POST /procedures/:id/moves`. New codes: `FINDING_NOT_CURRENT`, `FINDING_ALREADY_ON_TOOTH`,
+`FINDING_UNCHANGED`, `PROC_TOOTH_UP_TO_DATE`. No change to the database.
+
+---
+
 ## 2026-12-26 — An exam is one pass over the mouth
 
 **Was.** Each condition was a form of its own: choose the tooth, fill it in, save, and start again.
@@ -28,8 +53,8 @@ recorded twice on a tooth was two lines.
   its own look, "Chỉ ghi nhận". "Bệnh lý" lists the same lines by condition.
 - Ghi tình trạng records on one tooth, or on several chosen in the plan. Surfaces are pressed on the ring.
 - **A condition still open on a tooth is one line.** Found again, its surfaces add up and the rest is
-  as last said; the line before is kept, marked Replaced, and the item planned for it follows. Found
-  again after its treatment is finished, it is a new line. With nothing new to say, nothing is written.
+  as last said; the line before is kept, marked Replaced. Found again after its treatment is
+  finished, it is a new line. With nothing new to say, nothing is written.
 
 **Consequences.** No change to the database beyond the entry below. `POST /patients/:id/findings`
 answers with the line as it now stands, which can be one already there.
@@ -60,9 +85,8 @@ after this release, before anyone opens a patient; it changes no entry. `CONDITI
 is gone: an unknown condition is `REFERENCED_ROW_MISSING`, and a level on anything but decay is
 `DECAY_LEVEL_NOT_DECAY`.
 
-**Still to come,** as agreed on the mockup: "Sửa" on an entry, the clinic's 294 services without
-prices, and the plan built from the record. The whole-mouth exam note is a later change of its own
-(`REMAINING_WORK.md`).
+**Still to come,** as agreed on the mockup: the clinic's 294 services without prices, and the plan
+built from the record. The whole-mouth exam note is a later change of its own (`REMAINING_WORK.md`).
 
 ---
 

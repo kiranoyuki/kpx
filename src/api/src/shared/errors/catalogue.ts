@@ -174,6 +174,14 @@ export const CATALOGUE = {
   LINE_SESSION_BEYOND_PLAN: { rule: null, en: 'that session is beyond the planned sessions, so it has no price', vi: 'buổi điều trị đó vượt quá số buổi dự kiến nên không có giá' },
   /** A finding already marked EnteredInError cannot be marked again, or treated */
   FINDING_ENTERED_IN_ERROR: { rule: null, en: 'that finding was entered in error and is no longer on the record', vi: 'tình trạng đó đã bị đánh dấu ghi nhầm và không còn trong hồ sơ' },
+  /** Only what is on the tooth now can be corrected; a replaced line is history */
+  FINDING_NOT_CURRENT: { rule: null, en: 'that finding has been treated, replaced or marked as a mistake; look at the chart again', vi: 'tình trạng đó đã được xử lý, đã thay bằng dòng mới hoặc đã bị đánh dấu ghi nhầm; hãy xem lại sơ đồ răng' },
+  /** A condition still open on a tooth is one line */
+  FINDING_ALREADY_ON_TOOTH: { rule: null, en: 'that tooth already has this condition; correct that entry instead', vi: 'răng này đã có tình trạng đó; hãy sửa dòng đó thay vì ghi thêm một dòng trùng' },
+  /** A correction says something else than the entry does */
+  FINDING_UNCHANGED: { rule: null, en: 'nothing was changed', vi: 'chưa có gì thay đổi' },
+  /** Moving an item follows a corrected finding, and none of its findings was corrected */
+  PROC_TOOTH_UP_TO_DATE: { rule: null, en: 'this item is already for the condition as it is recorded', vi: 'hạng mục này đã đúng với tình trạng đang ghi' },
   /** Only a Scheduled (open) session can be completed */
   SESSION_NOT_OPEN: { rule: null, en: 'that session is already closed', vi: 'buổi điều trị đó đã đóng' },
   /** One open session per procedure: complete the open one before starting another */

@@ -20,20 +20,29 @@
  *
  * A condition still open on a tooth is one line, however many times it is found:
  * its surfaces add up, and what is said again takes the place of what was said
- * before. That is a new row; the old one stays as it was, marked Replaced, and
- * the work planned against it follows. Nothing new to say writes nothing.
+ * before. That is a new row; the old one stays as it was, marked Replaced
+ * (`takePlaceOf`). Nothing new to say writes nothing.
  *
  * Each finding gets its trail row (rule 127, `append-clinical-entry.ts`) in
  * the same `write()`, after every finding is in.
  */
 
-import type { Transactor } from '@kpx/db'
+import type { Transactor, Tx } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
 import { notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
 import { appendClinicalEntry } from './append-clinical-entry.js'
-import { getConditionType, getTooth, insertFinding, openFindingOf, patientOfPerson, replaceFinding, type OpenFindingRow } from './clinical.repository.js'
+import {
+  getConditionType,
+  getTooth,
+  insertFinding,
+  openFindingOf,
+  patientOfPerson,
+  replaceFinding,
+  type FindingHeadRow,
+  type NewFinding,
+} from './clinical.repository.js'
 import { DECAY } from './domain/conditions.js'
 import { isCanonicalSurfaceSet, type ValidSurfaces } from './domain/surfaces.js'
 
@@ -77,31 +86,11 @@ export function recordFindings({ input, tx, clock, ids, actingUserId }: RecordFi
     const patient = patientOfPerson(t, input.personId)
     if (patient === undefined) throw notFound('NOT_FOUND')
 
-    const valid = input.findings.map((finding, i) => {
-      const tooth = getTooth(t, finding.toothCode)
-      if (tooth === undefined) {
-        throw unprocessable('REFERENCED_ROW_MISSING', undefined, `findings.${String(i)}.toothCode`)
-      }
-      const type = getConditionType(t, finding.conditionType)
-      if (type === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, `findings.${String(i)}.conditionType`)
-      if (finding.decayLevel !== null && type.code !== DECAY) {
-        throw unprocessable('DECAY_LEVEL_NOT_DECAY', undefined, `findings.${String(i)}.decayLevel`)
-      }
-      const surfaces = tooth.valid_surfaces as ValidSurfaces
-      if (finding.surfaces === null) return surfaces
-      if (!type.bySurface) {
-        throw unprocessable('WHOLE_TOOTH_CONDITION_HAS_SURFACES', undefined, `findings.${String(i)}.surfaces`)
-      }
-      // Rule 16 — canonical, and on this tooth's own surfaces.
-      if (!isCanonicalSurfaceSet(surfaces, finding.surfaces)) {
-        throw unprocessable('FINDING_SURFACES_INVALID', undefined, `findings.${String(i)}.surfaces`)
-      }
-      return surfaces
-    })
+    const valid = input.findings.map((finding, i) => checkFinding(t, finding, `findings.${String(i)}.`))
 
     const observedAt = clock.now()
     const recorded: RecordedFinding[] = []
-    const written: Array<{ finding: RecordedFinding; was: OpenFindingRow | undefined }> = []
+    const written: Array<{ finding: RecordedFinding; was: FindingHeadRow | undefined }> = []
     input.findings.forEach((said, i) => {
       const was = openFindingOf(t, patient.id, said.toothCode, said.conditionType)
       const now = was === undefined ? said : together(was, said, valid[i] ?? '')
@@ -110,8 +99,8 @@ export function recordFindings({ input, tx, clock, ids, actingUserId }: RecordFi
         return
       }
       const finding = { ...now, id: ids.next(), patientId: patient.id, observedBy: actingUserId, observedAt }
-      insertFinding(t, { ...finding, replacesId: was?.id ?? null, severity: finding.grade === null ? (was?.severity ?? null) : null })
-      if (was !== undefined) replaceFinding(t, was.id, finding.id)
+      if (was === undefined) insertFinding(t, finding)
+      else takePlaceOf(t, was, finding)
       recorded.push(finding)
       written.push({ finding, was })
     })
@@ -131,8 +120,36 @@ export function recordFindings({ input, tx, clock, ids, actingUserId }: RecordFi
   })
 }
 
+/** A finding as typed: the tooth, the condition and what may be said of it. Answers with the tooth's surfaces; `at` leads to its fields. */
+export function checkFinding(t: Tx, finding: FindingInput, at = ''): ValidSurfaces {
+  const tooth = getTooth(t, finding.toothCode)
+  if (tooth === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, `${at}toothCode`)
+  const type = getConditionType(t, finding.conditionType)
+  if (type === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, `${at}conditionType`)
+  if (finding.decayLevel !== null && type.code !== DECAY) throw unprocessable('DECAY_LEVEL_NOT_DECAY', undefined, `${at}decayLevel`)
+
+  const surfaces = tooth.valid_surfaces as ValidSurfaces
+  if (finding.surfaces === null) return surfaces
+  if (!type.bySurface) throw unprocessable('WHOLE_TOOTH_CONDITION_HAS_SURFACES', undefined, `${at}surfaces`)
+  // Rule 16 — canonical, and on this tooth's own surfaces.
+  if (!isCanonicalSurfaceSet(surfaces, finding.surfaces)) throw unprocessable('FINDING_SURFACES_INVALID', undefined, `${at}surfaces`)
+  return surfaces
+}
+
+/**
+ * A new line in the place of an old one, which stays as it was, marked Replaced.
+ * An item planned for the old line follows while it is still the same condition
+ * on the same surfaces of the same tooth. Otherwise it keeps pointing at the old
+ * one until somebody says the work still suits (`confirm-procedure-tooth.ts`).
+ */
+export function takePlaceOf(t: Tx, was: FindingHeadRow, finding: NewFinding): void {
+  const sameCondition = was.condition_type === finding.conditionType
+  insertFinding(t, { ...finding, replacesId: was.id, severity: sameCondition && finding.grade === null ? was.severity : null })
+  replaceFinding(t, was.id, finding.id, sameCondition && was.tooth_code === finding.toothCode && was.surfaces === finding.surfaces)
+}
+
 /** What is on record with what is found now: surfaces add up, and the rest is as last said. */
-function together(was: OpenFindingRow, now: FindingInput, valid: string): FindingInput {
+function together(was: FindingHeadRow, now: FindingInput, valid: string): FindingInput {
   const surfaces = [...valid].filter((s) => was.surfaces?.includes(s) === true || now.surfaces?.includes(s) === true).join('')
   return {
     ...now, surfaces: surfaces === '' ? null : surfaces,
@@ -140,7 +157,7 @@ function together(was: OpenFindingRow, now: FindingInput, valid: string): Findin
   }
 }
 
-const isSame = (was: OpenFindingRow, now: FindingInput): boolean =>
+export const isSame = (was: FindingHeadRow, now: FindingInput): boolean =>
   was.surfaces === now.surfaces && was.status === now.status && was.decay_level === now.decayLevel && was.grade === now.grade && was.note === now.note
 
 /** "Caries on 37 (MO)" — the trail's plain-words name for a finding. */

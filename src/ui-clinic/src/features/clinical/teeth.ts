@@ -13,19 +13,51 @@ export const isCurrent = (f: ChartFinding): boolean => f.status === 'Active' || 
 export const itemsOn = (chart: Chart, toothCode: string): ChartProcedure[] =>
   chart.procedures.filter((p) => chart.procedureTeeth.some((x) => x.procedureId === p.id && x.toothCode === toothCode))
 
+/** A finding as it stands: the entry itself, or the last one that took its place. */
+function nowOf(chart: Chart, id: string): ChartFinding | undefined {
+  const next = chart.findings.find((f) => f.replacesId === id)
+  return next === undefined ? chart.findings.find((f) => f.id === id) : nowOf(chart, next.id)
+}
+
+/** What it said before each time it was corrected or added to, the latest first. */
+export function earlier(chart: Chart, f: ChartFinding): ChartFinding[] {
+  const was = f.replacesId === null ? undefined : chart.findings.find((x) => x.id === f.replacesId)
+  return was === undefined ? [] : [was, ...earlier(chart, was)]
+}
+
 /**
- * The items that treat a finding: those planned against it, and open ones on
- * its tooth that name no finding. An item the patient declined still counts
- * while its plan is open, because it can be proposed again there.
+ * The items that treat a finding: those planned against it, also as it was
+ * written before, and open ones on its tooth that name no finding. An item the
+ * patient declined still counts while its plan is open, because it can be
+ * proposed again there.
  */
 export function itemsFor(chart: Chart, f: ChartFinding): ChartProcedure[] {
   return chart.procedures.filter((p) => {
-    const link = chart.procedureTeeth.find((x) => x.procedureId === p.id && x.toothCode === f.toothCode)
-    if (link === undefined || p.status === 'Skipped' || p.planStatus === 'Cancelled') return false
+    if (p.status === 'Skipped' || p.planStatus === 'Cancelled') return false
     const ahead = OPEN_PLAN.includes(p.planStatus) && (OPEN_ITEM.includes(p.status) || p.status === 'Declined')
-    if (link.addressesConditionId === f.id) return ahead || p.status === 'Completed'
-    return link.addressesConditionId === null && ahead
+    return chart.procedureTeeth.some((x) => {
+      if (x.procedureId !== p.id) return false
+      if (x.addressesConditionId === null) return ahead && x.toothCode === f.toothCode
+      if (x.addressesConditionId === f.id) return ahead || p.status === 'Completed'
+      return ahead && nowOf(chart, x.addressesConditionId)?.id === f.id
+    })
   })
+}
+
+/** Whether work planned for one still fits the other without anybody looking. */
+export const samePlace = (a: Pick<ChartFinding, 'toothCode' | 'conditionType' | 'surfaces'>, b: Pick<ChartFinding, 'toothCode' | 'conditionType' | 'surfaces'>): boolean =>
+  a.toothCode === b.toothCode && a.conditionType === b.conditionType && a.surfaces === b.surfaces
+
+/** An item still to be done, planned for a finding that has since been corrected: what it said then, and says now. */
+export function toCheck(chart: Chart, itemId: string): { linkId: string; was: ChartFinding; now: ChartFinding } | undefined {
+  const item = chart.procedures.find((p) => p.id === itemId)
+  if (item === undefined || !OPEN_ITEM.includes(item.status) || !OPEN_PLAN.includes(item.planStatus)) return undefined
+  for (const link of chart.procedureTeeth.filter((x) => x.procedureId === itemId)) {
+    const was = chart.findings.find((f) => f.id === link.addressesConditionId)
+    const now = was === undefined ? undefined : nowOf(chart, was.id)
+    if (was !== undefined && now !== undefined && isCurrent(now) && !samePlace(was, now)) return { linkId: link.id, was, now }
+  }
+  return undefined
 }
 
 /** Every item planned against it is done. The API resolves these now; older ones were left open. */
@@ -75,3 +107,7 @@ export const byPlace = (a: { toothCode: string }, b: { toothCode: string }): num
 /** Surfaces in the order they are written, with one put on or taken off. */
 export const flip = (surfaces: string, surface: string, tooth: Pick<ChartTooth, 'validSurfaces'>): string =>
   [...tooth.validSurfaces].filter((s) => (s === surface) !== surfaces.includes(s)).join('')
+
+/** The same surfaces on another tooth: the biting surface is O at the back and I in front. */
+export const carried = (surfaces: string, tooth: Pick<ChartTooth, 'validSurfaces'>): string =>
+  [...tooth.validSurfaces].filter((s) => surfaces.includes(s) || ('OI'.includes(s) && /[OI]/.test(surfaces))).join('')

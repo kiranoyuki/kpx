@@ -19,12 +19,13 @@ import { recordDecision } from './record-decision.js'
 import { recordDecisionBody, toRecordDecisionInput } from './record-decision.http.js'
 import { quoteProposal } from './quote-proposal.js'
 import { quoteProposalQuery } from './quote-proposal.http.js'
-import { acceptBody, discountBody, noteBody, reasonBody } from './plan-moves.http.js'
+import { acceptBody, discountBody, moveBody, noteBody, reasonBody } from './plan-moves.http.js'
 import { acceptProcedures } from './accept-procedures.js'
 import { approveDiscount } from './approve-discount.js'
 import { bookProcedure } from './book-procedure.js'
 import { bookProcedureBody, toBookProcedureInput } from './book-procedure.http.js'
 import { cancelPlan } from './cancel-plan.js'
+import { moveProcedure } from './move-procedure.js'
 import { completePlan } from './complete-plan.js'
 
 /** Behind the planning group's role guard (`platform/auth/permissions.ts`, slice S14). */
@@ -96,6 +97,12 @@ async function registerPlanning(app: FastifyInstance): Promise<void> {
     const body = parseRequest(bookProcedureBody, request.body)
     const booked = bookProcedure({ procedureId: id, input: toBookProcedureInput(body), clinicalJustification: body.clinicalJustification ?? null, ...move(request) })
     return reply.status(201).send(booked)
+  })
+
+  app.post('/procedures/:id/moves', async (request, reply) => {
+    const { id } = parseRequest(idParam, request.params)
+    const { reason } = parseRequest(moveBody, request.body)
+    return reply.status(201).send(moveProcedure({ input: { procedureId: id, reason }, ...move(request) }))
   })
 
   app.post('/plans/:id/procedures', async (request, reply) => {

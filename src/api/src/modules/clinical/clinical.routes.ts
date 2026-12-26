@@ -25,6 +25,8 @@ import { notFound, unauthorized } from '../../shared/errors/AppError.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { STAFF_AUTH_REQUIRED } from '../../platform/auth/principal.js'
 import { completeSession } from './complete-session.js'
+import { confirmProcedureTooth } from './confirm-procedure-tooth.js'
+import { correctFinding } from './correct-finding.js'
 import { correctSession } from './correct-session.js'
 import { getClinicalTrail } from './get-clinical-trail.js'
 import { idParam } from '../../platform/http/fields.js'
@@ -35,7 +37,7 @@ import { linkProcedureToothBody, toLinkProcedureToothInput } from './link-proced
 import { markFindingEnteredInError } from './mark-finding-entered-in-error.js'
 import { recordFindings } from './record-findings.js'
 import { unlinkProcedureTooth } from './unlink-procedure-tooth.js'
-import { recordFindingsBody, toRecordFindingsInput } from './record-findings.http.js'
+import { findingBody, recordFindingsBody, toFindingInput, toRecordFindingsInput } from './record-findings.http.js'
 import {
   completeSessionBody,
   correctSessionBody,
@@ -79,6 +81,14 @@ async function registerClinical(app: FastifyInstance): Promise<void> {
       actingUserId: attributedTo(request),
     })
     return reply.status(201).send({ findings })
+  })
+
+  // Rule 15: a new entry in the place of the old one, which stays.
+  app.post('/findings/:id/corrections', async (request, reply) => {
+    const { id } = parseRequest(idParam, request.params)
+    const body = parseRequest(findingBody, request.body)
+    const finding = correctFinding({ input: { findingId: id, ...toFindingInput(body) }, tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: attributedTo(request) })
+    return reply.status(201).send(finding)
   })
 
   app.post('/findings/:id/entered-in-error', async (request) => {
@@ -151,6 +161,12 @@ async function registerClinical(app: FastifyInstance): Promise<void> {
       ids: app.ids,
       actingUserId: attributedTo(request),
     })
+  })
+
+  app.post('/procedures/:id/teeth/:linkId/confirmation', async (request) => {
+    if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
+    const { id, linkId } = parseRequest(procedureToothParams, request.params)
+    return confirmProcedureTooth({ input: { procedureId: id, linkId }, tx: app.tx })
   })
 
   // procedure_tooth is planning data, not history: a wrong link is removed (domain/tooth-links.ts).

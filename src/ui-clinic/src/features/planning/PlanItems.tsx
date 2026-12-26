@@ -21,6 +21,7 @@ import { useFindingWords } from '../clinical/useFindingWords'
 import { useAppointmentForms } from '../scheduling/useAppointmentForms'
 import { AddItems } from './AddItems'
 import { ItemActions } from './ItemActions'
+import { ItemCheck } from './ItemCheck'
 import { planMessages } from './messages'
 import { NOTHING, pickTooth } from './pick'
 import { usePlanForms } from './usePlanForms'
@@ -54,6 +55,8 @@ function Items({ plan, chart, live, options, clinical }: { plan: PlanPageData; c
   const only = missing.length === 1 && first !== undefined ? words.onTooth(first) : ''
   const asked = plan.procedures.filter((i) => i.status === 'Proposed')
 
+  const choose = (code: string) => { setPicked({ ...NOTHING, teeth: [code] }); requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'center' })) }
+
   return (
     <Sheet
       title={t('items')}
@@ -74,14 +77,14 @@ function Items({ plan, chart, live, options, clinical }: { plan: PlanPageData; c
       )}
       <div style={{ borderTop: '1px solid var(--line)' }}>
         {plan.procedures.length === 0 ? <Empty>{t('noItems')}</Empty> : (
-          <ul className="k-list">{plan.procedures.map((i) => <Item key={i.id} plan={plan} item={i} chart={chart} forms={forms} added={added.includes(i.id)} />)}</ul>
+          <ul className="k-list">{plan.procedures.map((i) => <Item key={i.id} plan={plan} item={i} chart={chart} forms={forms} added={added.includes(i.id)} onSwap={choose} />)}</ul>
         )}
       </div>
       {first !== undefined && (
         <div className="k-pad k-row k-nudge" data-testid="unplanned">
           <span>{missing.length > 1 ? t('manyUnplanned', { n: missing.length }) : t('oneUnplanned', { what: only.charAt(0).toUpperCase() + only.slice(1) })}</span>
           {!picked.teeth.includes(first.toothCode) && (
-            <Button onClick={() => { setPicked({ ...NOTHING, teeth: [first.toothCode] }); requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'center' })) }}>{t('chooseTooth', { code: first.toothCode })}</Button>
+            <Button onClick={() => choose(first.toothCode)}>{t('chooseTooth', { code: first.toothCode })}</Button>
           )}
         </div>
       )}
@@ -98,7 +101,7 @@ function Items({ plan, chart, live, options, clinical }: { plan: PlanPageData; c
   )
 }
 
-function Item({ plan, item, chart, forms, added }: { plan: PlanPageData; item: PlanItem; chart: PatientChart; forms: ReturnType<typeof usePlanForms>; added: boolean }) {
+function Item({ plan, item, chart, forms, added, onSwap }: { plan: PlanPageData; item: PlanItem; chart: PatientChart; forms: ReturnType<typeof usePlanForms>; added: boolean; onSwap: (toothCode: string) => void }) {
   const t = useT(planMessages)
   const words = useFindingWords()
   const appointments = useAppointmentForms()
@@ -125,6 +128,7 @@ function Item({ plan, item, chart, forms, added }: { plan: PlanPageData; item: P
         )}
       </div>
       <ItemActions plan={plan} item={item} />
+      <ItemCheck plan={plan} item={item} chart={chart} forms={forms} onSwap={onSwap} />
     </li>
   )
 }

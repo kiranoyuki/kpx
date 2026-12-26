@@ -24,7 +24,7 @@ import { ExamSheet } from './ExamSheet'
 import { FindingDialog } from './FindingDialog'
 import { Odontogram } from './Odontogram'
 import { recordMessages } from './recordMessages'
-import { byPlace, isCurrent, isMilk, isTreated, itemsFor, itemsOn, unplanned } from './teeth'
+import { byPlace, earlier, isCurrent, isMilk, isTreated, itemsFor, itemsOn, toCheck, unplanned } from './teeth'
 import { useFindingWords } from './useFindingWords'
 import { useRecordForms } from './useRecordForms'
 
@@ -54,6 +54,7 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
   const [wrongShown, setWrongShown] = useState(false)
   const [examining, setExamining] = useState(() => hasUnsavedExam(personId))
   const [recording, setRecording] = useState(false)
+  const [editing, setEditing] = useState<ChartFinding | null>(null)
   const [by, setBy] = useState<'tooth' | 'condition'>('tooth')
 
   const live = plan !== undefined && !CLOSED.includes(plan.status)
@@ -73,10 +74,18 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
   const itemLine = (item: ChartProcedure) => (
     <>
       <div className={item.status === 'Skipped' ? 'k-strike' : undefined}>{forms.itemName(item)}</div>
-      <div className="k-row k-sub" style={{ gap: '2px 14px' }}><Status of="proc" value={item.status} />{item.planId !== plan?.id && <Link to={`/plans/${item.planId}`}>{item.planTitle}</Link>}</div>
+      <div className="k-row k-sub" style={{ gap: '2px 14px' }}><Status of="proc" value={item.status} />{item.planId !== plan?.id && <Link to={`/plans/${item.planId}`}>{item.planTitle}</Link>}{toCheck(chart, item.id) !== undefined && <Link className="k-flag" to={`/plans/${item.planId}`}>{t('checkService')}</Link>}</div>
     </>
   )
   const seen = (f: ChartFinding) => <><When {...clinicAt(f.observedAt)} /><Who role={f.observedByRole} name={f.observedByName} /></>
+
+  /** What the line said before, each with when it was changed. */
+  const before = (f: ChartFinding) => earlier(chart, f).map((w, i, all) => (
+    <div key={w.id} className="k-sub" data-testid="earlier"><When {...clinicAt((all[i - 1] ?? f).observedAt)} />, {t('was', { what: (w.toothCode === f.toothCode ? words.state(w) : words.onTooth(w)) + (w.note === null || w.note === f.note ? '' : `, “${w.note}”`) })}</div>
+  ))
+
+  /** Planned on another tooth for a condition that turned out to be on this one. */
+  const toMove = (code: string) => chart.procedures.filter((p) => { const c = toCheck(chart, p.id); return c?.now.toothCode === code && c.was.toothCode !== code })
 
   const flag = (f: ChartFinding) => {
     const says = f.status === 'EnteredInError' ? t('wrong') : isTreated(chart, f) ? t('resolved') : f.status === 'Monitoring' ? t('watching') : null
@@ -109,6 +118,12 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
                 <div className="k-row">
                   <Button onClick={() => setRecording(true)}>{t('record')}</Button>
                   {recording && <FindingDialog personId={personId} teeth={[selected.code]} options={options} doctorUserId={plan?.doctorUserId} onClose={() => setRecording(false)} />}
+                  {editing !== null && (
+                    <FindingDialog
+                      key={editing.id} personId={personId} teeth={[editing.toothCode]} options={options} doctorUserId={plan?.doctorUserId}
+                      edit={{ finding: editing, chart, nameOf: forms.fullName, onMoved: pick }} onClose={() => setEditing(null)}
+                    />
+                  )}
                   {live && <Button onClick={() => void planForms.add(plan, selected)}>{t('addItem')}</Button>}
                 </div>
               </div>
@@ -123,8 +138,9 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
                             <b>{words.state(f)}</b> {flag(f)}
                             {f.note !== null && <div className="k-sub">{f.note}</div>}
                             <div className="k-row k-sub" style={{ gap: '4px 12px' }}>{seen(f)}</div>
+                            {before(f)}
                           </div>
-                          <div className="k-row">{open.has(f.id) && addFor(f, true)}<button type="button" className="k-link k-sub" onClick={() => forms.mistake(f)}>{t('mistake')}</button></div>
+                          <div className="k-row">{open.has(f.id) && addFor(f, true)}{!isTreated(chart, f) && <button type="button" className="k-link k-sub" onClick={() => setEditing(f)}>{t('edit')}</button>}<button type="button" className="k-link k-sub" onClick={() => forms.mistake(f)}>{t('mistake')}</button></div>
                         </li>
                       ))}
                     </ul>
@@ -132,8 +148,11 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
                 </section>
                 <section>
                   <h4>{t('work')}</h4>
-                  {itemsOn(chart, selected.code).length > 0 ? (
+                  {itemsOn(chart, selected.code).length + toMove(selected.code).length > 0 ? (
                     <ul>
+                      {toMove(selected.code).map((p) => (
+                        <li key={p.id}><div>{forms.fullName(p)}<div><Link className="k-flag" to={`/plans/${p.planId}`}>{t('checkService')}</Link></div></div></li>
+                      ))}
                       {itemsOn(chart, selected.code).map((p) => {
                         const item = plan?.procedures.find((i) => i.id === p.id)
                         return <li key={p.id} data-testid="tooth-item"><div>{itemLine(p)}</div>{plan !== undefined && item !== undefined && <ItemActions plan={plan} item={item} />}</li>
@@ -238,6 +257,8 @@ function RecentEntries({ personId, chart, itemName }: { personId: string; chart:
 
   const say = (e: ClinicalTrailEntry): string => {
     const finding = chart.findings.find((f) => f.id === e.entityId)
+    const [was] = finding === undefined || e.action !== 'Corrected' ? [] : earlier(chart, finding)
+    if (finding !== undefined && was !== undefined) return t('recent.changed', { what: words.onTooth(finding), was: words.onTooth(was) })
     if (finding !== undefined) return t(e.action === 'EnteredInError' ? 'recent.mistake' : e.action === 'Updated' ? 'recent.treated' : 'recent.found', { what: words.onTooth(finding) })
     const item = chart.procedures.find((p) => p.sessions.some((s) => s.id === e.entityId))
     if (item !== undefined) return t(e.action === 'Corrected' ? 'recent.corrected' : e.action === 'Updated' ? 'recent.done' : 'recent.started', { what: itemName(item) })
@@ -263,7 +284,7 @@ function RecentEntries({ personId, chart, itemName }: { personId: string; chart:
             <li key={e.id} data-testid="record-entry">
               <time><When {...clinicAt(e.recordedAt)} /></time>
               <div>{examOf(e).length > 1 ? t('recent.exam', { n: examOf(e).length, teeth: new Set(examOf(e).map((x) => chart.findings.find((f) => f.id === x.entityId)?.toothCode)).size }) : say(e)}</div>
-              {e.reason !== null && <div className="k-sub">{t('reasonIs', { reason: e.reason })}</div>}
+              {e.reason !== null && !(e.entityType === 'ToothCondition' && e.action === 'Corrected') && <div className="k-sub">{t('reasonIs', { reason: e.reason })}</div>}
               <Whos people={[{ role: e.recordedBy.role as Role, name: e.recordedBy.name }]} />
             </li>
           ))}
