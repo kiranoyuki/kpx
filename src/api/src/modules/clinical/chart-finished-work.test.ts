@@ -133,11 +133,22 @@ describe('finished work on the chart', () => {
 })
 
 describe('treatedBy', () => {
-  const caries: CurrentFinding = { id: 'a', toothCode: '26', surfaces: 'O', conditionType: 'Caries', layer: 'Care', status: 'Active' }
+  const caries: CurrentFinding = { id: 'a', toothCode: '26', surfaces: 'O', conditionType: 'Caries', layer: 'Care', status: 'Active', usualWork: 'Filling' }
+  const on = (id: string, conditionType: string, usualWork: string | null): CurrentFinding => ({ ...caries, id, surfaces: null, conditionType, usualWork })
 
   it('a service that leaves nothing behind treats only the finding it names', () => {
-    const tooth = { result: null, current: [caries], stillNeeded: new Set<string>() }
+    const tooth = { result: null, usualWork: null, current: [caries], stillNeeded: new Set<string>() }
     expect(treatedBy({ ...tooth, addressesConditionId: null })).toEqual([])
     expect(treatedBy({ ...tooth, addressesConditionId: 'a' })).toEqual([caries])
+  })
+
+  it('takes what needs the same kind of work along with the finding it names, and nothing else', () => {
+    const [tartar, plaque] = [on('t', 'Calculus', 'Scaling'), on('p', 'Plaque', 'Scaling')]
+    const current = [caries, tartar, plaque, { ...plaque, id: 'w', status: 'Monitoring' }]
+    expect(treatedBy({ result: null, usualWork: 'Scaling', addressesConditionId: 't', current, stillNeeded: new Set() })).toEqual([tartar, plaque])
+    // A second cavity on the tooth is not filled by the first one's filling.
+    expect(treatedBy({ result: null, usualWork: 'Filling', addressesConditionId: 'a', current: [caries, { ...caries, id: 'b', surfaces: 'B' }], stillNeeded: new Set() })).toEqual([caries])
+    // Another item is planned against the plaque, so that one treats it.
+    expect(treatedBy({ result: null, usualWork: 'Scaling', addressesConditionId: 't', current, stillNeeded: new Set(['p']) })).toEqual([tartar])
   })
 })

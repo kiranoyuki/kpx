@@ -149,6 +149,7 @@ export interface PlanProcedure {
   serviceVi: string | null
   /** The jaw or sextant it is done on. */
   area: string | null
+  toothScope: string
   materialOptionId: string | null
   material: string | null
   isSpecial: boolean
@@ -203,7 +204,7 @@ export function getPlanDetail(tx: Transactor, clock: Clock, planId: string): Pla
         const session = open.find((s) => s.procedure_id === row.id)
         return {
           id: row.id, sequence: row.sequence, serviceCategoryId: row.service_category_id,
-          serviceCode: row.service_code, service: row.service, serviceVi: vietnameseName(row.service_description), area: row.area,
+          serviceCode: row.service_code, service: row.service, serviceVi: vietnameseName(row.service_description), area: row.area, toothScope: row.tooth_scope,
           materialOptionId: row.material_option_id, material: row.material,
           isSpecial: row.is_special === 1, isFree: row.remedy_for_failure_id !== null,
           status: row.status as ProcedureStatus, plannedSessions: row.planned_sessions, sessionsDone: Number(row.sessions_done),

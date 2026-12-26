@@ -20,6 +20,7 @@ export interface PlanItemRow {
   doctor_note: string | null
   completed_date: string | null
   service_code: string | null
+  tooth_scope: string
   area: string | null
   quantity: number
   sessions_done: number
@@ -37,7 +38,7 @@ export function itemsOfPlans(tx: Tx, planIds: readonly string[]): PlanItemRow[] 
       .select(['sc.name as service', 'sc.description as service_description', 'sc.pricing_basis as pricing_basis', 'sc.is_special as is_special'])
       .select(['pr.material_option_id as material_option_id', 'mo.name as material', 'pr.status as status', 'pr.planned_sessions as planned_sessions'])
       .select(['pr.unit_price as unit_price', 'pr.remedy_for_failure_id as remedy_for_failure_id', 'pr.doctor_note as doctor_note', 'pr.completed_date as completed_date'])
-      .select(['sc.code as service_code', 'pr.area as area', 'pr.quantity as quantity'])
+      .select(['sc.code as service_code', 'sc.tooth_scope as tooth_scope', 'pr.area as area', 'pr.quantity as quantity'])
       .select((eb) =>
         eb.selectFrom('procedure_session as s').select((e) => e.fn.countAll<number>().as('n'))
           .whereRef('s.procedure_id', '=', 'pr.id').where('s.status', '=', 'Completed').as('sessions_done'))

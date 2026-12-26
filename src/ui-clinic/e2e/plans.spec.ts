@@ -31,7 +31,8 @@ async function newPlan(page: Page, patient: string, title: string, services: rea
   await save(page, 'Create plan')
   await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
   for (const service of services) {
-    await page.getByRole('group', { name: 'Services not for a tooth' }).getByRole('button', { name: service }).click()
+    await page.getByRole('searchbox', { name: 'Find a service' }).fill(service)
+    await page.keyboard.press('Enter')
     await button(page, 'Add to plan').click()
     await expect(page.getByTestId('plan-item').filter({ hasText: service })).toBeVisible()
   }
@@ -39,7 +40,8 @@ async function newPlan(page: Page, patient: string, title: string, services: rea
 }
 
 test('one plan from the first item to completed: the patient agreeing is what starts it', async ({ page }) => {
-  await newPlan(page, 'Phạm Thị Ngọc', `Hygiene ${String(Date.now())}`, ['Consultation', 'Scaling'])
+  await newPlan(page, 'Phạm Thị Ngọc', `Hygiene ${String(Date.now())}`, ['DV00049', 'Consultation'])
+  // The latest is on top: the consultation, then the cleaning.
   const item = page.getByTestId('plan-item')
   await expect(here(page)).toContainText('Awaiting patient')
   await expect(page.getByTestId('plan-track').locator('li')).toHaveCount(3)
@@ -71,11 +73,11 @@ test('one plan from the first item to completed: the patient agreeing is what st
   await expect(here(page)).toContainText('Completed')
   // A completed plan only shows its teeth.
   await expect(page.getByRole('group', { name: 'Tooth chart' }).getByRole('button', { name: 'Tooth 36' })).toBeDisabled()
-  await expect(page.getByRole('group', { name: 'Services not for a tooth' })).toHaveCount(0)
+  await expect(page.getByTestId('add-items')).toHaveCount(0)
 })
 
 test('a refused item is offered again, and a cancelled plan says why', async ({ page }) => {
-  await newPlan(page, 'Nguyễn Thị Lan Anh', `Second thoughts ${String(Date.now())}`, ['Scaling'])
+  await newPlan(page, 'Nguyễn Thị Lan Anh', `Second thoughts ${String(Date.now())}`, ['DV00049'])
   const item = page.getByTestId('plan-item')
 
   await item.getByRole('button', { name: 'Patient declines' }).click()

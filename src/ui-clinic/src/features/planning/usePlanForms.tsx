@@ -6,25 +6,20 @@
 
 import { useNavigate } from 'react-router-dom'
 
-import { read, send, usePatientList, usePeople, type PlanItem, type PlanningOptions, type PlanPageData, type Removal } from '../../shared/desk/api'
-import { text, useAsk, type Field, type Values } from '../../shared/desk/entry'
+import { read, send, usePatientList, usePeople, type PlanItem, type PlanPageData, type Removal } from '../../shared/desk/api'
+import { useAsk, type Field, type Values } from '../../shared/desk/entry'
 import { money, todayHere } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { useItemWords } from '../../shared/desk/useItemWords'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
-import type { ChartFinding, ChartTooth } from '../clinical/api'
-import { recordMessages } from '../clinical/recordMessages'
-import { useFindingWords } from '../clinical/useFindingWords'
 import { useBooking } from '../scheduling/useBooking'
 import { planMessages } from './messages'
-import { byTooth, onScreen, usualFor } from './pick'
 
 export function usePlanForms() {
   const t = useT(planMessages)
   const d = useT(deskMessages)
-  const r = useT(recordMessages)
   const ask = useAsk()
   const navigate = useNavigate()
   const patients = usePatientList().data?.patients ?? []
@@ -32,7 +27,6 @@ export function usePlanForms() {
   const nameOf = useServiceName()
   const where = useItemWords()
   const book = useBooking()
-  const words = useFindingWords()
   const seesMoney = useSeesMoney()
 
   const itemName = (i: PlanItem): string =>
@@ -101,39 +95,6 @@ export function usePlanForms() {
       ],
       submit: (v) => send(`/plans/${p.id}/discount`, v),
     }),
-
-    /** From the clinical record: an item for one tooth, and the finding it treats. The plan page adds from its chart (`AddItems.tsx`). */
-    add: async (p: PlanPageData, tooth: ChartTooth, finding?: ChartFinding) => {
-      const { services: listed, materials } = await read<PlanningOptions>('/planning-options')
-      const services = listed.filter(onScreen)
-      const serviceOf = (v: Values) => services.find((s) => s.id === v['serviceCategoryId'])
-      const materialsOf = (v: Values) => materials.filter((m) => m.serviceCategoryId === v['serviceCategoryId'])
-      const usual = finding === undefined ? undefined : usualFor(services, finding)
-      ask({
-        title: t('addFor', { code: tooth.code }), ok: t('addOk'), done: t('addDone'),
-        ...(finding === undefined ? {} : { intro: `${t('treats', { what: words.onTooth(finding) })}${usual === undefined ? '' : ` ${t('usual')}`}` }),
-        fields: (v) => {
-          const service = serviceOf(v)
-          const offered = materialsOf(v)
-          const unit = (offered.length > 0 ? offered.find((m) => m.id === v['materialOptionId'])?.unitPriceVnd : service?.unitPriceVnd) ?? null
-          const bySurface = service?.pricingBasis === 'PerSurface'
-          const n = bySurface ? Math.max(text(v['surfaces'])?.length ?? 0, 1) : 1
-          return [
-            { kind: 'select', name: 'serviceCategoryId', label: t('service'), blank: t('service'), value: usual?.id, options: services.filter(byTooth).map((s) => { const name = nameOf(s.name, s.nameVi); return { value: s.id, label: s.isSpecial ? t('specialMark', { name }) : name } }) },
-            offered.length > 0 && { kind: 'select', name: 'materialOptionId', label: t('material'), optional: !service?.requiresMaterialChoice, value: service?.requiresMaterialChoice === true ? offered[0]?.id : undefined, options: offered.map((m) => ({ value: m.id, label: m.unitPriceVnd === null || !seesMoney ? m.name : `${m.name}, ${money(m.unitPriceVnd)}` })) },
-            bySurface && { kind: 'letters', name: 'surfaces', label: t('surfaces'), value: finding?.surfaces, options: [...tooth.validSurfaces].map((s) => ({ value: s, label: r.value('surface', s) })) },
-            { kind: 'number', name: 'plannedSessions', label: t('plannedSessions'), value: 1, half: true },
-            seesMoney && unit !== null && { kind: 'node', node: <output className="k-sub">{n > 1 ? t('quoteMany', { amount: money(unit * n), n, unit: money(unit) }) : t('quote', { amount: money(unit) })}</output> },
-            justify(p, service?.isSpecial === true),
-            note, doctor(p, t('proposedBy')),
-          ]
-        },
-        onChange: (changed, v, set) => {
-          if ('serviceCategoryId' in changed) set({ materialOptionId: serviceOf(v)?.requiresMaterialChoice === true ? materialsOf(v)[0]?.id : undefined })
-        },
-        submit: ({ surfaces, note: doctorNote, ...v }) => send(`/plans/${p.id}/procedures`, { ...v, doctorNote, teeth: [{ toothCode: tooth.code, surfaces, addressesConditionId: finding?.id }] }),
-      })
-    },
 
     accept: (p: PlanPageData, items: readonly PlanItem[]) => ask({
       title: items.length > 1 ? t('acceptTitle', { n: items.length }) : t('accept'), ok: t('acceptOk'), done: p.status === 'Active' ? t('recorded') : t('startDone'),
