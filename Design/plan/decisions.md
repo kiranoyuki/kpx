@@ -5,6 +5,17 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-26 — An exam is one pass over the mouth
+
+**Was.** Each condition was a form of its own: choose the tooth, fill it in, save, and start again.
+
+**Now.** In **Khám răng**, choose a condition, press every tooth or surface that has it, go on to the
+next, and save once. All of it is saved, or none of it. Until then it is kept for that patient while
+another page is looked at, and is not dropped without asking; loading the page again loses it. "Ghi
+gần đây" shows an exam as one entry.
+
+---
+
 ## 2026-12-26 — The chart is drawn, and a condition is one line on its tooth
 
 **Was.** A tooth was a numbered box, coloured by the most pressing thing on it. The same condition
@@ -49,9 +60,9 @@ after this release, before anyone opens a patient; it changes no entry. `CONDITI
 is gone: an unknown condition is `REFERENCED_ROW_MISSING`, and a level on anything but decay is
 `DECAY_LEVEL_NOT_DECAY`.
 
-**Still to come,** as agreed on the mockup: the one-pass exam, "Sửa" on an entry, the clinic's 294
-services without prices, and the plan built from the record. The whole-mouth exam note is a later
-change of its own (`REMAINING_WORK.md`).
+**Still to come,** as agreed on the mockup: "Sửa" on an entry, the clinic's 294 services without
+prices, and the plan built from the record. The whole-mouth exam note is a later change of its own
+(`REMAINING_WORK.md`).
 
 ---
 
