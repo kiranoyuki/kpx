@@ -1,19 +1,18 @@
 /**
- * A patient's clinical record: the whole mouth, one tooth's condition beside
- * its treatment, everything recorded, and the sessions done. It opens inside a
- * treatment plan, where a condition becomes an item and an item is worked
- * without leaving; a patient with no open plan has it on a page of its own,
- * where the first item opens the plan.
+ * A patient's clinical record: the whole mouth, everything recorded, and the
+ * sessions done. A tooth pressed opens the exam on it, with its conditions beside
+ * their treatment. It opens inside a treatment plan, where a condition becomes an
+ * item and an item is worked without leaving; a patient with no open plan has it
+ * on a page of its own, where the first item opens the plan.
  */
 
 import { Button } from 'antd'
-import { useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { useClinic, type PlanPageData, type Role } from '../../shared/desk/api'
 import { clinicAt } from '../../shared/desk/format'
 import { Empty, Sheet, Status, Waiting, When, Who, Whos } from '../../shared/desk/parts'
-import { useLanguage } from '../../shared/i18n/language'
 import { useT } from '../../shared/i18n/messages'
 import { HealthSheet } from '../people/HealthSheet'
 import { AddService } from '../planning/AddService'
@@ -32,7 +31,7 @@ import { useRecordForms } from './useRecordForms'
 const RECENT = 6
 const CLOSED = ['Completed', 'Cancelled']
 
-/** `base` is this record's address; the chosen tooth is the part after it. `moveOn` leads away, once no window is open here. */
+/** `base` is this record's address; the tooth being examined is the part after it. `moveOn` leads away, once no window is open here. */
 interface RecordProps { personId: string; base: string; tooth?: string | undefined; plan?: PlanPageData | undefined; moveOn?: ReactNode }
 
 export function PatientRecord(props: RecordProps) {
@@ -48,12 +47,10 @@ function RecordBody({ personId, base, tooth, plan, moveOn, chart, options }: Rec
   const words = useFindingWords()
   const forms = useRecordForms(chart)
   const navigate = useNavigate()
-  const language = useLanguage()
-  const panel = useRef<HTMLDivElement>(null)
   const [milkOn, setMilkOn] = useState(false)
   const [wrongShown, setWrongShown] = useState(false)
-  const [examining, setExamining] = useState(() => hasUnsavedExam(personId))
-  const [recording, setRecording] = useState(false)
+  // Open without a tooth, or closing: the tooth leaves the address a moment after.
+  const [exam, setExam] = useState<'open' | 'closing' | null>(null)
   const [editing, setEditing] = useState<ChartFinding | null>(null)
   const [adding, setAdding] = useState<{ tooth: string; finding?: ChartFinding } | null>(null)
   const [by, setBy] = useState<'tooth' | 'condition'>('tooth')
@@ -61,12 +58,19 @@ function RecordBody({ personId, base, tooth, plan, moveOn, chart, options }: Rec
   const canAdd = plan === undefined || !CLOSED.includes(plan.status)
   const working = plan?.procedures.filter((i) => !['Declined', 'Skipped'].includes(i.status)) ?? []
   const current = chart.findings.filter(isCurrent)
-  const first = working.find((i) => i.status !== 'Completed' && i.teeth.length > 0) ?? working.find((i) => i.teeth.length > 0)
-  const selected = options.teeth.find((x) => x.code === (tooth ?? first?.teeth[0]?.toothCode ?? current[0]?.toothCode))
-  // Never hidden while one of them holds something, or is the tooth being read.
-  const milkNeeded = (selected !== undefined && isMilk(selected.code)) || current.some((f) => isMilk(f.toothCode))
+  const planned = plan === undefined ? undefined : new Set(working.flatMap((i) => i.teeth.map((x) => x.toothCode)))
+  const selected = options.teeth.find((x) => x.code === tooth)
+  // An exam not saved yet is never out of sight, whichever way the page is come back to.
+  const unsaved = hasUnsavedExam(personId)
+  // Never hidden while one of them holds something.
+  const milkNeeded = current.some((f) => isMilk(f.toothCode))
   const open = new Set(unplanned(chart).map((f) => f.id))
-  const pick = (code: string) => void navigate(`${base}/${code}`, { replace: true })
+  // Opening the exam is a step back undoes; going from tooth to tooth inside it is not.
+  const pick = (code: string) => {
+    setExam(null)
+    void navigate(`${base}/${code}`)
+  }
+  const goTo = (code: string | null) => void navigate(code === null ? base : `${base}/${code}`, { replace: true })
   const addFor = (finding: ChartFinding, main: boolean) =>
     canAdd && <Button type={main ? 'primary' : 'default'} onClick={() => setAdding({ tooth: finding.toothCode, finding })}>{t('addToPlan')}</Button>
 
@@ -94,77 +98,90 @@ function RecordBody({ personId, base, tooth, plan, moveOn, chart, options }: Rec
   const rank = (f: ChartFinding): number => (open.has(f.id) ? 0 : isCurrent(f) ? 1 : 2)
   const wrong = chart.findings.filter((f) => f.status === 'EnteredInError').length
   const rows = chart.findings.filter((f) => f.status !== 'Replaced' && (wrongShown || f.status !== 'EnteredInError')).sort((a, b) => rank(a) - rank(b) || b.observedAt.localeCompare(a.observedAt) || byPlace(a, b))
-  const show = (code: string) => { pick(code); panel.current?.scrollIntoView({ block: 'center' }) }
 
-  if (examining) return <ExamSheet personId={personId} chart={chart} options={options} doctorUserId={plan?.doctorUserId} onClose={() => setExamining(false)} />
+  /** What the tooth being examined has on record, with everything to do about it. */
+  const toothRecord = selected !== undefined && (
+    <div className="k-tooth" data-testid="tooth-panel">
+      <div className="k-row" style={{ justifyContent: 'space-between' }}>
+        <h3>{t('toothRecord', { code: selected.code })}</h3>
+        {/* A condition still waiting has this button beside it, to the same window. */}
+        {canAdd && !current.some((f) => f.toothCode === selected.code && open.has(f.id)) && <Button onClick={() => setAdding({ tooth: selected.code })}>{t('addItem')}</Button>}
+      </div>
+      <div className="k-pair">
+        <section>
+          <h4>{t('state')}</h4>
+          {current.some((f) => f.toothCode === selected.code) ? (
+            <ul>
+              {current.filter((f) => f.toothCode === selected.code).map((f) => (
+                <li key={f.id}>
+                  <div>
+                    <b>{words.state(f)}</b> {flag(f)}
+                    {f.note !== null && <div className="k-sub">{f.note}</div>}
+                    <div className="k-row k-sub" style={{ gap: '4px 12px' }}>{seen(f)}</div>
+                    {before(f)}
+                  </div>
+                  <div className="k-row">{open.has(f.id) && addFor(f, true)}{!isTreated(chart, f) && <button type="button" className="k-link k-sub" onClick={() => setEditing(f)}>{t('edit')}</button>}<button type="button" className="k-link k-sub" onClick={() => forms.mistake(f)}>{t('mistake')}</button></div>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="k-dim">{t('nothingHere')}</p>}
+        </section>
+        <section>
+          <h4>{t('work')}</h4>
+          {itemsOn(chart, selected.code).length + toMove(selected.code).length > 0 ? (
+            <ul>
+              {toMove(selected.code).map((p) => (
+                <li key={p.id}><div>{forms.fullName(p)}<div><Link className="k-flag" to={`/plans/${p.planId}`}>{t('checkService')}</Link></div></div></li>
+              ))}
+              {itemsOn(chart, selected.code).map((p) => {
+                const item = plan?.procedures.find((i) => i.id === p.id)
+                return <li key={p.id} data-testid="tooth-item"><div>{itemLine(p)}</div>{plan !== undefined && item !== undefined && <ItemActions plan={plan} item={item} />}</li>
+              })}
+            </ul>
+          ) : <p className="k-dim">{t('noWork')}</p>}
+        </section>
+      </div>
+    </div>
+  )
+
+  const windows = (
+    <>
+      {adding !== null && <AddService personId={personId} plan={plan} tooth={adding.tooth} finding={adding.finding} chart={chart} clinical={options} onClose={() => setAdding(null)} />}
+      {editing !== null && (
+        <FindingDialog
+          key={editing.id} personId={personId} teeth={[editing.toothCode]} options={options} doctorUserId={plan?.doctorUserId}
+          edit={{ finding: editing, chart, nameOf: forms.fullName, onMoved: goTo }} onClose={() => setEditing(null)}
+        />
+      )}
+      {adding === null && editing === null && !unsaved && !(exam === 'closing' && selected !== undefined) && moveOn}
+    </>
+  )
+
+  if (exam === 'open' || unsaved || selected !== undefined) return (
+    <>
+      {windows}
+      <ExamSheet
+        personId={personId} chart={chart} options={options} doctorUserId={plan?.doctorUserId} planned={planned} milkOn={milkOn} onMilk={setMilkOn}
+        tooth={selected ?? null} onTooth={(code) => { setExam(code === null ? 'open' : null); goTo(code) }} onClose={() => { setExam('closing'); goTo(null) }}
+      >
+        {toothRecord}
+      </ExamSheet>
+    </>
+  )
   return (
     <div className="k-split">
-      {adding === null && editing === null && !recording && moveOn}
-      {adding !== null && <AddService personId={personId} plan={plan} tooth={adding.tooth} finding={adding.finding} chart={chart} clinical={options} onClose={() => setAdding(null)} />}
+      {windows}
       <div className="k-stack">
         <Sheet
           title={t('chart')}
           extra={(
             <div className="k-row">
               {!milkNeeded && <button type="button" className="k-link k-sub" onClick={() => setMilkOn(!milkOn)}>{milkOn ? t('hideMilk') : t('showMilk')}</button>}
-              <Button type="primary" onClick={() => setExamining(true)}>{t('exam')}</Button>
+              <Button type="primary" onClick={() => setExam('open')}>{t('exam')}</Button>
             </div>
           )}
         >
-          <Odontogram chart={chart} planned={plan === undefined ? undefined : new Set(working.flatMap((i) => i.teeth.map((x) => x.toothCode)))} selected={selected?.code} milk={milkOn || milkNeeded} onPick={pick} />
-          {selected === undefined ? <Empty>{t('pick')}</Empty> : (
-            <div className="k-tooth" ref={panel} data-testid="tooth-panel">
-              <div className="k-row" style={{ justifyContent: 'space-between' }}>
-                <div><h3 className="k-big">{t('tooth', { code: selected.code })}</h3><p className="k-sub">{language === 'vi' ? selected.nameVi : selected.name}</p></div>
-                <div className="k-row">
-                  <Button onClick={() => setRecording(true)}>{t('record')}</Button>
-                  {recording && <FindingDialog personId={personId} teeth={[selected.code]} options={options} doctorUserId={plan?.doctorUserId} onClose={() => setRecording(false)} />}
-                  {editing !== null && (
-                    <FindingDialog
-                      key={editing.id} personId={personId} teeth={[editing.toothCode]} options={options} doctorUserId={plan?.doctorUserId}
-                      edit={{ finding: editing, chart, nameOf: forms.fullName, onMoved: pick }} onClose={() => setEditing(null)}
-                    />
-                  )}
-                  {/* A condition still waiting has this button beside it, to the same window. */}
-                  {canAdd && !current.some((f) => f.toothCode === selected.code && open.has(f.id)) && <Button onClick={() => setAdding({ tooth: selected.code })}>{t('addItem')}</Button>}
-                </div>
-              </div>
-              <div className="k-pair">
-                <section>
-                  <h4>{t('state')}</h4>
-                  {current.some((f) => f.toothCode === selected.code) ? (
-                    <ul>
-                      {current.filter((f) => f.toothCode === selected.code).map((f) => (
-                        <li key={f.id}>
-                          <div>
-                            <b>{words.state(f)}</b> {flag(f)}
-                            {f.note !== null && <div className="k-sub">{f.note}</div>}
-                            <div className="k-row k-sub" style={{ gap: '4px 12px' }}>{seen(f)}</div>
-                            {before(f)}
-                          </div>
-                          <div className="k-row">{open.has(f.id) && addFor(f, true)}{!isTreated(chart, f) && <button type="button" className="k-link k-sub" onClick={() => setEditing(f)}>{t('edit')}</button>}<button type="button" className="k-link k-sub" onClick={() => forms.mistake(f)}>{t('mistake')}</button></div>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : <p className="k-dim">{t('nothingHere')}</p>}
-                </section>
-                <section>
-                  <h4>{t('work')}</h4>
-                  {itemsOn(chart, selected.code).length + toMove(selected.code).length > 0 ? (
-                    <ul>
-                      {toMove(selected.code).map((p) => (
-                        <li key={p.id}><div>{forms.fullName(p)}<div><Link className="k-flag" to={`/plans/${p.planId}`}>{t('checkService')}</Link></div></div></li>
-                      ))}
-                      {itemsOn(chart, selected.code).map((p) => {
-                        const item = plan?.procedures.find((i) => i.id === p.id)
-                        return <li key={p.id} data-testid="tooth-item"><div>{itemLine(p)}</div>{plan !== undefined && item !== undefined && <ItemActions plan={plan} item={item} />}</li>
-                      })}
-                    </ul>
-                  ) : <p className="k-dim">{t('noWork')}</p>}
-                </section>
-              </div>
-            </div>
-          )}
+          <Odontogram chart={chart} planned={planned} selected={undefined} milk={milkOn || milkNeeded} onPick={pick} />
         </Sheet>
 
         <Sheet
@@ -176,7 +193,7 @@ function RecordBody({ personId, base, tooth, plan, moveOn, chart, options }: Rec
             </div>
           )}
         >
-          {rows.length === 0 ? <Empty>{t('noFindings')}</Empty> : by === 'condition' ? <ByCondition lines={current} onPick={show} /> : (
+          {rows.length === 0 ? <Empty>{t('noFindings')}</Empty> : by === 'condition' ? <ByCondition lines={current} onPick={pick} /> : (
             <div className="k-scroll">
               <table>
                 <thead><tr><th>{t('col.tooth')}</th><th>{t('state')}</th><th>{t('work')}</th><th>{t('col.by')}</th></tr></thead>
@@ -186,7 +203,7 @@ function RecordBody({ personId, base, tooth, plan, moveOn, chart, options }: Rec
                     const items = f.layer === 'Fixed' ? itemsOn(chart, f.toothCode).filter((p) => p.status === 'Completed') : itemsFor(chart, f)
                     return (
                       <tr key={f.id} data-testid="record-row" className={isCurrent(f) ? '' : 'k-off'}>
-                        <td><button type="button" className="k-link k-num" onClick={() => show(f.toothCode)}><b>{f.toothCode}</b></button></td>
+                        <td><button type="button" className="k-link k-num" onClick={() => pick(f.toothCode)}><b>{f.toothCode}</b></button></td>
                         <td>
                           <span className={f.status === 'EnteredInError' ? 'k-strike' : undefined}>{words.state(f)}</span>{' '}
                           {flag(f)}

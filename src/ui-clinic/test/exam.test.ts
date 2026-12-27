@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { ChartFinding, ConditionType, PatientChart } from '../src/features/clinical/api'
 import { choicesOf } from '../src/features/clinical/conditions'
-import { lineOf, press, withExam } from '../src/features/clinical/exam'
+import { entriesOn, lineOf, press, put, withExam } from '../src/features/clinical/exam'
 
 const type = (value: string, over: Partial<ConditionType> = {}): ConditionType => ({
   value, name: value, badge: value, group: 'Tooth', layer: 'Care', bySurface: false, drawing: null, usualWork: null, searchWords: null, offered: true, ...over,
@@ -49,6 +49,34 @@ describe('pressing a tooth in an exam', () => {
     const graded = press([], mobility, back, null, 1)
     expect(said(press(graded, mobility, back, null, 3))).toEqual([['17', 'Mobility', null, null, 3]])
     expect(press(graded, mobility, back, null, 1)).toEqual([])
+  })
+})
+
+describe('pressing the list with a tooth chosen', () => {
+  it('puts the condition on that tooth, and takes it off when pressed again', () => {
+    const one = put([], mobility, back)
+    expect(said(one)).toEqual([['17', 'Mobility', null, null, null]])
+    expect(put(one, mobility, back)).toEqual([])
+  })
+
+  it('a condition on surfaces waits for one, and comes off with all it has', () => {
+    expect(put([], caries, back)).toEqual([])
+    const two = press(press([], caries, back, 'O', null), caries, back, 'M', null)
+    expect(put(two, caries, back)).toEqual([])
+  })
+
+  it('S2 says enough by itself, S3 takes its place, and S3 again takes the decay off', () => {
+    const line = put(press([], caries, back, 'O', null), s2, back)
+    expect(said(line)).toEqual([['17', 'Caries', 'O', 2, null]])
+    expect(said(put(line, caries, back))).toEqual(said(line))
+    expect(said(put(line, s3, back))).toEqual([['17', 'Caries', 'O', 3, null]])
+    expect(put(put(line, s3, back), s3, back)).toEqual([])
+  })
+
+  it('the list shows what this tooth has, not its neighbour', () => {
+    const lines = put(put([], mobility, back), s2, { ...back, code: '16' })
+    expect([...entriesOn(lines, '17')]).toEqual(['Mobility'])
+    expect([...entriesOn(lines, '16')]).toEqual(['Caries-2'])
   })
 })
 

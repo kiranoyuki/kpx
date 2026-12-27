@@ -14,7 +14,7 @@ import { Badge } from './ToothDrawing'
 
 const GROUPS = ['Tooth', 'Surface', 'Other'] as const
 
-export function ConditionList({ types, chosen, onChoose, focus = false }: { types: readonly ConditionType[]; chosen: string | null; onChoose: (choice: Choice) => void; focus?: boolean }) {
+export function ConditionList({ types, chosen, onChoose, focus = false }: { types: readonly ConditionType[]; chosen: ReadonlySet<string>; onChoose: (choice: Choice) => void; focus?: boolean }) {
   const t = useT(recordMessages)
   const [typed, setTyped] = useState('')
   const searching = typed.trim() !== ''
@@ -29,7 +29,7 @@ export function ConditionList({ types, chosen, onChoose, focus = false }: { type
   const list = (choices: readonly Choice[]) => (
     <div>
       {choices.map((c) => (
-        <button key={c.key} type="button" aria-pressed={c.key === chosen} onClick={() => onChoose(c)}><Badge type={c.type}>{c.badge}</Badge><span>{c.name}</span></button>
+        <button key={c.key} type="button" aria-pressed={chosen.has(c.key)} onClick={() => onChoose(c)}><Badge type={c.type}>{c.badge}</Badge><span>{c.name}</span></button>
       ))}
     </div>
   )
@@ -37,7 +37,7 @@ export function ConditionList({ types, chosen, onChoose, focus = false }: { type
     <div className="k-conds">
       <Input
         type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('findCondition')} aria-label={t('findCondition')} autoFocus={focus}
-        onPressEnter={() => { if (searching && first !== undefined && first.key !== chosen) onChoose(first) }}
+        onPressEnter={() => { if (searching && first !== undefined && !chosen.has(first.key)) onChoose(first) }}
       />
       <div className="k-condlist" ref={box} role="group" aria-label={t('state')}>
         {found.length === 0 && <p className="k-dim">{t('noCondition')}</p>}

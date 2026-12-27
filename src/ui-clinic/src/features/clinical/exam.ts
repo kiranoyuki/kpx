@@ -1,7 +1,7 @@
 /** An exam before it is saved: its lines, and what pressing a tooth does with the condition chosen. */
 
 import type { ChartFinding, ChartTooth, ConditionType, PatientChart } from './api'
-import type { Choice } from './conditions'
+import { entryKey, type Choice } from './conditions'
 import { flip, isCurrent } from './teeth'
 
 /** A line not saved yet. It is drawn like one on record, so it has the same shape. */
@@ -31,6 +31,26 @@ export function press(lines: readonly ChartFinding[], choice: Choice, tooth: Pic
   if (grade !== null) next.grade = grade
   const empty = type.bySurface && next.surfaces === null && next.decayLevel === null
   return empty ? lines.filter((f) => f !== here) : lines.map((f) => (f === here ? next : f))
+}
+
+/** The entries of the list that are on this tooth in this exam. */
+export const entriesOn = (lines: readonly ChartFinding[], toothCode: string): ReadonlySet<string> =>
+  new Set(lines.filter((f) => f.toothCode === toothCode).map((f) => entryKey(f.conditionType, f.decayLevel)))
+
+export const lineFor = (lines: readonly ChartFinding[], toothCode: string, choice: Choice): ChartFinding | undefined =>
+  lines.find((f) => f.toothCode === toothCode && f.conditionType === choice.type.value)
+
+/** Recorded on surfaces, and the list alone does not say on which. */
+export const needsSurface = (choice: Choice): boolean => choice.type.bySurface && choice.level === null
+
+/**
+ * Pressing an entry of the list with the tooth already chosen: it goes on that
+ * tooth, and pressing it again takes it off. One that needs a surface waits for it.
+ */
+export function put(lines: readonly ChartFinding[], choice: Choice, tooth: Pick<ChartTooth, 'code' | 'validSurfaces'>): readonly ChartFinding[] {
+  const here = lineFor(lines, tooth.code, choice)
+  if (here !== undefined && entryKey(here.conditionType, here.decayLevel) === choice.key) return lines.filter((f) => f !== here)
+  return needsSurface(choice) ? lines : press(lines, choice, tooth, null, null)
 }
 
 /**

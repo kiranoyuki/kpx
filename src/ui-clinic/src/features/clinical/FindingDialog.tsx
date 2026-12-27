@@ -116,7 +116,7 @@ export function FindingDialog({ personId, teeth: given, options, doctorUserId, e
         )}
         {was === undefined && only !== undefined && <p className="k-sub">{language === 'vi' ? only.nameVi : only.name}</p>}
         {/* A fresh list each time, with nothing typed and the cursor in it. */}
-        <ConditionList key={round} types={options.conditionTypes} chosen={choice?.key ?? null} onChoose={(c) => set({ choice: c.key === choice?.key ? null : c })} focus />
+        <ConditionList key={round} types={options.conditionTypes} chosen={new Set(choice === null ? [] : [choice.key])} onChoose={(c) => set({ choice: c.key === choice?.key ? null : c })} focus />
         {choice?.type.bySurface === true && (
           <div>
             <h4>{t('surfaces')} <span className="k-dim">{t('tickSurfaces')}</span></h4>

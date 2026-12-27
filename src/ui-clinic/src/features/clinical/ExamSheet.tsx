@@ -1,23 +1,25 @@
 /**
- * "Khám răng": one pass over the mouth. Choose a condition, press every tooth
- * that has it, and save the whole exam once. What is not saved yet is kept
- * while another page is looked at.
+ * "Khám răng": one pass over the mouth, saved once. With a tooth chosen, what is
+ * pressed in the list goes on it, and another tooth pressed is the next one. With
+ * none, a condition is chosen first and goes on every tooth pressed. What is not
+ * saved yet is kept while another page is looked at.
  */
 
 import { Alert, App, Button, Checkbox, Input, Select } from 'antd'
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 import { ApiError } from '../../shared/api/client'
 import { send } from '../../shared/desk/api'
 import { Empty, Sheet } from '../../shared/desk/parts'
 import { errorText } from '../../shared/forms/fieldErrors'
+import { useLanguage } from '../../shared/i18n/language'
 import { useT } from '../../shared/i18n/messages'
-import type { ChartFinding, ClinicalOptions, PatientChart } from './api'
+import type { ChartFinding, ChartTooth, ClinicalOptions, PatientChart } from './api'
 import { ByCondition, ByTabs } from './ByCondition'
 import { ConditionList } from './ConditionList'
 import type { Choice } from './conditions'
-import { press, unsaved, withExam } from './exam'
+import { entriesOn, lineFor, needsSurface, press, put, unsaved, withExam } from './exam'
 import { Examiner } from './Examiner'
 import { GradePicker } from './GradePicker'
 import { Odontogram } from './Odontogram'
@@ -27,8 +29,26 @@ import { Badge } from './ToothDrawing'
 import { useExaminer } from './useExaminer'
 import { useFindingWords } from './useFindingWords'
 
-export function ExamSheet({ personId, chart, options, doctorUserId, onClose }: { personId: string; chart: PatientChart; options: ClinicalOptions; doctorUserId?: string | undefined; onClose: () => void }) {
+interface ExamProps {
+  personId: string
+  chart: PatientChart
+  options: ClinicalOptions
+  doctorUserId?: string | undefined
+  /** Teeth the open plan works on. */
+  planned?: ReadonlySet<string> | undefined
+  /** The tooth being examined; null while a condition goes on several. */
+  tooth: ChartTooth | null
+  onTooth: (toothCode: string | null) => void
+  milkOn: boolean
+  onMilk: (on: boolean) => void
+  /** What the chosen tooth has on record already. */
+  children?: ReactNode
+  onClose: () => void
+}
+
+export function ExamSheet({ personId, chart, options, doctorUserId, planned, tooth: at, onTooth, milkOn, onMilk, children, onClose }: ExamProps) {
   const t = useT(recordMessages)
+  const language = useLanguage()
   const words = useFindingWords()
   const { message, modal } = App.useApp()
   const queryClient = useQueryClient()
@@ -36,8 +56,8 @@ export function ExamSheet({ personId, chart, options, doctorUserId, onClose }: {
   const [lines, setLines] = useState<readonly ChartFinding[]>(() => unsaved.get(personId) ?? [])
   const [choice, setChoice] = useState<Choice | null>(null)
   const [grade, setGrade] = useState<number | null>(null)
+  const [chosenAt, setChosenAt] = useState(at?.code)
   const [by, setBy] = useState<'tooth' | 'condition'>('tooth')
-  const [milkOn, setMilkOn] = useState(false)
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
@@ -62,14 +82,36 @@ export function ExamSheet({ personId, chart, options, doctorUserId, onClose }: {
     modal.confirm({ title: t('leaveTitle', { n: lines.length }), content: t('leaveWhy'), okText: t('leaveOk'), okButtonProps: { danger: true }, cancelText: t('leaveNo'), onOk: close })
   }
 
+  const arm = (next: Choice | null) => {
+    setChoice(next)
+    setGrade(null)
+  }
+  // What was chosen for one tooth is never in hand for the next, however it was reached.
+  if (chosenAt !== at?.code) {
+    setChosenAt(at?.code)
+    arm(null)
+  }
+  // On a chosen tooth the last entry pressed stays at hand, for its surfaces and its Phân loại, until its line is taken off.
+  const line = at === null || choice === null ? undefined : lineFor(lines, at.code, choice)
+  const armed = choice !== null && at !== null && line === undefined && !needsSurface(choice) ? null : choice
+  const onList = at === null ? [] : [...entriesOn(lines, at.code)]
+  const choose = (c: Choice) => {
+    const off = c.key === armed?.key
+    if (at === null) return arm(off ? null : c)
+    if (off && !onList.includes(c.key)) return arm(null)
+    keep(put(lines, c, at))
+    arm(onList.includes(c.key) ? null : c)
+  }
   const pressed = (toothCode: string, surface: string | null) => {
     const tooth = options.teeth.find((x) => x.code === toothCode)
     if (tooth === undefined) return
-    if (choice === null) return void message.info(t('chooseFirst'))
-    if (choice.type.bySurface && surface === null && choice.level === null) return void message.info(t('pressSurface'))
-    keep(press(lines, choice, tooth, surface, grade))
+    if (toothCode !== at?.code && (at !== null || armed === null)) return onTooth(toothCode)
+    if (armed === null || (at !== null && !armed.type.bySurface)) return
+    if (needsSurface(armed) && surface === null) return void message.info(t('pressSurface'))
+    if (at !== null && surface === null) return
+    keep(press(lines, armed, tooth, surface, line === undefined ? grade : null))
   }
-  const change = (line: ChartFinding, patch: Partial<ChartFinding>) => keep(lines.map((f) => (f.id === line.id ? { ...f, ...patch } : f)))
+  const change = (which: ChartFinding, patch: Partial<ChartFinding>) => keep(lines.map((f) => (f.id === which.id ? { ...f, ...patch } : f)))
 
   const save = async () => {
     setSaving(true)
@@ -83,36 +125,43 @@ export function ExamSheet({ personId, chart, options, doctorUserId, onClose }: {
       void message.success(t('examSaved', { n: lines.length }))
       close()
     } catch (error) {
-      const line = error instanceof ApiError ? lines[Number(/^findings\.(\d+)/.exec(error.field ?? '')?.[1] ?? -1)] : undefined
+      const refused = error instanceof ApiError ? lines[Number(/^findings\.(\d+)/.exec(error.field ?? '')?.[1] ?? -1)] : undefined
       const why = error instanceof ApiError && error.code !== 'NETWORK_ERROR' ? error.message : errorText(error)
-      setProblem(line === undefined ? why : `${t('tooth', { code: line.toothCode })}, ${line.conditionName}: ${why}`)
+      setProblem(refused === undefined ? why : `${t('tooth', { code: refused.toothCode })}, ${refused.conditionName}: ${why}`)
       setSaving(false)
     }
   }
 
   const sorted = [...lines].sort(byPlace)
   const teeth = new Set(lines.map((f) => f.toothCode)).size
-  const milkNeeded = [...lines, ...chart.findings.filter(isCurrent)].some((f) => isMilk(f.toothCode))
+  const milkNeeded = (at !== null && isMilk(at.code)) || [...lines, ...chart.findings.filter(isCurrent)].some((f) => isMilk(f.toothCode))
   return (
     <Sheet
       title={t('exam')}
-      extra={<div className="k-row">{!milkNeeded && <button type="button" className="k-link k-sub" onClick={() => setMilkOn(!milkOn)}>{milkOn ? t('hideMilk') : t('showMilk')}</button>}<Button onClick={leave}>{t('close')}</Button></div>}
+      extra={<div className="k-row">{!milkNeeded && <button type="button" className="k-link k-sub" onClick={() => onMilk(!milkOn)}>{milkOn ? t('hideMilk') : t('showMilk')}</button>}<Button onClick={leave}>{t('close')}</Button></div>}
     >
       <div className="k-exam">
-        <ConditionList types={options.conditionTypes} chosen={choice?.key ?? null} onChoose={(c) => { setChoice(c.key === choice?.key ? null : c); setGrade(null) }} focus />
+        <ConditionList types={options.conditionTypes} chosen={new Set(armed === null ? onList : [...onList, armed.key])} onChoose={choose} focus />
         <div>
-          <div className="k-armed" aria-live="polite">
-            {choice === null ? <p className="k-sub">{t('examHow')}</p> : (
+          <div className={at === null ? 'k-armed' : 'k-armed k-one'} aria-live="polite">
+            {at !== null && (
+              <div className="k-row" style={{ justifyContent: 'space-between' }}>
+                <div className="k-row"><h3 className="k-big">{t('tooth', { code: at.code })}</h3><span className="k-sub">{language === 'vi' ? at.nameVi : at.name}</span></div>
+                <button type="button" className="k-link k-sub" onClick={() => onTooth(null)}>{t('manyTeeth')}</button>
+              </div>
+            )}
+            {armed === null ? <p className="k-sub">{at === null ? t('examHow') : t('examOne')}</p> : (
               <>
-                <div className="k-row"><Badge type={choice.type}>{choice.badge}</Badge><b>{choice.name}</b><span className="k-sub">{choice.type.bySurface ? t('pressSurfaces') : t('pressTeeth')}</span></div>
-                <GradePicker value={grade} onChange={setGrade} />
+                <div className="k-row"><Badge type={armed.type}>{armed.badge}</Badge><b>{armed.name}</b><span className="k-sub">{at === null ? (armed.type.bySurface ? t('pressSurfaces') : t('pressTeeth')) : armed.type.bySurface && t('pressRing', { code: at.code })}</span></div>
+                <GradePicker value={line === undefined ? grade : line.grade} onChange={(n) => (line === undefined ? setGrade(n) : change(line, { grade: n }))} />
               </>
             )}
           </div>
           <Odontogram
-            chart={withExam(chart, lines, options.teeth)} selected={undefined} milk={milkOn || milkNeeded}
-            onPick={(code) => pressed(code, null)} onFace={choice?.type.bySurface === true ? pressed : undefined}
+            chart={withExam(chart, lines, options.teeth)} planned={planned} selected={at?.code} milk={milkOn || milkNeeded}
+            onPick={(code) => pressed(code, null)} onFace={armed?.type.bySurface === true ? pressed : undefined}
           />
+          {children}
         </div>
       </div>
       <div className="k-examlines">
