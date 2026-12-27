@@ -19,6 +19,8 @@ import { ItemActions } from '../planning/ItemActions'
 import { usePlanForms } from '../planning/usePlanForms'
 import type { ChartFinding, ChartProcedure, ClinicalOptions, ClinicalTrail, ClinicalTrailEntry, PatientChart } from './api'
 import { ByCondition, ByTabs } from './ByCondition'
+import { hasUnsavedExam } from './exam'
+import { ExamSheet } from './ExamSheet'
 import { FindingDialog } from './FindingDialog'
 import { Odontogram } from './Odontogram'
 import { recordMessages } from './recordMessages'
@@ -50,6 +52,7 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
   const panel = useRef<HTMLDivElement>(null)
   const [milkOn, setMilkOn] = useState(false)
   const [wrongShown, setWrongShown] = useState(false)
+  const [examining, setExamining] = useState(() => hasUnsavedExam(personId))
   const [recording, setRecording] = useState(false)
   const [by, setBy] = useState<'tooth' | 'condition'>('tooth')
 
@@ -85,10 +88,19 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
   const rows = chart.findings.filter((f) => f.status !== 'Replaced' && (wrongShown || f.status !== 'EnteredInError')).sort((a, b) => rank(a) - rank(b) || b.observedAt.localeCompare(a.observedAt) || byPlace(a, b))
   const show = (code: string) => { pick(code); panel.current?.scrollIntoView({ block: 'center' }) }
 
+  if (examining) return <ExamSheet personId={personId} chart={chart} options={options} doctorUserId={plan?.doctorUserId} onClose={() => setExamining(false)} />
   return (
     <div className="k-split">
       <div className="k-stack">
-        <Sheet title={t('chart')} extra={!milkNeeded && <button type="button" className="k-link k-sub" onClick={() => setMilkOn(!milkOn)}>{milkOn ? t('hideMilk') : t('showMilk')}</button>}>
+        <Sheet
+          title={t('chart')}
+          extra={(
+            <div className="k-row">
+              {!milkNeeded && <button type="button" className="k-link k-sub" onClick={() => setMilkOn(!milkOn)}>{milkOn ? t('hideMilk') : t('showMilk')}</button>}
+              <Button type="primary" onClick={() => setExamining(true)}>{t('exam')}</Button>
+            </div>
+          )}
+        >
           <Odontogram chart={chart} planned={plan === undefined ? undefined : new Set(working.flatMap((i) => i.teeth.map((x) => x.toothCode)))} selected={selected?.code} milk={milkOn || milkNeeded} onPick={pick} />
           {selected === undefined ? <Empty>{t('pick')}</Empty> : (
             <div className="k-tooth" ref={panel} data-testid="tooth-panel">
@@ -236,7 +248,13 @@ function RecentEntries({ personId, chart, itemName }: { personId: string; chart:
   // A line that took another's place says it once: the old one being replaced is not news.
   const replaced = new Set(chart.findings.filter((f) => f.status === 'Replaced').map((f) => f.id))
   const told = trail.data.entries.filter((e) => !dropped.has(e.entityId) && !(e.action === 'Updated' && replaced.has(e.entityId)))
-  const entries = told.slice(0, RECENT)
+  // Conditions saved together are one exam. Work that is finished also charts what it leaves, but beside its session.
+  const saved = (e: ClinicalTrailEntry): string => `${e.recordedAt} ${e.recordedBy.id}`
+  const atWork = new Set(told.filter((e) => e.entityType === 'ProcedureSession').map(saved))
+  const exams = new Map<string, ClinicalTrailEntry[]>()
+  for (const e of told) if (e.entityType === 'ToothCondition' && e.action === 'Created' && !atWork.has(saved(e))) exams.set(saved(e), [...(exams.get(saved(e)) ?? []), e])
+  const examOf = (e: ClinicalTrailEntry): ClinicalTrailEntry[] => { const all = exams.get(saved(e)) ?? []; return all.length > 1 && all.includes(e) ? all : [e] }
+  const entries = told.filter((e) => examOf(e)[0] === e).slice(0, RECENT)
   return (
     <Sheet title={t('recent')}>
       {entries.length === 0 ? <Empty>{t('none')}</Empty> : (
@@ -244,7 +262,7 @@ function RecentEntries({ personId, chart, itemName }: { personId: string; chart:
           {entries.map((e) => (
             <li key={e.id} data-testid="record-entry">
               <time><When {...clinicAt(e.recordedAt)} /></time>
-              <div>{say(e)}</div>
+              <div>{examOf(e).length > 1 ? t('recent.exam', { n: examOf(e).length, teeth: new Set(examOf(e).map((x) => chart.findings.find((f) => f.id === x.entityId)?.toothCode)).size }) : say(e)}</div>
               {e.reason !== null && <div className="k-sub">{t('reasonIs', { reason: e.reason })}</div>}
               <Whos people={[{ role: e.recordedBy.role as Role, name: e.recordedBy.name }]} />
             </li>

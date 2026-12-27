@@ -139,7 +139,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 .k-t.k-gone { background: var(--sunk); border-style: dashed; border-color: var(--line-2); } .k-t.k-gone button { color: var(--ink-3); text-decoration: line-through; }
 .k-t.k-planned::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: 1px; height: 3px; border-radius: 2px; background: var(--ink); } .k-t.k-lower.k-planned::after { bottom: auto; top: 1px; }
 .k-t.k-on { outline: 2px solid var(--ink); } .k-t.k-on button { background: var(--ink); color: #fff; text-decoration: none; }
-.k-live .k-t { cursor: pointer; } .k-live .k-t:hover { border-color: var(--ink); } .k-rings .k-ring > :hover { stroke: var(--ink); stroke-width: 2.6; } :is(.k, .k-dialog) .k-ring > :focus { outline: none; } .k-ring > :focus-visible { stroke: var(--bs); stroke-width: 3; }
+.k-live .k-t { cursor: pointer; } .k-live:not(.k-faces) .k-t:hover { border-color: var(--ink); } .k-faces .k-ring > * { cursor: pointer; } .k-faces .k-ring > :hover, .k-rings .k-ring > :hover { stroke: var(--ink); stroke-width: 2.6; } :is(.k, .k-dialog) .k-ring > :focus { outline: none; } .k-ring > :focus-visible { stroke: var(--bs); stroke-width: 3; }
 .k-art { display: block; width: 100%; max-width: 46px; margin: 0 auto; overflow: visible; } .k-ring { display: block; width: 100%; max-width: 44px; margin: 0 auto; overflow: visible; }
 .k-root { fill: #e3e5e9; stroke: #8d98a8; stroke-linejoin: round; } .k-crown { fill: #fff; stroke: var(--ink-3); stroke-width: 1.2; stroke-linejoin: round; } .k-lost { fill: none; stroke-dasharray: 3 3; } .k-faded :is(.k-root, .k-crown) { fill: none; stroke-dasharray: 3 3; }
 .k-root.k-l-Care { fill: #f1b5b0; stroke: var(--bad); } .k-crown.k-l-Fixed { fill: #a9c3f0; stroke: var(--bs); }
@@ -150,9 +150,13 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 .k-badge { display: inline-flex; justify-content: center; align-items: center; min-width: 16px; height: 15px; padding: 0 3px; border-radius: 3px; background: var(--line); color: var(--ink); font-style: normal; font-size: 10.5px; font-weight: 700; }
 .k-badge.k-l-Care { background: var(--bad); color: #fff; } .k-badge.k-l-Watch { background: #f3d57e; color: #5f3f00; } .k-badge.k-l-Fixed { background: var(--bs); color: #fff; } .k-badge.k-l-Gone { background: var(--ink-3); color: #fff; }
 .k-badge svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-/* Choosing a condition, then where it is. */
+/* The exam: the conditions beside the chart, then what this exam has found. */
+.k-exam { display: grid; grid-template-columns: 252px minmax(0, 1fr); } .k-exam > div { min-width: 0; } .k-exam .k-conds { border-right: 1px solid var(--line); padding: 12px; }
 .k-conds { display: grid; gap: 8px; align-content: start; } .k-condlist { overflow-y: auto; height: 520px; } .k-condlist h4 { margin: 10px 4px 4px; font-size: 12px; font-weight: 600; color: var(--ink-3); } .k-condlist > p { padding: 12px 6px; }
 .k-condlist button { display: flex; width: 100%; gap: 8px; align-items: center; text-align: left; border: 0; background: none; color: inherit; font: inherit; border-radius: 6px; padding: 4px 6px; min-height: 30px; cursor: pointer; break-inside: avoid; } .k-condlist button:hover { background: var(--sunk); } .k-condlist button[aria-pressed=true] { background: var(--ink); color: #fff; } .k-condlist .k-badge { min-width: 28px; flex: none; }
+.k-armed { min-height: 104px; padding: 12px 16px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; align-content: center; } .k-armed b { font-size: 15px; }
+.k-examlines { border-top: 1px solid var(--line); } .k-examlines > .k-row { padding: 12px 16px; justify-content: space-between; }
+.k-examfoot { position: sticky; bottom: 0; z-index: 1; background: var(--paper); border-top: 1px solid var(--line); padding: 12px 16px; border-radius: 0 0 var(--r) var(--r); display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
 .k table.k-lines th, .k table.k-lines td { padding: 6px 10px; vertical-align: middle; } .k table.k-lines :is(th, td):first-child { padding-left: 16px; } .k table.k-lines :is(th, td):last-child { padding-right: 16px; }
 .k-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; } .k-chips > * { border: 1px solid var(--line-2); border-radius: 5px; padding: 1px 7px; background: var(--paper); color: inherit; font: inherit; font-variant-numeric: tabular-nums; } .k-chips button { cursor: pointer; } .k-chips button:hover { border-color: var(--ink); }
 .k-finding .k-condlist { height: 214px; border: 1px solid var(--line); border-radius: 6px; padding: 0 6px 6px; } .k-finding .k-condlist section > div { columns: 2; column-gap: 8px; } .k-finding > div > h4 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); } .k-finding > div > h4 .k-dim { font-weight: 400; } .k-finding p { margin: 0; }
@@ -193,6 +197,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
   .k-me { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
   .k-main { padding: 18px 16px 56px; }
   .k-board, .k-halves { grid-template-columns: minmax(0, 1fr); }
+  .k-exam { grid-template-columns: minmax(0, 1fr); } .k-exam .k-conds { border-right: 0; border-bottom: 1px solid var(--line); } .k-condlist { height: 210px; }
 }
 @media (max-width: 560px) {
   .k-pair { grid-template-columns: minmax(0, 1fr); }

@@ -12,7 +12,7 @@ import { useFindingWords } from './useFindingWords'
 
 const LOOKS = ['care', 'watch', 'fixed', 'noted', 'gone'] as const
 
-export function Odontogram({ chart, planned, selected, milk, onPick }: {
+export function Odontogram({ chart, planned, selected, milk, onPick, onFace }: {
   chart: PatientChart
   /** Teeth the open plan works on; undefined when no plan is being read. */
   planned?: ReadonlySet<string> | undefined
@@ -21,6 +21,8 @@ export function Odontogram({ chart, planned, selected, milk, onPick }: {
   milk: boolean
   /** Absent: the chart only shows. */
   onPick?: ((toothCode: string) => void) | undefined
+  /** Given while a condition is put on surfaces: which part of the ring was pressed. */
+  onFace?: ((toothCode: string, surface: string) => void) | undefined
 }) {
   const t = useT(recordMessages)
   const words = useFindingWords()
@@ -52,13 +54,13 @@ export function Odontogram({ chart, planned, selected, milk, onPick }: {
         >
           {code}
         </button>
-        <ToothRing code={code} marks={marks} types={types} />
+        <ToothRing code={code} marks={marks} types={types} onFace={onFace === undefined ? undefined : (surface) => onFace(code, surface)} />
       </div>
     )
   }
   return (
     <div className="k-pad k-stack">
-      <div className={`k-scroll k-jaws${onPick === undefined ? '' : ' k-live'}`} ref={jaws} role="group" aria-label={t('chart')}>
+      <div className={`k-scroll k-jaws${onPick === undefined ? '' : ' k-live'}${onFace === undefined ? '' : ' k-faces'}`} ref={jaws} role="group" aria-label={t('chart')}>
         {[JAWS.upper, ...(milk ? [JAWS.upperMilk, JAWS.lowerMilk] : []), JAWS.lower].map((codes) => (
           <div key={codes[0]} className={codes.length === 10 ? 'k-jaw k-milk' : 'k-jaw'}>{codes.map(tooth)}</div>
         ))}
