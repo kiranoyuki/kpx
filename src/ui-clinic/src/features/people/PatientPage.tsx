@@ -71,7 +71,8 @@ export function PatientPage() {
         sub={<><a href={`tel:${p.phone}`}>{p.phone}</a>{p.dateOfBirth !== null && `, ${t('born', { year: p.dateOfBirth.slice(0, 4) })}`}{p.referralSource !== null && `, ${t('source', { source: p.referralSource })}`}{p.inClinic && `. ${t('here')}`}</>}
       >
         <Button onClick={() => void book({ personId: p.id, patient: p.fullName })}>{t('book')}</Button>
-        <Button type="primary" onClick={() => planForms.create(p.id)}>{t('newPlan')}</Button>
+        {/* The first plan is made with its first service, on the record. */}
+        {plan !== undefined && <Button type="primary" onClick={() => planForms.create(p.id)}>{t('newPlan')}</Button>}
       </PageHead>
       {allergy !== null && <p className="k-notice k-red" style={{ marginBottom: 16 }}>{d('allergy', { what: allergy })}</p>}
       <div className="k-split">

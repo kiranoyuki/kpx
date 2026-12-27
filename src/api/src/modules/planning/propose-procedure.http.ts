@@ -25,8 +25,11 @@ export function toProposeProcedureInput(
   planId: string,
   body: z.infer<typeof proposeProcedureBody>,
 ): ProposeProcedureInput {
+  return { planId, ...toProcedure(body) }
+}
+
+export function toProcedure(body: z.infer<typeof proposeProcedureBody>): Omit<ProposeProcedureInput, 'planId'> {
   return {
-    planId,
     serviceCategoryId: body.serviceCategoryId,
     materialOptionId: body.materialOptionId ?? null,
     plannedSessions: body.plannedSessions,

@@ -5,26 +5,21 @@
  * condition can be recorded from here too, and then services are suggested.
  */
 
-import { Alert, Button, Input, InputNumber, Select } from 'antd'
-import { useState, type ReactNode, type Ref } from 'react'
+import { Button } from 'antd'
+import { useState, type Ref } from 'react'
 import { Link } from 'react-router-dom'
 
-import { deskMessages } from '../../shared/desk/messages'
-import { usePeople, type PlanItem, type PlanningOptions, type PlanPageData } from '../../shared/desk/api'
-import { money } from '../../shared/desk/format'
-import { useServiceName } from '../../shared/desk/useServiceName'
+import type { PlanItem, PlanningOptions, PlanPageData } from '../../shared/desk/api'
 import { useLanguage } from '../../shared/i18n/language'
 import { useT } from '../../shared/i18n/messages'
-import { useSeesMoney } from '../../shared/role/viewRole'
 import type { ClinicalOptions, PatientChart } from '../clinical/api'
 import { FindingDialog } from '../clinical/FindingDialog'
 import { recordMessages } from '../clinical/recordMessages'
-import { isCurrent, unplanned } from '../clinical/teeth'
+import { isCurrent } from '../clinical/teeth'
 import { useFindingWords } from '../clinical/useFindingWords'
 import { planMessages } from './messages'
-import { byTooth, linesOf, NOTHING, PLACES, roleOf, type Picked } from './pick'
-import { ServicePicker } from './ServicePicker'
-import { hints } from './suggest'
+import { NOTHING, type Picked } from './pick'
+import { ServiceForm } from './ServiceForm'
 import { useAddBatch } from './useAddBatch'
 
 interface AddItemsProps {
@@ -42,29 +37,12 @@ interface AddItemsProps {
 export function AddItems({ plan, chart, options, clinical, picked, onPick, onAdded, itemName, panel }: AddItemsProps) {
   const t = useT(planMessages)
   const r = useT(recordMessages)
-  const d = useT(deskMessages)
   const words = useFindingWords()
-  const nameOf = useServiceName()
   const language = useLanguage()
-  const people = usePeople()
-  const seesMoney = useSeesMoney()
-  const { add, saving, problem } = useAddBatch(plan.id, onAdded)
-  const [quantity, setQuantity] = useState(1)
-  const [sessions, setSessions] = useState(1)
-  const [note, setNote] = useState('')
-  const [why, setWhy] = useState('')
-  const [doneBy, setDoneBy] = useState<string | undefined>(plan.doctorUserId)
+  const { add, saving, problem } = useAddBatch(`/plans/${plan.id}`, onAdded)
   const [recording, setRecording] = useState(false)
 
-  const open = unplanned(chart)
-  const gone = new Set(chart.findings.filter((f) => isCurrent(f) && f.layer === 'Gone').map((f) => f.toothCode))
-  const service = options.services.find((s) => s.id === picked.serviceId)
-  const lines = linesOf(picked, service, open, gone)
-  const places = service === undefined ? undefined : PLACES[service.toothScope]
-  const pieces = service?.toothScope === 'Quantity' ? quantity : 1
-  const toothOf = (code: string) => clinical.teeth.find((x) => x.code === code)
-  const only = picked.teeth.length === 1 ? toothOf(picked.teeth[0] ?? '') : undefined
-  const needsWhy = service?.isSpecial === true && plan.justification === null
+  const only = picked.teeth.length === 1 ? clinical.teeth.find((x) => x.code === picked.teeth[0]) : undefined
 
   const facts = picked.teeth.flatMap((code) => {
     const before = only === undefined ? `${r('tooth', { code })}: ` : ''
@@ -75,16 +53,6 @@ export function AddItems({ plan, chart, options, clinical, picked, onPick, onAdd
       ...planned.map((i) => <div key={i.id}>{before}{t('already', { item: itemName(i) })}</div>),
     ]
   })
-  const doctors = people.filter((p) => p.role === 'Doctor' && (p.working || p.userId === plan.doctorUserId)).map((p) => ({ value: p.userId, label: p.name }))
-  const units = lines.length * pieces * (service?.pricingBasis === 'PerTooth' && service.toothScope !== 'SingleTooth' ? picked.teeth.length : 1)
-  const price = service?.unitPriceVnd ?? null
-  const says = [
-    service === undefined ? t('needsService') : lines.length > 0 ? null : byTooth(service) ? t('needsTooth') : t('needsPlace'),
-    service?.toothScope === 'SingleTooth' && lines.length > 1 && t('itemEach'),
-    (service?.toothScope === 'MultiTooth' || service?.toothScope === 'Bridge') && picked.teeth.length > 1 && t('itemAll'),
-    needsWhy && why.trim() === '' && t('needsWhy'),
-    seesMoney && price !== null && units > 0 && (units > 1 ? t('quoteMany', { amount: money(price * units), n: units, unit: money(price) }) : t('quote', { amount: money(price) })),
-  ].filter(Boolean).join(' ')
 
   return (
     <div className="k-tooth k-add" ref={panel} data-testid="add-items">
@@ -102,49 +70,7 @@ export function AddItems({ plan, chart, options, clinical, picked, onPick, onAdd
         )}
       </div>
       {facts.length > 0 && <div className="k-sub">{facts}</div>}
-      <ServicePicker services={options.services} suggested={hints(options.services, open, picked.teeth)} picked={picked} onPick={onPick} />
-      {service !== undefined && (
-        <div className="k-chosen" data-testid="chosen-service">
-          <b>{nameOf(service.name, service.nameVi)}</b>
-          {service.toothScope === 'Bridge' && picked.teeth.length > 0 && (
-            <div className="k-seg" role="group" aria-label={t('roles')}>
-              <span>{t('roles')}</span>
-              {picked.teeth.map((code) => {
-                const role = roleOf(picked, code, gone)
-                return <button key={code} type="button" onClick={() => onPick({ ...picked, roles: { ...picked.roles, [code]: role === 'Pontic' ? 'Abutment' : 'Pontic' } })}>{code} <b>{d(`part.${role}`)}</b></button>
-              })}
-            </div>
-          )}
-          {places !== undefined && (
-            <div className="k-seg" role="group" aria-label={t('place')}>
-              <span>{t('place')}</span>
-              {places.map((area) => <button key={area} type="button" aria-pressed={picked.areas.includes(area)} onClick={() => onPick({ ...picked, areas: places.filter((x) => (x === area) !== picked.areas.includes(x)) })}>{d.value('area', area)}</button>)}
-            </div>
-          )}
-          <div className="k-grid2">
-            {service.toothScope === 'Quantity' && <Labelled id="add-quantity" label={t('quantity')}><InputNumber id="add-quantity" min={1} max={99} precision={0} value={quantity} onChange={(n) => setQuantity(n ?? 1)} style={{ width: '100%' }} /></Labelled>}
-            <Labelled id="add-sessions" label={t('plannedSessions')}><InputNumber id="add-sessions" min={1} max={60} precision={0} value={sessions} onChange={(n) => setSessions(n ?? 1)} style={{ width: '100%' }} /></Labelled>
-            <Labelled id="add-doctor" label={t('proposedBy')}><Select id="add-doctor" value={doneBy} onChange={setDoneBy} options={doctors} /></Labelled>
-            <Labelled id="add-note" label={t('note')} optional><Input id="add-note" value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" /></Labelled>
-            {needsWhy && <Labelled id="add-why" label={t('justification')} wide><Input.TextArea id="add-why" rows={2} value={why} onChange={(e) => setWhy(e.target.value)} /></Labelled>}
-          </div>
-        </div>
-      )}
-      {problem !== null && <Alert type="error" showIcon title={problem} />}
-      <div className="k-row" style={{ justifyContent: 'space-between' }}>
-        <output className="k-sub">{says}</output>
-        <Button type="primary" disabled={lines.length === 0 || (needsWhy && why.trim() === '')} loading={saving} onClick={() => { if (service !== undefined) void add(lines.map((line) => ({ ...line, serviceCategoryId: service.id, quantity: pieces, plannedSessions: sessions, doctorNote: note, ...(needsWhy ? { clinicalJustification: why } : {}) })), doneBy) }}>{lines.length > 1 ? t('addMany', { n: lines.length }) : t('addOk')}</Button>
-      </div>
-    </div>
-  )
-}
-
-function Labelled({ id, label, optional = false, wide = false, children }: { id: string; label: string; optional?: boolean; wide?: boolean; children: ReactNode }) {
-  const t = useT(planMessages)
-  return (
-    <div className={wide ? 'k-field k-wide' : 'k-field'}>
-      <label htmlFor={id}>{label}{optional && <span className="k-opt">{t('optional')}</span>}</label>
-      {children}
+      <ServiceForm plan={plan} chart={chart} services={options.services} picked={picked} onPick={onPick} onAdd={(items, doneBy) => void add(items, doneBy)} saving={saving} problem={problem} />
     </div>
   )
 }

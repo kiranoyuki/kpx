@@ -36,6 +36,11 @@ export function isPlanClosed(status: string): boolean {
   return status === 'Completed' || status === 'Cancelled'
 }
 
+/** The plan new work goes into: the one under way, else the newest the patient has yet to agree to. They come newest first. */
+export function openPlanOf<P extends { status: string }>(plans: readonly P[]): P | undefined {
+  return plans.find((p) => p.status === 'Active') ?? plans.find((p) => !isPlanClosed(p.status))
+}
+
 /** Items the patient or the doctor still has to finish with, one way or another. */
 export function isOpenWork(procedureStatus: string): boolean {
   return !['Completed', 'Declined', 'Skipped'].includes(procedureStatus)

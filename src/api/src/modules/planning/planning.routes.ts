@@ -9,6 +9,8 @@ import { attributedTo, loginOf } from '../../platform/auth/attribution.js'
 import { routeGroup } from '../../platform/auth/permissions.js'
 import { notFound } from '../../shared/errors/AppError.js'
 import { parseRequest } from '../../platform/http/request.js'
+import { addServices } from './add-services.js'
+import { addServicesBody, toAddServicesInput } from './add-services.http.js'
 import { createPlan } from './create-plan.js'
 import { createPlanBody, toCreatePlanInput } from './create-plan.http.js'
 import { idParam } from '../../platform/http/fields.js'
@@ -120,6 +122,12 @@ async function registerPlanning(app: FastifyInstance): Promise<void> {
     const body = parseRequest(proposeProceduresBody, request.body)
     const procedures = proposeProcedures({ inputs: body.procedures.map((p) => toProposeProcedureInput(id, p)), ...move(request) })
     return reply.status(201).send({ procedures })
+  })
+
+  app.post('/patients/:id/procedure-batches', async (request, reply) => {
+    const { id } = parseRequest(idParam, request.params)
+    const body = parseRequest(addServicesBody, request.body)
+    return reply.status(201).send(addServices({ input: toAddServicesInput(id, body), ...move(request) }))
   })
 
   app.get('/procedures/:id/decisions', async (request) => {

@@ -5,6 +5,31 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-27 — A service is added on the clinical record, and the first one makes the plan
+
+**Was.** A new patient's record had conditions marked "Chưa có dịch vụ" and nothing to do about them
+there. Somebody first had to press "Kế hoạch mới" and fill in an empty plan. With a plan open, "Thêm
+dịch vụ" left the record for the plan's page.
+
+**Now.** "Thêm dịch vụ" is beside every condition that waits for one, with or without a plan, and opens
+a window on the record: the teeth, the clinic's services with what suits the condition first, and what
+the chosen one still needs. After saving, the record is where it was.
+
+- **Without an open plan, one is made when the first service is saved,** both or neither. It is called
+  "Điều trị" and the day, led by the doctor who recorded the condition, and paid per session. All three
+  can be changed in the window before saving.
+- **There is never a second plan by accident.** If one was opened in the meantime, the services go into
+  it. Completed and cancelled plans do not count (`POST /patients/:id/procedure-batches`).
+- **"Kế hoạch mới" is gone where there is no open plan:** from the clinical record, and from the
+  patient's page until they have one. There it is for a second plan. The list of plans keeps its own.
+- **The tab "Dịch vụ" shows only once there is a plan.** Until then the record has no tabs.
+- A film, or another service that does not treat the condition, can be added too. The window says that
+  the condition still waits after it.
+
+**Consequences.** No database change. `?tooth=` on a plan's address is gone, as nothing leads there now.
+
+---
+
 ## 2026-12-26 — "Kế hoạch điều trị" is called "Dịch vụ điều trị"
 
 At the owner's word, in Vietnamese only; the English and the code still say plan.
@@ -39,7 +64,8 @@ accents.
   general, finished work treats the condition it was planned for, and any other on that tooth that
   needs the same kind of work. A condition on surfaces of its own is a separate cavity, and stays
   open until it has an item too. A film covers nothing.
-- **"Thêm vào kế hoạch" on the clinical record** opens the plan with that tooth chosen.
+- **"Thêm vào kế hoạch" on the clinical record** opens the plan with that tooth chosen
+  (since 2026-12-27, a window on the record).
 - **A whole plan can be made from the record in one go.** What no plan covers yet is listed under the
   chart, one line for each piece of work, with the services that suit it. A service chosen for one
   tooth can be used for the others with the same need, and all are added together, or none. Teeth that

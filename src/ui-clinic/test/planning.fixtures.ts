@@ -20,5 +20,5 @@ export const services = [
   pull('pull', null), pull('pullMilk', 'Milk'), pull('upper8', 'UpperWisdom'), pull('lower8', 'LowerWisdom'), pull('any8', 'Wisdom'), scaling, partScaling, crown, bridge, film, pieces,
 ]
 export const finding = (id: string, toothCode: string, usualWork: string | null = 'Filling', surfaces: string | null = null): ChartFinding => ({
-  id, toothCode, surfaces, conditionType: 'x', conditionName: 'x', layer: 'Care', usualWork, status: 'Active', decayLevel: null, grade: null, severity: null, note: null, observedByName: '', observedByRole: 'Doctor', observedAt: '', replacesId: null, lastEntry: null,
+  id, toothCode, surfaces, conditionType: 'x', conditionName: 'x', layer: 'Care', usualWork, status: 'Active', decayLevel: null, grade: null, severity: null, note: null, observedById: '', observedByName: '', observedByRole: 'Doctor', observedAt: '', replacesId: null, lastEntry: null,
 })

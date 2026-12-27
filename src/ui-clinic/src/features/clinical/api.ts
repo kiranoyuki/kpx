@@ -91,6 +91,7 @@ export interface ChartFinding {
   /** What an entry from before Phân loại said instead. */
   severity: string | null
   note: string | null
+  observedById: string
   observedByName: string
   observedByRole: Role
   observedAt: string
