@@ -61,7 +61,7 @@ export function usePlanForms() {
   return {
     itemName,
 
-    create: (personId?: string) => ask({
+    create: (personId: string) => ask({
       title: t('new'), ok: t('createPlan'), done: t('planCreated'),
       fields: [
         { kind: 'select', name: 'personId', label: t('f.patient'), value: personId, blank: d('dialog.choosePatient'), options: patients.map((p) => ({ value: p.id, label: `${p.fullName}, ${p.phone}` })) },

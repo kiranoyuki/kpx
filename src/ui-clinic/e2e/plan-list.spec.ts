@@ -29,6 +29,8 @@ test('a plan is found by its patient, phone or treatment, page by page, and Back
 
   await page.goto('/plans')
   await expect(rows(page)).toHaveCount(10)
+  // The list is for finding a plan. None is opened from here.
+  await expect(page.getByRole('button', { name: 'New plan' })).toHaveCount(0)
   await tab(page, 'In treatment').click()
   await box(page).fill(`luong thuy ${stamp}`)
   // Nothing in this tab, and the row of tabs says where it is.
