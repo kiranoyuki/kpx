@@ -36,6 +36,8 @@ export interface ChartFinding {
   conditionType: string
   conditionName: string
   layer: Layer
+  /** The kind of work it usually needs: the plan suggests services by it. */
+  usualWork: string | null
   status: string
   /** S1 to S4, on decay. */
   decayLevel: number | null
@@ -93,6 +95,11 @@ export interface ChartProcedure {
   /** The jaw or sextant it is done on, and how many when it is counted in pieces. */
   area: string | null
   quantity: number
+  toothScope: string
+  /** It changes the teeth it is done on: false for a film, a bracket, a scaling. */
+  leavesSomething: boolean
+  /** The kind of work it is, in the words of a condition's own. */
+  usualWork: string | null
   status: string
   plannedSessions: number
   /** A tooth can still be linked to it (`domain/tooth-links.ts`). */
@@ -140,6 +147,7 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
         conditionType: row.condition_type,
         conditionName: row.condition_name,
         layer: row.layer,
+        usualWork: row.usual_work,
         status: row.status,
         decayLevel: row.decay_level,
         grade: row.grade,
@@ -173,6 +181,9 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
         material: row.material,
         area: row.area,
         quantity: row.quantity,
+        toothScope: row.tooth_scope,
+        leavesSomething: row.leaves !== null,
+        usualWork: row.usual_work,
         status: row.status,
         plannedSessions: row.planned_sessions,
         linkable: toothLinkRefusal(row.status, row.plan_status) === null,

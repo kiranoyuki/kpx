@@ -16,7 +16,6 @@ import { useLanguage } from '../../shared/i18n/language'
 import { useT } from '../../shared/i18n/messages'
 import { HealthSheet } from '../people/HealthSheet'
 import { ItemActions } from '../planning/ItemActions'
-import { usePlanForms } from '../planning/usePlanForms'
 import type { ChartFinding, ChartProcedure, ClinicalOptions, ClinicalTrail, ClinicalTrailEntry, PatientChart } from './api'
 import { ByCondition, ByTabs } from './ByCondition'
 import { hasUnsavedExam } from './exam'
@@ -46,7 +45,6 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
   const t = useT(recordMessages)
   const words = useFindingWords()
   const forms = useRecordForms(chart)
-  const planForms = usePlanForms()
   const navigate = useNavigate()
   const language = useLanguage()
   const panel = useRef<HTMLDivElement>(null)
@@ -66,10 +64,10 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
   const milkNeeded = (selected !== undefined && isMilk(selected.code)) || current.some((f) => isMilk(f.toothCode))
   const open = new Set(unplanned(chart).map((f) => f.id))
   const pick = (code: string) => void navigate(`${base}/${code}`, { replace: true })
-  const addFor = (finding: ChartFinding, main: boolean) => {
-    const on = options.teeth.find((x) => x.code === finding.toothCode)
-    return live && on !== undefined && <Button type={main ? 'primary' : 'default'} onClick={() => void planForms.add(plan, on, finding)}>{t('addToPlan')}</Button>
-  }
+  /** The services are chosen on the plan, with this tooth ready there. */
+  const toPlan = (code: string) => void navigate(`/plans/${plan?.id ?? ''}?tooth=${code}`)
+  const addFor = (finding: ChartFinding, main: boolean) =>
+    live && <Button type={main ? 'primary' : 'default'} onClick={() => toPlan(finding.toothCode)}>{t('addToPlan')}</Button>
 
   const itemLine = (item: ChartProcedure) => (
     <>
@@ -124,7 +122,7 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
                       edit={{ finding: editing, chart, nameOf: forms.fullName, onMoved: pick }} onClose={() => setEditing(null)}
                     />
                   )}
-                  {live && <Button onClick={() => void planForms.add(plan, selected)}>{t('addItem')}</Button>}
+                  {live && <Button onClick={() => toPlan(selected.code)}>{t('addItem')}</Button>}
                 </div>
               </div>
               <div className="k-pair">

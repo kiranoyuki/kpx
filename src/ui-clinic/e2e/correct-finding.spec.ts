@@ -94,5 +94,6 @@ test('a filling can still suit, or give way to another service', async ({ page }
   await dialog(page).locator('.ant-modal-footer .ant-btn-dangerous').click()
   await expect(dialog(page)).toBeHidden()
   await expect(page.getByTestId('add-items')).toContainText('Gãy răng')
-  await expect(page.getByTestId('add-items').getByRole('button', { name: /Crown/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('add-items').getByRole('button', { name: /^Suggested/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('add-items').getByRole('group', { name: 'Service', exact: true }).getByRole('button').first()).toContainText('Phục hồi thân răng')
 })

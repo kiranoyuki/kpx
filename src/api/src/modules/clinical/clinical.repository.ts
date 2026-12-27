@@ -431,15 +431,15 @@ export function staffNameOf(tx: Tx, staffId: string): string | undefined {
 
 // ---- what finished work changes on the chart ----------------------------
 
-/** What the item's service leaves on a tooth once it is done; null for nothing. */
-export function resultingConditionOf(tx: Tx, procedureId: string): string | null {
-  return tx.get<{ result: string | null }>(
+/** What the item's service leaves on a tooth once it is done, null for nothing, and the kind of work it is. */
+export function serviceOutcomeOf(tx: Tx, procedureId: string): { leaves: string | null; usualWork: string | null } {
+  return tx.get<{ leaves: string | null; usualWork: string | null }>(
     tx.qb
       .selectFrom('treatment_procedure as pr')
       .innerJoin('service_category as sc', 'sc.id', 'pr.service_category_id')
-      .select('sc.resulting_condition_type as result')
+      .select(['sc.resulting_condition_type as leaves', 'sc.usual_work as usualWork'])
       .where('pr.id', '=', procedureId),
-  )?.result ?? null
+  ) ?? { leaves: null, usualWork: null }
 }
 
 export function teethOfProcedure(
@@ -456,12 +456,12 @@ export function teethOfProcedure(
 }
 
 /** What is on one tooth now: active and watched, not treated or mistaken. */
-export function currentFindingsOn(tx: Tx, patientId: string, toothCode: string): Array<FindingHeadRow & { layer: Layer }> {
-  return tx.all<FindingHeadRow & { layer: Layer }>(
+export function currentFindingsOn(tx: Tx, patientId: string, toothCode: string): Array<FindingHeadRow & { layer: Layer; usual_work: string | null }> {
+  return tx.all<FindingHeadRow & { layer: Layer; usual_work: string | null }>(
     tx.qb
       .selectFrom('tooth_condition as c')
       .innerJoin('condition_type as ct', 'ct.code', 'c.condition_type')
-      .select(['c.id as id', 'c.patient_id as patient_id', 'c.tooth_code as tooth_code', 'c.surfaces as surfaces', 'c.condition_type as condition_type', 'c.status as status', 'ct.layer as layer'])
+      .select(['c.id as id', 'c.patient_id as patient_id', 'c.tooth_code as tooth_code', 'c.surfaces as surfaces', 'c.condition_type as condition_type', 'c.status as status', 'ct.layer as layer', 'ct.usual_work as usual_work'])
       .where('c.patient_id', '=', patientId)
       .where('c.tooth_code', '=', toothCode)
       .where('c.status', 'in', ['Active', 'Monitoring'])
@@ -532,6 +532,7 @@ export interface FindingRow {
   condition_type: string
   condition_name: string
   layer: Layer
+  usual_work: string | null
   status: string
   decay_level: number | null
   grade: number | null
@@ -559,6 +560,7 @@ export function findingsOf(tx: Tx, patientId: string): FindingRow[] {
         'c.status as status',
         'ct.name_vi as condition_name',
         'ct.layer as layer',
+        'ct.usual_work as usual_work',
         'c.decay_level as decay_level',
         'c.grade as grade',
         'c.severity as severity',
@@ -621,6 +623,9 @@ export interface PatientProcedureRow {
   planned_sessions: number
   area: string | null
   quantity: number
+  tooth_scope: string
+  leaves: string | null
+  usual_work: string | null
 }
 
 export function proceduresOfPatient(tx: Tx, patientId: string): PatientProcedureRow[] {
@@ -643,6 +648,9 @@ export function proceduresOfPatient(tx: Tx, patientId: string): PatientProcedure
         'pr.planned_sessions as planned_sessions',
         'pr.area as area',
         'pr.quantity as quantity',
+        'sc.tooth_scope as tooth_scope',
+        'sc.resulting_condition_type as leaves',
+        'sc.usual_work as usual_work',
       ])
       .where('tp.patient_id', '=', patientId)
       .orderBy('tp.created_at', 'desc')

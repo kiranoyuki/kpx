@@ -13,11 +13,15 @@ export interface CurrentFinding {
   conditionType: string
   layer: Layer
   status: string
+  /** The kind of work it usually needs (`condition_type.usual_work`). */
+  usualWork: string | null
 }
 
 export interface FinishedTooth {
   /** `service_category.resulting_condition_type`; null for a service that leaves nothing on the tooth. */
   result: Pick<ConditionType, 'code' | 'layer'> | null
+  /** The kind of work this service is (`service_category.usual_work`). */
+  usualWork: string | null
   /** The finding this work was planned against, if one was named. */
   addressesConditionId: string | null
   /** Active and watched findings on this tooth. */
@@ -32,14 +36,17 @@ export const leftOn = (result: string | null, role: string | null): string | nul
 
 /**
  * Pulling the tooth ends everything on it. Otherwise it is the finding the
- * work names, and with none named the open problems on the tooth. A finding
+ * work names, with any other on that tooth that needs the same kind of work:
+ * one scaling takes tartar and plaque alike. One on surfaces of its own is a
+ * separate cavity, and stays. With none named it is the open
+ * problems on the tooth, unless the work leaves nothing there, as a film does. A finding
  * that also needs other work waits for it: caries under a root canal and a
  * crown is treated when both are done.
  */
-export function treatedBy({ result, addressesConditionId, current, stillNeeded }: FinishedTooth): CurrentFinding[] {
+export function treatedBy({ result, usualWork, addressesConditionId, current, stillNeeded }: FinishedTooth): CurrentFinding[] {
   if (result?.layer === 'Gone') return current.filter((f) => f.conditionType !== result.code)
   const waiting = current.filter((f) => !stillNeeded.has(f.id))
-  if (addressesConditionId !== null) return waiting.filter((f) => f.id === addressesConditionId)
+  if (addressesConditionId !== null) return waiting.filter((f) => f.id === addressesConditionId || (f.status === 'Active' && f.surfaces === null && usualWork !== null && f.usualWork === usualWork))
   if (result === null) return []
   return waiting.filter((f) => f.status === 'Active' && (f.layer === 'Care' || f.layer === 'Gone'))
 }

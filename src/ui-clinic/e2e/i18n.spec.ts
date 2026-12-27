@@ -67,10 +67,13 @@ test('treatment plans: a seeded plan, its items and the add form in Vietnamese',
   await expect(page.getByText('Trả theo từng buổi')).toBeVisible()
   await expect(page.getByTestId('plan-item').filter({ hasText: 'Điều trị tủy' }).first()).toContainText('Đã đặt lịch')
 
-  await page.getByRole('group', { name: 'Dịch vụ không theo răng' }).getByRole('button', { name: /^Khám và tư vấn/ }).click()
-  await expect(page.getByTestId('add-items')).toContainText('Không gắn với răng nào.')
+  const form = page.getByTestId('add-items')
+  await form.getByRole('button', { name: /^Khám 1$/ }).click()
+  await form.getByRole('button', { name: /^Khám và tư vấn/ }).click()
+  await expect(form.getByRole('button', { name: 'Thêm vào kế hoạch' })).toBeEnabled()
   await page.getByRole('group', { name: 'Sơ đồ răng' }).getByRole('button', { name: /^Răng 27/ }).click()
-  await expect(page.getByTestId('add-items').getByRole('button', { name: /^Trám răng/ })).toBeVisible()
+  await form.getByRole('button', { name: /^Nhổ răng/ }).click()
+  await expect(form.getByRole('button', { name: /DV00111, mỗi răng$/ })).toBeVisible()
   await expect(page.getByTestId('add-items').getByRole('button', { name: 'Thêm vào kế hoạch' })).toBeDisabled()
 })
 

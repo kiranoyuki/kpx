@@ -80,6 +80,8 @@ export interface ChartFinding {
   conditionType: string
   conditionName: string
   layer: Layer
+  /** The kind of work it usually needs: the plan suggests services by it. */
+  usualWork: string | null
   /** Replaced: a later line took its place, and it is kept as it was. */
   status: 'Active' | 'Monitoring' | 'Resolved' | 'EnteredInError' | 'Replaced'
   /** S1 to S4, on decay. */
@@ -135,6 +137,10 @@ export interface ChartProcedure {
   material: string | null
   area: string | null
   quantity: number
+  toothScope: string
+  /** It changes the teeth it is done on: false for a film, a scaling. */
+  leavesSomething: boolean
+  usualWork: string | null
   status: string
   plannedSessions: number
   /** A tooth can still be linked: planned work on an open plan. */

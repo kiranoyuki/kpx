@@ -5,6 +5,32 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-26 — A plan is made from the clinic's services
+
+**Was.** Nine buttons under the tooth chart, and on the clinical record a dialog of its own.
+
+**Now.** Under the chart is the clinic's list, in its groups, searched by name or number without
+accents.
+
+- **What suits the recorded condition comes first** ("Gợi ý"): decay by the cavity its surfaces make
+  (xoang I to V), a milk or a wisdom tooth by the services meant for it. Nothing is filled in, and any
+  service can still be chosen.
+- **A service for one tooth makes an item for each chosen tooth.** A bridge or a partial denture is one
+  item for all of them. A service on a jaw or a sextant makes one for each place.
+- **One scaling is for every tooth with tartar or plaque,** and finishing it treats them all. In
+  general, finished work treats the condition it was planned for, and any other on that tooth that
+  needs the same kind of work. A condition on surfaces of its own is a separate cavity, and stays
+  open until it has an item too. A film covers nothing.
+- **"Thêm vào kế hoạch" on the clinical record** opens the plan with that tooth chosen.
+- **KPX's eight example services are retired;** Khám và tư vấn stays. Plans that have one keep it, with
+  its price. Until the clinic's services have prices, Khám và tư vấn is the only one patients see on
+  the services and booking pages.
+
+**Consequences.** A database already in use needs `db/upgrades/2026-12-26-service-picker.sql`, after
+the one for the services and together with this release.
+
+---
+
 ## 2026-12-26 — The clinic's own 294 services
 
 **Was.** Nine services of KPX's own, with example prices.
@@ -108,8 +134,7 @@ after this release, before anyone opens a patient; it changes no entry. `CONDITI
 is gone: an unknown condition is `REFERENCED_ROW_MISSING`, and a level on anything but decay is
 `DECAY_LEVEL_NOT_DECAY`.
 
-**Still to come,** as agreed on the mockup: choosing from the 294 services on the plan page, and the
-plan built from the record. The whole-mouth exam note is a later change of its own (`REMAINING_WORK.md`).
+**Still to come,** as agreed on the mockup: the plan built from the record in one go. The whole-mouth exam note is a later change of its own (`REMAINING_WORK.md`).
 
 ---
 

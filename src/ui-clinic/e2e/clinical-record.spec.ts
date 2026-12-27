@@ -58,16 +58,18 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
   await main(page).getByRole('button', { name: 'Choose tooth 26' }).click()
   await page.getByRole('link', { name: 'See the record' }).click()
 
-  // Into the plan, with the service, tooth and surfaces filled in, and priced.
+  // Into the plan: its page opens with the tooth chosen, and fillings for that cavity first.
   const panel = page.getByTestId('tooth-panel')
   await panel.getByRole('button', { name: 'Add to plan' }).click()
-  await expect(dialog(page)).toContainText('Composite Filling')
-  await expect(dialog(page)).toContainText('Add an item for tooth 26')
-  await expect(dialog(page).getByRole('checkbox', { name: /Mesial/ })).toBeChecked()
-  await expect(dialog(page).getByRole('checkbox', { name: /Occlusal/ })).toBeChecked()
-  await expect(dialog(page).locator('output')).toContainText('(2 ×')
-  await save(page, 'Add to plan')
-  await expect(page.getByText('Not in any plan')).toHaveCount(0)
+  await expect(page).toHaveURL(new RegExp(`/plans/${planId}\\?tooth=26$`))
+  const form = page.getByTestId('add-items')
+  await expect(form).toBeInViewport()
+  await expect(form.getByRole('button', { name: /^Suggested/ })).toHaveAttribute('aria-pressed', 'true')
+  await form.getByRole('button', { name: /xoang II Lớn DV00065/ }).click()
+  await form.getByRole('button', { name: 'Add to plan' }).click()
+  await expect(page.getByTestId('plan-item').first()).toContainText('DV00065')
+  await expect(page.getByTestId('unplanned')).toHaveCount(0)
+  await page.getByTestId('plan-item').first().getByRole('link', { name: 'Record of tooth 26' }).click()
   await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Sâu răng S2 MO, class 1, in this plan')
 
   // Worked from the record.
@@ -79,10 +81,10 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
   await dialog(page).getByLabel('What was done').fill('Shade A2.')
   await save(page, 'Save and finish the item')
 
-  await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Miếng trám MO, in this plan')
+  await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Đã trám ở PK MO, in this plan')
   await expect(page.getByTestId('record-row').filter({ hasText: 'Sâu răng S2 MO' })).toContainText('Treated')
   const session = page.getByTestId('session-done')
-  await expect(session).toContainText('Composite Filling, Standard composite, #26')
+  await expect(session).toContainText('bằng Composite xoang II Lớn, #26')
   await expect(session).toContainText('Shade A2.')
 
   // Its note is corrected, and what it used is recorded beside it.
@@ -97,7 +99,7 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
   await page.keyboard.press('Enter')
   await save(page, 'Record material')
   await expect(session).toContainText(/Materials: 1 .*Lidocaine/)
-  await expect(page.getByTestId('record-entry').first()).toContainText('Corrected: Composite Filling, Standard composite, #26')
+  await expect(page.getByTestId('record-entry').first()).toContainText('Corrected: Điều trị sâu ngà răng phục hồi bằng Composite xoang II Lớn, #26')
 })
 
 test('a mistake leaves the chart but stays on the record', async ({ page }) => {

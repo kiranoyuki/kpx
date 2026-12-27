@@ -92,19 +92,22 @@ INSERT INTO chair (id, code, chair_type_id, status, notes, display_order) VALUES
 -- vat_rate is per service. Ruling 2026-12-17 (open question 1): every service
 -- carries 10% for now. Invoices issued before the ruling keep the rate their
 -- lines were issued at (0609), since an issued line is a snapshot.
+-- Only the consultation is offered (ruling 2026-12-26). The other eight were
+-- KPX's examples, retired for the clinic's own 294 (0203); plans that have them
+-- keep them.
 INSERT INTO service_category
-    (id, name, description, is_special, tooth_scope, pricing_basis, vat_rate,
+    (id, name, description, is_special, service_group, tooth_scope, pricing_basis, vat_rate,
      requires_material_choice, required_chair_type_id, warranty_days,
      resulting_condition_type, is_active, display_order) VALUES
-('sc-01','Consultation',        'Khám và tư vấn — examination, diagnosis and treatment planning.', 0,'None',       'PerProcedure', 10, 0, NULL,      NULL, NULL,               1,1),
-('sc-02','Scaling & Polishing', 'Cạo vôi răng — plaque and tartar removal with polish.',            0,'FullMouth',  'PerProcedure', 10, 0, NULL,      NULL, NULL,               1,2),
-('sc-03','Composite Filling',   'Trám răng — tooth-coloured composite restoration.',                0,'SingleTooth','PerSurface',   10, 1, NULL,       365, 'Filling',          1,3),
-('sc-04','Tooth Extraction',    'Nhổ răng — simple or surgical extraction.',                        0,'SingleTooth','PerTooth',     10, 0, 'ct-surg', NULL, 'Missing',          1,4),
-('sc-05','Root Canal Therapy',  'Điều trị tủy — endodontic treatment, per tooth.',                  0,'SingleTooth','PerTooth',     10, 0, NULL,       730, 'RootCanalTreated', 1,5),
-('sc-06','Porcelain Crown',     'Bọc răng sứ — full-coverage porcelain crown.',                     0,'SingleTooth','PerTooth',     10, 1, NULL,      1825, 'Crown',            1,6),
-('sc-07','Dental Implant',      'Cấy ghép Implant — titanium fixture with abutment.',               1,'SingleTooth','PerTooth',     10, 1, 'ct-surg',3650, 'Implant',          1,7),
-('sc-08','Orthodontic Braces',  'Niềng răng — full fixed appliance course, 18–24 months.',          1,'FullMouth',  'PerProcedure', 10, 1, 'ct-orth', NULL, NULL,               1,8),
-('sc-09','Teeth Whitening',     'Tẩy trắng răng — in-clinic LED whitening session.',                0,'FullMouth',  'PerProcedure',10, 0, NULL,      NULL, NULL,               1,9);
+('sc-01','Consultation',        'Khám và tư vấn — examination, diagnosis and treatment planning.', 0,'Exam','None',       'PerProcedure', 10, 0, NULL,      NULL, NULL,               1,1),
+('sc-02','Scaling & Polishing', 'Cạo vôi răng — plaque and tartar removal with polish.',            0,NULL,  'FullMouth',  'PerProcedure', 10, 0, NULL,      NULL, NULL,               0,2),
+('sc-03','Composite Filling',   'Trám răng — tooth-coloured composite restoration.',                0,NULL,  'SingleTooth','PerSurface',   10, 1, NULL,       365, 'Filling',          0,3),
+('sc-04','Tooth Extraction',    'Nhổ răng — simple or surgical extraction.',                        0,NULL,  'SingleTooth','PerTooth',     10, 0, 'ct-surg', NULL, 'Missing',          0,4),
+('sc-05','Root Canal Therapy',  'Điều trị tủy — endodontic treatment, per tooth.',                  0,NULL,  'SingleTooth','PerTooth',     10, 0, NULL,       730, 'RootCanalTreated', 0,5),
+('sc-06','Porcelain Crown',     'Bọc răng sứ — full-coverage porcelain crown.',                     0,NULL,  'SingleTooth','PerTooth',     10, 1, NULL,      1825, 'Crown',            0,6),
+('sc-07','Dental Implant',      'Cấy ghép Implant — titanium fixture with abutment.',               1,NULL,  'SingleTooth','PerTooth',     10, 1, 'ct-surg',3650, 'Implant',          0,7),
+('sc-08','Orthodontic Braces',  'Niềng răng — full fixed appliance course, 18–24 months.',          1,NULL,  'FullMouth',  'PerProcedure', 10, 1, 'ct-orth', NULL, NULL,               0,8),
+('sc-09','Teeth Whitening',     'Tẩy trắng răng — in-clinic LED whitening session.',                0,NULL,  'FullMouth',  'PerProcedure',10, 0, NULL,      NULL, NULL,               0,9);
 
 -- --------------------------------------------------------- material options --
 INSERT INTO material_option (id, service_category_id, name, description, is_active, display_order) VALUES

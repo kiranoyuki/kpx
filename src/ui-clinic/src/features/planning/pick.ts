@@ -1,80 +1,70 @@
 /**
- * Adding items from the tooth chart: what the chosen teeth and service come to.
- * Each tooth is an item of its own. What the record already says is filled in
- * until something else is chosen, so a condition recorded a moment ago counts.
+ * Adding items to a plan: what the chosen service, teeth and places come to.
+ * What the record says is still open on those teeth is what the items are for.
  */
 
-import type { PlanningOptions } from '../../shared/desk/api'
-import type { ChartFinding, PatientChart } from '../clinical/api'
-import { unplanned, USUAL_RESULT } from '../clinical/teeth'
+import { ON_TEETH } from '../../shared/desk/useItemWords'
+import type { ChartFinding } from '../clinical/api'
+import { byPlace, isUpper } from '../clinical/teeth'
+import { fits, hints, sameWork, type Service } from './suggest'
 
-export type Service = PlanningOptions['services'][number]
-export type Material = PlanningOptions['materials'][number]
+export type Role = 'Abutment' | 'Pontic'
 
 export interface Picked {
   teeth: readonly string[]
-  /** Undefined: not chosen, so the usual service for what is on the teeth. */
-  serviceId?: string | undefined
-  materialId?: string | undefined
-  /** By tooth; a tooth not in it takes the surfaces its condition is on. */
-  surfaces: Readonly<Record<string, string>>
+  /** The part of the list on screen; null: what is suggested, if anything is. */
+  group: string | null
+  serviceId: string | null
+  areas: readonly string[]
+  /** What was said of a tooth in a bridge; the others go by whether the tooth is there. */
+  roles: Readonly<Record<string, Role>>
 }
-export const NOTHING: Picked = { teeth: [], surfaces: {} }
+export const NOTHING: Picked = { teeth: [], group: null, serviceId: null, areas: [], roles: {} }
 
-/** The clinic's own 294 have a number. They come on screen with the picker that can hold them. */
-export const onScreen = (s: Service): boolean => s.code === null
+const JAW = ['Upper', 'Lower']
+const SEXTANTS = ['Sextant1', 'Sextant2', 'Sextant3', 'Sextant4', 'Sextant5', 'Sextant6']
+/** The places a service can be done, by its scope. */
+export const PLACES: Readonly<Record<string, readonly string[]>> = { Arch: JAW, Sextant: SEXTANTS, Area: [...JAW, ...SEXTANTS] }
 
-export const byTooth = (s: Service): boolean => s.toothScope === 'SingleTooth' || s.toothScope === 'MultiTooth'
+export const byTooth = (s: Service): boolean => ON_TEETH.includes(s.toothScope)
 
-export const usualFor = (services: readonly Service[], finding: ChartFinding): Service | undefined => {
-  const leaves = USUAL_RESULT[finding.conditionType]
-  return leaves === undefined ? undefined : services.find((s) => byTooth(s) && s.resultingConditionType === leaves)
-}
-
-/** Choosing a tooth again lets it go; a service for the whole mouth gives way to a tooth. */
-export function pickTooth(was: Picked, code: string, services: readonly Service[]): Picked {
-  const loose = services.some((s) => s.id === was.serviceId && !byTooth(s))
-  const from = loose ? NOTHING : was
-  const teeth = from.teeth.includes(code) ? from.teeth.filter((x) => x !== code) : [...from.teeth, code]
-  return teeth.length === 0 ? NOTHING : { ...from, teeth }
+/** Choosing a tooth again lets it go. A service that is not for these teeth gives way, and what is suggested for them comes up. */
+export function pickTooth(was: Picked, code: string, services: readonly Service[], open: readonly ChartFinding[]): Picked {
+  const teeth = (was.teeth.includes(code) ? was.teeth.filter((x) => x !== code) : [...was.teeth, code]).map((toothCode) => ({ toothCode })).sort(byPlace).map((x) => x.toothCode)
+  const service = services.find((s) => s.id === was.serviceId)
+  if (service !== undefined && byTooth(service) && teeth.every((x) => fits(service, x))) return { ...was, teeth }
+  return { ...NOTHING, teeth, group: hints(services, open, teeth).length > 0 ? null : was.group }
 }
 
-export interface Line { toothCode?: string; surfaces: string; treats?: string | undefined }
+/** A tooth that is not there is replaced by the bridge; the others carry it. */
+export const roleOf = (picked: Picked, toothCode: string, gone: ReadonlySet<string>): Role => picked.roles[toothCode] ?? (gone.has(toothCode) ? 'Pontic' : 'Abutment')
 
-export interface Priced {
-  service: Service | undefined
-  /** The service was filled in from what is recorded, not chosen. */
-  usual: boolean
-  materials: Material[]
-  material: Material | undefined
-  /** One per item to add. */
-  lines: Line[]
-  unitVnd: number | null
-  units: number
-  missing: 'service' | 'material' | 'surface' | null
+const inSextant = (code: string): string => {
+  const back = Number(code.charAt(1)) > 3
+  const right = '1458'.includes(code.charAt(0))
+  if (isUpper(code)) return !back ? 'Sextant2' : right ? 'Sextant1' : 'Sextant3'
+  return !back ? 'Sextant5' : right ? 'Sextant6' : 'Sextant4'
 }
+export const inArea = (code: string, area: string): boolean => (area === 'Upper' ? isUpper(code) : area === 'Lower' ? !isUpper(code) : inSextant(code) === area)
 
-export function price(picked: Picked, { services, materials }: Pick<PlanningOptions, 'services' | 'materials'>, chart: Pick<PatientChart, 'findings' | 'procedureTeeth' | 'procedures'>): Priced {
-  const open = unplanned(chart).filter((f) => picked.teeth.includes(f.toothCode))
-  const on = (code: string) => open.filter((f) => f.toothCode === code)
-  const suggested = picked.teeth.flatMap(on).map((f) => usualFor(services, f)).find((s) => s !== undefined)
-  const service = picked.serviceId === undefined ? suggested : services.find((s) => s.id === picked.serviceId)
-  const offered = materials.filter((m) => m.serviceCategoryId === service?.id)
-  const material = offered.find((m) => m.id === picked.materialId) ?? (service?.requiresMaterialChoice === true ? offered[0] : undefined)
-  const bySurface = service?.pricingBasis === 'PerSurface'
+export interface Line { area?: string; teeth: Array<{ toothCode: string; role?: Role; addressesConditionId?: string }> }
 
-  const lines: Line[] = service === undefined ? [] : picked.teeth.length === 0 ? [{ surfaces: '' }] : picked.teeth.map((toothCode) => {
-    const here = on(toothCode)
-    // The condition this service is usually for, or the only one there is.
-    const treats = here.find((f) => usualFor(services, f)?.id === service.id) ?? (here.length === 1 ? here[0] : undefined)
-    return { toothCode, surfaces: bySurface ? (picked.surfaces[toothCode] ?? treats?.surfaces ?? '') : '', treats: treats?.id }
-  })
-  return {
-    service, usual: picked.serviceId === undefined && service !== undefined, materials: offered, material, lines,
-    unitVnd: (material ?? service)?.unitPriceVnd ?? null,
-    units: bySurface ? lines.reduce((n, l) => n + l.surfaces.length, 0) : lines.length,
-    missing: service === undefined ? 'service'
-      : service.requiresMaterialChoice && material === undefined ? 'material'
-      : bySurface && lines.some((l) => l.surfaces === '') ? 'surface' : null,
+/** The items to add, one entry each. */
+export function linesOf(picked: Picked, service: Service | undefined, open: readonly ChartFinding[], gone: ReadonlySet<string>): Line[] {
+  if (service === undefined) return []
+  const link = (f: ChartFinding | undefined) => (f === undefined ? {} : { addressesConditionId: f.id })
+  if (byTooth(service)) {
+    const teeth = picked.teeth.map((toothCode) => {
+      const here = open.filter((f) => f.toothCode === toothCode)
+      // The condition it is for; or the only one there, if the work changes the tooth. A film treats nothing.
+      const treats = here.find((f) => sameWork(service, f)) ?? (service.resultingConditionType !== null && here.length === 1 ? here[0] : undefined)
+      return { toothCode, ...link(treats), ...(service.toothScope === 'Bridge' ? { role: roleOf(picked, toothCode, gone) } : {}) }
+    })
+    return service.toothScope === 'SingleTooth' ? teeth.map((tooth) => ({ teeth: [tooth] })) : teeth.length === 0 ? [] : [{ teeth }]
   }
+  // One scaling is for every tooth it takes the tartar from.
+  const all = open.filter((f, i) => sameWork(service, f) && open.findIndex((x) => x.toothCode === f.toothCode && sameWork(service, x)) === i)
+  const on = (these: readonly ChartFinding[]) => these.map((f) => ({ toothCode: f.toothCode, ...link(f) }))
+  if (PLACES[service.toothScope] === undefined) return [{ teeth: on(all) }]
+  return picked.areas.map((area) => ({ area, teeth: on(all.filter((f) => inArea(f.toothCode, area))) }))
 }
