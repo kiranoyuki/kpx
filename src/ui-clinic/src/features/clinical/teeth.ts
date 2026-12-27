@@ -10,6 +10,12 @@ const OPEN_PLAN = ['Draft', 'PendingApproval', 'Active']
 /** On the tooth now: not yet treated, and not a mistake. */
 export const isCurrent = (f: ChartFinding): boolean => f.status === 'Active' || f.status === 'Monitoring'
 
+/** To keep an eye on, and not to be treated for now. */
+export const isWatched = (f: Pick<ChartFinding, 'status' | 'layer'>): boolean => f.status === 'Monitoring' || f.layer === 'Watch'
+
+/** Still to be done, or declined: that can be proposed again while its plan is open. */
+const isAhead = (p: ChartProcedure): boolean => OPEN_PLAN.includes(p.planStatus) && (OPEN_ITEM.includes(p.status) || p.status === 'Declined')
+
 /** Not those deleted from a plan: they are only in the history. A cancelled plan's closed items are marked the same way, and stay. */
 export const itemsOn = (chart: Chart, toothCode: string): ChartProcedure[] =>
   chart.procedures.filter((p) => (p.status !== 'Skipped' || p.planStatus === 'Cancelled') && chart.procedureTeeth.some((x) => x.procedureId === p.id && x.toothCode === toothCode))
@@ -37,7 +43,7 @@ export function earlier(chart: Chart, f: ChartFinding): ChartFinding[] {
 export function itemsFor(chart: Chart, f: ChartFinding): ChartProcedure[] {
   return chart.procedures.filter((p) => {
     if (p.status === 'Skipped' || p.planStatus === 'Cancelled') return false
-    const ahead = OPEN_PLAN.includes(p.planStatus) && (OPEN_ITEM.includes(p.status) || p.status === 'Declined')
+    const ahead = isAhead(p)
     const sameWork = f.surfaces === null && f.usualWork !== null && p.usualWork === f.usualWork
     return chart.procedureTeeth.some((x) => {
       if (x.procedureId !== p.id) return false
@@ -78,6 +84,20 @@ export const needsWork = (chart: Chart, f: ChartFinding): boolean =>
 /** Problems on the record that no plan covers yet. */
 export const unplanned = (chart: Chart): ChartFinding[] => chart.findings.filter((f) => needsWork(chart, f) && itemsFor(chart, f).length === 0)
 
+/**
+ * What a line of the record lists as its treatment: the services for it. A line
+ * that needs none also has what is planned on its tooth for no other condition,
+ * and what is already in the mouth the finished work that put it there.
+ */
+export function listedFor(chart: Chart, f: ChartFinding): ChartProcedure[] {
+  const here = itemsOn(chart, f.toothCode)
+  const done = f.layer === 'Fixed' ? here.filter((p) => p.status === 'Completed') : []
+  if (f.layer === 'Fixed' && !isCurrent(f)) return done
+  const others = chart.findings.filter((x) => x.id !== f.id && x.toothCode === f.toothCode && isCurrent(x))
+  const rest = !isCurrent(f) || needsWork(chart, f) ? [] : here.filter((p) => isAhead(p) && !others.some((x) => itemsFor(chart, x).includes(p)))
+  return [...new Set([...done, ...itemsFor(chart, f), ...rest])]
+}
+
 /** The teeth with a condition that waits for a service again once this item is deleted. */
 export function waitsAgain(chart: Chart, itemId: string): string[] {
   const was = new Set(unplanned(chart).map((f) => f.id))
@@ -86,7 +106,7 @@ export function waitsAgain(chart: Chart, itemId: string): string[] {
 }
 
 /** What a finding is drawn as: only watched, or put right by work already done. */
-export const drawnAs = (chart: Chart, f: ChartFinding): Layer => (f.status === 'Monitoring' ? 'Watch' : f.layer === 'Care' && isTreated(chart, f) ? 'Fixed' : f.layer)
+export const drawnAs = (chart: Chart, f: ChartFinding): Layer => (isWatched(f) ? 'Watch' : f.layer === 'Care' && isTreated(chart, f) ? 'Fixed' : f.layer)
 
 /** The colour of a tooth: the most pressing thing on it. */
 export function toothLook(chart: Chart, toothCode: string): '' | 'k-gone' | 'k-care' | 'k-watch' | 'k-fixed' | 'k-noted' {

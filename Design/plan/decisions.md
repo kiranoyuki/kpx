@@ -5,6 +5,28 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-27 — A service can be added to any condition on the record
+
+**Was.** In "Tình trạng đã ghi nhận" only a condition that needs treatment had "Thêm dịch vụ". For a tooth
+that was restored, missing, watched or only noted you had to press the tooth number first. A crown already in
+place had no button by an earlier mockup, which this replaces.
+
+**Now.** Every current condition without a service has the button, with the same window.
+
+- **Red still means it needs treatment.** "Chưa có dịch vụ" and the number on the tab count only those.
+- **What is added shows on that row.** The row of a filling or a crown listed finished work only; it now has
+  what is planned on the tooth as well, unless that is for another condition of the tooth.
+- **A missing tooth opens on Implant** when nothing is suggested. A tooth still to come, and a milk tooth, do not.
+- **A service asked for on a watched condition is for that condition**, if the work changes the tooth: when it is
+  done, the line is "Đã xử lý". If the service suits another condition of the tooth, it is for that one.
+- **No button** on a line whose service is finished, declined or under way, nor on "Đã xử lý" and "Ghi nhầm".
+  In Khám răng the chosen tooth always has one.
+
+**Consequences.** No change to the API or the database. After a new filling the old filling's line stays beside
+the new one: the record does not say that one replaced the other.
+
+---
+
 ## 2026-12-27 — Khám răng lists every marked tooth, and saving does not leave it
 
 **Was.** Under the chart were "Hồ sơ răng 24", for the chosen tooth only, and "Lần khám này", for what was

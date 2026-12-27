@@ -14,7 +14,7 @@ import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
 import type { ChartFinding, PatientChart } from '../clinical/api'
-import { isCurrent } from '../clinical/teeth'
+import { isCurrent, isMilk } from '../clinical/teeth'
 import { planMessages } from './messages'
 import { byTooth, linesOf, PLACES, roleOf, stillOpen, type Picked } from './pick'
 import { ServicePicker } from './ServicePicker'
@@ -52,6 +52,8 @@ export function ServiceForm({ plan, chart, open, services, picked, onPick, onAdd
   const [doneBy, setDoneBy] = useState<string | undefined>(plan?.doctorUserId)
 
   const gone = new Set(chart.findings.filter((f) => isCurrent(f) && f.layer === 'Gone').map((f) => f.toothCode))
+  // A gap is what an implant is for; not where the tooth is still to come.
+  const gap = chart.findings.some((f) => isCurrent(f) && f.layer === 'Gone' && f.conditionType !== 'Unerupted' && !isMilk(f.toothCode) && picked.teeth.includes(f.toothCode))
   const service = services.find((s) => s.id === picked.serviceId)
   const lines = linesOf(picked, service, open, gone)
   const places = service === undefined ? undefined : PLACES[service.toothScope]
@@ -76,7 +78,7 @@ export function ServiceForm({ plan, chart, open, services, picked, onPick, onAdd
 
   return (
     <>
-      <ServicePicker services={services} suggested={hints(services, open, picked.teeth)} picked={picked} onPick={onPick} />
+      <ServicePicker services={services} suggested={hints(services, open, picked.teeth)} start={gap ? 'Implant' : 'Filling'} picked={picked} onPick={onPick} />
       {service !== undefined && (
         <div className="k-chosen" data-testid="chosen-service">
           <b>{nameOf(service.name, service.nameVi)}</b>

@@ -24,7 +24,7 @@ import { FindingDialog } from './FindingDialog'
 import { Odontogram } from './Odontogram'
 import { ItemLine, SeenBy } from './RecordParts'
 import { recordMessages } from './recordMessages'
-import { byPlace, earlier, isCurrent, isMilk, isTreated, itemsFor, itemsOn, unplanned } from './teeth'
+import { byPlace, earlier, isCurrent, isMilk, isTreated, listedFor, unplanned } from './teeth'
 import { useFindingWords } from './useFindingWords'
 import { useRecordForms } from './useRecordForms'
 
@@ -147,8 +147,8 @@ function RecordBody({ personId, base, tooth, plan, moveOn, chart, options }: Rec
                 <thead><tr><th>{t('col.tooth')}</th><th>{t('state')}</th><th>{t('work')}</th><th>{t('col.by')}</th></tr></thead>
                 <tbody>
                   {rows.map((f) => {
-                    // What is already in the mouth was put there by finished work on that tooth.
-                    const items = f.layer === 'Fixed' ? itemsOn(chart, f.toothCode).filter((p) => p.status === 'Completed') : itemsFor(chart, f)
+                    const items = listedFor(chart, f)
+                    const none = open.has(f.id) ? <span className="k-flag k-red">{t('unplanned')}</span> : <span className="k-dim">{t('noItem')}</span>
                     return (
                       <tr key={f.id} data-testid="record-row" className={isCurrent(f) ? '' : 'k-off'}>
                         <td><button type="button" className="k-link k-num" onClick={() => pick(f.toothCode)}><b>{f.toothCode}</b></button></td>
@@ -158,9 +158,8 @@ function RecordBody({ personId, base, tooth, plan, moveOn, chart, options }: Rec
                           {f.note !== null && <div className="k-sub">{f.note}</div>}
                         </td>
                         <td>
-                          {open.has(f.id) ? <div className="k-stack" style={{ gap: 6, justifyItems: 'start' }}><span className="k-flag k-red">{t('unplanned')}</span><Button onClick={() => setAdding({ tooth: f.toothCode, finding: f })}>{t('addToPlan')}</Button></div>
-                            : f.status === 'EnteredInError' ? null
-                            : items.length === 0 ? <span className="k-dim">{t('noItem')}</span>
+                          {f.status === 'EnteredInError' ? null
+                            : items.length === 0 ? <div className="k-stack" style={{ gap: 6, justifyItems: 'start' }}>{none}{isCurrent(f) && <Button onClick={() => setAdding({ tooth: f.toothCode, finding: f })}>{t('addToPlan')}</Button>}</div>
                             : items.map((p) => <div key={p.id}><ItemLine item={p} name={forms.itemName(p)} chart={chart} planId={plan?.id} /></div>)}
                         </td>
                         <td className="k-sub"><div className="k-whos"><SeenBy finding={f} /></div></td>

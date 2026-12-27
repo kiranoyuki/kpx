@@ -14,7 +14,7 @@ import { Waiting } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
 import type { ChartFinding, ClinicalOptions, PatientChart } from '../clinical/api'
 import { recordMessages } from '../clinical/recordMessages'
-import { isCurrent, unplanned } from '../clinical/teeth'
+import { isCurrent, isWatched, itemsFor, unplanned } from '../clinical/teeth'
 import { useExaminer } from '../clinical/useExaminer'
 import { useFindingWords } from '../clinical/useFindingWords'
 import { planMessages } from './messages'
@@ -47,8 +47,9 @@ function AddServiceForm({ personId, plan, tooth, finding, chart, clinical, servi
   const r = useT(recordMessages)
   const words = useFindingWords()
   const people = usePeople()
-  // A tooth can have two that wait: the one asked for goes first.
-  const open = [...unplanned(chart)].sort((a, b) => Number(b.id === finding?.id) - Number(a.id === finding?.id))
+  // A tooth can have two that wait: the one asked for goes first. One that is only watched waits for nothing until it is asked for.
+  const watched = finding !== undefined && isWatched(finding) && itemsFor(chart, finding).length === 0 ? [finding] : []
+  const open = [...watched, ...unplanned(chart)].sort((a, b) => Number(b.id === finding?.id) - Number(a.id === finding?.id))
   const found = chart.findings.filter(isCurrent)
   const [picked, setPicked] = useState(() => (tooth === undefined ? NOTHING : pickTooth(NOTHING, tooth, services, open)))
   const [title, setTitle] = useState(() => t('planOn', { date: fullDate(todayHere()) }))
