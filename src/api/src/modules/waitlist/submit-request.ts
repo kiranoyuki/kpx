@@ -2,7 +2,7 @@
  * Someone asks for an appointment from the patient app (slice S17). It goes on
  * the waitlist: no chair, no doctor, no money, no appointment — a receptionist
  * turns it into a real booking later, through the normal booking path
- * (`decisions.md`, ruling 3). The only unauthenticated write in the system.
+ * (`decisions.md`, ruling 3). An unauthenticated write, as the health survey's are.
  *
  * | Rule | Code                           | Status | How |
  * |------|--------------------------------|--------|-----|

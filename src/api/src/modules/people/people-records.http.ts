@@ -17,4 +17,5 @@ export function toSaveStaffInput(staffId: string | null, b: z.infer<typeof staff
   return { staffId, fullName: b.fullName, phone: b.phone, role: b.role, employmentStatus: b.employmentStatus, wage: b.wage ?? null }
 }
 
-export const healthBody = z.object({ allergies: optionalText(1000), medications: optionalText(1000), conditions: optionalText(1000) })
+/** Roomy: a form the patient signed adds its answers to what staff wrote, and that has to stay editable. */
+export const healthBody = z.object({ allergies: optionalText(8000), medications: optionalText(8000), conditions: optionalText(8000) })

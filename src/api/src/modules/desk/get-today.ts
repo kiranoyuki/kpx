@@ -4,6 +4,7 @@ import type { Transactor } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
 import { addDays, clinicDateOf, clinicTimeOf, instantOfStored } from '../../shared/time.js'
+import { surveyState, type SurveyState } from '../health-survey/survey-state.js'
 import { laneOf, type Lane } from '../visits/who-is-here.js'
 import { getRequestQueue, type QueuedRequest } from '../waitlist/get-request-queue.js'
 import { daySpan } from './clinic-day.js'
@@ -19,6 +20,8 @@ export interface VisitCard {
   personId: string
   patient: string
   allergies: string | null
+  /** The health survey, while there is something to say about it. */
+  survey: SurveyState | null
   reason: string
   /** Clinic day and time they came in; an old visit left open shows its day. */
   arrivedDate: string
@@ -62,7 +65,7 @@ export function getToday(tx: Transactor, clock: Clock): Today {
       const arrived = instantOfStored(v.arrived_at)
       const bills = invoices(t, { personId: v.person_id }).filter((i) => Number(i.balance) > 0)
       return {
-        id: v.id, lane: laneOf(v.status), personId: v.person_id, patient: v.patient, allergies: v.allergies, reason: v.reason,
+        id: v.id, lane: laneOf(v.status), personId: v.person_id, patient: v.patient, allergies: v.allergies, survey: surveyState(t, v.person_id, now), reason: v.reason,
         arrivedDate: clinicDateOf(arrived), arrivedTime: clinicTimeOf(arrived), appointmentId: v.appointment_id, chairId: v.chair_id, chair: v.chair,
         doctor: v.doctor_user_id === null ? null : { userId: v.doctor_user_id, name: v.doctor ?? '' },
         assistant: v.assistant_user_id === null ? null : { userId: v.assistant_user_id, name: v.assistant ?? '', role: v.assistant_role ?? '' },

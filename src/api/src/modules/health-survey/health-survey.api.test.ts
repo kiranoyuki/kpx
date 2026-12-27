@@ -1,0 +1,125 @@
+/** The patient's health survey, from reception opening it to the red warning after it is signed. */
+
+import { describe, expect, it } from 'vitest'
+
+import { useManagerApi, type ManagerApi } from '../../../test/helpers/manager.js'
+import type { Clock } from '../../shared/clock.js'
+import { toInstant } from '../../shared/time.js'
+import type { Answers } from './domain/answers.js'
+import { QUESTIONS } from './domain/questions.js'
+import { healthSurveyPublicRoutes } from './health-survey.routes.js'
+
+const manager = useManagerApi()
+const SIGNATURE = 'data:image/png;base64,iVBORw0KGgo='
+const allNo = (but: Answers = {}): Answers => ({
+  ...Object.fromEntries(QUESTIONS.filter((q) => q.choices.length > 0).map((q) => [q.id, { choice: q.id === 'd5' ? 'Never' : 'No', options: [], detail: '' }])), ...but,
+})
+const PENICILLIN: Answers = { m12: { choice: 'Yes', options: ['Penicillin'], detail: '' } }
+
+/** 17:00 at the clinic on 4 September, until a test moves it. */
+function setup() {
+  let now = toInstant('2026-09-04T10:00:00Z')
+  const clock: Clock = { now: () => now }
+  const t = manager({ clock, routes: { public: [healthSurveyPublicRoutes] } })
+  const patient = async (method: 'GET' | 'POST', path: string, payload?: object) => {
+    const r = await t.inject({ method, url: `/api/public/health-surveys/${path}`, ...(payload === undefined ? {} : { payload }) })
+    return [r.statusCode, r.json()] as const
+  }
+  return { ...t, patient, setNow: (at: string) => { now = toInstant(at) } }
+}
+/** Someone never seen here before, in the queue. */
+async function arrive(t: ManagerApi): Promise<string> {
+  const [, made] = await t.post('/patients', { fullName: 'Trần Thị Mai', phone: '0912 000 333', dateOfBirth: '1988-03-14' })
+  expect((await t.post('/visits', { personId: made.id, reason: 'Đau răng' }))[0]).toBe(201)
+  return made.id as string
+}
+const card = async (t: ManagerApi, personId: string) => (await t.get('/desk/today'))[1].visits.find((v: { personId: string }) => v.personId === personId)
+const open = async (t: ManagerApi, personId: string): Promise<string> => (await t.post(`/patients/${personId}/health-survey`, { doneBy: 'u-rec01' }))[1].code as string
+const signed = (more: object = {}) => ({ answers: allNo(PENICILLIN), signer: 'Patient', signature: SIGNATURE, ...more })
+
+describe('the health survey', () => {
+  it('goes from reception to the signature, and the allergy shows on the card', async () => {
+    const t = setup()
+    const id = await arrive(t)
+    expect((await card(t, id)).survey).toEqual({ state: 'Missing' })
+
+    const code = await open(t, id)
+    expect(t.row('SELECT opened_by, questions_version FROM health_survey WHERE code = ?', code)).toEqual({ opened_by: 'u-rec01', questions_version: 1 })
+    const [, form] = await t.patient('GET', code)
+    expect(form).toMatchObject({ patient: { fullName: 'Trần Thị Mai', dateOfBirth: '1988-03-14', doctor: null }, today: '2026-09-04', answers: {} })
+    expect(form.pages).toHaveLength(9)
+
+    expect(await t.patient('POST', `${code}/answers`, { answers: PENICILLIN })).toEqual([200, { answered: 1, total: 44 }])
+    expect((await card(t, id)).survey).toEqual({ state: 'Open', answered: 1, total: 44 })
+    expect((await t.patient('GET', code))[1].answers).toEqual(PENICILLIN)
+
+    expect(await t.patient('POST', `${code}/sign`, signed({ detailsNote: 'Sai ngày sinh' }))).toEqual([200, { signed: true }])
+    expect(await card(t, id)).toMatchObject({ allergies: 'Penicillin', survey: { state: 'Signed', time: '17:00', note: 'Sai ngày sinh' } })
+    expect(t.row("SELECT recorded_by, action, after_summary FROM clinical_entry_log WHERE entity_type = 'HealthRecord' ORDER BY rowid DESC LIMIT 1"))
+      .toEqual({ recorded_by: id, action: 'Created', after_summary: 'Allergies: Penicillin · Medications: Không · Conditions: Không' })
+    expect(t.row('SELECT signer, signer_name, details_note, signature FROM health_survey WHERE code = ?', code))
+      .toEqual({ signer: 'Patient', signer_name: null, details_note: 'Sai ngày sinh', signature: SIGNATURE })
+  })
+
+  it('is one form a day: pressed again it is the same, and after signing a new one', async () => {
+    const t = setup()
+    const id = await arrive(t)
+    const code = await open(t, id)
+    expect(await open(t, id)).toBe(code)
+    await t.patient('POST', `${code}/sign`, signed())
+    expect(await open(t, id)).not.toBe(code)
+  })
+
+  it('the link closes once signed and says nothing about the patient; at midnight it is gone', async () => {
+    const t = setup()
+    const id = await arrive(t)
+    const code = await open(t, id)
+    const other = await open(t, 'u-pat03')
+    await t.patient('POST', `${code}/sign`, signed())
+    for (const answer of [await t.patient('GET', code), await t.patient('POST', `${code}/answers`, { answers: {} }), await t.patient('POST', `${code}/sign`, signed())]) {
+      expect(answer).toMatchObject([409, { error: { code: 'HEALTH_SURVEY_SIGNED' } }])
+      expect(JSON.stringify(answer)).not.toContain('Mai')
+    }
+    t.setNow('2026-09-04T16:59:59Z')
+    expect((await t.patient('GET', other))[0]).toBe(200)
+    t.setNow('2026-09-04T17:00:00Z')
+    for (const gone of [other, code, 'made-up']) expect(await t.patient('GET', gone)).toMatchObject([404, { error: { code: 'HEALTH_SURVEY_LINK_UNKNOWN' } }])
+    expect(await t.patient('POST', `${other}/sign`, signed())).toMatchObject([404, {}])
+    expect(await open(t, 'u-pat03')).not.toBe(other)
+  })
+
+  it('is not signed with a question left, an answer it does not offer, no name for a guardian, or anything but a PNG', async () => {
+    const t = setup()
+    const code = await open(t, 'u-pat03')
+    const refused = async (body: object) => { const [status, b] = await t.patient('POST', `${code}/sign`, body); return [status, b.error.code, b.error.field] }
+    const rest = Object.fromEntries(Object.entries(allNo()).filter(([id]) => id !== 'm9'))
+    expect(await refused(signed({ answers: rest }))).toEqual([422, 'HEALTH_SURVEY_INCOMPLETE', 'm9'])
+    expect(await refused(signed({ answers: allNo({ m7: { choice: 'Maybe', options: [], detail: '' } }) }))).toEqual([422, 'HEALTH_SURVEY_ANSWER_UNKNOWN', 'm7'])
+    expect(await refused(signed({ signer: 'Guardian' }))).toEqual([400, 'VALIDATION_FAILED', 'signerName'])
+    expect(await refused(signed({ signature: 'data:image/svg+xml;base64,PHN2Zz4=' }))).toEqual([400, 'VALIDATION_FAILED', 'signature'])
+    expect(t.row('SELECT signed_at FROM health_survey WHERE code = ?', code)).toEqual({ signed_at: null })
+    expect((await t.patient('POST', `${code}/sign`, signed({ signer: 'Guardian', signerName: 'Lê Văn Bình' })))[0]).toBe(200)
+  })
+
+  it.each(['clinical_entry_log', 'health_record'])('rolls back: when %s cannot be written, the form is not signed', async (table) => {
+    const t = setup()
+    const id = await arrive(t)
+    const code = await open(t, id)
+    t.breakWritesTo(table)
+    expect((await t.patient('POST', `${code}/sign`, signed()))[0]).toBe(500)
+    expect(t.row('SELECT signed_at, answers FROM health_survey WHERE code = ?', code)).toEqual({ signed_at: null, answers: '{}' })
+    expect(await card(t, id)).toMatchObject({ allergies: null, survey: { state: 'Open' } })
+  })
+
+  it('asks on the card only on a first visit; nobody who is not a patient gets a form', async () => {
+    const t = setup()
+    const id = await arrive(t)
+    const plan = { personId: id, doctorId: 'st-doc04', title: 'Điều trị', paymentMode: 'PerSession' }
+    expect((await t.post('/plans', plan))[0]).toBe(201)
+    // A plan made on this first visit does not make them known here; one from an earlier day does.
+    expect((await card(t, id)).survey).toEqual({ state: 'Missing' })
+    t.setNow('2026-09-05T02:00:00Z')
+    expect((await card(t, id)).survey).toBeNull()
+    expect((await t.post('/patients/nobody/health-survey'))[0]).toBe(404)
+  })
+})

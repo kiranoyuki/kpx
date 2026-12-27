@@ -22,7 +22,7 @@ export function useManagerApi(): (options?: TestApiOptions) => ManagerApi {
     for (const t of open.splice(0)) await t.close()
   })
   return (options = {}) => {
-    const t = createTestApi({ ...options, routes: { clinic: [...CLINIC_ROUTES] } })
+    const t = createTestApi({ ...options, routes: { ...options.routes, clinic: [...CLINIC_ROUTES] } })
     open.push(t)
     const send = async (method: 'GET' | 'POST', path: string, payload?: object, key?: string): Promise<[number, any]> => {
       const r = await t.inject({

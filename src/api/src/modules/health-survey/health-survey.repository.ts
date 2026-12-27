@@ -1,0 +1,68 @@
+/** SQL for the patient's health survey (`health_survey`, module 14). */
+
+import { sql, type Tx } from '@kpx/db'
+
+import type { Instant } from '../../shared/time.js'
+import type { Span } from '../desk/clinic-day.js'
+import type { Answers } from './domain/answers.js'
+
+export interface SurveyRow {
+  id: string
+  patient_id: string
+  person_id: string
+  code: string
+  answers: string
+  expires_at: string
+  signed_at: string | null
+  details_note: string | null
+}
+
+const surveys = (tx: Tx) =>
+  tx.qb.selectFrom('health_survey as s').innerJoin('patient_profile as pp', 'pp.id', 's.patient_id')
+    .select(['s.id as id', 's.patient_id as patient_id', 'pp.user_id as person_id', 's.code as code', 's.answers as answers', 's.expires_at as expires_at', 's.signed_at as signed_at', 's.details_note as details_note'])
+
+export const answersOf = (row: { answers: string }): Answers => JSON.parse(row.answers) as Answers
+
+export const surveyByCode = (tx: Tx, code: string): SurveyRow | undefined => tx.get<SurveyRow>(surveys(tx).where('s.code', '=', code))
+
+export const latestSurvey = (tx: Tx, personId: string): SurveyRow | undefined =>
+  tx.get<SurveyRow>(surveys(tx).where('pp.user_id', '=', personId).orderBy(sql`datetime(s.opened_at)`, 'desc').orderBy(sql`s.rowid`, 'desc').limit(1))
+
+export const hasSigned = (tx: Tx, personId: string): boolean =>
+  tx.get(surveys(tx).where('pp.user_id', '=', personId).where('s.signed_at', 'is not', null).limit(1)) !== undefined
+
+/** Whether they were here before today: a visit that ended, an appointment that was kept, or a plan made on an earlier day. */
+export function wasHereBefore(tx: Tx, personId: string, today: Span): boolean {
+  const visit = tx.qb.selectFrom('visit').select('id').where('person_id', '=', personId).where('status', '=', 'Closed').limit(1)
+  const kept = tx.qb.selectFrom('appointment').select('id').where('person_id', '=', personId).where('status', '=', 'Completed').limit(1)
+  const plan = tx.qb.selectFrom('treatment_plan as p').innerJoin('patient_profile as pp', 'pp.id', 'p.patient_id').select('p.id as id')
+    .where('pp.user_id', '=', personId).where(sql<boolean>`datetime(p.created_at) < ${today.from}`).limit(1)
+  return tx.get(visit) !== undefined || tx.get(kept) !== undefined || tx.get(plan) !== undefined
+}
+
+export function insertSurvey(tx: Tx, s: { id: string; patientId: string; code: string; version: number; openedBy: string; openedAt: Instant; expiresAt: Instant }): void {
+  tx.run(tx.qb.insertInto('health_survey').values({
+    id: s.id, patient_id: s.patientId, code: s.code, questions_version: s.version, opened_by: s.openedBy, opened_at: s.openedAt, expires_at: s.expiresAt,
+  }))
+}
+
+export function keepAnswers(tx: Tx, id: string, answers: Answers): void {
+  tx.run(tx.qb.updateTable('health_survey').set({ answers: JSON.stringify(answers) }).where('id', '=', id).where('signed_at', 'is', null))
+}
+
+export function signRow(tx: Tx, id: string, s: { answers: Answers; detailsNote: string | null; signer: string; signerName: string | null; signature: string; at: Instant }): void {
+  tx.run(tx.qb.updateTable('health_survey').set({
+    answers: JSON.stringify(s.answers), details_note: s.detailsNote, signer: s.signer, signer_name: s.signerName, signature: s.signature, signed_at: s.at,
+  }).where('id', '=', id).where('signed_at', 'is', null))
+}
+
+export interface FormPerson { full_name: string; phone: string; date_of_birth: string | null; doctor: string | null }
+
+/** What the form greets them with; the doctor is the one booked for the visit they are here on. */
+export const formPerson = (tx: Tx, personId: string): FormPerson | undefined =>
+  tx.get<FormPerson>(
+    tx.qb.selectFrom('app_user as u')
+      .leftJoin('visit as v', (j) => j.onRef('v.person_id', '=', 'u.id').on('v.status', 'not in', ['Closed', 'LeftWithoutBeingSeen']))
+      .leftJoin('appointment as a', 'a.id', 'v.appointment_id').leftJoin('staff_profile as sp', 'sp.id', 'a.doctor_id').leftJoin('app_user as d', 'd.id', 'sp.user_id')
+      .select(['u.full_name as full_name', 'u.phone as phone', 'u.date_of_birth as date_of_birth', 'd.full_name as doctor']).where('u.id', '=', personId),
+  )
