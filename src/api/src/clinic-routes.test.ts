@@ -79,18 +79,18 @@ describe('who signs in', () => {
 })
 
 describe('who it is written down for', () => {
-  const chart = (t: TestApi, extra: object) =>
+  const chart = (t: TestApi, toothCode: string, extra: object) =>
     t.inject({
       method: 'POST', url: '/api/clinic/patients/u-pat03/findings', as: 'u-mgr01',
-      payload: { findings: [{ toothCode: '46', surfaces: 'O', conditionType: 'Caries' }], ...extra },
+      payload: { findings: [{ toothCode, surfaces: 'O', conditionType: 'Caries' }], ...extra },
     })
   const recordedBy = (t: TestApi, id: string | undefined) =>
     t.db.sqlite.prepare('SELECT recorded_by FROM clinical_entry_log WHERE entity_id = ?').get(id)
 
   it('the person named in doneBy; the manager when nobody is named — never a refusal', async () => {
     const t = api()
-    const named = await chart(t, { doneBy: 'u-doc04' })
-    const blank = await chart(t, {})
+    const named = await chart(t, '46', { doneBy: 'u-doc04' })
+    const blank = await chart(t, '47', {})
     expect([named.statusCode, blank.statusCode]).toEqual([201, 201])
     expect(recordedBy(t, named.json().findings[0]?.id)).toEqual({ recorded_by: 'u-doc04' })
     expect(recordedBy(t, blank.json().findings[0]?.id)).toEqual({ recorded_by: 'u-mgr01' })

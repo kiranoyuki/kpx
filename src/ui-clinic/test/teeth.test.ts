@@ -59,7 +59,7 @@ describe('how a tooth is drawn', () => {
     expect(toothLook(chart([gone]), '26')).toBe('k-gone')
     expect(toothLook(chart([gone, finding({ id: 'i', conditionType: 'Implant', layer: 'Fixed' })]), '26')).toBe('k-fixed')
     expect(toothLook(chart([finding()]), '27')).toBe('')
-    expect(toothLook(chart([finding({ conditionType: 'TiltedBuccal', layer: 'Note', surfaces: null })]), '26')).toBe('')
+    expect(toothLook(chart([finding({ conditionType: 'TiltedBuccal', layer: 'Note', surfaces: null })]), '26')).toBe('k-noted')
     expect(toothLook(chart([finding({ conditionType: 'Attention', layer: 'Watch', surfaces: null })]), '26')).toBe('k-watch')
   })
 })

@@ -18,9 +18,11 @@ import { HealthSheet } from '../people/HealthSheet'
 import { ItemActions } from '../planning/ItemActions'
 import { usePlanForms } from '../planning/usePlanForms'
 import type { ChartFinding, ChartProcedure, ClinicalOptions, ClinicalTrail, ClinicalTrailEntry, PatientChart } from './api'
+import { ByCondition, ByTabs } from './ByCondition'
+import { FindingDialog } from './FindingDialog'
 import { Odontogram } from './Odontogram'
 import { recordMessages } from './recordMessages'
-import { isCurrent, isMilk, isTreated, itemsFor, itemsOn, unplanned } from './teeth'
+import { byPlace, isCurrent, isMilk, isTreated, itemsFor, itemsOn, unplanned } from './teeth'
 import { useFindingWords } from './useFindingWords'
 import { useRecordForms } from './useRecordForms'
 
@@ -48,6 +50,8 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
   const panel = useRef<HTMLDivElement>(null)
   const [milkOn, setMilkOn] = useState(false)
   const [wrongShown, setWrongShown] = useState(false)
+  const [recording, setRecording] = useState(false)
+  const [by, setBy] = useState<'tooth' | 'condition'>('tooth')
 
   const live = plan !== undefined && !CLOSED.includes(plan.status)
   const working = plan?.procedures.filter((i) => !['Declined', 'Skipped'].includes(i.status)) ?? []
@@ -78,7 +82,8 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
 
   const rank = (f: ChartFinding): number => (open.has(f.id) ? 0 : isCurrent(f) ? 1 : 2)
   const wrong = chart.findings.filter((f) => f.status === 'EnteredInError').length
-  const rows = chart.findings.filter((f) => wrongShown || f.status !== 'EnteredInError').sort((a, b) => rank(a) - rank(b) || b.observedAt.localeCompare(a.observedAt))
+  const rows = chart.findings.filter((f) => f.status !== 'Replaced' && (wrongShown || f.status !== 'EnteredInError')).sort((a, b) => rank(a) - rank(b) || b.observedAt.localeCompare(a.observedAt) || byPlace(a, b))
+  const show = (code: string) => { pick(code); panel.current?.scrollIntoView({ block: 'center' }) }
 
   return (
     <div className="k-split">
@@ -90,7 +95,8 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
               <div className="k-row" style={{ justifyContent: 'space-between' }}>
                 <div><h3 className="k-big">{t('tooth', { code: selected.code })}</h3><p className="k-sub">{language === 'vi' ? selected.nameVi : selected.name}</p></div>
                 <div className="k-row">
-                  <Button onClick={() => forms.record(personId, selected, language === 'vi' ? selected.nameVi : selected.name, options, plan?.doctorUserId)}>{t('record')}</Button>
+                  <Button onClick={() => setRecording(true)}>{t('record')}</Button>
+                  {recording && <FindingDialog personId={personId} teeth={[selected.code]} options={options} doctorUserId={plan?.doctorUserId} onClose={() => setRecording(false)} />}
                   {live && <Button onClick={() => void planForms.add(plan, selected)}>{t('addItem')}</Button>}
                 </div>
               </div>
@@ -128,8 +134,16 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
           )}
         </Sheet>
 
-        <Sheet title={t('findings')} extra={wrong > 0 && <button type="button" className="k-link k-sub" onClick={() => setWrongShown(!wrongShown)}>{wrongShown ? t('hideWrong') : t('showWrong', { n: wrong })}</button>}>
-          {rows.length === 0 ? <Empty>{t('noFindings')}</Empty> : (
+        <Sheet
+          title={t('findings')}
+          extra={(
+            <div className="k-row">
+              {wrong > 0 && by === 'tooth' && <button type="button" className="k-link k-sub" onClick={() => setWrongShown(!wrongShown)}>{wrongShown ? t('hideWrong') : t('showWrong', { n: wrong })}</button>}
+              <ByTabs by={by} onChange={setBy} />
+            </div>
+          )}
+        >
+          {rows.length === 0 ? <Empty>{t('noFindings')}</Empty> : by === 'condition' ? <ByCondition lines={current} onPick={show} /> : (
             <div className="k-scroll">
               <table>
                 <thead><tr><th>{t('col.tooth')}</th><th>{t('state')}</th><th>{t('work')}</th><th>{t('col.by')}</th></tr></thead>
@@ -139,7 +153,7 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
                     const items = f.layer === 'Fixed' ? itemsOn(chart, f.toothCode).filter((p) => p.status === 'Completed') : itemsFor(chart, f)
                     return (
                       <tr key={f.id} data-testid="record-row" className={isCurrent(f) ? '' : 'k-off'}>
-                        <td><button type="button" className="k-link k-num" onClick={() => { pick(f.toothCode); panel.current?.scrollIntoView({ block: 'center' }) }}><b>{f.toothCode}</b></button></td>
+                        <td><button type="button" className="k-link k-num" onClick={() => show(f.toothCode)}><b>{f.toothCode}</b></button></td>
                         <td>
                           <span className={f.status === 'EnteredInError' ? 'k-strike' : undefined}>{words.state(f)}</span>{' '}
                           {flag(f)}
@@ -151,7 +165,7 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
                             : items.length === 0 ? <span className="k-dim">{t('noItem')}</span>
                             : items.map((p) => <div key={p.id}>{itemLine(p)}</div>)}
                         </td>
-                        <td className="k-sub">{seen(f)}</td>
+                        <td className="k-sub"><div className="k-whos">{seen(f)}</div></td>
                       </tr>
                     )
                   })}
@@ -219,7 +233,10 @@ function RecentEntries({ personId, chart, itemName }: { personId: string; chart:
   }
   // A session dropped with its item is not work done; the plan's history tells that one.
   const dropped = new Set(chart.procedures.flatMap((p) => p.sessions.filter((s) => s.status === 'Cancelled').map((s) => s.id)))
-  const entries = trail.data.entries.filter((e) => !dropped.has(e.entityId)).slice(0, RECENT)
+  // A line that took another's place says it once: the old one being replaced is not news.
+  const replaced = new Set(chart.findings.filter((f) => f.status === 'Replaced').map((f) => f.id))
+  const told = trail.data.entries.filter((e) => !dropped.has(e.entityId) && !(e.action === 'Updated' && replaced.has(e.entityId)))
+  const entries = told.slice(0, RECENT)
   return (
     <Sheet title={t('recent')}>
       {entries.length === 0 ? <Empty>{t('none')}</Empty> : (

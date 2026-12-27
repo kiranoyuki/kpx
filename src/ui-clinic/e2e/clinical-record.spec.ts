@@ -43,24 +43,18 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
   await tooth(page, '26').click()
   await expect(page).toHaveURL(new RegExp(`/plans/${planId}/record/26$`))
   await main(page).getByRole('button', { name: 'Record condition' }).click()
-  await dialog(page).getByLabel('Condition').click()
   // Found without its accents.
-  await page.keyboard.type('rang sau')
-  await page.keyboard.press('Enter')
-  await dialog(page).getByRole('checkbox', { name: /Occlusal/ }).check()
-  await dialog(page).getByRole('checkbox', { name: /Mesial/ }).check()
-  await dialog(page).getByLabel('How deep the decay is').click()
-  await page.keyboard.type('S2')
-  await page.keyboard.press('Enter')
-  await dialog(page).getByLabel('Class').click()
-  await page.keyboard.type('1')
-  await page.keyboard.press('Enter')
+  await dialog(page).getByRole('searchbox', { name: 'Find a condition' }).fill('sau rang s2')
+  await dialog(page).getByRole('button', { name: /Sâu răng S2$/ }).click()
+  await dialog(page).getByRole('checkbox', { name: 'Tooth 26, occlusal surface' }).check()
+  await dialog(page).getByRole('checkbox', { name: 'Tooth 26, mesial surface' }).check()
+  await dialog(page).locator('.ant-segmented-item', { hasText: '1' }).click()
   await save(page, 'Save to record')
-  await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Răng sâu S2 MO, class 1')
+  await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Sâu răng S2 MO, class 1')
 
   // The plan says it is not covered, and still leads back to the tooth's record.
   await page.getByRole('link', { name: 'Plan', exact: true }).click()
-  await expect(page.getByTestId('unplanned')).toContainText('Tooth 26, Răng sâu S2 MO, class 1. Not in any plan yet.')
+  await expect(page.getByTestId('unplanned')).toContainText('Tooth 26, Sâu răng S2 MO, class 1. Not in any plan yet.')
   await main(page).getByRole('button', { name: 'Choose tooth 26' }).click()
   await page.getByRole('link', { name: 'See the record' }).click()
 
@@ -74,7 +68,7 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
   await expect(dialog(page).locator('output')).toContainText('(2 ×')
   await save(page, 'Add to plan')
   await expect(page.getByText('Not in any plan')).toHaveCount(0)
-  await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Răng sâu S2 MO, class 1, in this plan')
+  await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Sâu răng S2 MO, class 1, in this plan')
 
   // Worked from the record.
   await panel.getByRole('button', { name: 'Patient agrees' }).click()
@@ -86,7 +80,7 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
   await save(page, 'Save and finish the item')
 
   await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Miếng trám MO, in this plan')
-  await expect(page.getByTestId('record-row').filter({ hasText: 'Răng sâu S2 MO' })).toContainText('Treated')
+  await expect(page.getByTestId('record-row').filter({ hasText: 'Sâu răng S2 MO' })).toContainText('Treated')
   const session = page.getByTestId('session-done')
   await expect(session).toContainText('Composite Filling, Standard composite, #26')
   await expect(session).toContainText('Shade A2.')

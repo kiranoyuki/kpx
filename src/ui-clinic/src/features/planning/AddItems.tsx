@@ -19,10 +19,10 @@ import { useLanguage } from '../../shared/i18n/language'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
 import type { ClinicalOptions, PatientChart } from '../clinical/api'
+import { FindingDialog } from '../clinical/FindingDialog'
 import { recordMessages } from '../clinical/recordMessages'
 import { isCurrent } from '../clinical/teeth'
 import { useFindingWords } from '../clinical/useFindingWords'
-import { useRecordForms } from '../clinical/useRecordForms'
 import { planMessages } from './messages'
 import { byTooth, NOTHING, price, type Picked, type Service } from './pick'
 
@@ -77,7 +77,6 @@ function AddForm({ plan, chart, options, clinical, picked, onPick, onAdded, item
   const words = useFindingWords()
   const nameOf = useServiceName()
   const language = useLanguage()
-  const record = useRecordForms(chart)
   const people = usePeople()
   const seesMoney = useSeesMoney()
   const queryClient = useQueryClient()
@@ -87,6 +86,7 @@ function AddForm({ plan, chart, options, clinical, picked, onPick, onAdded, item
   const [why, setWhy] = useState('')
   const [doneBy, setDoneBy] = useState<string | undefined>(plan.doctorUserId)
   const [saving, setSaving] = useState(false)
+  const [recording, setRecording] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
   const { service, usual, materials, material, lines, unitVnd, units, missing } = price(picked, options, chart)
@@ -138,7 +138,8 @@ function AddForm({ plan, chart, options, clinical, picked, onPick, onAdded, item
           <p className="k-sub">{only !== undefined ? fullName(only.code) : picked.teeth.length > 0 ? t('letGo') : t('noTooth')}</p>
         </div>
         <div className="k-row">
-          {only !== undefined && <Button onClick={() => record.record(plan.personId, only, fullName(only.code), clinical, plan.doctorUserId)}>{r('record')}</Button>}
+          {picked.teeth.length > 0 && <Button onClick={() => setRecording(true)}>{r('record')}</Button>}
+          {recording && <FindingDialog personId={plan.personId} teeth={picked.teeth} options={clinical} doctorUserId={plan.doctorUserId} onClose={() => setRecording(false)} />}
           <button type="button" className="k-link k-sub" onClick={() => onPick(NOTHING)}>{t('clear')}</button>
         </div>
       </div>

@@ -130,6 +130,7 @@ const WRITERS: Record<(typeof CLINICAL_TABLES)[number], Record<string, 'logged' 
   tooth_condition: {
     'modules/clinical/clinical.repository.ts#insertFinding': 'logged',
     'modules/clinical/clinical.repository.ts#markFindingEnteredInError': 'logged',
+    'modules/clinical/clinical.repository.ts#replaceFinding': 'logged',
     'modules/clinical/clinical.repository.ts#resolveFinding': 'logged',
   },
   procedure_session: {

@@ -80,7 +80,8 @@ export interface ChartFinding {
   conditionType: string
   conditionName: string
   layer: Layer
-  status: 'Active' | 'Monitoring' | 'Resolved' | 'EnteredInError'
+  /** Replaced: a later line took its place, and it is kept as it was. */
+  status: 'Active' | 'Monitoring' | 'Resolved' | 'EnteredInError' | 'Replaced'
   /** S1 to S4, on decay. */
   decayLevel: number | null
   /** Phân loại, 0 to 4. */

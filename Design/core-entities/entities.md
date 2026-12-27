@@ -607,7 +607,7 @@ A clinical finding on one tooth for one patient: what the dentist observed, when
 | decayLevel | integer | nullable — S1 to S4, on decay only |
 | grade | integer | nullable — the clinic's *Phân loại*, 0 to 4 |
 | severity | enum | nullable — Mild, Moderate, Severe. Read only: what entries from before *Phân loại* said (2026-12-26) |
-| replacesId | UUID | FK → ToothCondition; nullable, unique — the entry this one corrects |
+| replacesId | UUID | FK → ToothCondition; nullable, unique — the entry this one takes the place of: the same condition found again, or a correction |
 | note | text | |
 | observedDuringProcedureId | UUID | FK → TreatmentProcedure; nullable — the visit these findings were charted at, usually a Consultation. Groups a whole exam without needing an examination entity |
 | observedBy | UUID | FK → User (the clinician who charted it) |
