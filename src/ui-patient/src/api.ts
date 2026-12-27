@@ -55,10 +55,28 @@ export interface TreatmentPlan {
   discounts: PlanDiscount[]
 }
 
+export interface SurveyOption { value: string; label: string }
+/** One question of the clinic's form. The API words it and says what may be answered; `opensOn` is the choice that opens the options and the box. */
+export interface SurveyQuestion {
+  id: string; number: string; text: string; short: string; hint: string | null; choices: SurveyOption[]; opensOn: string | null
+  options: SurveyOption[]; detail: string | null; notice: string[]; isPrivate: boolean
+}
+export interface SurveyPage { part: 'Medical' | 'Dental'; title: string; questions: SurveyQuestion[] }
+export interface SurveyAnswer { choice: string | null; options: string[]; detail: string }
+export type SurveyAnswers = Record<string, SurveyAnswer>
+export interface SurveyForm {
+  patient: { fullName: string; phone: string; dateOfBirth: string | null; doctor: string | null }
+  today: string; pages: SurveyPage[]; answers: SurveyAnswers
+}
+export interface SignedSurvey { answers: SurveyAnswers; detailsNote: string | null; signer: 'Patient' | 'Guardian'; signerName: string | null; signature: string }
+
 export const publicApi = {
   services: () => request<{ services: Service[] }>('/services'),
   submit: (body: NewRequest) => request<{ reference: string; status: RequestStatus }>('/booking-requests', { method: 'POST', body: JSON.stringify(body) }),
   status: (reference: string) => request<{ reference: string; status: RequestStatus }>(`/booking-requests/${encodeURIComponent(reference)}`),
+  survey: (code: string) => request<SurveyForm>(`/health-surveys/${encodeURIComponent(code)}`),
+  saveSurvey: (code: string, answers: SurveyAnswers) => request<{ answered: number; total: number }>(`/health-surveys/${encodeURIComponent(code)}/answers`, { method: 'POST', body: JSON.stringify({ answers }) }),
+  signSurvey: (code: string, body: SignedSurvey) => request<{ signed: true }>(`/health-surveys/${encodeURIComponent(code)}/sign`, { method: 'POST', body: JSON.stringify(body) }),
   mockPatients: () => request<{ patients: MockPatient[] }>('/mock-patients'),
 }
 

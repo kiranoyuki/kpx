@@ -12,6 +12,7 @@ import { useServiceName } from '../../shared/desk/useServiceName'
 import { useLanguage } from '../../shared/i18n/language'
 import { useT } from '../../shared/i18n/messages'
 import { useMoneyForms } from '../cashier/useMoneyForms'
+import { SurveyLine } from '../people/SurveyLine'
 import { calendarMessages } from '../scheduling/deskMessages'
 import { useAppointmentForms } from '../scheduling/useAppointmentForms'
 import { useBooking } from '../scheduling/useBooking'
@@ -91,6 +92,7 @@ function Card({ visit: v, day }: { visit: VisitCard; day: Today }) {
     <article className="k-card" data-testid="visit-card">
       <div><h3><PatientLink id={v.personId} name={v.patient} /></h3><div className="k-sub">{v.reason}</div></div>
       {allergy !== null && <div><span className="k-flag k-red">{d('allergy', { what: allergy })}</span></div>}
+      <SurveyLine visit={v} />
       {v.waits.map((w) => (
         <div key={w.id} className="k-notice">
           {w.expected === null ? t.value('reason', w.reason) : t('expected', { reason: t.value('reason', w.reason), time: w.expected })}{w.late && <b> ({t('late')})</b>}

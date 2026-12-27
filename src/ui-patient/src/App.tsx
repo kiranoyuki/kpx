@@ -9,6 +9,7 @@ import { PublicLayout } from './Layout'
 import { Contact, Home, Services, Visit } from './pages/Info'
 import { Portal } from './pages/Portal'
 import { Book, Check } from './pages/Requests'
+import { Welcome } from './pages/welcome/Welcome'
 
 export function App() {
   const [lang, setLangState] = useState<Lang>(savedLang)
@@ -21,6 +22,8 @@ export function App() {
       <ConfigProvider locale={lang === 'vi' ? viVN : enUS} theme={{ token: { colorPrimary: '#0b5cad', fontSize: 15 } }}>
         <BrowserRouter>
           <Routes>
+            {/* Its own screen, without the menu: a patient filling in a form has one thing to do. */}
+            <Route path="welcome/:code" element={<Welcome />} />
             <Route element={<PublicLayout />}>
               <Route index element={<Home />} />
               <Route path="services" element={<Services />} />
