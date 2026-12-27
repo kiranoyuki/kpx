@@ -46,6 +46,7 @@ export interface ChartFinding {
   /** What an entry from before Phân loại (2026-12-26) said instead. */
   severity: string | null
   note: string | null
+  observedById: string
   observedByName: string
   observedByRole: string
   observedAt: string
@@ -153,6 +154,7 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
         grade: row.grade,
         severity: row.severity,
         note: row.note,
+        observedById: row.observed_by,
         observedByName: row.observed_by_name,
         observedByRole: row.observed_by_role,
         observedAt: canonicalStamp(row.observed_at),

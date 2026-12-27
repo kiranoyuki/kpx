@@ -10,11 +10,12 @@
  * the plan row holds the `patient_profile` id, resolved here.
  */
 
-import type { Transactor } from '@kpx/db'
+import type { Transactor, Tx } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
 import { unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
+import type { Instant } from '../../shared/time.js'
 import type { PaymentMode } from './domain/quote.js'
 import { insertPlan, insertPlanDecision, patientProfileOf, staffExists } from './planning.repository.js'
 
@@ -51,38 +52,40 @@ export interface CreatedPlan {
 }
 
 export function createPlan({ input, tx, clock, ids, actingUserId }: CreatePlanDeps): CreatedPlan {
-  return tx.write((t) => {
-    const patient = patientProfileOf(t, input.personId)
-    if (patient === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'personId')
-    if (!staffExists(t, input.doctorId)) {
-      throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'doctorId')
-    }
+  return tx.write((t) => createWithin(t, { input, createdAt: clock.now(), ids, actingUserId }))
+}
 
-    const id = ids.next()
-    const createdAt = clock.now()
-    insertPlan(t, {
-      id,
-      patientId: patient.id,
-      doctorId: input.doctorId,
-      title: input.title,
-      paymentMode: input.paymentMode,
-      startDate: input.startDate,
-      notes: input.notes,
-      createdAt,
-    })
-    insertPlanDecision(t, { id: ids.next(), planId: id, fromStatus: null, toStatus: 'Draft', decidedBy: actingUserId, decidedAt: createdAt, reason: null })
+/** One plan, inside the caller's write. */
+export function createWithin(t: Tx, { input, createdAt, ids, actingUserId }: { input: CreatePlanInput; createdAt: Instant; ids: Ids; actingUserId: string }): CreatedPlan {
+  const patient = patientProfileOf(t, input.personId)
+  if (patient === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'personId')
+  if (!staffExists(t, input.doctorId)) {
+    throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'doctorId')
+  }
 
-    return {
-      id,
-      patientId: patient.id,
-      personId: input.personId,
-      doctorId: input.doctorId,
-      title: input.title,
-      status: 'Draft',
-      paymentMode: input.paymentMode,
-      startDate: input.startDate,
-      notes: input.notes,
-      createdAt,
-    }
+  const id = ids.next()
+  insertPlan(t, {
+    id,
+    patientId: patient.id,
+    doctorId: input.doctorId,
+    title: input.title,
+    paymentMode: input.paymentMode,
+    startDate: input.startDate,
+    notes: input.notes,
+    createdAt,
   })
+  insertPlanDecision(t, { id: ids.next(), planId: id, fromStatus: null, toStatus: 'Draft', decidedBy: actingUserId, decidedAt: createdAt, reason: null })
+
+  return {
+    id,
+    patientId: patient.id,
+    personId: input.personId,
+    doctorId: input.doctorId,
+    title: input.title,
+    status: 'Draft',
+    paymentMode: input.paymentMode,
+    startDate: input.startDate,
+    notes: input.notes,
+    createdAt,
+  }
 }

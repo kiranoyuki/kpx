@@ -26,7 +26,7 @@ export function FromRecord({ plan, services, open, onChooseTooth, onAdded }: { p
   const [chosen, setChosen] = useState<Chosen>({})
   /** The line chosen for last: only there is it offered for the others like it. */
   const [last, setLast] = useState<string | null>(null)
-  const { add, saving, problem } = useAddBatch(plan.id, (ids) => { setChosen({}); onAdded(ids) })
+  const { add, saving, problem } = useAddBatch(`/plans/${plan.id}`, (ids) => { setChosen({}); onAdded(ids) })
 
   const rows = rowsOf(services, open)
   const items = itemsFrom(rows, chosen)

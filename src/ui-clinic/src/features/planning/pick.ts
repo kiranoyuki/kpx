@@ -71,3 +71,10 @@ export function linesOf(picked: Picked, service: Service | undefined, open: read
   if (PLACES[service.toothScope] === undefined) return [{ teeth: on(all) }]
   return picked.areas.map((area) => ({ area, teeth: on(all.filter((f) => inArea(f.toothCode, area))) }))
 }
+
+/** What is open on the chosen teeth and stays open once these items are added, as the record will tell it (`itemsFor` in `teeth.ts`): a film treats nothing. */
+export function stillOpen(picked: Picked, service: Service, lines: readonly Line[], open: readonly ChartFinding[]): ChartFinding[] {
+  const treats = (f: ChartFinding) => lines.some((line) => line.teeth.some((x) => x.toothCode === f.toothCode
+    && (x.addressesConditionId === f.id || (f.surfaces === null && f.usualWork !== null && f.usualWork === service.usualWork) || (x.addressesConditionId === undefined && service.resultingConditionType !== null))))
+  return lines.length === 0 ? [] : open.filter((f) => picked.teeth.includes(f.toothCode) && !treats(f))
+}

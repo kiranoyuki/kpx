@@ -2,7 +2,7 @@ import { defineMessages } from '../../shared/i18n/messages'
 
 export const recordMessages = defineMessages({
   en: {
-    title: 'Clinical record', open: 'Open record', none: 'Nothing on the record yet.', noPlan: 'This patient has no open plan. Once there is one, this record is inside it.',
+    title: 'Clinical record', open: 'Open record', none: 'Nothing on the record yet.', noPlan: 'This patient has no open plan. Adding the first item creates one.',
     chart: 'Tooth chart', showMilk: 'Show milk teeth', hideMilk: 'Hide milk teeth', 'legend.care': 'Needs treatment', 'legend.watch': 'Watching', 'legend.fixed': 'Restored', 'legend.noted': 'Only noted', 'legend.gone': 'Missing or not erupted', 'legend.planned': 'In this plan',
     tooth: 'Tooth {code}', inPlan: 'in this plan', pick: 'Choose a tooth on the chart to see and record its condition.',
     state: 'Condition', work: 'Treatment', nothingHere: 'Nothing recorded on this tooth.', noWork: 'No item for this tooth yet.', record: 'Record condition', addItem: 'Add item', addToPlan: 'Add to plan', watching: 'Watching', mistake: 'Mistake',
@@ -23,7 +23,7 @@ export const recordMessages = defineMessages({
     materialTitle: 'Record material used', materialIntro: '{what}. Taken from the lot that expires first.', materialOk: 'Record material', materialDone: 'Material recorded.', material: 'Material', left: '{name}, {n} {unit} left', quantity: 'Quantity',
   },
   vi: {
-    title: 'Hồ sơ lâm sàng', open: 'Mở hồ sơ', none: 'Chưa ghi nhận tình trạng nào.', noPlan: 'Bệnh nhân chưa có dịch vụ điều trị đang mở. Khi có, hồ sơ này nằm ngay trong đó.',
+    title: 'Hồ sơ lâm sàng', open: 'Mở hồ sơ', none: 'Chưa ghi nhận tình trạng nào.', noPlan: 'Bệnh nhân chưa có dịch vụ điều trị đang mở. Khi thêm dịch vụ đầu tiên, kế hoạch sẽ được tạo cùng lúc.',
     chart: 'Sơ đồ răng', showMilk: 'Hiện răng sữa', hideMilk: 'Ẩn răng sữa', 'legend.care': 'Cần điều trị', 'legend.watch': 'Theo dõi', 'legend.fixed': 'Đã phục hồi', 'legend.noted': 'Chỉ ghi nhận', 'legend.gone': 'Mất hoặc chưa mọc', 'legend.planned': 'Đã có dịch vụ',
     tooth: 'Răng {code}', inPlan: 'đã có dịch vụ', pick: 'Bấm vào một răng trên sơ đồ để xem và ghi tình trạng.',
     state: 'Tình trạng', work: 'Điều trị', nothingHere: 'Chưa ghi nhận gì trên răng này.', noWork: 'Chưa có dịch vụ nào cho răng này.', record: 'Ghi tình trạng', addItem: 'Thêm dịch vụ', addToPlan: 'Thêm dịch vụ', watching: 'Theo dõi', mistake: 'Ghi nhầm',

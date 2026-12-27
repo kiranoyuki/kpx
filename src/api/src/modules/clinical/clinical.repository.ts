@@ -538,6 +538,7 @@ export interface FindingRow {
   grade: number | null
   severity: string | null
   note: string | null
+  observed_by: string
   observed_by_name: string
   observed_by_role: string
   observed_at: string
@@ -565,6 +566,7 @@ export function findingsOf(tx: Tx, patientId: string): FindingRow[] {
         'c.grade as grade',
         'c.severity as severity',
         'c.note as note',
+        'c.observed_by as observed_by',
         'u.full_name as observed_by_name',
         'u.role as observed_by_role',
         'c.observed_at as observed_at',

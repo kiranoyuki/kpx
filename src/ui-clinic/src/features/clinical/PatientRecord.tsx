@@ -2,11 +2,12 @@
  * A patient's clinical record: the whole mouth, one tooth's condition beside
  * its treatment, everything recorded, and the sessions done. It opens inside a
  * treatment plan, where a condition becomes an item and an item is worked
- * without leaving; a patient with no open plan has it on a page of its own.
+ * without leaving; a patient with no open plan has it on a page of its own,
+ * where the first item opens the plan.
  */
 
 import { Button } from 'antd'
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { useClinic, type PlanPageData, type Role } from '../../shared/desk/api'
@@ -15,6 +16,7 @@ import { Empty, Sheet, Status, Waiting, When, Who, Whos } from '../../shared/des
 import { useLanguage } from '../../shared/i18n/language'
 import { useT } from '../../shared/i18n/messages'
 import { HealthSheet } from '../people/HealthSheet'
+import { AddService } from '../planning/AddService'
 import { ItemActions } from '../planning/ItemActions'
 import type { ChartFinding, ChartProcedure, ClinicalOptions, ClinicalTrail, ClinicalTrailEntry, PatientChart } from './api'
 import { ByCondition, ByTabs } from './ByCondition'
@@ -30,8 +32,8 @@ import { useRecordForms } from './useRecordForms'
 const RECENT = 6
 const CLOSED = ['Completed', 'Cancelled']
 
-/** `base` is this record's address; the chosen tooth is the part after it. */
-interface RecordProps { personId: string; base: string; tooth?: string | undefined; plan?: PlanPageData | undefined }
+/** `base` is this record's address; the chosen tooth is the part after it. `moveOn` leads away, once no window is open here. */
+interface RecordProps { personId: string; base: string; tooth?: string | undefined; plan?: PlanPageData | undefined; moveOn?: ReactNode }
 
 export function PatientRecord(props: RecordProps) {
   const chart = useClinic<PatientChart>(`/patients/${props.personId}/chart`)
@@ -41,7 +43,7 @@ export function PatientRecord(props: RecordProps) {
   return <RecordBody {...props} chart={chart.data} options={options.data} />
 }
 
-function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps & { chart: PatientChart; options: ClinicalOptions }) {
+function RecordBody({ personId, base, tooth, plan, moveOn, chart, options }: RecordProps & { chart: PatientChart; options: ClinicalOptions }) {
   const t = useT(recordMessages)
   const words = useFindingWords()
   const forms = useRecordForms(chart)
@@ -53,9 +55,10 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
   const [examining, setExamining] = useState(() => hasUnsavedExam(personId))
   const [recording, setRecording] = useState(false)
   const [editing, setEditing] = useState<ChartFinding | null>(null)
+  const [adding, setAdding] = useState<{ tooth: string; finding?: ChartFinding } | null>(null)
   const [by, setBy] = useState<'tooth' | 'condition'>('tooth')
 
-  const live = plan !== undefined && !CLOSED.includes(plan.status)
+  const canAdd = plan === undefined || !CLOSED.includes(plan.status)
   const working = plan?.procedures.filter((i) => !['Declined', 'Skipped'].includes(i.status)) ?? []
   const current = chart.findings.filter(isCurrent)
   const first = working.find((i) => i.status !== 'Completed' && i.teeth.length > 0) ?? working.find((i) => i.teeth.length > 0)
@@ -64,10 +67,8 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
   const milkNeeded = (selected !== undefined && isMilk(selected.code)) || current.some((f) => isMilk(f.toothCode))
   const open = new Set(unplanned(chart).map((f) => f.id))
   const pick = (code: string) => void navigate(`${base}/${code}`, { replace: true })
-  /** The services are chosen on the plan, with this tooth ready there. */
-  const toPlan = (code: string) => void navigate(`/plans/${plan?.id ?? ''}?tooth=${code}`)
   const addFor = (finding: ChartFinding, main: boolean) =>
-    live && <Button type={main ? 'primary' : 'default'} onClick={() => toPlan(finding.toothCode)}>{t('addToPlan')}</Button>
+    canAdd && <Button type={main ? 'primary' : 'default'} onClick={() => setAdding({ tooth: finding.toothCode, finding })}>{t('addToPlan')}</Button>
 
   const itemLine = (item: ChartProcedure) => (
     <>
@@ -98,6 +99,8 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
   if (examining) return <ExamSheet personId={personId} chart={chart} options={options} doctorUserId={plan?.doctorUserId} onClose={() => setExamining(false)} />
   return (
     <div className="k-split">
+      {adding === null && editing === null && !recording && moveOn}
+      {adding !== null && <AddService personId={personId} plan={plan} tooth={adding.tooth} finding={adding.finding} chart={chart} clinical={options} onClose={() => setAdding(null)} />}
       <div className="k-stack">
         <Sheet
           title={t('chart')}
@@ -122,8 +125,8 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
                       edit={{ finding: editing, chart, nameOf: forms.fullName, onMoved: pick }} onClose={() => setEditing(null)}
                     />
                   )}
-                  {/* A condition still waiting has this button beside it, to the same place. */}
-                  {live && !current.some((f) => f.toothCode === selected.code && open.has(f.id)) && <Button onClick={() => toPlan(selected.code)}>{t('addItem')}</Button>}
+                  {/* A condition still waiting has this button beside it, to the same window. */}
+                  {canAdd && !current.some((f) => f.toothCode === selected.code && open.has(f.id)) && <Button onClick={() => setAdding({ tooth: selected.code })}>{t('addItem')}</Button>}
                 </div>
               </div>
               <div className="k-pair">

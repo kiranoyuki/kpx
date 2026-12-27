@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ChartFinding } from '../src/features/clinical/api'
-import { inArea, linesOf, NOTHING, pickTooth, type Picked } from '../src/features/planning/pick'
+import { inArea, linesOf, NOTHING, pickTooth, stillOpen, type Picked } from '../src/features/planning/pick'
 import { hints, suggestions, type Service } from '../src/features/planning/suggest'
 import { bridge, crown, film, finding, partScaling, pieces, scaling, services } from './planning.fixtures'
 
@@ -81,5 +81,24 @@ describe('the items to add', () => {
     const at = (code: string) => ['1', '2', '3', '4', '5', '6'].find((n) => inArea(code, `Sextant${n}`))
     expect(['18', '14', '13', '23', '24', '38', '34', '33', '43', '44', '48'].map(at)).toEqual(['1', '1', '2', '2', '3', '4', '4', '5', '5', '6', '6'])
     expect(['55', '53', '65', '75', '73', '85'].map(at)).toEqual(['1', '2', '3', '4', '5', '6'])
+  })
+})
+
+describe('what stays open once these are added', () => {
+  const left = (picked: Partial<Picked>, chosen: Service, open: ChartFinding[]) => { const on = { ...NOTHING, ...picked }; return stillOpen(on, chosen, linesOf(on, chosen, open, new Set()), open).map((f) => f.id) }
+  const decay = finding('decay', '36', 'Filling', 'O')
+
+  it('nothing the service treats, and only on the chosen teeth', () => {
+    expect(left({ teeth: ['36'] }, services[0] as Service, [decay, finding('far', '11', 'Extraction')])).toEqual([])
+    expect(left({ teeth: ['36'] }, services[0] as Service, [decay, finding('root', '36', 'Extraction')])).toEqual(['root'])
+  })
+
+  it('all of it after a film, and nothing is said while no item would be added', () => {
+    expect(left({ teeth: ['36'] }, film, [decay])).toEqual(['decay'])
+    expect(left({}, crown, [decay])).toEqual([])
+  })
+
+  it('one scaling is for the tartar and the plaque of the same tooth', () => {
+    expect(left({ teeth: ['36'] }, scaling, [finding('t', '36', 'Scaling'), finding('p', '36', 'Scaling')])).toEqual([])
   })
 })

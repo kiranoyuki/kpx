@@ -39,6 +39,7 @@ To deliver them:
 
 | From | Gap | What it would take |
 |---|---|---|
+| Service from the record (2026-12-27) | A plan's name cannot be changed once it is made. The first service makes a plan called "Điều trị" and the day, unless somebody types another name before saving. | A command to rename a plan, and a button for it on the plan. |
 | Tooth conditions (2026-12-26) | The previous program also keeps a note for the whole mouth, test results (Cận lâm sàng) and a diagnosis (Chẩn đoán). KPX records by tooth only. | The owner chose to have it later, as its own change. |
 | Clinic services (2026-12-26) | The 294 services have no price, warranty or chair type yet, and the doctor's own implant commission rate still names the retired service. Work done with them cannot be invoiced until they have a price, and patients see only Khám và tư vấn on the services and booking pages. | The owner's price list (left out for now at their word), then rows in `price_list` and those columns on the services. |
 | Clinic services (2026-12-26) | On the patient's own site a plan item shows its service only, not the tooth, jaw or number of pieces. Two dentures, upper and lower, read the same. | The tooth, place and quantity in `get-patient-plans.ts` and on the portal page. |

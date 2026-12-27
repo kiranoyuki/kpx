@@ -9,10 +9,11 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import { apiFetch, jsonBody } from '../api/client'
 
+export const clinicQuery = <T>(path: string | null) => ({ queryKey: ['clinic', path], queryFn: () => apiFetch<T>(`/api/clinic${path ?? ''}`) })
+
 export function useClinic<T>(path: string | null) {
   return useQuery({
-    queryKey: ['clinic', path],
-    queryFn: () => apiFetch<T>(`/api/clinic${path ?? ''}`),
+    ...clinicQuery<T>(path),
     enabled: path !== null,
     placeholderData: keepPreviousData,
     retry: 1,

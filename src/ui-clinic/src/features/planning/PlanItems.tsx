@@ -1,13 +1,13 @@
 /**
  * The patient's teeth, and the items of the plan under them. While the plan is
  * open the chart is how items are added (`AddItems.tsx`); a closed one only
- * shows it. `?tooth=16` comes with that tooth chosen.
+ * shows it.
  */
 
 import { Button } from 'antd'
 import type { UseQueryResult } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { useClinic, type PlanItem, type PlanningOptions, type PlanPageData } from '../../shared/desk/api'
 import { dayMonth, money } from '../../shared/desk/format'
@@ -48,10 +48,7 @@ function Items({ plan, chart, live, options, clinical }: { plan: PlanPageData; c
   const [milkOn, setMilkOn] = useState(false)
   const [added, setAdded] = useState<readonly string[]>([])
   const missing = live ? unplanned(chart) : []
-  const [params] = useSearchParams()
-  const [asked] = useState(() => (live ? clinical.teeth.find((x) => x.code === params.get('tooth'))?.code : undefined))
-  const [picked, setPicked] = useState(() => (asked === undefined ? NOTHING : pickTooth(NOTHING, asked, options.services, missing)))
-  useEffect(() => { if (asked !== undefined) panel.current?.scrollIntoView({ block: 'center' }) }, [asked])
+  const [picked, setPicked] = useState(NOTHING)
 
   const planned = new Set(plan.procedures.filter((i) => !['Declined', 'Skipped'].includes(i.status)).flatMap((i) => i.teeth.map((x) => x.toothCode)))
   // Never hidden while one of them holds something or is chosen.
