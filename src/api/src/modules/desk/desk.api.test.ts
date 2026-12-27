@@ -17,6 +17,18 @@ describe('desk reads', () => {
     expect(today.chairs.find((c: any) => c.id === 'ch-01').occupied).toBe(true)
   })
 
+  it('the patient list says who is here, as today does, until the visit is finished', async () => {
+    const t = api()
+    const here = async () => (await t.get('/desk/patients'))[1].patients.filter((p: any) => p.here !== null)
+      .sort((a: any, b: any) => a.here.place - b.here.place).map((p: any) => [p.id, p.here.lane])
+    expect(await here()).toEqual([['u-pat04', 'Waiting'], ['u-pat02', 'InChair'], ['u-pat03', 'Checkout']])
+    const [, today] = await t.get('/desk/today')
+    expect(new Map(await here())).toEqual(new Map(today.visits.map((v: any) => [v.personId, v.lane])))
+
+    await t.post('/visits/v-06/finish')
+    expect(await here()).toEqual([['u-pat04', 'Waiting'], ['u-pat02', 'InChair']])
+  })
+
   it('the menu badges count the same things today lists', async () => {
     const t = api()
     const [, badges] = await t.get('/desk/badges')

@@ -29,6 +29,27 @@ the history.
 
 ---
 
+## 2026-12-27 — "Đang ở phòng khám" on the lists of plans and of patients
+
+**Was.** Only "Hôm nay" said who is in the clinic, and the Bác sĩ role has no "Hôm nay". On "Dịch vụ điều
+trị" and "Bệnh nhân" you had to know the name.
+
+**Now.** Beside the search box of both lists is "Mọi bệnh nhân" or "Đang ở phòng khám", with how many are here.
+
+- **They are the people of "Hôm nay"**: waiting, in the chair and at the desk, in that order, first come first.
+  A visit is here until "Kết thúc", also one from an earlier day that nobody closed.
+- **One filter, not one for each column.** The owner took those three buttons out. The column is a label
+  beside the name, also when everyone is shown.
+- **A patient who is here with no open plan is named under the plans**, with the way to their clinical record
+  or to their finished plans. A new patient would otherwise be missing from "Dịch vụ điều trị".
+- **It works inside the tab and the search**, and is in the address, so Back returns to it.
+
+**Consequences.** No change to the database. `/desk/plans` takes `here`, and both lists say where each patient
+is. A patient who gives up waiting still cannot be closed from "Đang chờ" (nothing sets
+`LeftWithoutBeingSeen`), so they stay in the filter as they do on "Hôm nay".
+
+---
+
 ## 2026-12-27 — "Kế hoạch mới" is gone from the list of plans
 
 **Was.** "Dịch vụ điều trị" had "Kế hoạch mới" at the top, which opened an empty plan for any patient.

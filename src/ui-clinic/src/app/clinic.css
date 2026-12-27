@@ -91,6 +91,12 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 .k-tabs button, .k-tabs a { border: 1px solid transparent; background: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; color: var(--ink-2); white-space: nowrap; font-weight: 500; text-decoration: none; }
 .k-tabs [aria-pressed=true], .k-tabs [aria-current] { background: var(--paper); border-color: var(--line-2); color: var(--ink); }
 .k-search { width: min(320px, 100%); } .k-search.k-long { width: min(420px, 100%); }
+/* Who is here: the filter beside the search, the label beside a name, and those with no open plan under the list. */
+.k-findrow { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 14px; } .k-oneline { white-space: nowrap; }
+.k-whoshow { display: inline-flex; border: 1px solid var(--line-2); border-radius: 8px; background: var(--paper); padding: 2px; }
+.k-whoshow button { border: 0; background: none; color: var(--ink-2); font: inherit; font-weight: 500; padding: 4px 11px; border-radius: 6px; cursor: pointer; white-space: nowrap; } .k-whoshow button:hover { background: var(--sunk); color: var(--ink); } .k-whoshow button[aria-pressed=true] { background: var(--ink); color: #fff; }
+.k-wherenow { display: inline-block; border: 1px solid var(--ink-3); border-radius: 4px; padding: 0 7px; margin-left: 4px; font-size: 12px; line-height: 19px; font-weight: 600; white-space: nowrap; }
+.k-alsohere { border-top: 1px solid var(--line); background: var(--sunk); border-radius: 0 0 var(--r) var(--r); } .k-alsohere > p { padding: 12px 16px 0; font-size: 13px; font-weight: 550; color: var(--ink-2); } .k-alsohere .k-list > li { padding: 9px 16px; }
 .k-pages { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; min-height: 52px; padding: 9px 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
 
 .k-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }

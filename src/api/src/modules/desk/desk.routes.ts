@@ -24,7 +24,10 @@ const day = z.string().trim().refine(isCalendarDate, 'must be a real calendar da
 const calendarQuery = z.object({ date: day.optional() })
 const freeSlotQuery = z.object({ doctorId: id, durationMinutes: z.coerce.number().int().min(5).max(600).default(60), from: day.optional(), personId: optionalId })
 
-const planListQuery = z.object({ tab: z.enum(PLAN_TABS).default('open'), search: z.string().max(100).default(''), page: z.coerce.number().int().min(1).default(1) })
+const planListQuery = z.object({
+  tab: z.enum(PLAN_TABS).default('open'), search: z.string().max(100).default(''), page: z.coerce.number().int().min(1).default(1),
+  here: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+})
 
 export const deskRoutes = routeGroup('desk', registerDesk)
 
