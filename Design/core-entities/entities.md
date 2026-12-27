@@ -356,6 +356,8 @@ One clinically distinct step within a plan — a filling, an extraction, a crown
 | unitPrice | decimal | nullable until first invoiced — resolved from `PriceList` **when the procedure is first billed**, then held for the life of the procedure |
 | doctorNote | text | instructions for the next session |
 | completedDate | date | nullable — set when the final session completes |
+| area | enum | nullable — the jaw or sextant, for a service done on one: Upper, Lower, Sextant1 … Sextant6 |
+| quantity | int | default 1 — how many, for a service counted in pieces |
 
 **Status lifecycle**
 
@@ -709,16 +711,19 @@ The catalog of dental services/procedures the clinic offers.
 | Field | Type | Notes |
 |-------|------|-------|
 | id | UUID | PK |
-| name | string | e.g., "Implant", "Orthodontic", "Scaling", "Whitening" |
+| code | string | nullable, unique — the clinic's own number, "DV00049"; null on KPX's own services |
+| name | string | e.g., "Mão sứ titan". **Not unique**: DV00190 to DV00193 share one name |
+| serviceGroup | enum | nullable — where the clinic's list files it: Exam, Perio, Filling, Endodontic, Extraction, Child, Crown, Implant, Denture, Orthodontic, Bite, Whitening, Imaging |
 | description | text | visible to patients on the public service list |
 | isSpecial | bool | true = needs the doctor's written justification to include in a plan |
-| toothScope | enum | **None, SingleTooth, MultiTooth, Quadrant, Arch, FullMouth** — how many teeth this service applies to, and therefore how many `ProcedureTooth` rows a procedure of this type must carry |
-| pricingBasis | enum | **PerProcedure, PerTooth, PerSurface, PerQuadrant** — what the `PriceList` unit price is charged *per* |
+| toothScope | enum | **None, SingleTooth, MultiTooth, Bridge, Quadrant, Arch, Sextant, Area, FullMouth, Quantity** — Arch, Sextant and Area (either) are done at a place the procedure names in `area`; Quantity is counted in pieces; for the others, how many teeth this service applies to, and therefore how many `ProcedureTooth` rows a procedure of this type must carry |
+| pricingBasis | enum | **PerProcedure, PerTooth, PerSurface, PerQuadrant, PerUnit** — what the `PriceList` unit price is charged *per* |
 | vatRate | decimal | VAT percentage for this service, default 0. **Per service, not per clinic** — Vietnamese VAT treats medical treatment differently from cosmetic work, so a filling and a whitening may not carry the same rate. Confirm the actual rates with the clinic's accountant |
 | requiresMaterialChoice | bool | true when the patient must pick a `MaterialOption` — a crown must, a consultation must not |
 | requiredChairTypeId | UUID | FK → ChairType; **nullable — null means any chair will do**. Set it where the work genuinely needs the equipment: an implant needs the surgical position, a scale does not |
 | warrantyDays | int | nullable — the window within which failure is presumed worth investigating. **Advisory only**: it flags a claim as in or out of window, it never decides fault |
-| resultingConditionType | enum | nullable — the `ToothCondition` this service leaves behind when completed (Filling, Crown, Implant, Missing …), so the chart updates itself rather than being re-drawn by hand |
+| resultingConditionType | string | FK → ConditionType; nullable — the `ToothCondition` this service leaves behind when completed (FilledHere, Crown, Implant, Extracted …), so the chart updates itself rather than being re-drawn by hand. A Bridge leaves an abutment or a pontic, by each tooth's role |
+| usualWork, cavityClass, meantFor | enum | nullable — what it is usually for, in `ConditionType.usualWork`'s words; the cavity (I to V) a filling is for; the only teeth it makes sense on (milk, wisdom). The plan suggests by them, nothing is refused by them |
 | isActive | bool | |
 | displayOrder | int | for patient-facing ordering |
 
@@ -732,11 +737,13 @@ The catalog of dental services/procedures the clinic offers.
 | Tooth Extraction | SingleTooth | PerTooth | carries exactly one |
 | Composite Filling | SingleTooth | PerSurface | one tooth; price × number of surfaces |
 | Porcelain Crown | SingleTooth | PerTooth | exactly one |
-| Bridge | MultiTooth | PerTooth | one row per unit, abutments and pontic alike |
+| Bridge | Bridge | PerTooth | one row per unit, each with its role: abutment or pontic |
+| Curettage of a sextant | Sextant | PerProcedure | no teeth; names the sextant |
+| Extra film | Quantity | PerUnit | no teeth; price × `quantity` |
 | Scaling & Polishing | FullMouth | PerProcedure | teeth optional; one flat price |
 | Orthodontic Braces | FullMouth | PerProcedure | one flat price for the course |
 
-> **This changes invoice arithmetic.** `Invoice.subtotal` was "sum of procedure prices"; with tooth-level work it becomes the sum over procedures of *unit price × billable quantity*, where the quantity comes from `pricingBasis`: `1` for PerProcedure, the `ProcedureTooth` count for PerTooth, the total surface count for PerSurface, the distinct quadrant count for PerQuadrant. A two-surface filling and a three-surface filling are not the same money, and the schema has to be able to say so.
+> **This changes invoice arithmetic.** `Invoice.subtotal` was "sum of procedure prices"; with tooth-level work it becomes the sum over procedures of *unit price × billable quantity*, where the quantity comes from `pricingBasis`: `1` for PerProcedure, the `ProcedureTooth` count for PerTooth, the total surface count for PerSurface, the distinct quadrant count for PerQuadrant, and the procedure's own `quantity` for PerUnit. A two-surface filling and a three-surface filling are not the same money, and the schema has to be able to say so.
 
 **Relationships**
 - 1–N → `PriceList`

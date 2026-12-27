@@ -63,12 +63,12 @@ export interface ServiceRow {
   from_price: number | null
 }
 
-/** What the clinic offers, in its own order, with the lowest current price ("from"). */
+/** What patients are shown, in the clinic's own order, with the lowest current price ("from"). One with no price yet is staff's to plan, not a patient's to pick. */
 export function activeServices(tx: Tx): ServiceRow[] {
   return tx.all<ServiceRow>(
     tx.qb
       .selectFrom('service_category as sc')
-      .leftJoin('v_current_price as p', 'p.service_category_id', 'sc.id')
+      .innerJoin('v_current_price as p', 'p.service_category_id', 'sc.id')
       .select(['sc.id', 'sc.name', 'sc.description'])
       .select((eb) => eb.fn.min<number>('p.unit_price').as('from_price'))
       .where('sc.is_active', '=', 1)

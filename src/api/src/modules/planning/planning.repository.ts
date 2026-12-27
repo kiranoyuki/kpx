@@ -154,6 +154,8 @@ export interface ProcedureRow {
   planned_sessions: number
   doctor_note: string | null
   completed_date: string | null
+  area: string | null
+  quantity: number
 }
 
 /** `v_plan_detail`'s rows for one plan, plus the ids the view leaves out. */
@@ -177,6 +179,8 @@ export function proceduresOf(tx: Tx, planId: string): ProcedureRow[] {
         'pr.planned_sessions as planned_sessions',
         'pr.doctor_note as doctor_note',
         'pr.completed_date as completed_date',
+        'pr.area as area',
+        'pr.quantity as quantity',
       ])
       .where('pr.treatment_plan_id', '=', planId)
       .orderBy('pr.sequence', 'asc'),
@@ -190,13 +194,14 @@ export interface ServiceRow {
   pricing_basis: string
   vat_rate: number
   is_special: number
+  tooth_scope: string
 }
 
 export function getService(tx: Tx, id: string): ServiceRow | undefined {
   return tx.get<ServiceRow>(
     tx.qb
       .selectFrom('service_category')
-      .select(['id', 'name', 'requires_material_choice', 'pricing_basis', 'vat_rate', 'is_special'])
+      .select(['id', 'name', 'requires_material_choice', 'pricing_basis', 'vat_rate', 'is_special', 'tooth_scope'])
       .where('id', '=', id),
   )
 }
@@ -228,6 +233,8 @@ export interface NewProcedure {
   sequence: number
   plannedSessions: number
   doctorNote: string | null
+  area: string | null
+  quantity: number
 }
 
 export function insertProcedure(tx: Tx, procedure: NewProcedure): void {
@@ -241,6 +248,8 @@ export function insertProcedure(tx: Tx, procedure: NewProcedure): void {
       status: 'Proposed',
       planned_sessions: procedure.plannedSessions,
       doctor_note: procedure.doctorNote,
+      area: procedure.area,
+      quantity: procedure.quantity,
     }),
   )
 }
@@ -386,6 +395,11 @@ export interface ServiceOptionRow {
   is_special: number
   tooth_scope: string
   resulting_condition_type: string | null
+  code: string | null
+  service_group: string | null
+  usual_work: string | null
+  cavity_class: string | null
+  meant_for: string | null
 }
 
 export function listServices(tx: Tx): ServiceOptionRow[] {
@@ -393,6 +407,7 @@ export function listServices(tx: Tx): ServiceOptionRow[] {
     tx.qb
       .selectFrom('service_category')
       .select(['id', 'name', 'description', 'requires_material_choice', 'pricing_basis', 'is_special', 'tooth_scope', 'resulting_condition_type'])
+      .select(['code', 'service_group', 'usual_work', 'cavity_class', 'meant_for'])
       .where('is_active', '=', 1)
       .orderBy('display_order', 'asc'),
   )
@@ -527,6 +542,7 @@ export interface ToothRow {
   procedure_id: string
   tooth_code: string
   surfaces: string | null
+  role: string | null
 }
 
 export function teethFor(tx: Tx, procedureIds: readonly string[]): ToothRow[] {
@@ -534,7 +550,7 @@ export function teethFor(tx: Tx, procedureIds: readonly string[]): ToothRow[] {
   return tx.all<ToothRow>(
     tx.qb
       .selectFrom('procedure_tooth')
-      .select(['procedure_id', 'tooth_code', 'surfaces'])
+      .select(['procedure_id', 'tooth_code', 'surfaces', 'role'])
       .where('procedure_id', 'in', procedureIds),
   )
 }

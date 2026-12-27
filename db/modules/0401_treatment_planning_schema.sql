@@ -79,6 +79,12 @@ CREATE TABLE treatment_procedure (
     unit_price          NUMERIC CHECK (unit_price IS NULL OR unit_price >= 0),
     doctor_note         TEXT,
     completed_date      TEXT,
+    -- where, for a service done on a jaw or a sextant rather than on teeth.
+    -- Sextants go round as the teeth are numbered: 1 is 18 to 14, 6 is 44 to 48
+    area                TEXT CHECK (area IS NULL OR area IN (
+                            'Upper','Lower','Sextant1','Sextant2','Sextant3','Sextant4','Sextant5','Sextant6')),
+    -- how many, for a service counted in pieces: a film, a clasp
+    quantity            INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0),
 
     UNIQUE (treatment_plan_id, sequence),
     CONSTRAINT ck_proc_completed_has_date CHECK (

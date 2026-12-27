@@ -8,7 +8,7 @@ const finding = (over: Partial<ChartFinding> = {}): ChartFinding => ({
   observedByName: 'Minh', observedByRole: 'Doctor', observedAt: '2026-09-04T03:00:00.000Z', replacesId: null, lastEntry: null, ...over,
 })
 const item = (id: string, status: string, planStatus = 'Active'): ChartProcedure => ({
-  id, planId: 'p', planTitle: 'Plan', planStatus, sequence: 1, service: 'Filling', serviceVi: null, material: null, status, plannedSessions: 1, linkable: true, unlinkable: true, sessions: [], materials: [],
+  id, planId: 'p', planTitle: 'Plan', planStatus, sequence: 1, service: 'Filling', serviceVi: null, material: null, area: null, quantity: 1, status, plannedSessions: 1, linkable: true, unlinkable: true, sessions: [], materials: [],
 })
 const link = (procedureId: string, addressesConditionId: string | null, toothCode = '26'): ChartProcedureTooth => ({
   id: `l-${procedureId}`, procedureId, toothCode, surfaces: null, addressesConditionId, role: null, service: 'Filling', procedureStatus: '', planned: true,

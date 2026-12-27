@@ -47,7 +47,7 @@ export function priceWork(tx: Tx, work: WorkRow, today: string): PricedWork {
   if (unitPriceVnd === undefined) return { ok: false, code: 'LINE_PRICE_NOT_SET' }
 
   const teeth = teethFor(tx, [work.procedure_id]).map((t) => ({ toothCode: t.tooth_code, surfaces: t.surfaces }))
-  const { quantity, assumed } = quantityFor(work.pricing_basis as PricingBasis, teeth)
+  const { quantity, assumed } = quantityFor(work.pricing_basis as PricingBasis, teeth, work.quantity)
   // A quote may assume one unit; a legal invoice may not.
   if (assumed) return { ok: false, code: 'LINE_QUANTITY_UNKNOWN' }
 

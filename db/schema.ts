@@ -604,17 +604,22 @@ export interface ReceptionistPerformanceLog {
 }
 
 export interface ServiceCategory {
+  cavity_class: string | null;
+  code: string | null;
   description: string | null;
   display_order: Generated<number>;
   id: string | null;
   is_active: Generated<number>;
   is_special: Generated<number>;
+  meant_for: string | null;
   name: string;
   pricing_basis: Generated<string>;
   required_chair_type_id: string | null;
   requires_material_choice: Generated<number>;
   resulting_condition_type: string | null;
+  service_group: string | null;
   tooth_scope: Generated<string>;
+  usual_work: string | null;
   vat_rate: Generated<number>;
   warranty_days: number | null;
 }
@@ -712,12 +717,14 @@ export interface TreatmentPlan {
 }
 
 export interface TreatmentProcedure {
+  area: string | null;
   completed_date: string | null;
   doctor_note: string | null;
   id: string | null;
   instruction_set_id: string | null;
   material_option_id: string | null;
   planned_sessions: Generated<number>;
+  quantity: Generated<number>;
   remedy_for_failure_id: string | null;
   sequence: number;
   service_category_id: string;

@@ -26,7 +26,7 @@ import {
   resultingConditionOf,
   teethOfProcedure,
 } from './clinical.repository.js'
-import { treatedBy, type CurrentFinding } from './domain/finished-work.js'
+import { leftOn, treatedBy, type CurrentFinding } from './domain/finished-work.js'
 import { describeFinding } from './record-findings.js'
 
 export function chartFinishedWork(t: Tx, { procedureId, patientId, at, ids, actingUserId }: {
@@ -37,7 +37,6 @@ export function chartFinishedWork(t: Tx, { procedureId, patientId, at, ids, acti
   actingUserId: string
 }): void {
   const leaves = resultingConditionOf(t, procedureId)
-  const result = leaves === null ? null : (getConditionType(t, leaves) ?? null)
   const stillNeeded = new Set(findingsStillNeedingWork(t, patientId))
   const log = (entityId: string, action: 'Created' | 'Updated', summary: string, change: { before?: string; after: string }) =>
     appendClinicalEntry(t, {
@@ -46,6 +45,8 @@ export function chartFinishedWork(t: Tx, { procedureId, patientId, at, ids, acti
     })
 
   for (const link of teethOfProcedure(t, procedureId)) {
+    const left = leftOn(leaves, link.role)
+    const result = left === null ? null : (getConditionType(t, left) ?? null)
     const current: CurrentFinding[] = currentFindingsOn(t, patientId, link.tooth_code).map((f) => ({
       id: f.id, toothCode: f.tooth_code, surfaces: f.surfaces, conditionType: f.condition_type, layer: f.layer, status: f.status,
     }))

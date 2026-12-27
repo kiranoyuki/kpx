@@ -12,6 +12,8 @@ export const deskMessages = defineMessages({
     'staff.Active': 'Working', 'staff.Intern': 'On probation', 'staff.OnLeave': 'On long leave', 'staff.Departed': 'Left',
     'dialog.close': 'Close', 'dialog.recordFor': 'Record for', 'dialog.optional': 'optional', 'dialog.required': 'This cannot be blank.', 'dialog.none': 'Nobody',
     'dialog.manager': 'Manager did it', 'dialog.choosePatient': 'Choose a patient', 'dialog.note': 'Note', 'dialog.reason': 'Reason', 'dialog.minutes': 'Minutes', 'dialog.date': 'Date', 'dialog.time': 'Time', 'dialog.chair': 'Chair',
+    pieces: '{n} pieces', 'part.Abutment': 'abutment', 'part.Pontic': 'pontic', 'area.Upper': 'upper jaw', 'area.Lower': 'lower jaw',
+    'area.Sextant1': 'sextant 1 (18–14)', 'area.Sextant2': 'sextant 2 (13–23)', 'area.Sextant3': 'sextant 3 (24–28)', 'area.Sextant4': 'sextant 4 (38–34)', 'area.Sextant5': 'sextant 5 (33–43)', 'area.Sextant6': 'sextant 6 (44–48)',
     'who.nobody': 'Nobody recorded', today: 'Today', loading: 'Loading…', retry: 'Try again', notFound: 'This page was not found', home: 'Back to Today', homePlans: 'Back to Treatment plans', allergy: 'Allergy: {what}', save: 'Save',
   },
   vi: {
@@ -24,6 +26,8 @@ export const deskMessages = defineMessages({
     'staff.Active': 'Đang làm', 'staff.Intern': 'Thử việc', 'staff.OnLeave': 'Nghỉ dài hạn', 'staff.Departed': 'Đã nghỉ việc',
     'dialog.close': 'Đóng', 'dialog.recordFor': 'Ghi nhận cho', 'dialog.optional': 'không bắt buộc', 'dialog.required': 'Không được để trống.', 'dialog.none': 'Không có',
     'dialog.manager': 'Quản lý tự làm', 'dialog.choosePatient': 'Chọn bệnh nhân', 'dialog.note': 'Ghi chú', 'dialog.reason': 'Lý do', 'dialog.minutes': 'Số phút', 'dialog.date': 'Ngày', 'dialog.time': 'Giờ', 'dialog.chair': 'Ghế',
+    pieces: '{n} cái', 'part.Abutment': 'trụ', 'part.Pontic': 'nhịp', 'area.Upper': 'hàm trên', 'area.Lower': 'hàm dưới',
+    'area.Sextant1': 'vùng 1 (18–14)', 'area.Sextant2': 'vùng 2 (13–23)', 'area.Sextant3': 'vùng 3 (24–28)', 'area.Sextant4': 'vùng 4 (38–34)', 'area.Sextant5': 'vùng 5 (33–43)', 'area.Sextant6': 'vùng 6 (44–48)',
     'who.nobody': 'Chưa ghi ai', today: 'Hôm nay', loading: 'Đang tải…', retry: 'Thử lại', notFound: 'Không tìm thấy trang này', home: 'Về Hôm nay', homePlans: 'Về Kế hoạch điều trị', allergy: 'Dị ứng: {what}', save: 'Lưu',
   },
 })

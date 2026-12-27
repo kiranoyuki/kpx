@@ -136,6 +136,7 @@ export interface WorkRow {
   material: string | null
   pricing_basis: string
   vat_rate: number
+  quantity: number
 }
 
 function workQuery(tx: Tx) {
@@ -147,7 +148,7 @@ function workQuery(tx: Tx) {
     .select(['pr.planned_sessions as planned_sessions', 'pr.unit_price as unit_price'])
     .select(['pr.remedy_for_failure_id as remedy_for_failure_id', 'pr.service_category_id as service_category_id'])
     .select(['pr.material_option_id as material_option_id', 'sc.name as service', 'mo.name as material'])
-    .select(['sc.pricing_basis as pricing_basis', 'sc.vat_rate as vat_rate'])
+    .select(['sc.pricing_basis as pricing_basis', 'sc.vat_rate as vat_rate', 'pr.quantity as quantity'])
 }
 
 export function procedureWork(tx: Tx, procedureId: string): WorkRow | undefined {

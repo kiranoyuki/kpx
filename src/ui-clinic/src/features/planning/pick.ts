@@ -21,6 +21,9 @@ export interface Picked {
 }
 export const NOTHING: Picked = { teeth: [], surfaces: {} }
 
+/** The clinic's own 294 have a number. They come on screen with the picker that can hold them. */
+export const onScreen = (s: Service): boolean => s.code === null
+
 export const byTooth = (s: Service): boolean => s.toothScope === 'SingleTooth' || s.toothScope === 'MultiTooth'
 
 export const usualFor = (services: readonly Service[], finding: ChartFinding): Service | undefined => {

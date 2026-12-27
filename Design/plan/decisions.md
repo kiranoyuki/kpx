@@ -5,6 +5,29 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-26 — The clinic's own 294 services
+
+**Was.** Nine services of KPX's own, with example prices.
+
+**Now.** The 294 services of the clinic's previous program are in `service_category`, with their
+numbers (DV00049) and their names, in Vietnamese only.
+
+- **No prices yet,** at the owner's word. A service without one can be planned, agreed to, booked and
+  done. It cannot be invoiced (`LINE_PRICE_NOT_SET`), and patients do not see it on the booking page.
+- **Each says where it is done:** on a tooth, on several teeth, as a bridge, on a jaw, on a sextant, on
+  the whole mouth, or in pieces (a film, a clasp). A plan item now records the jaw or sextant, the
+  number of pieces, and which teeth of a bridge are abutments and which are pontics.
+- **Each says what it leaves on the tooth** when it is finished: "Đã trám ở PK", "Nội nha PK", "Răng đã
+  nhổ", "Chốt PK" and so on. A temporary filling leaves nothing and treats nothing, or the decay under
+  it would count as done.
+- DV00132 and SV000326 are marked "Ngưng DV" in the clinic's list, so they are kept but not offered.
+- DV00190 to DV00193 have the same name. They stay four services, told apart by their number.
+
+**Set later, with the prices:** warranties, which services need the surgical or orthodontic chair, and
+the doctor's own commission rate for implants, which still names the old service.
+
+---
+
 ## 2026-12-26 — A saved condition can be corrected, and the plan asks about its item
 
 **Was.** "Ghi nhầm" was the only way back: mark the entry as a mistake and record it again. An item
@@ -85,8 +108,8 @@ after this release, before anyone opens a patient; it changes no entry. `CONDITI
 is gone: an unknown condition is `REFERENCED_ROW_MISSING`, and a level on anything but decay is
 `DECAY_LEVEL_NOT_DECAY`.
 
-**Still to come,** as agreed on the mockup: the clinic's 294 services without prices, and the plan
-built from the record. The whole-mouth exam note is a later change of its own (`REMAINING_WORK.md`).
+**Still to come,** as agreed on the mockup: choosing from the 294 services on the plan page, and the
+plan built from the record. The whole-mouth exam note is a later change of its own (`REMAINING_WORK.md`).
 
 ---
 

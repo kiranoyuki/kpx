@@ -122,3 +122,55 @@ describe('2026-12-26-tooth-conditions', () => {
     expect([schema(), findings(), links()]).toEqual(done)
   })
 })
+
+describe('2026-12-26-clinic-services', () => {
+  const SERVICES = '2026-12-26-clinic-services'
+  const OLD = 'id, name, description, is_special, tooth_scope, pricing_basis, vat_rate, requires_material_choice, required_chair_type_id, warranty_days, resulting_condition_type, is_active, display_order'
+  /** Without comments, quotes, spaces and the order of columns: one added in place goes last. */
+  const schema = () => (db.prepare('SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name').all() as Array<{ name: string; sql: string }>)
+    .map(({ name, sql }) => [name, sql.replace(/--.*$/gm, '').replace(/["\s]/g, '').split(',').sort().join()])
+  const rows = () => ['service_category', 'treatment_procedure', 'material_option', 'price_list', 'commission_rule', 'booking_request', 'procedure_tooth'].map((table) => db.prepare(`SELECT * FROM ${table} ORDER BY id`).all())
+
+  /** As it was with KPX's nine services: names unique, and what they leave listed in the table. */
+  const before = () => {
+    db.pragma('foreign_keys = OFF')
+    db.pragma('legacy_alter_table = ON')
+    db.exec(`DELETE FROM service_category WHERE code IS NOT NULL;
+      ALTER TABLE treatment_procedure DROP COLUMN area; ALTER TABLE treatment_procedure DROP COLUMN quantity;
+      CREATE TABLE was (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, description TEXT, is_special INTEGER NOT NULL DEFAULT 0, tooth_scope TEXT NOT NULL DEFAULT 'None', pricing_basis TEXT NOT NULL DEFAULT 'PerProcedure',
+        vat_rate NUMERIC NOT NULL DEFAULT 0, requires_material_choice INTEGER NOT NULL DEFAULT 0, required_chair_type_id TEXT REFERENCES chair_type(id), warranty_days INTEGER,
+        resulting_condition_type TEXT CHECK (resulting_condition_type IS NULL OR resulting_condition_type IN ('Filling','Crown','Veneer','BridgeAbutment','BridgePontic','Implant','RootCanalTreated','Denture','Missing')),
+        is_active INTEGER NOT NULL DEFAULT 1, display_order INTEGER NOT NULL DEFAULT 0);
+      INSERT INTO was SELECT ${OLD} FROM service_category;
+      DROP TABLE service_category; ALTER TABLE was RENAME TO service_category; CREATE INDEX idx_service_chairtype ON service_category(required_chair_type_id);`)
+    db.pragma('legacy_alter_table = OFF')
+    db.pragma('foreign_keys = ON')
+  }
+
+  it('ends with the schema and the services a fresh build has; every price, plan item and rule still has its own', () => {
+    const fresh = [schema(), rows()]
+    before()
+    expect(schema()).not.toEqual(fresh[0])
+
+    const ran = upgrade(SERVICES)
+    expect([ran.status, ran.stderr]).toEqual([0, ''])
+    expect(schema()).toEqual(fresh[0])
+    expect(rows()).toEqual(fresh[1])
+  })
+
+  it('changes nothing when it has already run, or when a service would be lost on the way', () => {
+    before()
+    db.exec("UPDATE service_category SET resulting_condition_type = 'Denture' WHERE id = 'sc-09'")
+    db.pragma('foreign_keys = OFF')
+    db.exec("DELETE FROM condition_type WHERE code = 'Denture'")
+    const was = [schema(), rows()]
+    expect(upgrade(SERVICES)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
+    expect([schema(), rows()]).toEqual(was)
+  })
+
+  it('does nothing twice', () => {
+    const was = [schema(), rows()]
+    expect(upgrade(SERVICES).status).toBe(1)
+    expect([schema(), rows()]).toEqual(was)
+  })
+})

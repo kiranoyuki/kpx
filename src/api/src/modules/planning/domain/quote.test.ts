@@ -57,6 +57,7 @@ describe('quantityFor', () => {
     expect(quantityFor('PerTooth', teeth)).toEqual({ quantity: 3, assumed: false })
     expect(quantityFor('PerSurface', teeth)).toEqual({ quantity: 4, assumed: false })
     expect(quantityFor('PerQuadrant', teeth)).toEqual({ quantity: 2, assumed: false })
+    expect(quantityFor('PerUnit', [], 3)).toEqual({ quantity: 3, assumed: false })
   })
 
   it('assumes one unit until teeth are charted', () => {

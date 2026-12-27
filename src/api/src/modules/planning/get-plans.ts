@@ -81,7 +81,7 @@ interface PricedItem extends SummaryItem {
   unitPriceVnd: Vnd | null
   quantity: number
   quantityAssumed: boolean
-  teeth: Array<{ toothCode: string; surfaces: string | null }>
+  teeth: Array<{ toothCode: string; surfaces: string | null; role: string | null }>
   nextVisit: NextVisitRow | null
 }
 
@@ -94,8 +94,8 @@ function pricedItems(t: Tx, planIds: readonly string[], today: string): Map<stri
   const visits = nextVisitsOf(t, ids, today)
   const byPlan = new Map<string, PricedItem[]>(planIds.map((id) => [id, []]))
   for (const row of rows) {
-    const own = teeth.filter((x) => x.procedure_id === row.id).map((x) => ({ toothCode: x.tooth_code, surfaces: x.surfaces }))
-    const { quantity, assumed } = quantityFor(row.pricing_basis as PricingBasis, own)
+    const own = teeth.filter((x) => x.procedure_id === row.id).map((x) => ({ toothCode: x.tooth_code, surfaces: x.surfaces, role: x.role }))
+    const { quantity, assumed } = quantityFor(row.pricing_basis as PricingBasis, own, row.quantity)
     const listed = prices.filter((p) => p.service_category_id === row.service_category_id)
       .map((p) => ({ materialOptionId: p.material_option_id, unitPriceVnd: p.unit_price, effectiveFrom: p.effective_from }))
     const unitPriceVnd = row.remedy_for_failure_id !== null ? 0 : (row.unit_price ?? resolveUnitPrice(listed, row.material_option_id, today) ?? null)
@@ -143,8 +143,12 @@ export interface PlanProcedure {
   id: string
   sequence: number
   serviceCategoryId: string
+  /** The clinic's number for the service; null on KPX's own. */
+  serviceCode: string | null
   service: string
   serviceVi: string | null
+  /** The jaw or sextant it is done on. */
+  area: string | null
   materialOptionId: string | null
   material: string | null
   isSpecial: boolean
@@ -154,7 +158,7 @@ export interface PlanProcedure {
   sessionsDone: number
   /** A session under way: the names on it prefill the form that finishes it. */
   openSession: { id: string; performedBy: string; assistantId: string | null } | null
-  teeth: Array<{ toothCode: string; surfaces: string | null }>
+  teeth: Array<{ toothCode: string; surfaces: string | null; role: string | null }>
   unitPriceVnd: number | null
   quantity: number
   /** Priced per tooth or surface and none is noted yet, so one is assumed. */
@@ -199,7 +203,7 @@ export function getPlanDetail(tx: Transactor, clock: Clock, planId: string): Pla
         const session = open.find((s) => s.procedure_id === row.id)
         return {
           id: row.id, sequence: row.sequence, serviceCategoryId: row.service_category_id,
-          service: row.service, serviceVi: vietnameseName(row.service_description),
+          serviceCode: row.service_code, service: row.service, serviceVi: vietnameseName(row.service_description), area: row.area,
           materialOptionId: row.material_option_id, material: row.material,
           isSpecial: row.is_special === 1, isFree: row.remedy_for_failure_id !== null,
           status: row.status as ProcedureStatus, plannedSessions: row.planned_sessions, sessionsDone: Number(row.sessions_done),
@@ -225,7 +229,14 @@ export interface PlanningOptions {
     nameVi: string | null
     pricingBasis: string
     isSpecial: boolean
-    /** None, SingleTooth, MultiTooth, Quadrant, Arch or FullMouth: whether it is added by choosing teeth. */
+    /** The clinic's number for it; null on KPX's own. */
+    code: string | null
+    group: string | null
+    /** What it is usually for (`condition_type.usual_work`), the cavity a filling is for, and the only teeth it suits. */
+    usualWork: string | null
+    cavityClass: string | null
+    meantFor: string | null
+    /** Whether it is added by choosing teeth, a jaw or a sextant, or a number (`service_category.tooth_scope`). */
     toothScope: string
     /** Today's unit price with no material chosen; null when none is in force. */
     unitPriceVnd: number | null
@@ -263,6 +274,11 @@ export function getPlanningOptions(tx: Transactor, clock: Clock): PlanningOption
       isSpecial: row.is_special === 1,
       toothScope: row.tooth_scope,
       resultingConditionType: row.resulting_condition_type,
+      code: row.code,
+      group: row.service_group,
+      usualWork: row.usual_work,
+      cavityClass: row.cavity_class,
+      meantFor: row.meant_for,
     })),
     materials: listMaterials(t).map((row) => ({
       id: row.id,

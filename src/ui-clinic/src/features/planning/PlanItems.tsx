@@ -23,7 +23,7 @@ import { AddItems } from './AddItems'
 import { ItemActions } from './ItemActions'
 import { ItemCheck } from './ItemCheck'
 import { planMessages } from './messages'
-import { NOTHING, pickTooth } from './pick'
+import { NOTHING, onScreen, pickTooth } from './pick'
 import { usePlanForms } from './usePlanForms'
 
 export function PlanItems({ plan, chart, live }: { plan: PlanPageData; chart: UseQueryResult<PatientChart>; live: boolean }) {
@@ -33,7 +33,7 @@ export function PlanItems({ plan, chart, live }: { plan: PlanPageData; chart: Us
   if (chart.data === undefined) return <Sheet title={t('items')} pad><Waiting query={chart} /></Sheet>
   if (options.data === undefined) return <Sheet title={t('items')} pad><Waiting query={options} /></Sheet>
   if (clinical.data === undefined) return <Sheet title={t('items')} pad><Waiting query={clinical} /></Sheet>
-  return <Items plan={plan} chart={chart.data} live={live} options={options.data} clinical={clinical.data} />
+  return <Items plan={plan} chart={chart.data} live={live} options={{ ...options.data, services: options.data.services.filter(onScreen) }} clinical={clinical.data} />
 }
 
 function Items({ plan, chart, live, options, clinical }: { plan: PlanPageData; chart: PatientChart; live: boolean; options: PlanningOptions; clinical: ClinicalOptions }) {
@@ -113,6 +113,7 @@ function Item({ plan, item, chart, forms, added, onSwap }: { plan: PlanPageData;
         <b className={item.status === 'Skipped' ? 'k-strike' : ''}>{forms.itemName(item)}</b> {item.isSpecial && <span className="k-flag">{t('special')}</span>}
         <div className="k-row k-sub" style={{ gap: '2px 14px' }}>
           <Status of="proc" value={item.status} />
+          {item.serviceCode !== null && <span className="k-num">{item.serviceCode}</span>}
           {item.plannedSessions > 1 && <span className="k-num">{t('sessions', { done: item.sessionsDone, total: item.plannedSessions })}</span>}
           {seesMoney && <span className="k-num">{item.isFree ? t('free') : item.priceVnd === null ? t('noPrice') : money(item.priceVnd)}</span>}
           {visit !== null && <button type="button" className="k-link k-sub" onClick={() => void appointments.openOn(visit.date, visit.id)}><When date={visit.date} time={visit.time} /></button>}

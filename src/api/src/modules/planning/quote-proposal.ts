@@ -111,6 +111,7 @@ export function quoteProposal({ input, tx, clock }: QuoteProposalDeps): Proposal
         teeth
           .filter((tooth) => tooth.procedure_id === row.id)
           .map((tooth) => ({ toothCode: tooth.tooth_code, surfaces: tooth.surfaces })),
+        row.quantity,
       )
       return {
         row,
