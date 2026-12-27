@@ -149,12 +149,17 @@ export interface Today {
 }
 export const useToday = () => useClinic<Today>('/desk/today')
 
+/** Where a patient is in the clinic now: the columns of "Hôm nay". */
+export type Lane = 'Waiting' | 'InChair' | 'Checkout'
+
 export interface PatientEntry {
   id: string
   fullName: string
   phone: string
   owedVnd: number
   next: Appointment | null
+  /** Null for a patient who is not in the clinic; `place` is the order of everyone who is. */
+  here: { lane: Lane; place: number } | null
 }
 export const usePatientList = () => useClinic<{ patients: PatientEntry[] }>('/desk/patients')
 
@@ -183,6 +188,7 @@ export interface PlanEntry {
 export interface PlanListEntry extends PlanEntry {
   patientPhone: string
   matchedService: { name: string; nameVi: string | null } | null
+  lane: Lane | null
 }
 
 /** One page of the plans a tab and a search leave; `counts` says what the search leaves in every tab. */
@@ -192,6 +198,10 @@ export interface PlanList {
   perPage: number
   total: number
   counts: Record<string, number>
+  /** Patients in the clinic now. */
+  inClinic: number
+  /** Of those, the ones with no open plan, and their plans in the tabs of ended ones. */
+  hereWithoutPlan: Array<{ personId: string; fullName: string; phone: string; lane: Lane; ended: { Completed: number; Cancelled: number } }>
 }
 
 export interface PlanItem {

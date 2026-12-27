@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 
 import type { PlanEntry, PlanListEntry } from '../../shared/desk/api'
 import { dayMonth, money, phoneOf, planStage, todayHere } from '../../shared/desk/format'
+import { HereLabel } from '../../shared/desk/Here'
 import { deskMessages } from '../../shared/desk/messages'
 import { Empty, Meter, PatientLink, Status, Who } from '../../shared/desk/parts'
 import { useServiceName } from '../../shared/desk/useServiceName'
@@ -34,7 +35,7 @@ export function PlanTable({ plans, withPatient = false }: { plans: readonly Row[
               <td>
                 {withPatient ? (
                   <>
-                    <b><PatientLink id={p.personId} name={p.patientName} /></b> {p.patientPhone !== undefined && <span className="k-sub k-num">{phoneOf(p.patientPhone)}</span>}
+                    <div className="k-oneline"><b><PatientLink id={p.personId} name={p.patientName} /></b> {p.patientPhone !== undefined && <span className="k-sub k-num">{phoneOf(p.patientPhone)}</span>} <HereLabel lane={p.lane} /></div>
                     <div><Link to={`/plans/${p.id}`}>{p.title}</Link></div>
                     {p.matchedService != null && <div className="k-sub">{t('hasService', { service: nameOf(p.matchedService.name, p.matchedService.nameVi) })}</div>}
                   </>

@@ -4,6 +4,7 @@ import type { Transactor } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
 import { clinicDateOf, clinicTimeOf } from '../../shared/time.js'
+import { whoIsHere, type Lane } from '../visits/who-is-here.js'
 import { allPatients, appointmentsOfPerson, getPatient, invoices, openVisits, plansWithWork } from './desk.repository.js'
 import { toAppointment, type AppointmentView } from './get-calendar.js'
 import { depositsHeld, invoiceSummaries, unbilledPlans, type InvoiceSummary, type UnbilledPlan } from './get-money.js'
@@ -14,6 +15,8 @@ export interface PatientListEntry {
   phone: string
   owedVnd: number
   next: AppointmentView | null
+  /** Where they are in the clinic now, and their place among everyone here. Null for a patient who is not. */
+  here: { lane: Lane; place: number } | null
 }
 
 const AHEAD = new Set(['Scheduled', 'Confirmed'])
@@ -24,9 +27,13 @@ export function getPatientList(tx: Transactor, clock: Clock): PatientListEntry[]
   return tx.read((t) => {
     const owed = new Map<string, number>()
     for (const i of invoices(t)) owed.set(i.person_id, (owed.get(i.person_id) ?? 0) + Number(i.balance))
+    const here = new Map(whoIsHere(t).map((p, place) => [p.personId, { lane: p.lane, place }]))
     return allPatients(t).map((p) => {
       const next = appointmentsOfPerson(t, p.id).filter((a) => AHEAD.has(a.status) && a.visit_id === null && a.scheduled_at >= slot).at(-1)
-      return { id: p.id, fullName: p.full_name, phone: p.phone, owedVnd: owed.get(p.id) ?? 0, next: next === undefined ? null : toAppointment(next) }
+      return {
+        id: p.id, fullName: p.full_name, phone: p.phone, owedVnd: owed.get(p.id) ?? 0, next: next === undefined ? null : toAppointment(next),
+        here: here.get(p.id) ?? null,
+      }
     })
   })
 }

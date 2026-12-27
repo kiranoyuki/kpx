@@ -23,9 +23,9 @@ describe('the plan list', () => {
 
     const open = all.filter((p: any) => ['Draft', 'PendingApproval', 'Active'].includes(p.status))
     expect(ids(body).sort()).toEqual(open.map((p: any) => p.id).sort())
-    const { patientPhone, matchedService, ...entry } = body.plans.find((p: any) => p.id === 'tp-03')
+    const { patientPhone, matchedService, lane, ...entry } = body.plans.find((p: any) => p.id === 'tp-03')
     expect(entry).toEqual(all.find((p: any) => p.id === 'tp-03'))
-    expect([patientPhone, matchedService]).toEqual(['0912000401', null])
+    expect([patientPhone, matchedService, lane]).toEqual(['0912000401', null, 'Checkout'])
     expect(body).toMatchObject({ page: 1, perPage: 10, total: open.length })
     const count = (...of: string[]) => all.filter((p: any) => of.includes(p.status)).length
     expect(body.counts).toEqual({ open: open.length, Draft: count('Draft', 'PendingApproval'), Active: count('Active'), Completed: count('Completed'), Cancelled: count('Cancelled') })
@@ -80,8 +80,46 @@ describe('the plan list', () => {
     expect(order[0]).toBe('Draft')
   })
 
-  it.each([['page=0', 'page'], ['page=x', 'page'], ['tab=Everything', 'tab'], [`search=${'a'.repeat(101)}`, 'search']])('400 for %s', async (query, field) => {
+  it.each([['page=0', 'page'], ['page=x', 'page'], ['tab=Everything', 'tab'], ['here=maybe', 'here'], [`search=${'a'.repeat(101)}`, 'search']])('400 for %s', async (query, field) => {
     const [status, body] = await api().get(`/desk/plans?${query}`)
     expect([status, body.error.code, body.error.field]).toEqual([400, 'VALIDATION_FAILED', field])
+  })
+})
+
+/** In the seed: u-pat04 waits and has only a finished plan, u-pat02 is in the chair, u-pat03 at the desk. */
+describe('the plans of who is in the clinic', () => {
+  it('has them in the order of Hôm nay, one patient’s plans together, and says who has no open plan', async () => {
+    const t = api()
+    const second = (await t.post('/plans', { personId: 'u-pat03', doctorId: 'st-doc01', title: 'Written at the desk' }))[1].id
+    const body = await list(t, { here: 'true' })
+    expect(body.plans.map((p: any) => [p.id, p.lane])).toEqual([['tp-02', 'InChair'], [second, 'Checkout'], ['tp-03', 'Checkout']])
+    expect(body).toMatchObject({ total: 3, inClinic: 3, counts: { open: 3, Draft: 1, Active: 2, Completed: 1, Cancelled: 0 } })
+    expect(body.hereWithoutPlan).toEqual([{ personId: 'u-pat04', fullName: 'Lý Văn Hùng', phone: '0912000501', lane: 'Waiting', ended: { Completed: 1, Cancelled: 0 } }])
+  })
+
+  it('names a new patient who has no plan at all, but not in another tab or a search', async () => {
+    const t = api()
+    const { id: personId } = (await t.post('/patients', { fullName: 'Mới Đến', phone: '0908111222' }))[1]
+    await t.post('/visits', { personId, reason: 'Toothache' })
+    const names = async (query: Record<string, string>) => (await list(t, query)).hereWithoutPlan.map((p: any) => [p.fullName, p.ended.Completed])
+    expect(await names({ here: 'true' })).toEqual([['Lý Văn Hùng', 1], ['Mới Đến', 0]])
+    expect(await names({ here: 'true', tab: 'Completed' })).toEqual([])
+    expect(await names({ here: 'true', search: 'moi den' })).toEqual([])
+    expect(await names({})).toEqual([])
+  })
+
+  it('searches among them, and without the filter still says who is here', async () => {
+    const t = api()
+    expect(await list(t, { here: 'true', search: 'implant' })).toMatchObject({ total: 0, inClinic: 3, counts: { open: 0 } })
+    const everyone = await list(t)
+    expect(Object.fromEntries(everyone.plans.map((p: any) => [p.id, p.lane]))).toEqual({ 'tp-01': null, 'tp-02': 'InChair', 'tp-03': 'Checkout' })
+    expect(everyone.inClinic).toBe(3)
+  })
+
+  it('a finished visit leaves it', async () => {
+    const t = api()
+    expect((await t.post('/visits/v-06/finish'))[0]).toBe(200)
+    expect(await list(t, { here: 'true' })).toMatchObject({ plans: [{ id: 'tp-02' }], total: 1, inClinic: 2 })
+    expect((await list(t)).plans.find((p: any) => p.id === 'tp-03').lane).toBeNull()
   })
 })

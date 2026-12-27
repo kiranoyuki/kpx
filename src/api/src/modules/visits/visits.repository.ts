@@ -75,6 +75,19 @@ export function openVisitOfPerson(tx: Tx, personId: string): { id: string } | un
   )
 }
 
+/** Everyone with an open visit, first come first. */
+export function openVisitPeople(tx: Tx): Array<{ person_id: string; full_name: string; phone: string; status: string }> {
+  return tx.all(
+    tx.qb
+      .selectFrom('visit as v')
+      .innerJoin('app_user as p', 'p.id', 'v.person_id')
+      .select(['v.person_id as person_id', 'p.full_name as full_name', 'p.phone as phone', 'v.status as status'])
+      .where('v.status', 'not in', CLOSED_VISIT_STATUSES)
+      .orderBy(sql`datetime(v.arrived_at)`)
+      .orderBy('v.id'),
+  )
+}
+
 /** Any visit, open or closed, that already attended this appointment. */
 export function visitOfAppointment(tx: Tx, appointmentId: string): { id: string; status: string } | undefined {
   return tx.get<{ id: string; status: string }>(

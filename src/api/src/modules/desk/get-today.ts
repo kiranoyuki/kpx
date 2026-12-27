@@ -4,6 +4,7 @@ import type { Transactor } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
 import { addDays, clinicDateOf, clinicTimeOf, instantOfStored } from '../../shared/time.js'
+import { laneOf, type Lane } from '../visits/who-is-here.js'
 import { getRequestQueue, type QueuedRequest } from '../waitlist/get-request-queue.js'
 import { daySpan } from './clinic-day.js'
 import {
@@ -14,7 +15,7 @@ import { depositsHeld, invoiceSummaries, unbilledPlans, type InvoiceSummary, typ
 
 export interface VisitCard {
   id: string
-  lane: 'Waiting' | 'InChair' | 'Checkout'
+  lane: Lane
   personId: string
   patient: string
   allergies: string | null
@@ -48,8 +49,6 @@ export interface Today {
   lowStock: Array<{ id: string; name: string; unit: string; onHand: number; reorderAt: number }>
 }
 
-const LANE: Readonly<Record<string, VisitCard['lane']>> = { InChair: 'InChair', Checkout: 'Checkout' }
-
 export function getToday(tx: Transactor, clock: Clock): Today {
   const now = clock.now()
   const today = clinicDateOf(now)
@@ -63,7 +62,7 @@ export function getToday(tx: Transactor, clock: Clock): Today {
       const arrived = instantOfStored(v.arrived_at)
       const bills = invoices(t, { personId: v.person_id }).filter((i) => Number(i.balance) > 0)
       return {
-        id: v.id, lane: LANE[v.status] ?? 'Waiting', personId: v.person_id, patient: v.patient, allergies: v.allergies, reason: v.reason,
+        id: v.id, lane: laneOf(v.status), personId: v.person_id, patient: v.patient, allergies: v.allergies, reason: v.reason,
         arrivedDate: clinicDateOf(arrived), arrivedTime: clinicTimeOf(arrived), appointmentId: v.appointment_id, chairId: v.chair_id, chair: v.chair,
         doctor: v.doctor_user_id === null ? null : { userId: v.doctor_user_id, name: v.doctor ?? '' },
         assistant: v.assistant_user_id === null ? null : { userId: v.assistant_user_id, name: v.assistant ?? '', role: v.assistant_role ?? '' },
