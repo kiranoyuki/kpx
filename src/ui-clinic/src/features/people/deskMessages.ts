@@ -12,8 +12,8 @@ export const patientMessages = defineMessages({
   },
   vi: {
     title: 'Bệnh nhân', register: 'Đăng ký bệnh nhân', search: 'Tên hoặc số điện thoại', none: 'Không tìm thấy bệnh nhân. Kiểm tra lại số điện thoại hoặc đăng ký mới.', all: 'Tất cả bệnh nhân',
-    'col.patient': 'Bệnh nhân', 'col.plans': 'Kế hoạch đang mở', 'col.next': 'Lịch hẹn tới', 'col.owed': 'Còn nợ', nothing: 'Không có', notBooked: 'Chưa hẹn',
-    born: 'sinh năm {year}', source: 'biết đến qua {source}', here: 'Đang ở phòng khám.', book: 'Đặt lịch', newPlan: 'Kế hoạch mới', plans: 'Kế hoạch điều trị',
+    'col.patient': 'Bệnh nhân', 'col.plans': 'Dịch vụ đang mở', 'col.next': 'Lịch hẹn tới', 'col.owed': 'Còn nợ', nothing: 'Không có', notBooked: 'Chưa hẹn',
+    born: 'sinh năm {year}', source: 'biết đến qua {source}', here: 'Đang ở phòng khám.', book: 'Đặt lịch', newPlan: 'Kế hoạch mới', plans: 'Dịch vụ điều trị',
     invoices: 'Hoá đơn', owes: 'Còn nợ', holding: 'Tiền cọc đang giữ', deposit: 'Nhận cọc', unbilled: 'Chưa lập hoá đơn', history: 'Tiền sử bệnh', edit: 'Sửa', allergy: 'Dị ứng', medication: 'Thuốc đang dùng', conditions: 'Bệnh nền', notRecorded: 'Không ghi nhận',
     appointments: 'Lịch hẹn', noAppointments: 'Chưa có lịch hẹn.', recent: 'Ghi nhận gần đây', consultation: 'Tư vấn',
     save: 'Lưu hồ sơ', saved: 'Đã lưu hồ sơ.', name: 'Họ và tên', phone: 'Số điện thoại', dob: 'Ngày sinh', healthTitle: 'Tiền sử bệnh', takenBy: 'Bác sĩ khai thác',

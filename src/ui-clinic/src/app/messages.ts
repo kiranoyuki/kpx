@@ -7,7 +7,7 @@ export const shellMessages = defineMessages({
     patientSite: 'See the patient site', signOut: 'Sign out', gate: 'Who are you coming in as?', viewingAs: 'Viewing as', 'gate.role': 'Role', 'gate.enter': 'Enter the clinic', 'gate.patient': 'I am a patient', 'gate.note': 'No password yet. The role only decides which pages you see.',
   },
   vi: {
-    clinic: 'Nha khoa', 'nav.label': 'Chính', 'nav.today': 'Hôm nay', 'nav.plans': 'Kế hoạch điều trị', 'nav.patients': 'Bệnh nhân', 'nav.calendar': 'Lịch hẹn', 'nav.cashier': 'Thu ngân', 'nav.stock': 'Kho vật tư', 'nav.staff': 'Nhân sự', 'nav.ledger': 'Sổ ghi nhận',
+    clinic: 'Nha khoa', 'nav.label': 'Chính', 'nav.today': 'Hôm nay', 'nav.plans': 'Dịch vụ điều trị', 'nav.patients': 'Bệnh nhân', 'nav.calendar': 'Lịch hẹn', 'nav.cashier': 'Thu ngân', 'nav.stock': 'Kho vật tư', 'nav.staff': 'Nhân sự', 'nav.ledger': 'Sổ ghi nhận',
     patientSite: 'Xem trang bệnh nhân', signOut: 'Đăng xuất', gate: 'Bạn vào với tư cách nào?', viewingAs: 'Đang xem với vai trò', 'gate.role': 'Vai trò', 'gate.enter': 'Vào phòng khám', 'gate.patient': 'Tôi là bệnh nhân', 'gate.note': 'Chưa cần mật khẩu. Vai trò chỉ quyết định bạn thấy trang nào.',
   },
 })

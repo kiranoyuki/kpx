@@ -70,11 +70,12 @@ test('treatment plans: a seeded plan, its items and the add form in Vietnamese',
   const form = page.getByTestId('add-items')
   await form.getByRole('button', { name: /^Khám 1$/ }).click()
   await form.getByRole('button', { name: /^Khám và tư vấn/ }).click()
-  await expect(form.getByRole('button', { name: 'Thêm vào kế hoạch' })).toBeEnabled()
+  await expect(form.getByRole('button', { name: 'Thêm dịch vụ' })).toBeEnabled()
   await page.getByRole('group', { name: 'Sơ đồ răng' }).getByRole('button', { name: /^Răng 27/ }).click()
   await form.getByRole('button', { name: /^Nhổ răng/ }).click()
   await expect(form.getByRole('button', { name: /DV00111, mỗi răng$/ })).toBeVisible()
-  await expect(page.getByTestId('add-items').getByRole('button', { name: 'Thêm vào kế hoạch' })).toBeDisabled()
+  await expect(page.getByTestId('add-items').getByRole('button', { name: 'Thêm dịch vụ' })).toBeDisabled()
+  await expect(page.getByRole('main')).not.toContainText(/hạng mục/i)
 })
 
 test('clinical record: the tooth chart, a tooth and the record in Vietnamese', async ({ page }) => {

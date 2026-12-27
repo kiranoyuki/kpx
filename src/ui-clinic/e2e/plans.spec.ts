@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 /**
- * Kế hoạch điều trị: the manager records every step, and the patient's
+ * Dịch vụ điều trị: the manager records every step, and the patient's
  * first yes starts the plan (`decisions.md`, 2026-12-23). Each run opens its own plan, because the dev
  * DB persists.
  */
