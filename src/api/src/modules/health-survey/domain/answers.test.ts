@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { cleanAnswers, healthAfter, missingAnswers, progressOf, type Answer, type Answers } from './answers.js'
+import { LABELS, PAGE_TITLES, pagesIn, WORDINGS } from './english.js'
 import { PAGES, QUESTIONS } from './questions.js'
 
 const say = (choice: string | null, detail = '', options: string[] = []): Answer => ({ choice, detail, options })
@@ -22,6 +23,22 @@ describe('the questions', () => {
       const offered = q.choices.map((c) => c.value)
       expect(offered).toEqual(expect.arrayContaining([...q.notice, ...(q.opensOn === null ? [] : [q.opensOn])]))
     }
+  })
+})
+
+describe('the form in English', () => {
+  it('has a wording for everything the Vietnamese says, and nothing left over', () => {
+    expect(Object.keys(WORDINGS)).toEqual(QUESTIONS.map((q) => q.id))
+    for (const q of QUESTIONS) expect([q.id, WORDINGS[q.id]?.[2] !== undefined, WORDINGS[q.id]?.[3] !== undefined]).toEqual([q.id, q.detail !== null, q.hint !== null])
+    const values = new Set(QUESTIONS.flatMap((q) => [...q.choices, ...q.options].map((o) => o.value)))
+    expect(new Set(Object.keys(LABELS))).toEqual(values)
+    expect(Object.keys(PAGE_TITLES)).toEqual(PAGES.map((p) => p.title))
+  })
+
+  it('changes only words: the same questions, answers and flags', () => {
+    const bones = (language: 'en' | 'vi') => pagesIn(language).map((p) => p.questions.map((q) => [q.id, q.number, q.opensOn, q.notice, q.isPrivate, q.choices.map((c) => c.value), q.options.map((o) => o.value)]))
+    expect(bones('en')).toEqual(bones('vi'))
+    expect(JSON.stringify(pagesIn('en'))).not.toMatch(/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i)
   })
 })
 

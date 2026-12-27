@@ -49,7 +49,7 @@ export function SurveySheet({ personId }: { personId: string }) {
     )
   }
   return (
-    <Sheet title={t('form')} extra={<span className="k-sub">{s.signer === 'Guardian' ? t('byGuardian', { name: s.signerName ?? '' }) : t('byPatient')}, {t('when', { time: s.signedTime, date: fullDate(s.signedDate) })}</span>}>
+    <Sheet title={t('form')} extra={<span className="k-sub">{s.signer === 'Guardian' ? t('byGuardian', { name: s.signerName ?? '' }) : t('byPatient')}{s.signedIn === 'en' && ` (${t('inEnglish')})`}, {t('when', { time: s.signedTime, date: fullDate(s.signedDate) })}</span>}>
       <div className="k-pad k-stack" data-testid="survey">
         {shown && (
           <>

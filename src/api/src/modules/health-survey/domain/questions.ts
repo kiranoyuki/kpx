@@ -1,7 +1,8 @@
 /**
  * The clinic's paper form, "Tiền sử y khoa" and "Tiền sử nha khoa": its
- * questions, order and numbers. The one place they are written: the patient's
- * page and the clinic's page both get them from the API.
+ * questions, order and numbers. The one place they are written, with the English
+ * beside it (`english.ts`): the patient's page and the clinic's page both get
+ * them from the API.
  *
  * A signed form keeps VERSION. Changing what a question asks, or its answers,
  * means a new version beside this one, so an old form still shows the words

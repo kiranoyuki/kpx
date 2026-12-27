@@ -1,6 +1,8 @@
 /** Reading a patient's answers: what is missing, how far they are, and what the clinic's own health record should say. */
 
-import { PAGES, QUESTIONS, type Page, type Question } from './questions.js'
+import type { Language } from '../../../shared/errors/catalogue.js'
+import { pagesIn } from './english.js'
+import { QUESTIONS, type Page, type Question } from './questions.js'
 
 export interface Answer { choice: string | null; options: string[]; detail: string }
 export type Answers = Record<string, Answer>
@@ -60,8 +62,9 @@ export interface AnswerLine {
   isPrivate: boolean
 }
 
-export function linesOf(answers: Answers): AnswerLine[] {
-  return PAGES.flatMap((page) => page.questions.map((q): AnswerLine => {
+/** In the reader's language, whichever one it was signed in. What the patient typed stays as they typed it. */
+export function linesOf(answers: Answers, language: Language): AnswerLine[] {
+  return pagesIn(language).flatMap((page) => page.questions.map((q): AnswerLine => {
     const a = answers[q.id]
     const label = q.choices.find((c) => c.value === a?.choice)?.label ?? ''
     const more = [...q.options.filter((o) => a?.options.includes(o.value)).map((o) => o.label), a?.detail ?? ''].filter((x) => x !== '').join(', ')

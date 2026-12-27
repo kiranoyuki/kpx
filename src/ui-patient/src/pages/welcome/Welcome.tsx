@@ -11,11 +11,12 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { ApiError, publicApi, type SurveyAnswer, type SurveyAnswers, type SurveyForm } from '../../api'
 import { CLINIC } from '../../clinic'
+import { useLang, type Lang } from '../../i18n'
 import { EMPTY, isLeft, isNoted, progressOf, wordsOf } from './progress'
 import { Question } from './Question'
 import { SignaturePad } from './SignaturePad'
 import './welcome.css'
-import { say } from './words'
+import { useSay } from './words'
 
 type Shown = { form: SurveyForm } | 'loading' | 'signed' | 'thanks' | 'closed' | 'unreachable'
 
@@ -33,14 +34,18 @@ const Tooth = () => (
 
 export function Welcome() {
   const { code = '' } = useParams()
+  const say = useSay()
+  const { lang } = useLang()
   const [shown, setShown] = useState<Shown>('loading')
   const load = useCallback(() => {
     publicApi.survey(code).then((form) => setShown({ form }), (error: unknown) => setShown(endingOf(error)))
   }, [code])
+  // In another language the questions come again; the answers on screen stay (`Form` keeps them).
   useEffect(() => {
     document.title = CLINIC.name
+    document.documentElement.lang = lang
     load()
-  }, [load])
+  }, [load, lang])
 
   if (typeof shown === 'object') return <Form code={code} form={shown.form} onEnd={setShown} />
   if (shown === 'loading') return <End title={say.loading} />
@@ -50,11 +55,20 @@ export function Welcome() {
   return <End title={say.unreachable(CLINIC.phone)}><button type="button" className="w-btn w-go" onClick={() => { setShown('loading'); load() }}>{say.retry}</button></End>
 }
 
+const LANGUAGES: ReadonlyArray<[Lang, string]> = [['vi', 'Tiếng Việt'], ['en', 'English']]
+
+/** On the first screen only: once the questions have begun, the words stay put. */
+function Languages() {
+  const { lang, setLang } = useLang()
+  return <div className="w-lang">{LANGUAGES.map(([l, name]) => <button key={l} type="button" lang={l} aria-pressed={lang === l} onClick={() => setLang(l)}>{name}</button>)}</div>
+}
+
 function End({ title, lines = [], children }: { title: string; lines?: string[]; children?: ReactNode }) {
   return <main className="w w-end"><Tooth /><h1>{title}</h1>{lines.map((l) => <p key={l}>{l}</p>)}{children}</main>
 }
 
 function Form({ code, form, onEnd }: { code: string; form: SurveyForm; onEnd: (ending: Shown) => void }) {
+  const say = useSay()
   const { patient, pages } = form
   const navigate = useNavigate()
   const { hash } = useLocation()
@@ -142,7 +156,7 @@ function Form({ code, form, onEnd }: { code: string; form: SurveyForm; onEnd: (e
     const numbers = (part: string) => progressOf(pages.filter((p) => p.part === part), {}).total
     return (
       <main className="w w-hi">
-        <header>{CLINIC.name}</header>
+        <header><b>{CLINIC.name}</b><Languages /></header>
         <div className="w-mid">
           <div className="w-hello"><Tooth /><h1>{say.hello(patient.fullName)}</h1><p>{say.thanksForComing(CLINIC.name)}</p><p>{say.mostlyTaps}</p></div>
           <ol><li>{say.details}</li><li>{say.Medical} <span>{say.count(numbers('Medical'))}</span></li><li>{say.Dental} <span>{say.count(numbers('Dental'))}</span></li><li>{say.review}</li></ol>

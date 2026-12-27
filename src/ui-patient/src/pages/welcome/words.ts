@@ -1,6 +1,8 @@
-/** What the form says around its questions; the questions themselves come from the API. Vietnamese only until the questions are translated too. */
+/** What the form says around its questions; the questions themselves come from the API, in the same language. */
 
-export const say = {
+import { useLang, type Lang } from '../../i18n'
+
+const vi = {
   loading: 'Đang mở phiếu…',
   hello: (name: string) => `Xin chào, ${name}!`,
   thanksForComing: (clinic: string) => `Cảm ơn bạn đã đến với ${clinic}. Trước khi khám, mời bạn trả lời vài câu hỏi về sức khoẻ, để bác sĩ chọn thuốc và cách điều trị an toàn cho bạn.`,
@@ -26,3 +28,34 @@ export const say = {
   signedAlready: 'Phiếu này đã được ký', closed: 'Phiếu này không còn mở', closedLead: 'Bạn vui lòng xin lễ tân mã mới.',
   unreachable: (phone: string) => `Không kết nối được tới phòng khám lúc này. Vui lòng thử lại hoặc gọi ${phone}.`, retry: 'Thử lại',
 }
+type Say = typeof vi
+
+const en: Say = {
+  loading: 'Opening the form…',
+  hello: (name: string) => `Hello, ${name}!`,
+  thanksForComing: (clinic: string) => `Thank you for coming to ${clinic}. Before we see you, please answer a few questions about your health, so the doctor can choose medicines and treatment that are safe for you.`,
+  mostlyTaps: 'Most of them only need a tap on “Yes” or “No”.',
+  details: 'Your details', review: 'Check and sign',
+  Medical: 'Medical history', Dental: 'Dental history',
+  count: (n: number) => `${String(n)} questions`,
+  start: 'Start', resume: 'Carry on', back: 'Back', next: 'Next', sign: 'Sign and send', right: 'Yes, carry on',
+  help: 'If you need help, please ask reception.',
+  answered: (n: number, of: number) => `${String(n)} of ${String(of)} answered`,
+  range: (from: string, to: string, of: number) => `Questions ${from} to ${to} of ${String(of)}`,
+  areTheseRight: 'Are these details right?',
+  name: 'Name', born: 'Date of birth', phone: 'Phone number', doctor: 'Your doctor', notKnown: 'Not recorded', doctorLater: 'The clinic will arrange this',
+  somethingWrong: 'Something is wrong', whatIsWrong: 'What is wrong?', deskWillFix: 'Reception will look at it for you.',
+  onlyTheDoctor: 'Only the doctor and the manager read this answer.', mayBeEmpty: 'You can leave this empty', pickAll: 'Choose all that apply to you',
+  notAnswered: 'You have not answered this one.', stillLeft: (n: number) => (n === 1 ? '1 question left to answer' : `${String(n)} questions left to answer`),
+  checkFirst: 'Check before you sign', checkLead: 'These are the answers the doctor will notice. You can go back to see the others.', nothingToNote: 'There is nothing to notice.',
+  change: 'Change', changeOf: (what: string) => `Change: ${what}`,
+  oath: 'I confirm that my answers to the questions above are accurate about my health. Because any change in my health or in the medicines I take can affect dental treatment, I understand how important this is and agree to be responsible for telling the dentist about any change at any later appointment.',
+  signer: 'Who is signing', Patient: 'The patient', Guardian: 'A parent or guardian', signerName: 'Name of the person signing', needSignerName: 'Please give the name of the person signing',
+  signHere: 'Sign in the box', signAgain: 'Sign again', signBox: 'Signature box', needSignature: 'Please sign in the box', date: (d: string) => `Date: ${d}`,
+  thanks: 'Thank you!', thanksLead: 'The doctor will read your answers before seeing you. Please take a seat; we will call your name.', handBack: 'If you are using the clinic’s device, please hand it back to reception.',
+  signedAlready: 'This form has been signed', closed: 'This form is no longer open', closedLead: 'Please ask reception for a new code.',
+  unreachable: (phone: string) => `We cannot reach the clinic right now. Please try again or call ${phone}.`, retry: 'Try again',
+}
+
+const WORDS: Record<Lang, Say> = { vi, en }
+export const useSay = (): Say => WORDS[useLang().lang]

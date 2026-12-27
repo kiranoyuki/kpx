@@ -3,6 +3,7 @@
 import { z } from 'zod'
 
 import { optionalText } from '../../platform/http/fields.js'
+import type { Language } from '../../shared/errors/catalogue.js'
 import type { SignSurveyInput } from './sign-survey.js'
 
 export const codeParam = z.object({ code: z.string().trim().min(1).max(100) })
@@ -23,6 +24,7 @@ export const signBody = z
   })
   .refine((b) => b.signer === 'Patient' || b.signerName !== undefined, { path: ['signerName'], message: 'say who signs for the patient' })
 
-export const toSignSurveyInput = (b: z.infer<typeof signBody>): SignSurveyInput => ({
+export const toSignSurveyInput = (b: z.infer<typeof signBody>, language: Language): SignSurveyInput => ({
+  language,
   answers: b.answers, detailsNote: b.detailsNote ?? null, signer: b.signer, signerName: b.signer === 'Guardian' ? (b.signerName ?? null) : null, signature: b.signature,
 })

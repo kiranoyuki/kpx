@@ -4,11 +4,12 @@
  * link is what lets them in.
  */
 
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 
 import { attributedTo } from '../../platform/auth/attribution.js'
 import { routeGroup } from '../../platform/auth/permissions.js'
 import { idParam } from '../../platform/http/fields.js'
+import { languageFrom } from '../../platform/http/language.js'
 import { rateLimit } from '../../platform/http/rate-limit.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { getSurveyForm, saveAnswers } from './fill-survey.js'
@@ -18,13 +19,19 @@ import { readSurvey } from './read-survey.js'
 import { reviewSurvey } from './review-survey.js'
 import { signSurvey } from './sign-survey.js'
 
+/** Both apps say which language they are in. */
+const languageOf = (request: FastifyRequest) => languageFrom(request.headers['accept-language'])
+
 export const healthSurveyRoutes = routeGroup('people', async (app) => {
   app.post('/patients/:id/health-survey', async (request) => {
     const { id } = parseRequest(idParam, request.params)
     return openSurvey({ personId: id, tx: app.tx, clock: app.clock, ids: app.ids, staffId: attributedTo(request) })
   })
 
-  app.get('/patients/:id/health-survey', async (request) => readSurvey(app.tx, app.clock, parseRequest(idParam, request.params).id))
+  app.get('/patients/:id/health-survey', async (request, reply) => {
+    void reply.header('Vary', 'Accept-Language')
+    return readSurvey(app.tx, app.clock, parseRequest(idParam, request.params).id, languageOf(request))
+  })
 
   app.post('/health-surveys/:id/review', async (request) =>
     reviewSurvey({ id: parseRequest(idParam, request.params).id, tx: app.tx, clock: app.clock, staffId: attributedTo(request) }))
@@ -38,7 +45,7 @@ export async function healthSurveyPublicRoutes(app: FastifyInstance): Promise<vo
   app.get('/health-surveys/:code', async (request, reply) => {
     const { code } = parseRequest(codeParam, request.params)
     void reply.header('Cache-Control', 'no-store')
-    return getSurveyForm(app.tx, app.clock, code)
+    return getSurveyForm(app.tx, app.clock, code, languageOf(request))
   })
 
   app.post('/health-surveys/:code/answers', async (request) => {
@@ -48,6 +55,6 @@ export async function healthSurveyPublicRoutes(app: FastifyInstance): Promise<vo
 
   app.post('/health-surveys/:code/sign', async (request) => {
     const { code } = parseRequest(codeParam, request.params)
-    return signSurvey({ code, input: toSignSurveyInput(parseRequest(signBody, request.body)), tx: app.tx, clock: app.clock, ids: app.ids })
+    return signSurvey({ code, input: toSignSurveyInput(parseRequest(signBody, request.body), languageOf(request)), tx: app.tx, clock: app.clock, ids: app.ids })
   })
 }
