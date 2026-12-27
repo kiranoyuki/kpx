@@ -11,7 +11,7 @@ import { useClinic, usePeople, type PlanningOptions, type PlanPageData } from '.
 import { fullDate, todayHere } from '../../shared/desk/format'
 import { Waiting } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
-import type { ClinicalOptions, PatientChart } from '../clinical/api'
+import type { ChartFinding, ClinicalOptions, PatientChart } from '../clinical/api'
 import { recordMessages } from '../clinical/recordMessages'
 import { isCurrent, unplanned } from '../clinical/teeth'
 import { useExaminer } from '../clinical/useExaminer'
@@ -21,7 +21,16 @@ import { NOTHING, pickTooth } from './pick'
 import { Labelled, ServiceForm } from './ServiceForm'
 import { useAddBatch } from './useAddBatch'
 
-interface AddServiceProps { personId: string; plan: PlanPageData | undefined; tooth: string; chart: PatientChart; clinical: ClinicalOptions; onClose: () => void }
+interface AddServiceProps {
+  personId: string
+  plan: PlanPageData | undefined
+  tooth: string
+  /** The condition it was asked for; none when only the tooth was. */
+  finding: ChartFinding | undefined
+  chart: PatientChart
+  clinical: ClinicalOptions
+  onClose: () => void
+}
 
 export function AddService(props: AddServiceProps) {
   const t = useT(planMessages)
@@ -30,12 +39,13 @@ export function AddService(props: AddServiceProps) {
   return <AddServiceForm {...props} services={options.data.services} />
 }
 
-function AddServiceForm({ personId, plan, tooth, chart, clinical, services, onClose }: AddServiceProps & { services: PlanningOptions['services'] }) {
+function AddServiceForm({ personId, plan, tooth, finding, chart, clinical, services, onClose }: AddServiceProps & { services: PlanningOptions['services'] }) {
   const t = useT(planMessages)
   const r = useT(recordMessages)
   const words = useFindingWords()
   const people = usePeople()
-  const open = unplanned(chart)
+  // A tooth can have two that wait: the one asked for goes first.
+  const open = [...unplanned(chart)].sort((a, b) => Number(b.id === finding?.id) - Number(a.id === finding?.id))
   const found = chart.findings.filter(isCurrent)
   const [picked, setPicked] = useState(() => pickTooth(NOTHING, tooth, services, open))
   const [title, setTitle] = useState(() => t('planOn', { date: fullDate(todayHere()) }))
@@ -43,7 +53,7 @@ function AddServiceForm({ personId, plan, tooth, chart, clinical, services, onCl
   const [editing, setEditing] = useState(false)
   const [listing, setListing] = useState(false)
   // The new plan is led by the doctor who found what is wrong with the tooth, if they still work here.
-  const finder = [...open, ...found].find((f) => f.toothCode === tooth)?.observedById
+  const finder = (finding ?? found.find((f) => f.toothCode === tooth))?.observedById
   const lead = useExaminer(people.find((p) => p.userId === finder && p.working)?.userId)
   const doctor = people.find((p) => p.userId === lead.doneBy)
   const { add, saving, problem } = useAddBatch(plan === undefined ? `/patients/${personId}` : `/plans/${plan.id}`, onClose)
@@ -53,7 +63,7 @@ function AddServiceForm({ personId, plan, tooth, chart, clinical, services, onCl
 
   return (
     <Modal
-      open width={780} className="k-dialog" style={{ top: 24 }} footer={null} onCancel={onClose} destroyOnHidden
+      open width={780} className="k-dialog" style={{ top: 24 }} footer={null} onCancel={() => { if (!saving) onClose() }} destroyOnHidden
       title={picked.teeth.length === 1 ? t('addFor', { code: picked.teeth[0] ?? '' }) : picked.teeth.length > 1 ? t('addForMany', { n: picked.teeth.length }) : t('addItem')}
     >
       <div className="k-stack k-add" data-testid="add-service">
@@ -67,7 +77,7 @@ function AddServiceForm({ personId, plan, tooth, chart, clinical, services, onCl
           />
         </label>
         <ServiceForm
-          plan={plan} chart={chart} services={services} picked={picked} onPick={setPicked} saving={saving} problem={problem} onClose={onClose}
+          plan={plan} chart={chart} open={open} services={services} picked={picked} onPick={setPicked} saving={saving} problem={problem} onClose={onClose}
           needs={plan === undefined && title.trim() === '' && t('needsPlan')}
           onAdd={(items, doneBy) => void (plan === undefined ? add(items, lead.doneBy, { title, doctorId: doctor?.staffId ?? '', paymentMode }) : add(items, doneBy))}
         >

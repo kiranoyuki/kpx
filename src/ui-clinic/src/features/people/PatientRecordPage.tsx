@@ -31,12 +31,12 @@ function Record({ personId, patient, plan }: { personId: string; patient: Patien
   if (had) return into
   const allergy = allergyOf(patient.allergies)
   // The first service makes the plan while this is open: it stays until the plan is there, so the page keeps its place.
+  // A plan somebody else opens waits until the window on top of this is done with.
   return (
     <>
-      {into}
       <PageHead title={t('title')} back={{ to: `/patients/${personId}`, label: patient.fullName }} sub={t('noPlan')} />
       {allergy !== null && <p className="k-notice k-red" style={{ marginBottom: 16 }}>{d('allergy', { what: allergy })}</p>}
-      <PatientRecord personId={personId} base={`/patients/${personId}/record`} tooth={tooth} />
+      <PatientRecord personId={personId} base={`/patients/${personId}/record`} tooth={tooth} moveOn={into} />
     </>
   )
 }

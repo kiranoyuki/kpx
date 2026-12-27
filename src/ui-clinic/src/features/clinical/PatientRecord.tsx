@@ -7,7 +7,7 @@
  */
 
 import { Button } from 'antd'
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { useClinic, type PlanPageData, type Role } from '../../shared/desk/api'
@@ -32,8 +32,8 @@ import { useRecordForms } from './useRecordForms'
 const RECENT = 6
 const CLOSED = ['Completed', 'Cancelled']
 
-/** `base` is this record's address; the chosen tooth is the part after it. */
-interface RecordProps { personId: string; base: string; tooth?: string | undefined; plan?: PlanPageData | undefined }
+/** `base` is this record's address; the chosen tooth is the part after it. `moveOn` leads away, once no window is open here. */
+interface RecordProps { personId: string; base: string; tooth?: string | undefined; plan?: PlanPageData | undefined; moveOn?: ReactNode }
 
 export function PatientRecord(props: RecordProps) {
   const chart = useClinic<PatientChart>(`/patients/${props.personId}/chart`)
@@ -43,7 +43,7 @@ export function PatientRecord(props: RecordProps) {
   return <RecordBody {...props} chart={chart.data} options={options.data} />
 }
 
-function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps & { chart: PatientChart; options: ClinicalOptions }) {
+function RecordBody({ personId, base, tooth, plan, moveOn, chart, options }: RecordProps & { chart: PatientChart; options: ClinicalOptions }) {
   const t = useT(recordMessages)
   const words = useFindingWords()
   const forms = useRecordForms(chart)
@@ -55,7 +55,7 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
   const [examining, setExamining] = useState(() => hasUnsavedExam(personId))
   const [recording, setRecording] = useState(false)
   const [editing, setEditing] = useState<ChartFinding | null>(null)
-  const [adding, setAdding] = useState<string | null>(null)
+  const [adding, setAdding] = useState<{ tooth: string; finding?: ChartFinding } | null>(null)
   const [by, setBy] = useState<'tooth' | 'condition'>('tooth')
 
   const canAdd = plan === undefined || !CLOSED.includes(plan.status)
@@ -68,7 +68,7 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
   const open = new Set(unplanned(chart).map((f) => f.id))
   const pick = (code: string) => void navigate(`${base}/${code}`, { replace: true })
   const addFor = (finding: ChartFinding, main: boolean) =>
-    canAdd && <Button type={main ? 'primary' : 'default'} onClick={() => setAdding(finding.toothCode)}>{t('addToPlan')}</Button>
+    canAdd && <Button type={main ? 'primary' : 'default'} onClick={() => setAdding({ tooth: finding.toothCode, finding })}>{t('addToPlan')}</Button>
 
   const itemLine = (item: ChartProcedure) => (
     <>
@@ -99,7 +99,8 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
   if (examining) return <ExamSheet personId={personId} chart={chart} options={options} doctorUserId={plan?.doctorUserId} onClose={() => setExamining(false)} />
   return (
     <div className="k-split">
-      {adding !== null && <AddService personId={personId} plan={plan} tooth={adding} chart={chart} clinical={options} onClose={() => setAdding(null)} />}
+      {adding === null && editing === null && !recording && moveOn}
+      {adding !== null && <AddService personId={personId} plan={plan} tooth={adding.tooth} finding={adding.finding} chart={chart} clinical={options} onClose={() => setAdding(null)} />}
       <div className="k-stack">
         <Sheet
           title={t('chart')}
@@ -125,7 +126,7 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
                     />
                   )}
                   {/* A condition still waiting has this button beside it, to the same window. */}
-                  {canAdd && !current.some((f) => f.toothCode === selected.code && open.has(f.id)) && <Button onClick={() => setAdding(selected.code)}>{t('addItem')}</Button>}
+                  {canAdd && !current.some((f) => f.toothCode === selected.code && open.has(f.id)) && <Button onClick={() => setAdding({ tooth: selected.code })}>{t('addItem')}</Button>}
                 </div>
               </div>
               <div className="k-pair">

@@ -13,8 +13,8 @@ import { deskMessages } from '../../shared/desk/messages'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
-import type { PatientChart } from '../clinical/api'
-import { isCurrent, unplanned } from '../clinical/teeth'
+import type { ChartFinding, PatientChart } from '../clinical/api'
+import { isCurrent } from '../clinical/teeth'
 import { planMessages } from './messages'
 import { byTooth, linesOf, PLACES, roleOf, stillOpen, type Picked } from './pick'
 import { ServicePicker } from './ServicePicker'
@@ -25,6 +25,8 @@ interface ServiceFormProps {
   /** None yet: its doctor is asked for with it, not here. */
   plan: PlanPageData | undefined
   chart: PatientChart
+  /** What the record says still waits for a service; of two on one tooth, the first is what it is for. */
+  open: readonly ChartFinding[]
   services: readonly Service[]
   picked: Picked
   onPick: (picked: Picked) => void
@@ -38,7 +40,7 @@ interface ServiceFormProps {
   children?: ReactNode
 }
 
-export function ServiceForm({ plan, chart, services, picked, onPick, onAdd, saving, problem, onClose, needs = false, children }: ServiceFormProps) {
+export function ServiceForm({ plan, chart, open, services, picked, onPick, onAdd, saving, problem, onClose, needs = false, children }: ServiceFormProps) {
   const t = useT(planMessages)
   const d = useT(deskMessages)
   const nameOf = useServiceName()
@@ -50,7 +52,6 @@ export function ServiceForm({ plan, chart, services, picked, onPick, onAdd, savi
   const [why, setWhy] = useState('')
   const [doneBy, setDoneBy] = useState<string | undefined>(plan?.doctorUserId)
 
-  const open = unplanned(chart)
   const gone = new Set(chart.findings.filter((f) => isCurrent(f) && f.layer === 'Gone').map((f) => f.toothCode))
   const service = services.find((s) => s.id === picked.serviceId)
   const lines = linesOf(picked, service, open, gone)
@@ -109,7 +110,7 @@ export function ServiceForm({ plan, chart, services, picked, onPick, onAdd, savi
       {problem !== null && <Alert type="error" showIcon title={problem} />}
       <div className="k-row k-addfoot">
         <output className="k-sub">{says}</output>
-        {onClose !== undefined && <Button onClick={onClose}>{d('dialog.close')}</Button>}
+        {onClose !== undefined && <Button disabled={saving} onClick={onClose}>{d('dialog.close')}</Button>}
         <Button type="primary" disabled={lines.length === 0 || (needsWhy && why.trim() === '') || needs !== false} loading={saving} onClick={add}>{lines.length > 1 ? t('addMany', { n: lines.length }) : t('addOk')}</Button>
       </div>
     </>

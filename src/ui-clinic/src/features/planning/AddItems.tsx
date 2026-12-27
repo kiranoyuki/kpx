@@ -15,7 +15,7 @@ import { useT } from '../../shared/i18n/messages'
 import type { ClinicalOptions, PatientChart } from '../clinical/api'
 import { FindingDialog } from '../clinical/FindingDialog'
 import { recordMessages } from '../clinical/recordMessages'
-import { isCurrent } from '../clinical/teeth'
+import { isCurrent, unplanned } from '../clinical/teeth'
 import { useFindingWords } from '../clinical/useFindingWords'
 import { planMessages } from './messages'
 import { NOTHING, type Picked } from './pick'
@@ -70,7 +70,7 @@ export function AddItems({ plan, chart, options, clinical, picked, onPick, onAdd
         )}
       </div>
       {facts.length > 0 && <div className="k-sub">{facts}</div>}
-      <ServiceForm plan={plan} chart={chart} services={options.services} picked={picked} onPick={onPick} onAdd={(items, doneBy) => void add(items, doneBy)} saving={saving} problem={problem} />
+      <ServiceForm plan={plan} chart={chart} open={unplanned(chart)} services={options.services} picked={picked} onPick={onPick} onAdd={(items, doneBy) => void add(items, doneBy)} saving={saving} problem={problem} />
     </div>
   )
 }

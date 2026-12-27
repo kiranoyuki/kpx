@@ -206,3 +206,33 @@ test('the first service makes the plan, and the next ones join it', async ({ pag
   await page.goto(`/patients/${personId}`)
   await expect(newPlan).toBeVisible()
 })
+
+test('the window is for the condition it was opened beside, and nothing takes it away', async ({ page }) => {
+  const personId = await patient(page)
+  // Both need a filling, each its own.
+  await post(page, `/patients/${personId}/findings`, { doneBy: 'u-doc01', findings: [{ toothCode: '36', surfaces: 'O', conditionType: 'Caries' }] })
+  await post(page, `/patients/${personId}/findings`, { doneBy: 'u-doc04', findings: [{ toothCode: '36', surfaces: 'B', conditionType: 'Chipped' }] })
+  await page.goto(`/patients/${personId}/record`)
+  const row = (condition: string) => page.getByTestId('record-row').filter({ hasText: condition })
+
+  // Whoever found it leads the plan.
+  await row('Răng sâu O').getByRole('button', { name: 'Add to plan' }).click()
+  await expect(page.getByTestId('new-plan')).toContainText('led by Trần Văn Minh')
+  await page.keyboard.press('Escape')
+  await row('Mẻ răng B').getByRole('button', { name: 'Add to plan' }).click()
+  await expect(page.getByTestId('new-plan')).toContainText('led by Lâm Thị Quỳnh')
+
+  // Somebody opens a plan meanwhile: the window stays, and its service goes there.
+  const { id } = await post(page, '/plans', { personId, doctorId: 'st-doc01', title: 'Opened meanwhile', paymentMode: 'PerSession' })
+  const seen = page.waitForResponse(new RegExp(`/patients/${personId}/plans$`))
+  await page.evaluate("window.dispatchEvent(new Event('visibilitychange'))")
+  await seen
+  await dialog(page).getByRole('group', { name: 'Service', exact: true }).getByRole('button').first().click()
+
+  // Nor does it close while it saves.
+  await page.route('**/procedure-batches', async (route) => { await page.keyboard.press('Escape'); await expect(dialog(page)).toBeVisible(); await route.continue() })
+  await save(page, 'Add to plan')
+  await expect(page).toHaveURL(new RegExp(`/plans/${id}/record$`))
+  await expect(row('Mẻ răng B').getByRole('button', { name: 'Add to plan' })).toHaveCount(0)
+  await expect(row('Răng sâu O').getByRole('button', { name: 'Add to plan' })).toBeVisible()
+})
