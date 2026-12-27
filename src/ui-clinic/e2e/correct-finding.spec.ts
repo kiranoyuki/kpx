@@ -8,7 +8,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 const AS = { 'X-Acting-User': 'u-mgr01' }
 const dialog = (page: Page) => page.getByRole('dialog')
-const panel = (page: Page) => page.getByTestId('tooth-panel')
+/** The rows of the tooth being examined. */
+const panel = (page: Page) => page.locator('[data-tooth].k-on')
 const tooth = (page: Page, code: string) => page.getByRole('group', { name: 'Tooth chart' }).getByRole('button', { name: new RegExp(`^Tooth ${code}`) })
 const items = (page: Page) => page.getByTestId('plan-item')
 const check = (page: Page) => page.getByTestId('item-check')

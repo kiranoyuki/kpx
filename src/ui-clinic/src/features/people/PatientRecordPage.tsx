@@ -29,8 +29,8 @@ function Record({ personId, patient, plan }: { personId: string; patient: Patien
   const t = useT(recordMessages)
   const d = useT(deskMessages)
   const [had] = useState(plan !== undefined)
-  const into = plan !== undefined && <Navigate replace to={`/plans/${plan.id}/record${tooth === undefined ? '' : `/${tooth}`}`} />
-  if (had) return into
+  const into = plan === undefined ? undefined : `/plans/${plan.id}/record${tooth === undefined ? '' : `/${tooth}`}`
+  if (had && into !== undefined) return <Navigate replace to={into} />
   const allergy = allergyOf(patient.allergies)
   // The first service makes the plan while this is open: it stays until the plan is there, so the page keeps its place.
   // A plan somebody else opens waits until the window on top of this is done with.

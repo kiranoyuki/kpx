@@ -48,7 +48,7 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
   await main(page).getByRole('button', { name: 'Tooth 26, occlusal surface' }).click()
   await main(page).getByRole('button', { name: 'Tooth 26, mesial surface' }).click()
   await page.locator('.k-armed .ant-segmented-item', { hasText: '1' }).click()
-  await page.getByRole('button', { name: 'Save to record (conditions: 1, teeth: 1)' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByTestId('exam-line')).toHaveCount(0)
   await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Sâu răng S2 MO, class 1')
 
@@ -59,7 +59,7 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
   await tooth(page, '26').click()
 
   // Into the plan without leaving the record: fillings for that cavity come first.
-  const panel = page.getByTestId('tooth-panel')
+  const panel = page.locator('[data-tooth="26"]')
   await expect(panel.getByRole('button', { name: 'Add item' })).toHaveCount(0) // one button to one window
   await panel.getByRole('button', { name: 'Add to plan' }).click()
   await expect(dialog(page)).toContainText('Add an item for tooth 26')
@@ -110,7 +110,7 @@ test('a mistake leaves the chart but stays on the record', async ({ page }) => {
   await expect(tooth(page, '75')).toHaveAccessibleName('Tooth 75, Răng sâu O')
 
   await tooth(page, '75').click()
-  await page.getByTestId('tooth-panel').getByRole('button', { name: 'Mistake' }).click()
+  await page.locator('[data-tooth="75"]').getByRole('button', { name: 'Mistake' }).click()
   await dialog(page).getByLabel('What was wrong').fill('It was 74')
   await save(page, 'Mark as a mistake')
   await page.getByRole('button', { name: 'Close', exact: true }).click()

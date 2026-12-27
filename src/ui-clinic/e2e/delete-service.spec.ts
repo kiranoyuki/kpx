@@ -68,7 +68,7 @@ test('a service is deleted with one press for the reason, and its tooth waits ag
   await expect(page.getByTestId('record-row')).toContainText('Not in any plan')
   await expect(page.getByTestId('record-row').getByRole('button', { name: 'Add to plan' })).toBeVisible()
   await page.goto(`/plans/${planId}/record/16`)
-  await expect(page.getByTestId('tooth-panel')).toContainText('No item for this tooth yet.')
+  await expect(page.locator('[data-tooth="16"]')).toContainText('Not in any plan')
 })
 
 test('a cancelled plan still shows the services it had, and the next service opens a new plan', async ({ page }) => {
@@ -94,7 +94,7 @@ test('a cancelled plan still shows the services it had, and the next service ope
   await expect(row.getByRole('button', { name: 'Add to plan' })).toBeVisible()
   await page.goto(`/plans/${planId}/record/16`)
   await expect(page).toHaveURL(/\/patients\/[^/]+\/record\/16$/)
-  await page.getByTestId('tooth-panel').getByRole('button', { name: 'Add to plan' }).click()
+  await page.locator('[data-tooth="16"]').getByRole('button', { name: 'Add to plan' }).click()
   await expect(page.getByTestId('new-plan')).toBeVisible()
   await page.getByTestId('add-service').getByRole('group', { name: 'Service', exact: true }).getByRole('button').first().click()
   await dialog(page).getByRole('button', { name: 'Add to plan' }).click()

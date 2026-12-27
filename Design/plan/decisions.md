@@ -5,6 +5,30 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-27 — Khám răng lists every marked tooth, and saving does not leave it
+
+**Was.** Under the chart were "Hồ sơ răng 24", for the chosen tooth only, and "Lần khám này", for what was
+not saved yet. The notes of the other teeth could only be read on the clinical record. Saving closed the
+exam.
+
+**Now.** One list, "Răng đã ghi", has every tooth with something on it, beside a small picture of the tooth.
+
+- **Each condition is a row** with its Phân loại, its note in full, "Chỉ theo dõi" and its services. All of
+  them can be changed there, on any tooth. The chosen tooth comes first, the others as the chart runs.
+- **A row has its own "Lưu" or "Cập nhật"**, and "Lưu tất cả" saves the rest together. Either way the exam
+  stays open, on the same tooth. Only "Đóng" goes back to the record.
+- **A line that is refused stays, with the reason.** The other lines are saved.
+- **Pressing a condition the tooth already has never writes it twice, and never takes it off.** Its surfaces
+  and S level are changed on its row; what is not there at all is still "Ghi nhầm".
+- **Every row has "Thêm dịch vụ"**, also a restored tooth. The pictures are only in Khám răng, and the list
+  on "Hồ sơ lâm sàng" is as it was.
+
+**Consequences.** No change to the API or the database. A changed row is a correction, as "Sửa" is: a new
+line takes the place of the old one, which is kept (rule 15). New lines saved together are still one exam in
+the history.
+
+---
+
 ## 2026-12-27 — "Kế hoạch mới" is gone from the list of plans
 
 **Was.** "Dịch vụ điều trị" had "Kế hoạch mới" at the top, which opened an empty plan for any patient.
