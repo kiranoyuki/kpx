@@ -141,3 +141,60 @@ test('what suits the condition comes first, and one scaling is for every tooth w
   await expect(items(page)).toHaveCount(2)
   await expect(items(page).first()).toContainText('For teeth 16, 31')
 })
+
+test('a service can be added to any condition on the record, and shows on its row', async ({ page }) => {
+  await openRecord(page, [
+    { toothCode: '47', surfaces: 'MO', conditionType: 'Filling' }, { toothCode: '46', conditionType: 'Missing' }, { toothCode: '24', conditionType: 'Crack', status: 'Monitoring' },
+    { toothCode: '21', conditionType: 'Spaced' }, { toothCode: '36', surfaces: 'O', conditionType: 'Caries' },
+  ])
+  const waiting = tab(page, 'Clinical record').locator('.k-count')
+  const row = (condition: string) => page.getByTestId('record-row').filter({ hasText: condition })
+  const press = (condition: string) => row(condition).getByRole('button', { name: 'Add to plan' }).click()
+  const group = form(page).locator('.k-svcgroups [aria-pressed="true"]')
+  const close = async () => { await page.keyboard.press('Escape'); await expect(dialog(page)).toBeHidden() }
+  await expect(page.getByTestId('record-row').getByRole('button', { name: 'Add to plan' })).toHaveCount(5)
+  await expect(waiting).toHaveText('1')
+  await expect(page.getByTestId('record-row').getByText('Not in any plan')).toHaveCount(1)
+
+  // A filling that is fine: what is planned there is on its row at once, and it never counted as waiting.
+  await press('Miếng trám MO')
+  await expect(dialog(page)).toContainText('Add an item for tooth 47')
+  await expect(group).toContainText('Fillings')
+  await list(page).getByRole('button', { name: /DV00063/ }).click()
+  await add(page)
+  await expect(row('Miếng trám MO')).toContainText('Awaiting patient')
+  await expect(row('Miếng trám MO').getByRole('button', { name: 'Add to plan' })).toHaveCount(0)
+  await expect(waiting).toHaveText('1')
+
+  await press('Mất răng')
+  await expect(group).toContainText('Implant')
+  await close()
+  await press('Răng thưa')
+  await expect(dialog(page)).toContainText('Add an item for tooth 21')
+  await close()
+
+  // One only watched: done, the work closes that line.
+  await press('Nứt răng')
+  await find(page).fill('dv00167')
+  await page.keyboard.press('Enter')
+  await add(page)
+  await expect(row('Nứt răng')).toContainText('Watching')
+  await expect(row('Nứt răng')).toContainText('Awaiting patient')
+  await page.getByRole('group', { name: 'Tooth chart' }).getByRole('button', { name: /^Tooth 24/ }).first().click()
+  const panel = page.locator('[data-tooth="24"]')
+  const save = async (name: string) => { await dialog(page).locator('.ant-modal-footer').getByRole('button', { name }).click(); await expect(dialog(page)).toBeHidden() }
+  await panel.getByRole('button', { name: 'Patient agrees' }).click()
+  await save('Record agreement')
+  await panel.getByRole('button', { name: 'Do now' }).click()
+  await save('Start')
+  await panel.getByRole('button', { name: 'Record result' }).click()
+  await dialog(page).getByLabel('What was done').fill('Crown placed.')
+  await save('Save and finish the item')
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(row('Nứt răng')).toContainText('Treated')
+  await expect(row('Nứt răng').getByRole('button', { name: 'Add to plan' })).toHaveCount(0)
+  // What it left says who made it, and has no button either.
+  const crown = page.getByTestId('record-row').filter({ hasText: /^24\s*Mão sứ/ })
+  await expect(crown).toContainText('Done')
+  await expect(crown.getByRole('button', { name: 'Add to plan' })).toHaveCount(0)
+})

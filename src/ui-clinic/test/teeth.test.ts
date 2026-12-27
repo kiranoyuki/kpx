@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ChartFinding, ChartProcedure, ChartProcedureTooth, PatientChart } from '../src/features/clinical/api'
-import { carried, earlier, itemsFor, itemsOn, toCheck, toothLook, unplanned, waitsAgain } from '../src/features/clinical/teeth'
+import { carried, earlier, itemsFor, itemsOn, listedFor, toCheck, toothLook, unplanned, waitsAgain } from '../src/features/clinical/teeth'
 
 const finding = (over: Partial<ChartFinding> = {}): ChartFinding => ({
   id: 'f1', toothCode: '26', surfaces: 'O', conditionType: 'Caries', conditionName: 'Răng sâu', layer: 'Care', usualWork: 'Filling', status: 'Active', decayLevel: null, grade: null, severity: null, note: null,
@@ -64,6 +64,34 @@ describe('what no plan covers yet', () => {
 
   it('finished work on the tooth does not cover a new problem it never named', () => {
     expect(itemsFor(chart([finding()], [item('a', 'Completed')], [link('a', null)]), finding())).toEqual([])
+  })
+})
+
+describe('the services a line of the record lists', () => {
+  const filled = finding({ id: 'filled', conditionType: 'Filling', layer: 'Fixed', usualWork: null })
+  const film = { ...item('film', 'Proposed'), usualWork: null, leavesSomething: false }
+  const listed = (f: ChartFinding, ...rest: Parameters<typeof chart>) => listedFor(chart(...rest), f).map((p) => p.id)
+
+  it('of a restored tooth: the work that was done, and what is planned there now', () => {
+    expect(listed(filled, [filled], [item('old', 'Completed'), item('new', 'Proposed'), film], [link('old', 'gone'), link('new', null), link('film', null)])).toEqual(['old', 'new', 'film'])
+    expect(listed({ ...filled, status: 'Resolved' }, [filled], [item('old', 'Completed'), item('new', 'Proposed')], [link('old', null), link('new', null)])).toEqual(['old'])
+    expect(listed(filled, [filled], [item('deleted', 'Skipped'), item('closed', 'Accepted', 'Cancelled')], [link('deleted', null), link('closed', null)])).toEqual([])
+  })
+
+  it('but not what is for another condition of that tooth', () => {
+    const both = [filled, finding()]
+    expect(listed(filled, both, [item('a', 'Accepted')], [link('a', 'f1')])).toEqual([])
+    expect(listed(finding(), both, [item('a', 'Accepted'), film], [link('a', 'f1'), link('film', null)])).toEqual(['a'])
+  })
+
+  it('of one only noted or watched: a film too, but no old work that was not for it', () => {
+    for (const f of [finding({ status: 'Monitoring' }), finding({ layer: 'Note' }), finding({ layer: 'Gone', surfaces: null })]) {
+      expect(listed(f, [f], [item('old', 'Completed'), film], [link('old', null), link('film', null)])).toEqual(['film'])
+    }
+  })
+
+  it('and one that needs treatment keeps to its own: a film does not count as that', () => {
+    expect(listed(finding(), [finding()], [film], [link('film', null)])).toEqual([])
   })
 })
 

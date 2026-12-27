@@ -5,7 +5,7 @@
 
 import { ON_TEETH } from '../../shared/desk/useItemWords'
 import type { ChartFinding } from '../clinical/api'
-import { byPlace, isUpper } from '../clinical/teeth'
+import { byPlace, isUpper, isWatched } from '../clinical/teeth'
 import { fits, hints, sameWork, type Service } from './suggest'
 
 export type Role = 'Abutment' | 'Pontic'
@@ -49,15 +49,15 @@ export const inArea = (code: string, area: string): boolean => (area === 'Upper'
 
 export interface Line { area?: string; teeth: Array<{ toothCode: string; role?: Role; addressesConditionId?: string }> }
 
-/** The items to add, one entry each. */
+/** The items to add, one entry each. A condition that is only watched is in `open` when the service was asked for it. */
 export function linesOf(picked: Picked, service: Service | undefined, open: readonly ChartFinding[], gone: ReadonlySet<string>): Line[] {
   if (service === undefined) return []
   const link = (f: ChartFinding | undefined) => (f === undefined ? {} : { addressesConditionId: f.id })
   if (byTooth(service)) {
     const teeth = picked.teeth.map((toothCode) => {
       const here = open.filter((f) => f.toothCode === toothCode)
-      // The condition it is for; or the only one there, if the work changes the tooth. A film treats nothing.
-      const treats = here.find((f) => sameWork(service, f)) ?? (service.resultingConditionType !== null && here.length === 1 ? here[0] : undefined)
+      // The condition it is for; or, if the work changes the tooth, the watched one it was asked for, or the only one there. A film treats nothing.
+      const treats = here.find((f) => sameWork(service, f)) ?? (service.resultingConditionType === null ? undefined : here.find(isWatched) ?? (here.length === 1 ? here[0] : undefined))
       return { toothCode, ...link(treats), ...(service.toothScope === 'Bridge' ? { role: roleOf(picked, toothCode, gone) } : {}) }
     })
     return service.toothScope === 'SingleTooth' ? teeth.map((tooth) => ({ teeth: [tooth] })) : teeth.length === 0 ? [] : [{ teeth }]
@@ -73,5 +73,5 @@ export function linesOf(picked: Picked, service: Service | undefined, open: read
 export function stillOpen(picked: Picked, service: Service, lines: readonly Line[], open: readonly ChartFinding[]): ChartFinding[] {
   const treats = (f: ChartFinding) => lines.some((line) => line.teeth.some((x) => x.toothCode === f.toothCode
     && (x.addressesConditionId === f.id || (f.surfaces === null && f.usualWork !== null && f.usualWork === service.usualWork) || (x.addressesConditionId === undefined && service.resultingConditionType !== null))))
-  return lines.length === 0 ? [] : open.filter((f) => picked.teeth.includes(f.toothCode) && !treats(f))
+  return lines.length === 0 ? [] : open.filter((f) => picked.teeth.includes(f.toothCode) && !isWatched(f) && !treats(f))
 }

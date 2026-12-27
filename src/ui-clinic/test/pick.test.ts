@@ -64,6 +64,17 @@ describe('the items to add', () => {
     expect(lines({ teeth: ['36'] }, film, [one])).toEqual([{ teeth: [{ toothCode: '36' }] }])
   })
 
+  it('one only watched is what the service is for when it was asked for there, unless the work is for another', () => {
+    const watched: ChartFinding = { ...finding('w', '36', null), status: 'Monitoring' }
+    const decay = finding('f', '36', 'Filling', 'O')
+    expect(lines({ teeth: ['36'] }, crown, [watched, decay])).toEqual([{ teeth: [{ toothCode: '36', addressesConditionId: 'w' }] }])
+    expect(lines({ teeth: ['36'] }, services[0] as Service, [watched, decay])).toEqual([{ teeth: [{ toothCode: '36', addressesConditionId: 'f' }] }])
+    expect(lines({ teeth: ['36'] }, film, [watched])).toEqual([{ teeth: [{ toothCode: '36' }] }])
+    // It waits for nothing, so nothing is said of it.
+    const picked = { ...NOTHING, teeth: ['36'] }
+    expect(stillOpen(picked, film, lines(picked, film, [watched, decay]), [watched, decay]).map((f) => f.id)).toEqual(['f'])
+  })
+
   it('a bridge is one item: a tooth that is gone is the pontic, unless it is said otherwise', () => {
     expect(lines({ teeth: ['24', '25', '26'], roles: { 26: 'Pontic' } }, bridge, [], ['25'])).toEqual([{ teeth: [{ toothCode: '24', role: 'Abutment' }, { toothCode: '25', role: 'Pontic' }, { toothCode: '26', role: 'Pontic' }] }])
     expect(lines({}, bridge)).toEqual([])

@@ -15,7 +15,16 @@ import { fits, type Service } from './suggest'
 
 const GROUPS = ['Exam', 'Perio', 'Filling', 'Endodontic', 'Extraction', 'Child', 'Crown', 'Implant', 'Denture', 'Orthodontic', 'Bite', 'Whitening', 'Imaging'] as const
 
-export function ServicePicker({ services, suggested, picked, onPick }: { services: readonly Service[]; suggested: readonly Service[]; picked: Picked; onPick: (picked: Picked) => void }) {
+interface ServicePickerProps {
+  services: readonly Service[]
+  suggested: readonly Service[]
+  /** Where the list opens when nothing is suggested. */
+  start: (typeof GROUPS)[number]
+  picked: Picked
+  onPick: (picked: Picked) => void
+}
+
+export function ServicePicker({ services, suggested, start, picked, onPick }: ServicePickerProps) {
   const t = useT(planMessages)
   const nameOf = useServiceName()
   const [typed, setTyped] = useState('')
@@ -24,7 +33,7 @@ export function ServicePicker({ services, suggested, picked, onPick }: { service
   const usable = services.filter((s) => picked.teeth.length === 0 || all || (byTooth(s) && picked.teeth.every((code) => fits(s, code))))
   const groups = [{ key: 'Suggested', list: suggested }, ...GROUPS.map((key) => ({ key, list: usable.filter((s) => s.group === key) }))].filter((g) => g.list.length > 0)
   const words = plain(typed).split(/\s+/).filter(Boolean)
-  const group = groups.find((g) => g.key === picked.group) ?? (suggested.length > 0 ? groups[0] : groups.find((g) => g.key === 'Filling') ?? groups[0])
+  const group = groups.find((g) => g.key === picked.group) ?? (suggested.length > 0 ? groups[0] : groups.find((g) => g.key === start) ?? groups[0])
   const list = words.length === 0 ? group?.list ?? [] : usable.filter((s) => { const text = plain(`${s.code ?? ''} ${s.name} ${s.nameVi ?? ''}`); return words.every((w) => text.includes(w)) })
   const choose = (s: Service) => onPick({ ...picked, serviceId: s.id, areas: [] })
 
