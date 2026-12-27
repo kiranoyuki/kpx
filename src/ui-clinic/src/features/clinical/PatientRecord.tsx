@@ -136,7 +136,7 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
                 <tbody>
                   {rows.map((f) => {
                     // What is already in the mouth was put there by finished work on that tooth.
-                    const items = f.layer === 'existing' ? itemsOn(chart, f.toothCode).filter((p) => p.status === 'Completed') : itemsFor(chart, f)
+                    const items = f.layer === 'Fixed' ? itemsOn(chart, f.toothCode).filter((p) => p.status === 'Completed') : itemsFor(chart, f)
                     return (
                       <tr key={f.id} data-testid="record-row" className={isCurrent(f) ? '' : 'k-off'}>
                         <td><button type="button" className="k-link k-num" onClick={() => { pick(f.toothCode); panel.current?.scrollIntoView({ block: 'center' }) }}><b>{f.toothCode}</b></button></td>

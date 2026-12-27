@@ -23,7 +23,7 @@ import { createTestDatabase, type TestDatabase } from '../../../test/helpers/db.
 import { getProcedureTrail } from '../planning/get-plans.js'
 import { recordDecision } from '../planning/record-decision.js'
 import { completeSession } from './complete-session.js'
-import { getPatientChart } from './get-chart.js'
+import { getClinicalOptions, getPatientChart } from './get-chart.js'
 import { linkProcedureTooth, type LinkProcedureToothInput } from './link-procedure-tooth.js'
 import { markFindingEnteredInError } from './mark-finding-entered-in-error.js'
 import { recordFindings, type FindingInput } from './record-findings.js'
@@ -62,7 +62,8 @@ const CARIES_37: FindingInput = {
   surfaces: 'MO',
   conditionType: 'Caries',
   status: 'Active',
-  severity: 'Moderate',
+  decayLevel: null,
+  grade: null,
   note: null,
 }
 
@@ -113,17 +114,19 @@ describe('recordFindings', () => {
   it('charts the findings, stamped with the acting user and the server clock', () => {
     const db = database()
 
-    const recorded = chart(db, [{}, { toothCode: '11', surfaces: 'MID', conditionType: 'Fracture' }])
+    const recorded = chart(db, [{ decayLevel: 3, grade: 2 }, { toothCode: '11', surfaces: 'MID', conditionType: 'Chipped' }])
 
-    expect(recorded.map((f) => [f.id, f.toothCode, f.surfaces, f.layer])).toEqual([
-      ['tc-new-1', '37', 'MO', 'finding'],
-      ['tc-new-2', '11', 'MID', 'finding'],
+    expect(recorded.map((f) => [f.id, f.toothCode, f.surfaces, f.decayLevel, f.grade])).toEqual([
+      ['tc-new-1', '37', 'MO', 3, 2],
+      ['tc-new-2', '11', 'MID', null, null],
     ])
-    expect(row(db, "SELECT patient_id, observed_by, observed_at, status FROM tooth_condition WHERE id = 'tc-new-1'")).toEqual({
+    expect(row(db, "SELECT patient_id, observed_by, observed_at, status, decay_level, grade FROM tooth_condition WHERE id = 'tc-new-1'")).toEqual({
       patient_id: 'pp-03',
       observed_by: 'u-doc01',
       observed_at: '2026-09-04T10:00:00.000Z',
       status: 'Active',
+      decay_level: 3,
+      grade: 2,
     })
   })
 
@@ -148,6 +151,28 @@ describe('recordFindings', () => {
     const db = database()
     const error = refusal(() => chart(db, [{ conditionType: 'Missing', surfaces: 'O' }]))
     expect(error).toMatchObject({ code: 'WHOLE_TOOTH_CONDITION_HAS_SURFACES', field: 'findings.0.surfaces' })
+  })
+
+  it('records every condition the clinic uses on one tooth, and only that tooth', () => {
+    const db = database()
+    const { conditionTypes } = getClinicalOptions(db.tx)
+    const offered = conditionTypes.filter((c) => c.offered)
+    // 68 on the clinic's list, S1 to S4 being levels of Răng sâu, and 8 KPX already had.
+    expect(offered.filter((c) => c.group !== 'Other')).toHaveLength(68 - 4)
+    expect(offered).toHaveLength(68 - 4 + 8)
+
+    const levels = [1, 2, 3, 4].map((decayLevel) => ({ conditionType: 'Caries', surfaces: 'O', decayLevel }))
+    const all = [...offered.map((c) => ({ conditionType: c.value, surfaces: c.bySurface ? 'O' : null })), ...levels]
+    chart(db, all.map((one) => ({ toothCode: '24', ...one })))
+    const found = getPatientChart(db.tx, 'u-pat03')?.findings.filter((f) => f.observedAt.startsWith('2026-09-04')) ?? []
+    expect(new Set(found.map((f) => f.toothCode))).toEqual(new Set(['24']))
+    expect(new Set(found.map((f) => `${f.conditionName} ${String(f.decayLevel)}`)).size).toBe(all.length)
+  })
+
+  it('refuses a condition that is not on the list, and a level on anything but decay', () => {
+    const db = database()
+    expect(refusal(() => chart(db, [{ conditionType: 'Cavity' }]))).toMatchObject({ code: 'REFERENCED_ROW_MISSING', field: 'findings.0.conditionType' })
+    expect(refusal(() => chart(db, [{ conditionType: 'Chipped', decayLevel: 2 }]))).toMatchObject({ code: 'DECAY_LEVEL_NOT_DECAY', field: 'findings.0.decayLevel' })
   })
 
   it('refuses a tooth that does not exist, on its own row', () => {

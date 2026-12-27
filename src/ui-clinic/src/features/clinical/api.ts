@@ -19,10 +19,29 @@ export interface ChartTooth {
   nameVi: string
 }
 
+/** To treat · to watch · already restored · noted, nothing to do · no tooth there. */
+export type Layer = 'Care' | 'Watch' | 'Fixed' | 'Note' | 'Gone'
+
+export interface ConditionType {
+  value: string
+  /** The clinic's name for it, in Vietnamese whichever language is on. */
+  name: string
+  /** The letters on the chart; null where an arrow says it. */
+  badge: string | null
+  group: 'Tooth' | 'Surface' | 'Other'
+  layer: Layer
+  /** Recorded on surfaces, not on the tooth as a whole. */
+  bySurface: boolean
+  drawing: string | null
+  usualWork: string | null
+  searchWords: string | null
+  /** False: shown where it was recorded, no longer offered. */
+  offered: boolean
+}
+
 export interface ClinicalOptions {
   teeth: ChartTooth[]
-  conditionTypes: Array<{ value: string; layer: 'existing' | 'finding'; wholeTooth: boolean }>
-  severities: string[]
+  conditionTypes: ConditionType[]
   chartableStatuses: string[]
   staff: Array<{ id: string; fullName: string; role: 'Doctor' | 'Assistant'; employmentStatus: string }>
 }
@@ -59,8 +78,14 @@ export interface ChartFinding {
   toothCode: string
   surfaces: string | null
   conditionType: string
-  layer: 'existing' | 'finding'
+  conditionName: string
+  layer: Layer
   status: 'Active' | 'Monitoring' | 'Resolved' | 'EnteredInError'
+  /** S1 to S4, on decay. */
+  decayLevel: number | null
+  /** Phân loại, 0 to 4. */
+  grade: number | null
+  /** What an entry from before Phân loại said instead. */
   severity: string | null
   note: string | null
   observedByName: string
@@ -138,7 +163,7 @@ export const clinicalApi = {
       surfaces: string | null
       conditionType: string
       status: string
-      severity: string | null
+      grade: number | null
       note: string | null
     },
   ) =>

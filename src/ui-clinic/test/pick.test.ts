@@ -12,7 +12,7 @@ const services = [
 ]
 const materials = [{ id: 'std', serviceCategoryId: 'fill', name: 'Standard', unitPriceVnd: 800 }, { id: 'nano', serviceCategoryId: 'fill', name: 'Nano', unitPriceVnd: 1200 }]
 const finding = (id: string, toothCode: string, conditionType = 'Caries', surfaces: string | null = 'MO'): ChartFinding => ({
-  id, toothCode, surfaces, conditionType, layer: 'finding', status: 'Active', severity: null, note: null, observedByName: '', observedByRole: 'Doctor', observedAt: '', lastEntry: null,
+  id, toothCode, surfaces, conditionType, conditionName: conditionType, layer: 'Care', status: 'Active', decayLevel: null, grade: null, severity: null, note: null, observedByName: '', observedByRole: 'Doctor', observedAt: '', lastEntry: null,
 })
 const chart = (...findings: ChartFinding[]): PatientChart => ({ personId: 'u', patientId: 'p', patientName: '', openVisit: null, findings, procedures: [], procedureTeeth: [] })
 const pick = (codes: string[], from: Picked = NOTHING) => codes.reduce((was, code) => pickTooth(was, code, services), from)

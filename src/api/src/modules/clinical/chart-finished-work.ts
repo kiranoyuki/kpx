@@ -20,12 +20,12 @@ import { appendClinicalEntry } from './append-clinical-entry.js'
 import {
   currentFindingsOn,
   findingsStillNeedingWork,
+  getConditionType,
   insertFinding,
   resolveFinding,
   resultingConditionOf,
   teethOfProcedure,
 } from './clinical.repository.js'
-import { isWholeTooth, type ConditionType } from './domain/conditions.js'
 import { treatedBy, type CurrentFinding } from './domain/finished-work.js'
 import { describeFinding } from './record-findings.js'
 
@@ -36,7 +36,8 @@ export function chartFinishedWork(t: Tx, { procedureId, patientId, at, ids, acti
   ids: Ids
   actingUserId: string
 }): void {
-  const result = resultingConditionOf(t, procedureId) as ConditionType | null
+  const leaves = resultingConditionOf(t, procedureId)
+  const result = leaves === null ? null : (getConditionType(t, leaves) ?? null)
   const stillNeeded = new Set(findingsStillNeedingWork(t, patientId))
   const log = (entityId: string, action: 'Created' | 'Updated', summary: string, change: { before?: string; after: string }) =>
     appendClinicalEntry(t, {
@@ -46,7 +47,7 @@ export function chartFinishedWork(t: Tx, { procedureId, patientId, at, ids, acti
 
   for (const link of teethOfProcedure(t, procedureId)) {
     const current: CurrentFinding[] = currentFindingsOn(t, patientId, link.tooth_code).map((f) => ({
-      id: f.id, toothCode: f.tooth_code, surfaces: f.surfaces, conditionType: f.condition_type as ConditionType, status: f.status,
+      id: f.id, toothCode: f.tooth_code, surfaces: f.surfaces, conditionType: f.condition_type, layer: f.layer, status: f.status,
     }))
     const treated = treatedBy({ result, addressesConditionId: link.addresses_condition_id, current, stillNeeded })
     for (const finding of treated) {
@@ -56,13 +57,13 @@ export function chartFinishedWork(t: Tx, { procedureId, patientId, at, ids, acti
 
     if (result === null) continue
     const named = current.find((f) => f.id === link.addresses_condition_id)
-    const surfaces = isWholeTooth(result) ? null : (link.surfaces ?? named?.surfaces ?? null)
-    if (current.some((f) => f.conditionType === result && f.surfaces === surfaces && !treated.includes(f))) continue
+    const surfaces = result.bySurface ? (link.surfaces ?? named?.surfaces ?? null) : null
+    if (current.some((f) => f.conditionType === result.code && f.surfaces === surfaces && !treated.includes(f))) continue
     const id = ids.next()
     insertFinding(t, {
-      id, patientId, toothCode: link.tooth_code, surfaces, conditionType: result, status: 'Active', severity: null, note: null,
+      id, patientId, toothCode: link.tooth_code, surfaces, conditionType: result.code, status: 'Active', decayLevel: null, grade: null, note: null,
       observedBy: actingUserId, observedAt: at, observedDuringProcedureId: procedureId,
     })
-    log(id, 'Created', `Charted ${describeFinding({ conditionType: result, toothCode: link.tooth_code, surfaces })}: work finished.`, { after: result })
+    log(id, 'Created', `Charted ${describeFinding({ conditionType: result.code, toothCode: link.tooth_code, surfaces })}: work finished.`, { after: result.code })
   }
 }

@@ -87,7 +87,7 @@ test('clinical record: the tooth chart, a tooth and the record in Vietnamese', a
   const tooth = page
     .locator('.ant-card')
     .filter({ has: page.locator('.ant-card-head-title', { hasText: 'Răng 36' }) })
-  await expect(tooth).toContainText('Sâu răng MOD')
+  await expect(tooth).toContainText('Răng sâu MOD')
   await expect(tooth).toContainText('Hiện có')
 
   const record = page
@@ -111,7 +111,7 @@ test('16 — a refusal from the API arrives in Vietnamese, its code and field un
     timeout: 20_000,
   })
   await findingCard.getByRole('combobox', { name: 'Tình trạng', exact: true }).click()
-  await page.keyboard.type('Sâu răng')
+  await page.keyboard.type('Răng sâu')
   await page.keyboard.press('Enter')
   await findingCard.getByRole('textbox', { name: 'Mặt răng của tình trạng' }).fill('DOM')
 

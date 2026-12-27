@@ -8,7 +8,7 @@ Built one module at a time, following `Design/plan/build-plan.md`.
 | # | Module | Entities | Built |
 |---|--------|----------|-------|
 | 1 | People & Access | app_user, staff_profile, patient_profile | ✅ |
-| 2 | Clinic Setup | tooth, chair_type, chair, service_category, material_option, price_list, promotion | ✅ |
+| 2 | Clinic Setup | tooth, condition_type, chair_type, chair, service_category, material_option, price_list, promotion | ✅ |
 | 3 | Scheduling | doctor_schedule, appointment | ✅ |
 | 4 | Treatment Planning | treatment_plan, procedure_instruction, treatment_procedure, procedure_decision, discount_proposal, special_procedure_proposal | ✅ |
 | 5 | Clinical Record | health_record, tooth_condition, procedure_tooth, patient_media, procedure_session | ✅ |

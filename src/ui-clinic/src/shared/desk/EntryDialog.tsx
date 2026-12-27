@@ -14,7 +14,7 @@ import { errorText } from '../forms/fieldErrors'
 import { useT } from '../i18n/messages'
 import { usePeople, type Role, type StaffPerson } from './api'
 import { AskContext, type EntrySpec, type Field, type Values } from './entry'
-import { plain } from './format'
+import { typedSearch } from './format'
 import { deskMessages } from './messages'
 import { Stamp, Whos } from './parts'
 
@@ -115,7 +115,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
       case 'select': return (
         <Select
           options={[...f.options]} placeholder={f.blank} allowClear={f.optional === true}
-          showSearch={{ filterOption: (typed, option) => plain(String(option?.label ?? '')).includes(plain(typed)) }}
+          showSearch={typedSearch}
         />
       )
       case 'who': return <Select options={choices(people, f, t('dialog.manager'))} allowClear placeholder={f.required === true ? undefined : t('dialog.none')} />

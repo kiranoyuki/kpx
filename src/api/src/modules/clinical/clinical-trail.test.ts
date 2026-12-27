@@ -86,8 +86,8 @@ describe('127 — every clinical write commits its trail row', () => {
       input: {
         personId: 'u-pat03',
         findings: [
-          { toothCode: '37', surfaces: 'MO', conditionType: 'Caries', status: 'Active', severity: null, note: 'Dark shadow on bitewing.' },
-          { toothCode: '11', surfaces: null, conditionType: 'Discolouration', status: 'Monitoring', severity: null, note: null },
+          { toothCode: '37', surfaces: 'MO', conditionType: 'Caries', status: 'Active', decayLevel: null, grade: null, note: 'Dark shadow on bitewing.' },
+          { toothCode: '11', surfaces: null, conditionType: 'Discolouration', status: 'Monitoring', decayLevel: null, grade: null, note: null },
         ],
       },
       ...deps(db),
@@ -102,7 +102,7 @@ describe('127 — every clinical write commits its trail row', () => {
     const db = database()
     expect(() =>
       recordFindings({
-        input: { personId: 'u-pat03', findings: [{ toothCode: '37', surfaces: 'MO', conditionType: 'Caries', status: 'Active', severity: null, note: null }] },
+        input: { personId: 'u-pat03', findings: [{ toothCode: '37', surfaces: 'MO', conditionType: 'Caries', status: 'Active', decayLevel: null, grade: null, note: null }] },
         ...deps(db, queuedIds('tc-new-1', 'cel-01')),
       }),
     ).toThrow(/UNIQUE|PRIMARY KEY/i)

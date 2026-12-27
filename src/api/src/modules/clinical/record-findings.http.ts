@@ -5,22 +5,28 @@
 
 import { z } from 'zod'
 
-import { CHARTABLE_STATUSES, CONDITION_TYPES, SEVERITIES } from './domain/conditions.js'
+import { CHARTABLE_STATUSES } from './domain/conditions.js'
 import { optionalText } from '../../platform/http/fields.js'
 import { optionalSurfaces, toothCode } from './fields.http.js'
 import type { RecordFindingsInput } from './record-findings.js'
 
+/** A form's untouched field counts as not given. */
+const optionalStep = (min: number, max: number) =>
+  z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.number().int().min(min).max(max).optional())
+
 const finding = z.object({
   toothCode,
   surfaces: optionalSurfaces,
-  conditionType: z.enum(CONDITION_TYPES),
+  conditionType: z.string().trim().min(1).max(60),
   status: z.enum(CHARTABLE_STATUSES).optional(),
-  severity: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.enum(SEVERITIES).optional()),
+  decayLevel: optionalStep(1, 4),
+  grade: optionalStep(0, 4),
   note: optionalText(1000),
 })
 
 export const recordFindingsBody = z.object({
-  findings: z.array(finding).min(1).max(52),
+  // One exam: several conditions on every one of 52 teeth.
+  findings: z.array(finding).min(1).max(260),
 })
 
 export function toRecordFindingsInput(
@@ -34,7 +40,8 @@ export function toRecordFindingsInput(
       surfaces: f.surfaces ?? null,
       conditionType: f.conditionType,
       status: f.status ?? 'Active',
-      severity: f.severity ?? null,
+      decayLevel: f.decayLevel ?? null,
+      grade: f.grade ?? null,
       note: f.note ?? null,
     })),
   }

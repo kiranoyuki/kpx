@@ -40,7 +40,7 @@ export const CONSTRAINT_TO_CODE: Readonly<Record<string, ErrorCode>> = {
   ck_discount_reviewed: 'DISCOUNT_REVIEW_STATE_MISMATCH',
   ck_special_reviewed: 'SPECIAL_REVIEW_STATE_MISMATCH',
   ck_cond_resolved_has_date: 'CONDITION_RESOLVED_NEEDS_DATE',
-  ck_cond_wholetooth_no_surfaces: 'WHOLE_TOOTH_CONDITION_HAS_SURFACES',
+  ck_cond_decay_level: 'DECAY_LEVEL_NOT_DECAY',
   ck_session_completed_has_time: 'SESSION_COMPLETED_NEEDS_TIME',
   ck_failure_resolved_complete: 'FAILURE_RESOLUTION_INCOMPLETE',
   ck_inv_one_discount_source: 'INVOICE_TWO_DISCOUNT_SOURCES',

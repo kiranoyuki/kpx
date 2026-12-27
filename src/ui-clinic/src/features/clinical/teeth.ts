@@ -6,8 +6,6 @@ type Chart = Pick<PatientChart, 'findings' | 'procedureTeeth' | 'procedures'>
 
 const OPEN_ITEM = ['Proposed', 'Accepted', 'Scheduled', 'InProgress']
 const OPEN_PLAN = ['Draft', 'PendingApproval', 'Active']
-/** Not a tooth to treat where it stands; whether to replace or wait is the doctor's to say. */
-const ABSENT = ['Missing', 'Unerupted']
 
 /** On the tooth now: not yet treated, and not a mistake. */
 export const isCurrent = (f: ChartFinding): boolean => f.status === 'Active' || f.status === 'Monitoring'
@@ -38,7 +36,7 @@ export const isTreated = (chart: Chart, f: ChartFinding): boolean => {
 }
 
 export const needsWork = (chart: Chart, f: ChartFinding): boolean =>
-  f.status === 'Active' && f.layer === 'finding' && !ABSENT.includes(f.conditionType) && !isTreated(chart, f)
+  f.status === 'Active' && f.layer === 'Care' && !isTreated(chart, f)
 
 /** Problems on the record that no plan covers yet. */
 export const unplanned = (chart: Chart): ChartFinding[] => chart.findings.filter((f) => needsWork(chart, f) && itemsFor(chart, f).length === 0)
@@ -46,16 +44,20 @@ export const unplanned = (chart: Chart): ChartFinding[] => chart.findings.filter
 /** How the chart draws a tooth. */
 export function toothLook(chart: Chart, toothCode: string): '' | 'k-gone' | 'k-care' | 'k-watch' | 'k-fixed' {
   const here = chart.findings.filter((f) => f.toothCode === toothCode && isCurrent(f))
-  if (here.length === 0) return ''
-  if (here.some((f) => ABSENT.includes(f.conditionType)) && !here.some((f) => f.layer === 'existing')) return 'k-gone'
+  const fixed = here.some((f) => f.layer === 'Fixed')
+  if (here.some((f) => f.layer === 'Gone') && !fixed) return 'k-gone'
   if (here.some((f) => needsWork(chart, f))) return 'k-care'
-  return here.some((f) => f.status === 'Monitoring') ? 'k-watch' : 'k-fixed'
+  if (here.some((f) => f.status === 'Monitoring' || f.layer === 'Watch')) return 'k-watch'
+  // Treated, or restored; a tooth that only leans or is crowded stays plain.
+  return fixed || here.some((f) => f.layer === 'Care') ? 'k-fixed' : ''
 }
 
 /** What the usual treatment of a finding leaves on the tooth; the form offers the service that leaves it. */
 export const USUAL_RESULT: Readonly<Record<string, string>> = {
-  Caries: 'Filling', Erosion: 'Filling', Abrasion: 'Filling', Attrition: 'Filling',
-  Fracture: 'Crown', Abscess: 'RootCanalTreated', Impacted: 'Missing', Supernumerary: 'Missing',
+  Caries: 'Filling', SecondaryCaries: 'Filling', Chipped: 'Filling', FillingBroken: 'Filling', Erosion: 'Filling', Abrasion: 'Filling', Attrition: 'Filling',
+  CervicalWear: 'Filling', CervicalAbrasion: 'Filling', CervicalFillingDecayed: 'Filling', ToothWear: 'Filling', Fracture: 'Crown',
+  Abscess: 'RootCanalTreated', Infection: 'RootCanalTreated', Pulpitis: 'RootCanalTreated', WornToPulp: 'RootCanalTreated',
+  Impacted: 'Missing', Supernumerary: 'Missing', NeedsExtraction: 'Missing', RetainedRoot: 'Missing', RootOnly: 'Missing',
 }
 
 const across = (right: number, left: number, count: number): string[] => {

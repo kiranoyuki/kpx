@@ -17,7 +17,7 @@ interface Named {
 export type Field =
   | (Named & { kind: 'text' | 'area' | 'date' | 'time'; value?: string | null | undefined })
   | (Named & { kind: 'number' | 'money'; value?: number | null | undefined; min?: number; decimals?: number })
-  | (Named & { kind: 'select'; options: ReadonlyArray<{ value: string; label: string }>; value?: string | null | undefined; blank?: string })
+  | (Named & { kind: 'select'; options: ReadonlyArray<{ value: string; label: string; /** Other words it is found by. */ search?: string }>; value?: string | null | undefined; blank?: string })
   | (Named & { kind: 'check'; label: string; value?: boolean })
   /** Any of a few one-letter choices, kept as the letters in the order offered: tooth surfaces, "MOD". */
   | (Named & { kind: 'letters'; options: ReadonlyArray<{ value: string; label: string }>; value?: string | null | undefined })

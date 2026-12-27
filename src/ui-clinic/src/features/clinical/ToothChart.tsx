@@ -2,10 +2,9 @@
  * The odontogram: all 52 teeth (32 permanent, 20 primary) in FDI order, as the
  * clinician faces the patient — upper right at the top left.
  *
- * Three layers, as `v_tooth_chart` draws them: **findings** to treat (red),
- * **existing** work already in the mouth (blue), and **planned** work as a
- * dashed overlay — drawn, never charted. A finding marked EnteredInError is
- * off the chart (it stays in the record table).
+ * **Findings** to treat (red) or watch (amber), **existing** work already in the
+ * mouth (blue), and **planned** work as a dashed overlay — drawn, never charted.
+ * A finding marked EnteredInError is off the chart (it stays in the record table).
  *
  * Presentational only: clicking a tooth selects it; the page decides the rest.
  */
@@ -46,10 +45,10 @@ export interface ToothChartProps {
 }
 
 function styleFor(findings: ChartFinding[]) {
-  if (findings.some((f) => f.conditionType === 'Missing')) return CHART_COLORS.missing
-  if (findings.some((f) => f.layer === 'finding' && f.status === 'Active')) return CHART_COLORS.finding
-  if (findings.some((f) => f.layer === 'finding')) return CHART_COLORS.monitoring
-  if (findings.some((f) => f.layer === 'existing')) return CHART_COLORS.existing
+  if (findings.some((f) => f.layer === 'Gone')) return CHART_COLORS.missing
+  if (findings.some((f) => f.layer === 'Care' && f.status === 'Active')) return CHART_COLORS.finding
+  if (findings.some((f) => f.layer === 'Care' || f.layer === 'Watch' || f.status === 'Monitoring')) return CHART_COLORS.monitoring
+  if (findings.some((f) => f.layer === 'Fixed')) return CHART_COLORS.existing
   return CHART_COLORS.plain
 }
 
@@ -77,7 +76,7 @@ export function ToothChart({ teeth, findings, procedureTeeth, selected, onSelect
     const surfaces = here.find((f) => f.surfaces !== null)?.surfaces ?? planned.find((p) => p.surfaces !== null)?.surfaces
     const tip = [
       ...here.map(
-        (f) => `${t.value('condition', f.conditionType)}${f.surfaces ? ` ${f.surfaces}` : ''} (${t.value('finding', f.status)})`,
+        (f) => `${f.conditionName}${f.surfaces ? ` ${f.surfaces}` : ''} (${t.value('finding', f.status)})`,
       ),
       ...planned.map(
         (p) =>

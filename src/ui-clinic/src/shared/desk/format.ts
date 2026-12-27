@@ -39,6 +39,25 @@ export const phoneOf = (phone: string): string => phone.replace(/^(0\d{3})(\d{3}
 /** Lower case, no diacritics: "Lan Anh" finds "lân ánh". */
 export const plain = (text: string): string => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
 
+interface Option { label?: unknown; /** Other words it is found by; its first is its short name. */ search?: string | undefined }
+/**
+ * For a select that is typed into, without accents. What is typed comes first
+ * where it stands earliest in the name, so "rang sau" offers Răng sâu before
+ * Miếng trám cổ răng sâu tái phát; a short name typed in full comes before both.
+ */
+export const typedSearch = {
+  filterOption: (typed: string, o?: Option): boolean => plain(`${String(o?.label ?? '')} ${o?.search ?? ''}`).includes(plain(typed)),
+  filterSort: (a: Option, b: Option, { searchValue }: { searchValue: string }): number => {
+    const typed = plain(searchValue)
+    const place = (o: Option): number => {
+      if (typed !== '' && plain(o.search ?? '').split(' ')[0] === typed) return -1
+      const at = plain(String(o.label ?? '')).indexOf(typed)
+      return at === -1 ? Number.MAX_SAFE_INTEGER : at
+    }
+    return place(a) - place(b)
+  },
+}
+
 /** What a plan's status says on screen. Before the patient's first yes it depends on whether there is anything to agree to. */
 export const planStage = (p: { status: string; total: number }): string =>
   p.status === 'Draft' || p.status === 'PendingApproval' ? (p.total === 0 ? 'Empty' : 'Draft') : p.status

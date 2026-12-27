@@ -92,7 +92,7 @@ test('a condition recorded from the plan fills the form in, and the reminder cho
   await form(page).getByRole('button', { name: 'Record condition' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Condition').click()
-  await page.keyboard.type('Fracture')
+  await page.keyboard.type('Gãy răng')
   await page.keyboard.press('Enter')
   await dialog.getByRole('button', { name: 'Save to record' }).click()
   await expect(dialog).toBeHidden()

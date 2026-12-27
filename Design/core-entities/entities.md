@@ -602,28 +602,35 @@ A clinical finding on one tooth for one patient: what the dentist observed, when
 | patientId | UUID | FK → PatientProfile |
 | toothCode | string | FK → Tooth |
 | surfaces | string | nullable — canonical-ordered subset of that tooth's `validSurfaces`; null for whole-tooth findings |
-| conditionType | enum | see the table below |
-| status | enum | Active, Monitoring, Resolved, EnteredInError |
-| severity | enum | nullable — Mild, Moderate, Severe |
+| conditionType | string | FK → ConditionType, the clinic's own list (below) |
+| status | enum | Active, Monitoring, Resolved, EnteredInError, Replaced |
+| decayLevel | integer | nullable — S1 to S4, on decay only |
+| grade | integer | nullable — the clinic's *Phân loại*, 0 to 4 |
+| severity | enum | nullable — Mild, Moderate, Severe. Read only: what entries from before *Phân loại* said (2026-12-26) |
+| replacesId | UUID | FK → ToothCondition; nullable, unique — the entry this one corrects |
 | note | text | |
 | observedDuringProcedureId | UUID | FK → TreatmentProcedure; nullable — the visit these findings were charted at, usually a Consultation. Groups a whole exam without needing an examination entity |
 | observedBy | UUID | FK → User (the clinician who charted it) |
 | observedAt | timestamp | |
 | resolvedAt | timestamp | nullable |
 
-**`conditionType` values**, grouped by what they describe:
+**ConditionType** is a table, one row per condition the clinic records: the 68 of its previous program (S1 to S4 are `decayLevel`, not rows) and 8 that KPX already had. The rows are in `db/modules/0202_condition_type.sql`; adding a condition is adding a row. Names are Vietnamese only. Each row says what the condition means for the tooth, and the code decides by that, never by the name:
 
-| Group | Values |
-|-------|--------|
-| Pathology | Caries, Fracture, Attrition, Erosion, Abrasion, Abscess, Mobility, Sensitivity, Discolouration |
-| Existing restoration | Filling, Crown, Veneer, BridgeAbutment, BridgePontic, Implant, RootCanalTreated, Denture |
-| Absence & eruption | Missing, Unerupted, Impacted, Supernumerary |
+| `layer` | Means | Examples |
+|---------|-------|----------|
+| Care | to treat | Răng sâu, Gãy răng, Vôi răng |
+| Watch | to keep an eye on | Lưu ý |
+| Fixed | already restored | Mão răng, Đã trám ở PK khác, Implant |
+| Note | noted, nothing to do | Lệch ngoài, Xoay gần, Răng thưa |
+| Gone | no tooth there | Mất răng, Răng đã nhổ, Răng chưa mọc |
 
-Pathology and restorations sit in one enum deliberately: a dentist charting a mouth records "decay on 46 occlusal" and "existing crown on 24" in the same pass, and the odontogram draws them together.
+`bySurface` says whether it is recorded on surfaces or on the tooth as a whole. A row with `isActive = 0` is still shown where it was recorded and no longer offered.
+
+Pathology and restorations sit in one list deliberately: a dentist charting a mouth records "decay on 46 occlusal" and "existing crown on 24" in the same pass, and the odontogram draws them together.
 
 **Invariants**
 - `surfaces` must be a subset of that tooth's `validSurfaces` — an `O` on an incisor is nonsense and should be rejected.
-- Whole-tooth findings (`Missing`, `Unerupted`, `Impacted`, `Implant`, `Crown`, `Denture`) carry `surfaces = null`.
+- A condition whose type is not `bySurface` carries `surfaces = null`. Entries from before 2026-12-26 may still name surfaces.
 - `status = Resolved` requires `resolvedAt`. Resolution is confirmed by the clinician, and normally follows the last procedure addressing it reaching Completed.
 - **Rows are append-only.** A finding recorded in error is marked `EnteredInError`, never deleted or edited — a clinical record has to show what was believed at the time, and by whom.
 

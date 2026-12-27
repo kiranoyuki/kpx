@@ -9,6 +9,7 @@
 
 import type { Tx } from '@kpx/db'
 
+import type { ConditionType, Layer } from './domain/conditions.js'
 import { OPEN_PLAN_STATUSES, OPEN_PROCEDURE_STATUSES } from './domain/tooth-links.js'
 
 // ---- reads a command checks against ------------------------------------
@@ -38,6 +39,36 @@ export function getTooth(tx: Tx, code: string): ToothRow | undefined {
   return tx.get<ToothRow>(
     tx.qb.selectFrom('tooth').select(['code', 'valid_surfaces']).where('code', '=', code),
   )
+}
+
+export interface ConditionTypeRow {
+  code: string
+  name_vi: string
+  badge: string | null
+  chart_group: string
+  layer: Layer
+  by_surface: number
+  drawing: string | null
+  usual_work: string | null
+  search_words: string | null
+  is_active: number
+}
+
+/** Everything that can be on a tooth, in the clinic's order. */
+export function listConditionTypes(tx: Tx): ConditionTypeRow[] {
+  return tx.all<ConditionTypeRow>(
+    tx.qb
+      .selectFrom('condition_type')
+      .select(['code', 'name_vi', 'badge', 'chart_group', 'layer', 'by_surface', 'drawing', 'usual_work', 'search_words', 'is_active'])
+      .orderBy('display_order'),
+  )
+}
+
+export function getConditionType(tx: Tx, code: string): ConditionType | undefined {
+  const row = tx.get<Pick<ConditionTypeRow, 'code' | 'name_vi' | 'layer' | 'by_surface'>>(
+    tx.qb.selectFrom('condition_type').select(['code', 'name_vi', 'layer', 'by_surface']).where('code', '=', code),
+  )
+  return row === undefined ? undefined : { code: row.code, name: row.name_vi, layer: row.layer, bySurface: row.by_surface === 1 }
 }
 
 export interface FindingHeadRow {
@@ -187,7 +218,10 @@ export interface NewFinding {
   surfaces: string | null
   conditionType: string
   status: string
-  severity: string | null
+  /** S1 to S4, on decay. */
+  decayLevel: number | null
+  /** The clinic's Phân loại, 0 to 4. */
+  grade: number | null
   note: string | null
   observedBy: string
   observedAt: string
@@ -204,7 +238,8 @@ export function insertFinding(tx: Tx, finding: NewFinding): void {
       surfaces: finding.surfaces,
       condition_type: finding.conditionType,
       status: finding.status,
-      severity: finding.severity,
+      decay_level: finding.decayLevel,
+      grade: finding.grade,
       note: finding.note,
       observed_by: finding.observedBy,
       observed_at: finding.observedAt,
@@ -361,16 +396,17 @@ export function teethOfProcedure(
 }
 
 /** What is on one tooth now: active and watched, not treated or mistaken. */
-export function currentFindingsOn(tx: Tx, patientId: string, toothCode: string): FindingHeadRow[] {
-  return tx.all<FindingHeadRow>(
+export function currentFindingsOn(tx: Tx, patientId: string, toothCode: string): Array<FindingHeadRow & { layer: Layer }> {
+  return tx.all<FindingHeadRow & { layer: Layer }>(
     tx.qb
-      .selectFrom('tooth_condition')
-      .select(['id', 'patient_id', 'tooth_code', 'surfaces', 'condition_type', 'status'])
-      .where('patient_id', '=', patientId)
-      .where('tooth_code', '=', toothCode)
-      .where('status', 'in', ['Active', 'Monitoring'])
-      .orderBy('observed_at')
-      .orderBy('id'),
+      .selectFrom('tooth_condition as c')
+      .innerJoin('condition_type as ct', 'ct.code', 'c.condition_type')
+      .select(['c.id as id', 'c.patient_id as patient_id', 'c.tooth_code as tooth_code', 'c.surfaces as surfaces', 'c.condition_type as condition_type', 'c.status as status', 'ct.layer as layer'])
+      .where('c.patient_id', '=', patientId)
+      .where('c.tooth_code', '=', toothCode)
+      .where('c.status', 'in', ['Active', 'Monitoring'])
+      .orderBy('c.observed_at')
+      .orderBy('c.id'),
   )
 }
 
@@ -434,7 +470,11 @@ export interface FindingRow {
   tooth_code: string
   surfaces: string | null
   condition_type: string
+  condition_name: string
+  layer: Layer
   status: string
+  decay_level: number | null
+  grade: number | null
   severity: string | null
   note: string | null
   observed_by_name: string
@@ -449,12 +489,17 @@ export function findingsOf(tx: Tx, patientId: string): FindingRow[] {
     tx.qb
       .selectFrom('tooth_condition as c')
       .innerJoin('app_user as u', 'u.id', 'c.observed_by')
+      .innerJoin('condition_type as ct', 'ct.code', 'c.condition_type')
       .select([
         'c.id as id',
         'c.tooth_code as tooth_code',
         'c.surfaces as surfaces',
         'c.condition_type as condition_type',
         'c.status as status',
+        'ct.name_vi as condition_name',
+        'ct.layer as layer',
+        'c.decay_level as decay_level',
+        'c.grade as grade',
         'c.severity as severity',
         'c.note as note',
         'u.full_name as observed_by_name',

@@ -5,6 +5,36 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-26 — A tooth can carry any of the clinic's 68 conditions
+
+**Was.** Ghi tình trạng offered 21 conditions fixed in the code, with a Mức độ of nhẹ, trung bình or
+nặng. The clinic's previous program has 68, so most of what an exam finds could not be recorded.
+
+**Now.**
+
+- The conditions are a table, `condition_type`: the clinic's 68, each of its own even where two read
+  alike, and 8 more that KPX already had. S1 to S4 are a level on Răng sâu (Mức sâu).
+- **Phân loại** (0 to 4), as in the previous program, takes the place of Mức độ. An old entry keeps
+  the Mức độ it was given.
+- Names are in Vietnamese in both languages. The English ones are gone.
+- Each condition says what it means for the tooth: to treat, to watch, restored, only noted, or no
+  tooth there. The chart, "Chưa có trong kế hoạch" and finished work go by that. A tooth that only
+  leans is not work to do.
+- Miếng trám and Đã điều trị tuỷ are no longer offered: the clinic's list tells apart what was done
+  here (Đã trám ở PK, Nội nha PK) and elsewhere. Finished work still leaves the old two until the
+  service list is replaced.
+
+**Consequences.** A database already in use needs `db/upgrades/2026-12-26-tooth-conditions.sql` right
+after this release, before anyone opens a patient; it changes no entry. `CONDITION_TYPES` in the code
+is gone: an unknown condition is `REFERENCED_ROW_MISSING`, and a level on anything but decay is
+`DECAY_LEVEL_NOT_DECAY`.
+
+**Still to come,** as agreed on the mockup: the drawn chart and one-pass exam, "Sửa" on an entry, the
+clinic's 294 services without prices, and the plan built from the record. The whole-mouth exam note
+is a later change of its own (`REMAINING_WORK.md`).
+
+---
+
 ## 2026-12-25 — The plan list is searched and paged; the calendar is pressed to book
 
 **Was.** Kế hoạch điều trị listed every plan at once, treatment name first, with no search. A
