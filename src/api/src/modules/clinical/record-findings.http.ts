@@ -8,13 +8,14 @@ import { z } from 'zod'
 import { CHARTABLE_STATUSES } from './domain/conditions.js'
 import { optionalText } from '../../platform/http/fields.js'
 import { optionalSurfaces, toothCode } from './fields.http.js'
-import type { RecordFindingsInput } from './record-findings.js'
+import type { FindingInput, RecordFindingsInput } from './record-findings.js'
 
 /** A form's untouched field counts as not given. */
 const optionalStep = (min: number, max: number) =>
   z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.number().int().min(min).max(max).optional())
 
-const finding = z.object({
+/** One finding as typed; a correction is typed the same way. */
+export const findingBody = z.object({
   toothCode,
   surfaces: optionalSurfaces,
   conditionType: z.string().trim().min(1).max(60),
@@ -26,7 +27,7 @@ const finding = z.object({
 
 export const recordFindingsBody = z.object({
   // One exam: several conditions on every one of 52 teeth.
-  findings: z.array(finding).min(1).max(260),
+  findings: z.array(findingBody).min(1).max(260),
 })
 
 export function toRecordFindingsInput(
@@ -35,14 +36,16 @@ export function toRecordFindingsInput(
 ): RecordFindingsInput {
   return {
     personId,
-    findings: body.findings.map((f) => ({
-      toothCode: f.toothCode,
-      surfaces: f.surfaces ?? null,
-      conditionType: f.conditionType,
-      status: f.status ?? 'Active',
-      decayLevel: f.decayLevel ?? null,
-      grade: f.grade ?? null,
-      note: f.note ?? null,
-    })),
+    findings: body.findings.map(toFindingInput),
   }
 }
+
+export const toFindingInput = (f: z.infer<typeof findingBody>): FindingInput => ({
+  toothCode: f.toothCode,
+  surfaces: f.surfaces ?? null,
+  conditionType: f.conditionType,
+  status: f.status ?? 'Active',
+  decayLevel: f.decayLevel ?? null,
+  grade: f.grade ?? null,
+  note: f.note ?? null,
+})

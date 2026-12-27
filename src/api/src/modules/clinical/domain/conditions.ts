@@ -23,3 +23,6 @@ export const DECAY = 'Caries'
 
 /** The new-finding statuses a chart entry may start in. */
 export const CHARTABLE_STATUSES = ['Active', 'Monitoring'] as const
+
+/** On the tooth now: not treated, not a mistake, and no later line in its place. */
+export const isCurrentFinding = (status: string): boolean => (CHARTABLE_STATUSES as readonly string[]).includes(status)

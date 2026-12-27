@@ -89,7 +89,8 @@ export function proposeProcedures({ inputs, tx, clock, ids, actingUserId, record
   })
 }
 
-function proposeWithin(t: Tx, { input, proposedAt, ids, actingUserId, recordedBy }: {
+/** One item, inside the caller's write. */
+export function proposeWithin(t: Tx, { input, proposedAt, ids, actingUserId, recordedBy }: {
   input: ProposeProcedureInput
   proposedAt: Instant
   ids: Ids

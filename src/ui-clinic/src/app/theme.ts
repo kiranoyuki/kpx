@@ -9,6 +9,8 @@ export const CLINIC_THEME: ThemeConfig = {
     colorError: '#b3261e',
     colorSuccess: '#1d6b3c',
     colorWarning: '#8a5a00',
+    colorWarningBg: '#fff5dc',
+    colorWarningBorder: '#e3c06a',
     colorText: '#17202e',
     colorTextSecondary: '#4b5768',
     colorBorder: '#c3cad4',

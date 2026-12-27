@@ -47,6 +47,8 @@ export interface ChartFinding {
   observedByName: string
   observedByRole: string
   observedAt: string
+  /** The entry this one took the place of; that one is Replaced. */
+  replacesId: string | null
   /** The latest trail entry on this finding; null for history from before the trail. */
   lastEntry: LastEntry | null
 }
@@ -143,6 +145,7 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
         observedByName: row.observed_by_name,
         observedByRole: row.observed_by_role,
         observedAt: canonicalStamp(row.observed_at),
+        replacesId: row.replaces_id,
         lastEntry: lastEntry.get(row.id) ?? null,
       })),
       procedureTeeth: procedureTeethOf(t, patient.id).map((row) => ({

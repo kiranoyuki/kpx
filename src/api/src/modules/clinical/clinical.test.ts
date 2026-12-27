@@ -177,7 +177,7 @@ describe('recordFindings', () => {
     expect(refusal(() => chart(db, [{ conditionType: 'Chipped', decayLevel: 2 }]))).toMatchObject({ code: 'DECAY_LEVEL_NOT_DECAY', field: 'findings.0.decayLevel' })
   })
 
-  it('a condition found again on a tooth adds to its line; the old one stays, and the plan follows', () => {
+  it('a condition found again on a tooth adds to its line; the old one stays', () => {
     const db = database()
     const [first] = chart(db, [{ toothCode: '26', surfaces: 'O', decayLevel: 1, note: 'Sticky' }])
     db.sqlite.prepare("INSERT INTO procedure_tooth (id, procedure_id, tooth_code, addresses_condition_id) VALUES ('pt-new', 'pr-08', '26', ?)").run(first?.id)
@@ -186,7 +186,8 @@ describe('recordFindings', () => {
     expect(second).toMatchObject({ surfaces: 'MOB', decayLevel: 3, note: 'Sticky' })
     const on26 = getPatientChart(db.tx, 'u-pat03')?.findings.filter((f) => f.toothCode === '26').map((f) => [f.id, f.surfaces, f.decayLevel, f.status])
     expect(on26).toEqual(expect.arrayContaining([[first?.id, 'O', 1, 'Replaced'], [second?.id, 'MOB', 3, 'Active']]))
-    expect(row(db, "SELECT addresses_condition_id AS id FROM procedure_tooth WHERE id = 'pt-new'")).toEqual({ id: second?.id })
+    // Planned for one surface, and now there are three: somebody has to say it still suits.
+    expect(row(db, "SELECT addresses_condition_id AS id FROM procedure_tooth WHERE id = 'pt-new'")).toEqual({ id: first?.id })
     expect(db.sqlite.prepare("SELECT entity_id, action FROM clinical_entry_log WHERE entity_id IN (?, ?) ORDER BY rowid").all(first?.id, second?.id)).toEqual([
       { entity_id: first?.id, action: 'Created' }, { entity_id: first?.id, action: 'Updated' }, { entity_id: second?.id, action: 'Created' },
     ])

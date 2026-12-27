@@ -92,6 +92,8 @@ export interface ChartFinding {
   observedByName: string
   observedByRole: Role
   observedAt: string
+  /** The entry this one took the place of. */
+  replacesId: string | null
   lastEntry: LastEntry | null
 }
 

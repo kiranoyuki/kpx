@@ -4,7 +4,7 @@
  */
 
 import { Input } from 'antd'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { useT } from '../../shared/i18n/messages'
 import type { ConditionType } from './api'
@@ -18,6 +18,12 @@ export function ConditionList({ types, chosen, onChoose, focus = false }: { type
   const t = useT(recordMessages)
   const [typed, setTyped] = useState('')
   const searching = typed.trim() !== ''
+  const box = useRef<HTMLDivElement>(null)
+  // Opened on an entry that has a condition already: that one is in view.
+  useEffect(() => {
+    const on = box.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (box.current && on) box.current.scrollTop += on.getBoundingClientRect().top - box.current.getBoundingClientRect().top - box.current.clientHeight / 2
+  }, [])
   const found = searchChoices(choicesOf(types), typed.trim())
   const first = found[0]
   const list = (choices: readonly Choice[]) => (
@@ -33,7 +39,7 @@ export function ConditionList({ types, chosen, onChoose, focus = false }: { type
         type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('findCondition')} aria-label={t('findCondition')} autoFocus={focus}
         onPressEnter={() => { if (searching && first !== undefined && first.key !== chosen) onChoose(first) }}
       />
-      <div className="k-condlist" role="group" aria-label={t('state')}>
+      <div className="k-condlist" ref={box} role="group" aria-label={t('state')}>
         {found.length === 0 && <p className="k-dim">{t('noCondition')}</p>}
         {searching ? <section>{list(found)}</section> : GROUPS.map((group) => {
           const choices = found.filter((c) => c.type.group === group)

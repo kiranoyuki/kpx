@@ -18,6 +18,13 @@ export function choicesOf(types: readonly ConditionType[]): Choice[] {
   ])
 }
 
+/** What an entry on record was chosen as, also when it is no longer offered. */
+export function choiceOf(types: readonly ConditionType[], f: { conditionType: string; decayLevel: number | null }): Choice | null {
+  const type = types.find((one) => one.value === f.conditionType)
+  if (type === undefined) return null
+  return choicesOf([{ ...type, offered: true }]).find((c) => c.level === f.decayLevel) ?? null
+}
+
 /** The entries that match what is typed, by name, letters or other words, the closest first. */
 export function searchChoices(choices: readonly Choice[], typed: string): Choice[] {
   const option = (c: Choice) => ({ label: c.name, search: `${c.badge ?? ''} ${c.type.searchWords ?? ''}` })

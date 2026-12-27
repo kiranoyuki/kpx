@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ChartFinding, ChartProcedure, ChartProcedureTooth, PatientChart } from '../src/features/clinical/api'
-import { itemsFor, toothLook, unplanned } from '../src/features/clinical/teeth'
+import { carried, earlier, itemsFor, toCheck, toothLook, unplanned } from '../src/features/clinical/teeth'
 
 const finding = (over: Partial<ChartFinding> = {}): ChartFinding => ({
   id: 'f1', toothCode: '26', surfaces: 'O', conditionType: 'Caries', conditionName: 'Răng sâu', layer: 'Care', status: 'Active', decayLevel: null, grade: null, severity: null, note: null,
-  observedByName: 'Minh', observedByRole: 'Doctor', observedAt: '2026-09-04T03:00:00.000Z', lastEntry: null, ...over,
+  observedByName: 'Minh', observedByRole: 'Doctor', observedAt: '2026-09-04T03:00:00.000Z', replacesId: null, lastEntry: null, ...over,
 })
 const item = (id: string, status: string, planStatus = 'Active'): ChartProcedure => ({
   id, planId: 'p', planTitle: 'Plan', planStatus, sequence: 1, service: 'Filling', serviceVi: null, material: null, status, plannedSessions: 1, linkable: true, unlinkable: true, sessions: [], materials: [],
@@ -61,5 +61,39 @@ describe('how a tooth is drawn', () => {
     expect(toothLook(chart([finding()]), '27')).toBe('')
     expect(toothLook(chart([finding({ conditionType: 'TiltedBuccal', layer: 'Note', surfaces: null })]), '26')).toBe('k-noted')
     expect(toothLook(chart([finding({ conditionType: 'Attention', layer: 'Watch', surfaces: null })]), '26')).toBe('k-watch')
+  })
+})
+
+describe('a finding corrected after work was planned for it', () => {
+  const old = finding({ id: 'old', status: 'Replaced' })
+  const now = (over: Partial<ChartFinding> = {}) => finding({ id: 'new', replacesId: 'old', ...over })
+  const planned = (f: ChartFinding, status = 'Accepted') => chart([old, f], [item('crown', status)], [link('crown', 'old')])
+
+  it('is still covered by that item, wherever it is now', () => {
+    expect(missing(planned(now({ toothCode: '27' })))).toEqual([])
+    expect(itemsFor(planned(now({ toothCode: '27' })), now({ toothCode: '27' })).map((p) => p.id)).toEqual(['crown'])
+  })
+
+  it('asks for the item to be checked when the tooth, condition or surfaces differ', () => {
+    for (const over of [{ toothCode: '27' }, { conditionType: 'Fracture' }, { surfaces: 'MO' }]) {
+      expect(toCheck(planned(now(over)), 'crown')).toMatchObject({ linkId: 'l-crown', was: { id: 'old' }, now: { id: 'new' } })
+    }
+  })
+
+  it('does not ask when only the note differs, it was corrected back, or the item is over', () => {
+    expect(toCheck(planned(now({ note: 'x' })), 'crown')).toBeUndefined()
+    const back = chart([old, now({ status: 'Replaced', surfaces: 'MO' }), finding({ id: 'back', replacesId: 'new' })], [item('crown', 'Accepted')], [link('crown', 'old')])
+    expect(toCheck(back, 'crown')).toBeUndefined()
+    expect(earlier(back, finding({ id: 'back', replacesId: 'new' })).map((f) => f.id)).toEqual(['new', 'old'])
+    for (const status of ['Completed', 'Skipped', 'Declined']) expect(toCheck(planned(now({ toothCode: '27' }), status), 'crown')).toBeUndefined()
+  })
+
+  it('work finished for the old entry does not count as treating the corrected one', () => {
+    expect(missing(planned(now({ surfaces: 'MO' }), 'Completed'))).toEqual(['new'])
+  })
+
+  it('surfaces go along to another tooth, O at the back being I in front', () => {
+    expect(carried('MO', { validSurfaces: 'MIDBL' })).toBe('MI')
+    expect(carried('ID', { validSurfaces: 'MODBL' })).toBe('OD')
   })
 })

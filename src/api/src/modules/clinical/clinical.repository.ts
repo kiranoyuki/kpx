@@ -78,13 +78,21 @@ export interface FindingHeadRow {
   surfaces: string | null
   condition_type: string
   status: string
+  decay_level: number | null
+  grade: number | null
+  severity: string | null
+  note: string | null
+  observed_by: string
+  observed_at: string
 }
+
+const FINDING = ['id', 'patient_id', 'tooth_code', 'surfaces', 'condition_type', 'status', 'decay_level', 'grade', 'severity', 'note', 'observed_by', 'observed_at'] as const
 
 export function getFinding(tx: Tx, id: string): FindingHeadRow | undefined {
   return tx.get<FindingHeadRow>(
     tx.qb
       .selectFrom('tooth_condition')
-      .select(['id', 'patient_id', 'tooth_code', 'surfaces', 'condition_type', 'status'])
+      .select(FINDING)
       .where('id', '=', id),
   )
 }
@@ -95,27 +103,16 @@ export function latestVersionOf(tx: Tx, id: string): FindingHeadRow | undefined 
   return next === undefined ? getFinding(tx, id) : latestVersionOf(tx, next.id)
 }
 
-export interface OpenFindingRow {
-  id: string
-  surfaces: string | null
-  status: 'Active' | 'Monitoring'
-  decay_level: number | null
-  grade: number | null
-  severity: string | null
-  note: string | null
-  observed_by: string
-  observed_at: string
-}
-
 /**
  * This condition on this tooth, if it is on record and still open. One that
  * finished work was already for is not: found again, it is a new problem.
  */
-export function openFindingOf(tx: Tx, patientId: string, toothCode: string, conditionType: string): OpenFindingRow | undefined {
-  return tx.get<OpenFindingRow>(
+export function openFindingOf(tx: Tx, patientId: string, toothCode: string, conditionType: string, besides = ''): FindingHeadRow | undefined {
+  return tx.get<FindingHeadRow>(
     tx.qb
       .selectFrom('tooth_condition as c')
-      .select(['c.id', 'c.surfaces', 'c.status', 'c.decay_level', 'c.grade', 'c.severity', 'c.note', 'c.observed_by', 'c.observed_at'])
+      .select(FINDING.map((column) => `c.${column}` as const))
+      .where('c.id', '!=', besides)
       .where('c.patient_id', '=', patientId)
       .where('c.tooth_code', '=', toothCode)
       .where('c.condition_type', '=', conditionType)
@@ -184,11 +181,12 @@ export interface ProcedureToothHeadRow {
   id: string
   procedure_id: string
   tooth_code: string
+  addresses_condition_id: string | null
 }
 
 export function getProcedureTooth(tx: Tx, id: string): ProcedureToothHeadRow | undefined {
   return tx.get<ProcedureToothHeadRow>(
-    tx.qb.selectFrom('procedure_tooth').select(['id', 'procedure_id', 'tooth_code']).where('id', '=', id),
+    tx.qb.selectFrom('procedure_tooth').select(['id', 'procedure_id', 'tooth_code', 'addresses_condition_id']).where('id', '=', id),
   )
 }
 
@@ -304,10 +302,15 @@ export function resolveFinding(tx: Tx, id: string, at: string): void {
   tx.run(tx.qb.updateTable('tooth_condition').set({ status: 'Resolved', resolved_at: at }).where('id', '=', id))
 }
 
-/** The old version stays as it was, and the work planned against it follows the new one. */
-export function replaceFinding(tx: Tx, id: string, byId: string): void {
+/** The old version stays as it was. Work planned against it follows only when it is told to. */
+export function replaceFinding(tx: Tx, id: string, byId: string, workFollows: boolean): void {
   tx.run(tx.qb.updateTable('tooth_condition').set({ status: 'Replaced' }).where('id', '=', id))
-  tx.run(tx.qb.updateTable('procedure_tooth').set({ addresses_condition_id: byId }).where('addresses_condition_id', '=', id))
+  if (workFollows) tx.run(tx.qb.updateTable('procedure_tooth').set({ addresses_condition_id: byId }).where('addresses_condition_id', '=', id))
+}
+
+/** Work planned on a tooth is for this version of the finding. */
+export function pointWorkAt(tx: Tx, linkId: string, findingId: string): void {
+  tx.run(tx.qb.updateTable('procedure_tooth').set({ addresses_condition_id: findingId }).where('id', '=', linkId))
 }
 
 /** Rule 15's answer to a mistake: the row stays, marked as one. */
@@ -538,6 +541,7 @@ export interface FindingRow {
   observed_by_role: string
   observed_at: string
   resolved_at: string | null
+  replaces_id: string | null
 }
 
 /** Every finding on the patient, mistakes included — the record shows them. */
@@ -563,6 +567,7 @@ export function findingsOf(tx: Tx, patientId: string): FindingRow[] {
         'u.role as observed_by_role',
         'c.observed_at as observed_at',
         'c.resolved_at as resolved_at',
+        'c.replaces_id as replaces_id',
       ])
       .where('c.patient_id', '=', patientId)
       .orderBy('c.tooth_code')
