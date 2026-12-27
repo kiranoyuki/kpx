@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { ChartFinding, ConditionType, PatientChart } from '../src/features/clinical/api'
 import { choicesOf } from '../src/features/clinical/conditions'
-import { entriesOn, lineOf, press, put, withExam } from '../src/features/clinical/exam'
+import { changing, entriesOn, examRows, lineOf, openOn, press, pressAgain, put, tidy, withExam } from '../src/features/clinical/exam'
 
 const type = (value: string, over: Partial<ConditionType> = {}): ConditionType => ({
   value, name: value, badge: value, group: 'Tooth', layer: 'Care', bySurface: false, drawing: null, usualWork: null, searchWords: null, offered: true, ...over,
@@ -98,5 +98,39 @@ describe('the chart during an exam', () => {
     })
     expect(withExam(treated, found, [back]).findings.map((f) => f.id)).toEqual(['old', '17-Caries'])
     expect(withExam(chart({ findings: [{ ...onRecord, status: 'EnteredInError' }] }), found, [back]).findings).toHaveLength(2)
+  })
+})
+
+describe('changing what is on record', () => {
+  const onRecord = (type: ConditionType, over: Partial<ChartFinding> = {}): ChartFinding => ({ ...lineOf(`f-${type.value}`, '17', type), ...over })
+  const decay = onRecord(caries.type, { surfaces: 'O' })
+  const loose = onRecord(mobility.type, { grade: 1, note: 'Since May' })
+  const chart: PatientChart = { personId: 'u', patientId: 'p', patientName: 'Ngọc', openVisit: null, findings: [decay, loose], procedures: [], procedureTeeth: [] }
+
+  it('starts from what is there, and is one row with it', () => {
+    const lines = pressAgain(decay, [], s2, back, 'D', null) ?? []
+    expect(lines.map((f) => f.replacesId)).toEqual(['f-Caries'])
+    expect(said(lines)).toEqual([['17', 'Caries', 'OD', 2, null]])
+    expect(examRows(chart, lines, [back]).map((r) => [r.now.id, r.now.surfaces, r.line !== undefined])).toEqual([['f-Caries', 'OD', true], ['f-Mobility', null, false]])
+    expect(said(withExam(chart, lines, [back]).findings)).toEqual([['17', 'Caries', 'OD', 2, null], ['17', 'Mobility', null, null, 1]])
+  })
+
+  it('S2 pressed again changes back, and a line changed back is no change', () => {
+    const lines = pressAgain(decay, [], s2, back, null, null) ?? []
+    expect(tidy(chart, lines)).toEqual(lines)
+    expect(tidy(chart, pressAgain(decay, lines, s2, back, null, null) ?? [])).toEqual([])
+    expect(tidy(chart, [{ ...changing(loose), note: 'Since May ' }])).toHaveLength(1)
+  })
+
+  it('never takes a condition off the record', () => {
+    expect(pressAgain(loose, [], mobility, back, null, null)).toBeUndefined()
+    expect(pressAgain(decay, [], caries, back, 'O', null)).toBeUndefined()
+    expect(said(pressAgain(loose, [], mobility, back, null, 3) ?? [])).toEqual([['17', 'Mobility', null, null, 3]])
+  })
+
+  it('a condition on another tooth, or one that is not on the tooth any more, is not the same line', () => {
+    expect(openOn(chart, { toothCode: '17', conditionType: 'Caries' })).toBe(decay)
+    expect(openOn(chart, { toothCode: '16', conditionType: 'Caries' })).toBeUndefined()
+    expect(openOn({ ...chart, findings: [{ ...decay, status: 'Resolved' }] }, decay)).toBeUndefined()
   })
 })

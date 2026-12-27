@@ -78,7 +78,7 @@ test('the doctor sees four places and no money on any of them', async ({ page })
 
   // Nor while adding an item, where the others are quoted a price.
   await page.goto('/plans/tp-03/record/46')
-  await page.getByTestId('tooth-panel').getByRole('button', { name: /^Add/ }).first().click()
+  await page.locator('[data-tooth="46"]').getByRole('button', { name: /^Add/ }).first().click()
   const form = page.getByTestId('add-service')
   await form.getByRole('searchbox', { name: 'Find a service' }).fill('dv00065')
   await page.keyboard.press('Enter')
