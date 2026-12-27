@@ -16,7 +16,7 @@ export interface NewPlan { title: string; doctorId: string; paymentMode: string 
 export type AddTo = `/plans/${string}` | `/patients/${string}`
 
 /** Adds items, all of them or none, and says what went wrong. */
-export function useAddBatch(to: AddTo, onAdded: (ids: string[]) => void) {
+export function useAddBatch(to: AddTo, onAdded: () => void) {
   const t = useT(planMessages)
   const queryClient = useQueryClient()
   const { message } = App.useApp()
@@ -32,7 +32,7 @@ export function useAddBatch(to: AddTo, onAdded: (ids: string[]) => void) {
       if (planId !== undefined) await queryClient.prefetchQuery(clinicQuery(`/plans/${planId}`))
       await queryClient.invalidateQueries()
       void message.success(planCreated === true ? t('addedWithPlan') : made.length > 1 ? t('addedMany', { n: made.length }) : t('addDone'))
-      onAdded(made.map((p) => p.id))
+      onAdded()
     } catch (error) {
       setProblem(error instanceof ApiError && error.code !== 'NETWORK_ERROR' ? error.message : errorText(error))
     }

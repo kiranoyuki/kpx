@@ -4,10 +4,11 @@ import { Button } from 'antd'
 
 import type { PlanItem, PlanPageData } from '../../shared/desk/api'
 import { useT } from '../../shared/i18n/messages'
+import type { PatientChart } from '../clinical/api'
 import { planMessages } from './messages'
 import { usePlanForms } from './usePlanForms'
 
-export function ItemActions({ plan, item }: { plan: PlanPageData; item: PlanItem }) {
+export function ItemActions({ plan, item, chart }: { plan: PlanPageData; item: PlanItem; chart: PatientChart }) {
   const t = useT(planMessages)
   const forms = usePlanForms()
   if (['Completed', 'Cancelled'].includes(plan.status) || ['Completed', 'Skipped'].includes(item.status)) return null
@@ -31,7 +32,7 @@ export function ItemActions({ plan, item }: { plan: PlanPageData; item: PlanItem
           {item.plannedSessions > 1 && visit === null && <Button onClick={() => forms.book(plan, item)}>{t('bookNext')}</Button>}
         </>
       )}
-      {item.status === 'Declined' ? <Button onClick={() => forms.repropose(plan, item)}>{t('repropose')}</Button> : <button type="button" className="k-link k-sub" onClick={() => void forms.skip(plan, item)}>{t('skip')}</button>}
+      {item.status === 'Declined' ? <Button onClick={() => forms.repropose(plan, item)}>{t('repropose')}</Button> : <button type="button" className="k-link k-sub k-bad" onClick={() => void forms.remove(plan, item, chart)}>{t('delete')}</button>}
     </div>
   )
 }

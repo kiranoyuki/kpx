@@ -30,12 +30,16 @@ async function newPlan(page: Page, patient: string, title: string, services: rea
   await dialog(page).getByLabel('Plan name').fill(title)
   await save(page, 'Create plan')
   await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
+  // None of these is on a tooth: they are added on the record all the same.
+  await page.getByRole('main').locator('.k-empty').getByRole('link', { name: 'Clinical record' }).click()
   for (const service of services) {
-    await page.getByRole('searchbox', { name: 'Find a service' }).fill(service)
+    await button(page, 'Add item').click()
+    await dialog(page).getByRole('searchbox', { name: 'Find a service' }).fill(service)
     await page.keyboard.press('Enter')
-    await button(page, 'Add to plan').click()
-    await expect(page.getByTestId('plan-item').filter({ hasText: service })).toBeVisible()
+    await save(page, 'Add to plan')
   }
+  await page.getByRole('link', { name: 'Plan', exact: true }).click()
+  for (const service of services) await expect(page.getByTestId('plan-item').filter({ hasText: service })).toBeVisible()
   await expect(page.getByTestId('plan-item')).toHaveCount(services.length)
 }
 
@@ -58,9 +62,11 @@ test('one plan from the first item to completed: the patient agreeing is what st
   await save(page, 'Save and finish the item')
   await expect(item.first()).toContainText('Done')
 
-  await item.nth(1).getByRole('button', { name: 'Skip' }).click()
-  await dialog(page).getByLabel('Reason').fill('Cleaned elsewhere last month')
-  await save(page, 'Skip')
+  await item.nth(1).getByRole('button', { name: 'Delete' }).click()
+  await dialog(page).getByRole('button', { name: 'Other', exact: true }).click()
+  await dialog(page).getByLabel('Say why').fill('Cleaned elsewhere last month')
+  await save(page, 'Delete')
+  await expect(item).toHaveCount(1)
 
   await button(page, 'Create invoice').click()
   await save(page, 'Create invoice')
@@ -71,9 +77,9 @@ test('one plan from the first item to completed: the patient agreeing is what st
   await button(page, 'Complete the plan').click()
   await save(page, 'Complete')
   await expect(here(page)).toContainText('Completed')
-  // A completed plan only shows its teeth.
-  await expect(page.getByRole('group', { name: 'Tooth chart' }).getByRole('button', { name: 'Tooth 36' })).toBeDisabled()
-  await expect(page.getByTestId('add-items')).toHaveCount(0)
+  // Finished work is never deleted.
+  await expect(item).toHaveCount(1)
+  await expect(button(page, 'Delete')).toHaveCount(0)
 })
 
 test('a refused item is offered again, and a cancelled plan says why', async ({ page }) => {
@@ -109,10 +115,10 @@ test('removing an invoiced item takes it off the invoice, and says so first', as
   await button(page, 'Collect').click()
   await save(page, 'Collect')
 
-  await page.getByTestId('plan-item').filter({ hasText: 'Scaling' }).getByRole('button', { name: 'Skip' }).click()
+  await page.getByTestId('plan-item').filter({ hasText: 'Scaling' }).getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByTestId('removal')).toContainText('To give back to the patient: 550.000')
-  await dialog(page).getByLabel('Reason').fill('Cleaned elsewhere')
-  await save(page, 'Skip')
+  await dialog(page).getByRole('button', { name: 'The patient changed their mind' }).click()
+  await save(page, 'Delete')
   await expect(page.getByTestId('invoice-row')).toContainText('220.000')
   await expect(page.getByTestId('invoice-row')).toContainText('-550.000')
 

@@ -5,6 +5,33 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-27 — Services are deleted on the plan's tab, and added only on the clinical record
+
+**Was.** The "Dịch vụ" tab had a tooth chart, a yellow list of conditions without a service, and the
+clinic's whole list to add from. The record had "Thêm dịch vụ" as well, so there were three ways to add.
+An item nobody wanted was skipped ("Bỏ qua") and stayed in the list, crossed out.
+
+**Now.** The tab is the list of services: BN đồng ý, BN từ chối, Đặt lịch, Làm ngay and what follows them
+are as before, and beside them is "Xoá".
+
+- **The tooth chart, the yellow list and the add form are gone from the tab.** The red number on
+  "Hồ sơ lâm sàng" still says how many conditions wait, and an empty plan leads there.
+- **The record has "Thêm dịch vụ" beside "Khám răng"** for a service on no tooth in particular, such as an
+  examination or a whitening. The window is the same one, and says what the chosen teeth already have.
+- **"Xoá" takes the item off the plan and off its tooth.** The reason is one press, or typed. Its
+  condition waits for a service again, and the window says so before it is saved.
+- **Nothing is erased.** "Xoá" is the step to `Skipped`, as "Bỏ qua" was: the history says who, when and
+  why, appointments and invoices follow as before, and finished work cannot be deleted.
+- **A cancelled plan still lists what it had.** Cancelling closes its items with the same status, so
+  there they are shown, as "Không làm".
+- **"Đổi dịch vụ"**, for a condition corrected after its service was chosen, deletes that service and
+  opens the add window on the record for the same tooth.
+
+**Consequences.** One service at a time; the window still takes several teeth. "Ghi tình trạng" had its
+last button on this tab: conditions are recorded in Khám răng. No change to the API or the database.
+
+---
+
 ## 2026-12-27 — A tooth pressed on the clinical record opens Khám răng on it
 
 **Was.** Pressing a tooth showed a small panel under the chart, and "Ghi tình trạng" there recorded one
@@ -22,7 +49,7 @@ list, and from "Hồ sơ răng 16" elsewhere.
 - Until a tooth is pressed the record shows the chart and the lists, and no tooth is chosen for you.
 - The browser's Back leaves the tooth. Conditions not saved stay in sight whichever way the page is left
   and come back to, and closing asks first.
-- "Ghi tình trạng" is gone from the record. The plan's "Dịch vụ" tab still has it for several teeth.
+- "Ghi tình trạng" is gone from the record. The plan's "Dịch vụ" tab still had it, until the entry above.
 
 **Consequences.** No change to the API or the database.
 

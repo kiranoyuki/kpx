@@ -60,7 +60,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 .k-btn.k-danger { color: var(--bad); }
 .k-btn[disabled] { opacity: .5; cursor: not-allowed; }
 .k-link { border: 0; background: none; padding: 4px 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; color: var(--ink-2); }
-.k-link:hover { color: var(--ink); text-decoration-color: currentColor; }
+.k-link:hover { color: var(--ink); text-decoration-color: currentColor; } .k-link.k-bad { color: var(--bad); }
 
 .k-who { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .k-stamp { font-style: normal; font-size: 11px; font-weight: 700; line-height: 1; width: 24px; height: 20px; display: inline-grid; place-items: center; border-radius: 4px; border: 1.5px solid currentColor; flex: none; }
@@ -161,7 +161,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 .k-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; } .k-chips > * { border: 1px solid var(--line-2); border-radius: 5px; padding: 1px 7px; background: var(--paper); color: inherit; font: inherit; font-variant-numeric: tabular-nums; } .k-chips button { cursor: pointer; } .k-chips button:hover { border-color: var(--ink); }
 .k-finding .k-condlist { height: 214px; border: 1px solid var(--line); border-radius: 6px; padding: 0 6px 6px; } .k-finding .k-condlist section > div { columns: 2; column-gap: 8px; } .k-finding > div > h4 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); } .k-finding > div > h4 .k-dim { font-weight: 400; } .k-finding p { margin: 0; }
 .k-rings { display: flex; flex-wrap: wrap; gap: 14px 20px; } .k-rings figure { margin: 0; display: grid; gap: 4px; justify-items: center; font-weight: 600; } .k-rings .k-ring { width: 76px; max-width: none; } .k-rings .k-ring > * { cursor: pointer; }
-/* Adding from the chart: services as buttons, then the form under them. */
+/* Adding a service, in a window: services as buttons, then the form under them. */
 .k-svc { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 12px; } .k-svcgroups { display: grid; align-content: start; gap: 1px; }
 .k-svcgroups button { display: flex; justify-content: space-between; gap: 8px; text-align: left; border: 0; background: none; color: inherit; font: inherit; border-radius: 6px; padding: 5px 8px; cursor: pointer; } .k-svcgroups button:hover { background: var(--line); } .k-svcgroups small { color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .k-svclist { display: grid; gap: 8px; min-width: 0; align-content: start; } .k-svcrows { height: 330px; overflow-y: auto; background: var(--paper); border: 1px solid var(--line-2); border-radius: 6px; } .k-svcrows > p { padding: 12px; }
@@ -169,12 +169,9 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 :is(.k, .k-dialog) :is(.k-svcgroups, .k-svcrows, .k-seg) button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; } .k-svc [aria-pressed=true] small { color: #c5ccd7; }
 .k-chosen { display: grid; gap: 12px; background: var(--paper); border: 1px solid var(--ink); border-radius: 6px; padding: 12px 14px; }
 .k-seg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; } .k-seg > span { font-size: 13px; color: var(--ink-2); margin-right: 4px; } .k-seg button { border: 1px solid var(--line-2); background: var(--paper); color: inherit; font: inherit; border-radius: 6px; padding: 3px 10px; min-height: 28px; cursor: pointer; } .k-seg button:hover { border-color: var(--ink-3); }
-.k-tooth.k-add { border-radius: 0; } .k-add .k-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; } .k-add .k-wide { grid-column: 1 / -1; }
-/* The same form in a window, on the record. */
+.k-add .k-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; } .k-add .k-wide { grid-column: 1 / -1; }
 .k-addfoot { justify-content: space-between; } .k-dialog .k-add :is(p, h3) { margin: 0; } .k-dialog .k-add h3 { font-size: 14px; } .k-dialog .k-svcrows { height: 232px; } .k-dialog .k-addfoot output { flex: 1; margin: 0; } .k-newplan { display: grid; gap: 12px; background: var(--sunk); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
 .k-field { display: grid; gap: 6px; min-width: 0; align-content: start; } .k-field .k-opt { font-weight: 400; color: var(--ink-3); margin-left: 6px; } .k-field label { font-size: 13px; font-weight: 600; color: var(--ink-2); }
-.k-new { animation: k-new 2.4s ease-out; } @keyframes k-new { from, 40% { background: #edf3fd; } to { background: transparent; } }
-@media (prefers-reduced-motion: reduce) { .k-new { animation: none; } }
 .k-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--ink-2); } .k-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .k-legend i { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--line-2); } .k-legend .k-care { background: var(--bad-bg); border-color: var(--bad); } .k-legend .k-watch { background: var(--warn-bg); border-color: #d9a400; } .k-legend .k-fixed { background: #edf3fd; border-color: var(--bs); } .k-legend .k-noted { background: var(--sunk); border-color: #8d98a8; } .k-legend .k-gone { background: var(--sunk); border-style: dashed; } .k-legend .k-planned { height: 3px; border: 0; background: var(--ink); }
 .k-tooth { border-top: 1px solid var(--line); background: var(--sunk); padding: 16px; display: grid; gap: 14px; border-radius: 0 0 var(--r) var(--r); }
@@ -184,9 +181,6 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 .k-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; }
 .k-tabs .k-count { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 10px; font-size: 12px; font-weight: 600; text-align: center; background: var(--bad-bg); color: var(--bad); }
 .k-check { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 6px; background: var(--warn-bg); color: #5f3f00; }
-.k-from { border-top: 1px solid var(--line); background: var(--warn-bg); } .k-from > p { padding: 12px 16px 4px; color: #5f3f00; font-weight: 600; } .k-from ul { list-style: none; margin: 0; padding: 0 16px; max-height: 440px; overflow-y: auto; }
-.k-from li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 4px 16px; align-items: center; padding: 7px 0; } .k-from li + li { border-top: 1px solid #ecdcae; } .k-from li > div:first-child > button { margin-right: 8px; } /* A long name in full: what tells two services apart is at its end. */
-.k .k-from .ant-select-content, .k .k-from .ant-select-content > * { white-space: normal; } .k-from footer { padding: 8px 16px 14px; display: flex; justify-content: flex-end; }
 
 .k-role { width: 100%; display: grid; gap: 5px; } .k-role > span { font-size: 12px; color: var(--ink-3); }
 .k-role > div { display: flex; align-items: center; gap: 8px; } .k-role .ant-select { flex: 1; min-width: 0; }

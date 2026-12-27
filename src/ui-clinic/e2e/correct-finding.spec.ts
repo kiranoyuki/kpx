@@ -57,7 +57,7 @@ test('the wrong tooth is corrected, and the filling planned for it moves along',
 
   // The plan asks, and the patient is asked again about the other tooth.
   await page.getByRole('link', { name: 'Plan', exact: true }).click()
-  await expect(page.getByTestId('unplanned')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Clinical record' }).locator('.k-count')).toHaveCount(0)
   await expect(check(page)).toContainText('corrected from tooth 16, Răng sâu O to tooth 17, Răng sâu O')
   await expect(check(page).getByRole('button', { name: 'Still suits' })).toHaveCount(0)
   await check(page).getByRole('button', { name: 'Move to tooth 17' }).click()
@@ -65,7 +65,7 @@ test('the wrong tooth is corrected, and the filling planned for it moves along',
   await expect(dialog(page)).toBeHidden()
   await expect(check(page)).toHaveCount(0)
   await expect(items(page).filter({ hasText: '#17' }).getByRole('button', { name: 'Patient agrees' })).toBeVisible()
-  await expect(items(page).filter({ hasText: '#16' })).toContainText('Skipped')
+  await expect(items(page)).toHaveCount(1)
 })
 
 test('a filling can still suit, or give way to another service', async ({ page }) => {
@@ -91,10 +91,21 @@ test('a filling can still suit, or give way to another service', async ({ page }
 
   await correct(() => dialog(page).getByRole('button', { name: /Gãy răng$/ }).click())
   await check(page).getByRole('button', { name: 'Change the service' }).click()
-  await dialog(page).getByLabel('Reason').fill('Broken, not decayed')
+  await expect(dialog(page).getByRole('button', { name: 'Another service instead' })).toHaveAttribute('aria-pressed', 'true')
+  await dialog(page).getByRole('button', { name: 'Other', exact: true }).click()
+  await dialog(page).getByLabel('Say why').fill('Broken, not decayed')
   await dialog(page).locator('.ant-modal-footer .ant-btn-dangerous').click()
+
+  // The window for another one opens on the record, once.
+  await expect(page).toHaveURL(new RegExp(`/plans/${planId}/record/16$`))
+  await expect(dialog(page)).toContainText('Add an item for tooth 16')
+  const form = page.getByTestId('add-service')
+  await expect(form).toContainText('Gãy răng')
+  await expect(form.getByRole('button', { name: /^Suggested/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(form.getByRole('group', { name: 'Service', exact: true }).getByRole('button').first()).toContainText('Phục hồi thân răng')
+  await page.keyboard.press('Escape')
   await expect(dialog(page)).toBeHidden()
-  await expect(page.getByTestId('add-items')).toContainText('Gãy răng')
-  await expect(page.getByTestId('add-items').getByRole('button', { name: /^Suggested/ })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByTestId('add-items').getByRole('group', { name: 'Service', exact: true }).getByRole('button').first()).toContainText('Phục hồi thân răng')
+  await page.reload()
+  await expect(panel(page)).toContainText('Gãy răng')
+  await expect(dialog(page)).toHaveCount(0)
 })

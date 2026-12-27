@@ -8,7 +8,7 @@
 
 import { Button } from 'antd'
 import { useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { useClinic, type PlanPageData, type Role } from '../../shared/desk/api'
 import { clinicAt } from '../../shared/desk/format'
@@ -52,7 +52,12 @@ function RecordBody({ personId, base, tooth, plan, moveOn, chart, options }: Rec
   // Open without a tooth, or closing: the tooth leaves the address a moment after.
   const [exam, setExam] = useState<'open' | 'closing' | null>(null)
   const [editing, setEditing] = useState<ChartFinding | null>(null)
-  const [adding, setAdding] = useState<{ tooth: string; finding?: ChartFinding } | null>(null)
+  // "Đổi dịch vụ" on the plan leads here, to choose another service for this condition.
+  const asked = (useLocation().state as { addFor?: string } | null)?.addFor
+  const [adding, setAdding] = useState<{ tooth?: string; finding?: ChartFinding } | null>(() => {
+    const finding = chart.findings.find((f) => f.id === asked)
+    return finding === undefined ? null : { tooth: finding.toothCode, finding }
+  })
   const [by, setBy] = useState<'tooth' | 'condition'>('tooth')
 
   const canAdd = plan === undefined || !CLOSED.includes(plan.status)
@@ -135,7 +140,7 @@ function RecordBody({ personId, base, tooth, plan, moveOn, chart, options }: Rec
               ))}
               {itemsOn(chart, selected.code).map((p) => {
                 const item = plan?.procedures.find((i) => i.id === p.id)
-                return <li key={p.id} data-testid="tooth-item"><div>{itemLine(p)}</div>{plan !== undefined && item !== undefined && <ItemActions plan={plan} item={item} />}</li>
+                return <li key={p.id} data-testid="tooth-item"><div>{itemLine(p)}</div>{plan !== undefined && item !== undefined && <ItemActions plan={plan} item={item} chart={chart} />}</li>
               })}
             </ul>
           ) : <p className="k-dim">{t('noWork')}</p>}
@@ -146,11 +151,11 @@ function RecordBody({ personId, base, tooth, plan, moveOn, chart, options }: Rec
 
   const windows = (
     <>
-      {adding !== null && <AddService personId={personId} plan={plan} tooth={adding.tooth} finding={adding.finding} chart={chart} clinical={options} onClose={() => setAdding(null)} />}
+      {adding !== null && <AddService personId={personId} plan={plan} tooth={adding.tooth} finding={adding.finding} chart={chart} clinical={options} onClose={() => { setAdding(null); if (asked !== undefined) goTo(tooth ?? null) }} />}
       {editing !== null && (
         <FindingDialog
-          key={editing.id} personId={personId} teeth={[editing.toothCode]} options={options} doctorUserId={plan?.doctorUserId}
-          edit={{ finding: editing, chart, nameOf: forms.fullName, onMoved: goTo }} onClose={() => setEditing(null)}
+          key={editing.id} finding={editing} chart={chart} nameOf={forms.fullName} options={options} doctorUserId={plan?.doctorUserId}
+          onMoved={goTo} onClose={() => setEditing(null)}
         />
       )}
       {adding === null && editing === null && !unsaved && !(exam === 'closing' && selected !== undefined) && moveOn}
@@ -177,6 +182,7 @@ function RecordBody({ personId, base, tooth, plan, moveOn, chart, options }: Rec
           extra={(
             <div className="k-row">
               {!milkNeeded && <button type="button" className="k-link k-sub" onClick={() => setMilkOn(!milkOn)}>{milkOn ? t('hideMilk') : t('showMilk')}</button>}
+              {canAdd && <Button onClick={() => setAdding({})}>{t('addItem')}</Button>}
               <Button type="primary" onClick={() => setExam('open')}>{t('exam')}</Button>
             </div>
           )}

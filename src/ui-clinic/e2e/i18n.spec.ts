@@ -60,22 +60,29 @@ test('appointments: the day sheet, the change dialog and history in Vietnamese',
   await expect(page.getByRole('columnheader', { name: 'Người thực hiện / thời điểm' })).toBeVisible()
 })
 
-test('treatment plans: a seeded plan, its items and the add form in Vietnamese', async ({ page }) => {
+test('treatment plans: a seeded plan, its items and the add window in Vietnamese', async ({ page }) => {
   await inVietnamese(page, '/plans/tp-03')
 
   await expect(page.getByTestId('plan-track').locator('[aria-current=step]')).toContainText('Đang điều trị')
   await expect(page.getByText('Trả theo từng buổi')).toBeVisible()
   await expect(page.getByTestId('plan-item').filter({ hasText: 'Điều trị tủy' }).first()).toContainText('Đã đặt lịch')
 
-  const form = page.getByTestId('add-items')
+  await expect(page.getByTestId('plan-item').getByRole('button', { name: 'Xoá', exact: true }).first()).toBeVisible()
+
+  await page.getByRole('link', { name: 'Hồ sơ lâm sàng' }).click()
+  await page.getByRole('main').getByRole('button', { name: 'Thêm dịch vụ', exact: true }).first().click()
+  const form = page.getByTestId('add-service')
   await form.getByRole('button', { name: /^Khám 1$/ }).click()
   await form.getByRole('button', { name: /^Khám và tư vấn/ }).click()
   await expect(form.getByRole('button', { name: 'Thêm dịch vụ' })).toBeEnabled()
-  await page.getByRole('group', { name: 'Sơ đồ răng' }).getByRole('button', { name: /^Răng 27/ }).click()
+  await form.getByRole('combobox', { name: 'Răng' }).click()
+  await page.keyboard.type('27')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
   await form.getByRole('button', { name: /^Nhổ răng/ }).click()
   await expect(form.getByRole('button', { name: /DV00111, mỗi răng$/ })).toBeVisible()
-  await expect(page.getByTestId('add-items').getByRole('button', { name: 'Thêm dịch vụ' })).toBeDisabled()
-  await expect(page.getByRole('main')).not.toContainText(/hạng mục/i)
+  await expect(form.getByRole('button', { name: 'Thêm dịch vụ' })).toBeDisabled()
+  await expect(page.locator('body')).not.toContainText(/hạng mục/i)
 })
 
 test('clinical record: the tooth chart, a tooth and the record in Vietnamese', async ({ page }) => {

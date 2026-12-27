@@ -19,6 +19,8 @@ export type Field =
   | (Named & { kind: 'number' | 'money'; value?: number | null | undefined; min?: number; decimals?: number })
   | (Named & { kind: 'select'; options: ReadonlyArray<{ value: string; label: string; /** Other words it is found by. */ search?: string }>; value?: string | null | undefined; blank?: string })
   | (Named & { kind: 'check'; label: string; value?: boolean })
+  /** A sentence that is most often one of these: one press each, and another to type it. */
+  | (Named & { kind: 'quick'; label: string; options: readonly string[]; value?: string | undefined })
   /**
    * "Ghi nhận cho": prefilled, and a missing name never stops an entry, except
    * where the API has nothing to record without one (`required`: a booking's

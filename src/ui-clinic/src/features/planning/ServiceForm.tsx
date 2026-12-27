@@ -1,7 +1,7 @@
 /**
  * A service for the chosen teeth: the clinic's list, what the chosen one still
- * needs, and the button that adds it. The teeth are chosen by what is around it:
- * the chart on the plan (`AddItems.tsx`), the window on the record (`AddService.tsx`).
+ * needs, and the button that adds it. The teeth are chosen around it, in
+ * `AddService.tsx`.
  */
 
 import { Alert, Button, Input, InputNumber, Select } from 'antd'
@@ -33,8 +33,7 @@ interface ServiceFormProps {
   onAdd: (items: NewItem[], doneBy: string | undefined) => void
   saving: boolean
   problem: string | null
-  /** In a window: the button that closes it, and a word on what stays open once this is added. */
-  onClose?: () => void
+  onClose: () => void
   /** What else is needed first, if anything. */
   needs?: string | false
   children?: ReactNode
@@ -58,13 +57,13 @@ export function ServiceForm({ plan, chart, open, services, picked, onPick, onAdd
   const places = service === undefined ? undefined : PLACES[service.toothScope]
   const pieces = service?.toothScope === 'Quantity' ? quantity : 1
   const needsWhy = service?.isSpecial === true && (plan?.justification ?? null) === null
-  const left = onClose === undefined || service === undefined ? [] : stillOpen(picked, service, lines, open)
+  const left = service === undefined ? [] : stillOpen(picked, service, lines, open)
 
   const doctors = people.filter((p) => p.role === 'Doctor' && (p.working || p.userId === plan?.doctorUserId)).map((p) => ({ value: p.userId, label: p.name }))
   const units = lines.length * pieces * (service?.pricingBasis === 'PerTooth' && service.toothScope !== 'SingleTooth' ? picked.teeth.length : 1)
   const price = service?.unitPriceVnd ?? null
   const says = [
-    service === undefined ? t('needsService') : lines.length > 0 ? null : byTooth(service) ? t(onClose === undefined ? 'needsTooth' : 'chooseTeeth') : t('needsPlace'),
+    service === undefined ? t('needsService') : lines.length > 0 ? null : byTooth(service) ? t('chooseTeeth') : t('needsPlace'),
     service?.toothScope === 'SingleTooth' && lines.length > 1 && t('itemEach'),
     (service?.toothScope === 'MultiTooth' || service?.toothScope === 'Bridge') && picked.teeth.length > 1 && t('itemAll'),
     needsWhy && why.trim() === '' && t('needsWhy'),
@@ -110,7 +109,7 @@ export function ServiceForm({ plan, chart, open, services, picked, onPick, onAdd
       {problem !== null && <Alert type="error" showIcon title={problem} />}
       <div className="k-row k-addfoot">
         <output className="k-sub">{says}</output>
-        {onClose !== undefined && <Button disabled={saving} onClick={onClose}>{d('dialog.close')}</Button>}
+        <Button disabled={saving} onClick={onClose}>{d('dialog.close')}</Button>
         <Button type="primary" disabled={lines.length === 0 || (needsWhy && why.trim() === '') || needs !== false} loading={saving} onClick={add}>{lines.length > 1 ? t('addMany', { n: lines.length }) : t('addOk')}</Button>
       </div>
     </>

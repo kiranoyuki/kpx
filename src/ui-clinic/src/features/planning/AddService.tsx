@@ -1,7 +1,8 @@
 /**
- * "Thêm dịch vụ" on the clinical record: a service for the tooth, without
- * leaving the record. It goes into the plan that is open; a patient without one
- * gets a new plan, saved together with the service (`decisions.md`, 2026-12-27).
+ * "Thêm dịch vụ" on the clinical record, the one place items are added: for a
+ * condition, for a tooth, or for neither, as an examination is. It goes into the
+ * plan that is open; a patient without one gets a new plan, saved together with
+ * the service (`decisions.md`, 2026-12-27).
  */
 
 import { Input, Modal, Select } from 'antd'
@@ -20,11 +21,13 @@ import { planMessages } from './messages'
 import { NOTHING, pickTooth } from './pick'
 import { Labelled, ServiceForm } from './ServiceForm'
 import { useAddBatch } from './useAddBatch'
+import { usePlanForms } from './usePlanForms'
 
 interface AddServiceProps {
   personId: string
   plan: PlanPageData | undefined
-  tooth: string
+  /** None: the service is chosen first, and teeth only if it is done on them. */
+  tooth: string | undefined
   /** The condition it was asked for; none when only the tooth was. */
   finding: ChartFinding | undefined
   chart: PatientChart
@@ -47,7 +50,7 @@ function AddServiceForm({ personId, plan, tooth, finding, chart, clinical, servi
   // A tooth can have two that wait: the one asked for goes first.
   const open = [...unplanned(chart)].sort((a, b) => Number(b.id === finding?.id) - Number(a.id === finding?.id))
   const found = chart.findings.filter(isCurrent)
-  const [picked, setPicked] = useState(() => pickTooth(NOTHING, tooth, services, open))
+  const [picked, setPicked] = useState(() => (tooth === undefined ? NOTHING : pickTooth(NOTHING, tooth, services, open)))
   const [title, setTitle] = useState(() => t('planOn', { date: fullDate(todayHere()) }))
   const [paymentMode, setPaymentMode] = useState('PerSession')
   const [editing, setEditing] = useState(false)
@@ -57,9 +60,11 @@ function AddServiceForm({ personId, plan, tooth, finding, chart, clinical, servi
   const lead = useExaminer(people.find((p) => p.userId === finder && p.working)?.userId)
   const doctor = people.find((p) => p.userId === lead.doneBy)
   const { add, saving, problem } = useAddBatch(plan === undefined ? `/patients/${personId}` : `/plans/${plan.id}`, onClose)
-  const toggle = (code: string) => setPicked(pickTooth(picked, code, services, open))
+  const toggle = (code: string) => { setPicked(pickTooth(picked, code, services, open)); setListing(false) }
   const pays = (['PerSession', 'Upfront'] as const).map((m) => ({ value: m, label: t(`pay.${m}`) }))
+  const itemName = usePlanForms().itemName
   const said = picked.teeth.flatMap((code) => found.filter((f) => f.toothCode === code).map((f) => (picked.teeth.length > 1 ? words.onTooth(f) : words.state(f))))
+  const already = plan?.procedures.filter((i) => !['Declined', 'Skipped'].includes(i.status) && i.teeth.some((x) => picked.teeth.includes(x.toothCode))) ?? []
 
   return (
     <Modal
@@ -68,11 +73,12 @@ function AddServiceForm({ personId, plan, tooth, finding, chart, clinical, servi
     >
       <div className="k-stack k-add" data-testid="add-service">
         {said.length > 0 && <b className="k-sub">{said.join('; ')}</b>}
+        {already.map((i) => <div key={i.id} className="k-sub">{t('already', { item: itemName(i) })}</div>)}
         <label className="k-row"><span className="k-sub">{r('col.tooth')}</span>
-          {/* The list closes after each tooth: left open, the Tab key would choose another. */}
+          {/* The list closes after each tooth, put on or taken off: left open, the Tab key would choose another. */}
           <Select
             mode="multiple" aria-label={r('col.tooth')} value={[...picked.teeth]} open={listing} onOpenChange={setListing} placeholder={t('addTooth')} style={{ minWidth: 220 }}
-            onSelect={(code: string) => { toggle(code); setListing(false) }} onDeselect={toggle}
+            onSelect={toggle} onDeselect={toggle}
             options={clinical.teeth.map((x) => ({ value: x.code, label: x.code }))}
           />
         </label>

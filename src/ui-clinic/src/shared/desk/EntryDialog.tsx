@@ -120,6 +120,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
       )
       case 'who': return <Select options={choices(people, f, t('dialog.manager'))} allowClear placeholder={f.required === true ? undefined : t('dialog.none')} />
       case 'check': return <Checkbox>{f.label}</Checkbox>
+      case 'quick': return <Quick label={f.label} options={f.options} />
       default: return <Input autoComplete="off" />
     }
   }
@@ -137,8 +138,8 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
     return (
       <Form.Item
         key={f.name} name={f.name} label={label} className={f.half === true || who ? undefined : 'k-wide'} initialValue={values[f.name] ?? startValue(f, people)}
-        rules={f.optional === true || (f.kind === 'who' && f.required !== true) || f.kind === 'check' ? [] : [{ required: true, message: t('dialog.required'), ...(f.kind === 'text' || f.kind === 'area' ? { whitespace: true } : {}) }]}
-        {...(f.kind === 'check' ? { valuePropName: 'checked' } : {})}
+        rules={f.optional === true || (f.kind === 'who' && f.required !== true) || f.kind === 'check' ? [] : [{ required: true, message: t('dialog.required'), ...(['text', 'area', 'quick'].includes(f.kind) ? { whitespace: true } : {}) }]}
+        {...(f.kind === 'check' ? { valuePropName: 'checked' } : f.kind === 'quick' ? { validateTrigger: 'onBlur' } : {})}
         {...(date === undefined ? {} : {
           getValueProps: (v: string | undefined) => ({ value: v === undefined || v === '' ? null : date === 'HH:mm' ? dayjs(`2000-01-01T${v}`) : dayjs(v) }),
           normalize: (v: dayjs.Dayjs | null) => v?.format(date),
@@ -185,6 +186,20 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
         <button type="submit" hidden />
       </Form>
     </Modal>
+  )
+}
+
+/** `id`, `value` and the rest come from the form item. It is checked once it says something, not when typing is only about to begin. */
+function Quick({ label, options, id, value, onChange, onBlur }: { label: string; options: readonly string[]; id?: string; value?: string; onChange?: (value: string) => void; onBlur?: () => void }) {
+  const t = useT(deskMessages)
+  const [typing, setTyping] = useState(false)
+  const say = (words: string) => { onChange?.(words); if (words !== '') onBlur?.() }
+  return (
+    <div className="k-seg" role="group" aria-label={label}>
+      {options.map((o) => <button key={o} type="button" aria-pressed={!typing && value === o} onClick={() => { setTyping(false); say(o) }}>{o}</button>)}
+      <button type="button" aria-pressed={typing} onClick={() => { setTyping(true); if (!typing) say('') }}>{t('dialog.other')}</button>
+      {typing && <Input id={id} value={value} onChange={(e) => say(e.target.value)} placeholder={t('dialog.otherWhat')} aria-label={t('dialog.otherWhat')} autoComplete="off" autoFocus style={{ marginTop: 4 }} />}
+    </div>
   )
 }
 

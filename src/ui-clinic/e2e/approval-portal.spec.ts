@@ -8,14 +8,17 @@ test('a special service: the patient reads why on their own site, and their yes 
   const title = `Portal plan ${String(Date.now())}`
   const plan = (await (await page.request.post('/api/clinic/plans', { headers, data: { personId: 'u-pat02', doctorId: 'st-doc04', title, paymentMode: 'PerSession', doneBy: 'u-doc04' } })).json()) as { id: string }
 
-  await page.goto(`/plans/${plan.id}`)
+  await page.goto(`/plans/${plan.id}/record`)
   const main = page.getByRole('main')
   const dialog = page.getByRole('dialog')
-  await main.getByRole('searchbox', { name: 'Find a service' }).fill('dv00208')
+  await main.getByRole('button', { name: 'Add item', exact: true }).click()
+  await dialog.getByRole('searchbox', { name: 'Find a service' }).fill('dv00208')
   await page.keyboard.press('Enter')
-  await expect(main.getByRole('button', { name: 'Add to plan' })).toBeDisabled()
-  await main.getByLabel("Doctor's clinical justification for the special service").fill('Class II malocclusion; records support a fixed appliance.')
-  await main.getByRole('button', { name: 'Add to plan' }).click()
+  await expect(dialog.getByRole('button', { name: 'Add to plan' })).toBeDisabled()
+  await dialog.getByLabel("Doctor's clinical justification for the special service").fill('Class II malocclusion; records support a fixed appliance.')
+  await dialog.getByRole('button', { name: 'Add to plan' }).click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole('link', { name: 'Plan', exact: true }).click()
   await expect(page.getByTestId('plan-item')).toContainText('Special')
 
   const patient = await browser.newPage()
