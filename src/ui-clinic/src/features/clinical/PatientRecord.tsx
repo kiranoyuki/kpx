@@ -122,7 +122,8 @@ function RecordBody({ personId, base, tooth, plan, chart, options }: RecordProps
                       edit={{ finding: editing, chart, nameOf: forms.fullName, onMoved: pick }} onClose={() => setEditing(null)}
                     />
                   )}
-                  {live && <Button onClick={() => toPlan(selected.code)}>{t('addItem')}</Button>}
+                  {/* A condition still waiting has this button beside it, to the same place. */}
+                  {live && !current.some((f) => f.toothCode === selected.code && open.has(f.id)) && <Button onClick={() => toPlan(selected.code)}>{t('addItem')}</Button>}
                 </div>
               </div>
               <div className="k-pair">

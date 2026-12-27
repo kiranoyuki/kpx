@@ -54,12 +54,14 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
 
   // The plan says it is not covered, and still leads back to the tooth's record.
   await page.getByRole('link', { name: 'Plan', exact: true }).click()
-  await expect(page.getByTestId('unplanned')).toContainText('Tooth 26, Sâu răng S2 MO, class 1. Not in any plan yet.')
+  await expect(page.getByTestId('unplanned')).toContainText('1 recorded condition is not in the plan yet')
+  await expect(page.getByTestId('unplanned-row')).toHaveText(/^26Sâu răng S2 MO, class 1/)
   await main(page).getByRole('button', { name: 'Choose tooth 26' }).click()
   await page.getByRole('link', { name: 'See the record' }).click()
 
   // Into the plan: its page opens with the tooth chosen, and fillings for that cavity first.
   const panel = page.getByTestId('tooth-panel')
+  await expect(panel.getByRole('button', { name: 'Add item' })).toHaveCount(0) // one button to one place
   await panel.getByRole('button', { name: 'Add to plan' }).click()
   await expect(page).toHaveURL(new RegExp(`/plans/${planId}\\?tooth=26$`))
   const form = page.getByTestId('add-items')
@@ -71,6 +73,7 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
   await expect(page.getByTestId('unplanned')).toHaveCount(0)
   await page.getByTestId('plan-item').first().getByRole('link', { name: 'Record of tooth 26' }).click()
   await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Sâu răng S2 MO, class 1, in this plan')
+  await expect(panel.getByRole('button', { name: 'Add item' })).toBeVisible()
 
   // Worked from the record.
   await panel.getByRole('button', { name: 'Patient agrees' }).click()

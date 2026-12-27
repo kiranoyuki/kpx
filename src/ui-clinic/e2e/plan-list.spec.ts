@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 /**
- * Finding a plan on Kế hoạch điều trị: one search over names, phones and
+ * Finding a plan on Dịch vụ điều trị: one search over names, phones and
  * treatments, and ten plans on a page. Each run makes its own patient, because
  * the dev DB persists.
  */

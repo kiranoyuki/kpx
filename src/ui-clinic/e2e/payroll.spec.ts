@@ -48,7 +48,8 @@ test('open a run, the manager approves the figures shown, and a later correction
   await page.getByRole('button', { name: 'Raise an adjustment' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Staff member').click()
-  await page.getByTitle('Lâm Thị Quỳnh').last().click()
+  // In the open list: the page behind has the same name chosen already.
+  await page.locator('.ant-select-dropdown:visible').getByTitle('Lâm Thị Quỳnh').click()
   await dialog.getByRole('radio', { name: 'Debit' }).check()
   await dialog.getByLabel('Amount (₫)').fill('100000')
   await dialog.getByLabel('Reason').fill('A day counted twice in the approved run.')

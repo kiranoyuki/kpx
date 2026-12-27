@@ -40,6 +40,8 @@ To deliver them:
 | From | Gap | What it would take |
 |---|---|---|
 | Tooth conditions (2026-12-26) | The previous program also keeps a note for the whole mouth, test results (Cận lâm sàng) and a diagnosis (Chẩn đoán). KPX records by tooth only. | The owner chose to have it later, as its own change. |
+| Clinic services (2026-12-26) | The 294 services have no price, warranty or chair type yet, and the doctor's own implant commission rate still names the retired service. Work done with them cannot be invoiced until they have a price, and patients see only Khám và tư vấn on the services and booking pages. | The owner's price list (left out for now at their word), then rows in `price_list` and those columns on the services. |
+| Clinic services (2026-12-26) | On the patient's own site a plan item shows its service only, not the tooth, jaw or number of pieces. Two dentures, upper and lower, read the same. | The tooth, place and quantity in `get-patient-plans.ts` and on the portal page. |
 | Record in the plan (2026-12-22) | The old chart page, `/chart?person=` (`ClinicalRecordPage.tsx`), still works but nothing links to it. | Remove it, and move what its browser specs check over to the new screen. |
 | Manager login (2026-12-22) | Assistant reads Điều dưỡng and Accountant reads Thu ngân: an assumption. | The owner's word; if they are different jobs, two more roles. |
 | Manager login (2026-12-22) | Free redo of finished work ("Làm lại miễn phí") was in the prototype but has no command yet. | A command that opens a free procedure against the finished one. |

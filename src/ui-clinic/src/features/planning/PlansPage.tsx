@@ -1,4 +1,4 @@
-/** "Kế hoạch điều trị": find a plan by patient, phone or treatment, how far it is, and the one thing to do next. */
+/** "Dịch vụ điều trị": find a plan by patient, phone or treatment, how far it is, and the one thing to do next. */
 
 import { Button, Pagination } from 'antd'
 import { Navigate, useSearchParams } from 'react-router-dom'

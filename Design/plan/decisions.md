@@ -5,6 +5,24 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-26 — "Kế hoạch điều trị" is called "Dịch vụ điều trị"
+
+At the owner's word, in Vietnamese only; the English and the code still say plan.
+
+- The page, its menu entry and every mention of it read **Dịch vụ điều trị**, on the patients' site too.
+  There the menu says "Dịch vụ điều trị của tôi", because "Dịch vụ" beside it is the price list.
+- What is about the services inside reads **dịch vụ**: "Chưa có dịch vụ", "Thêm dịch vụ", "Dịch vụ đã
+  chọn". **"Hạng mục" is gone:** an item of a plan, of an invoice or of a debt is a dịch vụ too.
+- On a tooth's record the button at the top shows only when no condition there waits for a service.
+  One that waits has the same button beside it, to the same place.
+- **"Kế hoạch" stays where the whole of it is meant,** not one service: Kế hoạch mới, Tên kế hoạch,
+  Hoàn tất kế hoạch, Huỷ kế hoạch, Giảm giá cho kế hoạch, the count under the list, and their lines in
+  the history. "Huỷ dịch vụ" would read as cancelling one service, and it cancels them all.
+
+Entries below this one, and proof images from before it, use the old name.
+
+---
+
 ## 2026-12-26 — A plan is made from the clinic's services
 
 **Was.** Nine buttons under the tooth chart, and on the clinical record a dialog of its own.
@@ -22,6 +40,10 @@ accents.
   needs the same kind of work. A condition on surfaces of its own is a separate cavity, and stays
   open until it has an item too. A film covers nothing.
 - **"Thêm vào kế hoạch" on the clinical record** opens the plan with that tooth chosen.
+- **A whole plan can be made from the record in one go.** What no plan covers yet is listed under the
+  chart, one line for each piece of work, with the services that suit it. A service chosen for one
+  tooth can be used for the others with the same need, and all are added together, or none. Teeth that
+  need a scaling share one line.
 - **KPX's eight example services are retired;** Khám và tư vấn stays. Plans that have one keep it, with
   its price. Until the clinic's services have prices, Khám và tư vấn is the only one patients see on
   the services and booking pages.
@@ -134,7 +156,7 @@ after this release, before anyone opens a patient; it changes no entry. `CONDITI
 is gone: an unknown condition is `REFERENCED_ROW_MISSING`, and a level on anything but decay is
 `DECAY_LEVEL_NOT_DECAY`.
 
-**Still to come,** as agreed on the mockup: the plan built from the record in one go. The whole-mouth exam note is a later change of its own (`REMAINING_WORK.md`).
+The whole-mouth exam note is a later change of its own (`REMAINING_WORK.md`).
 
 ---
 
