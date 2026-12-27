@@ -22,6 +22,8 @@ are as before, and beside them is "Xoá".
   condition waits for a service again, and the window says so before it is saved.
 - **Nothing is erased.** "Xoá" is the step to `Skipped`, as "Bỏ qua" was: the history says who, when and
   why, appointments and invoices follow as before, and finished work cannot be deleted.
+- **There is always somewhere to add.** A cancelled or completed plan takes nothing more, so its "Hồ sơ lâm
+  sàng" is the patient's own record: a service added there joins the plan that is open, or makes a new one.
 - **A cancelled plan still lists what it had.** Cancelling closes its items with the same status, so
   there they are shown, as "Không làm".
 - **"Đổi dịch vụ"**, for a condition corrected after its service was chosen, deletes that service and

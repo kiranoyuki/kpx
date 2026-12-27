@@ -29,7 +29,6 @@ import { useFindingWords } from './useFindingWords'
 import { useRecordForms } from './useRecordForms'
 
 const RECENT = 6
-const CLOSED = ['Completed', 'Cancelled']
 
 /** `base` is this record's address; the tooth being examined is the part after it. `moveOn` leads away, once no window is open here. */
 interface RecordProps { personId: string; base: string; tooth?: string | undefined; plan?: PlanPageData | undefined; moveOn?: ReactNode }
@@ -60,7 +59,6 @@ function RecordBody({ personId, base, tooth, plan, moveOn, chart, options }: Rec
   })
   const [by, setBy] = useState<'tooth' | 'condition'>('tooth')
 
-  const canAdd = plan === undefined || !CLOSED.includes(plan.status)
   const working = plan?.procedures.filter((i) => !['Declined', 'Skipped'].includes(i.status)) ?? []
   const current = chart.findings.filter(isCurrent)
   const planned = plan === undefined ? undefined : new Set(working.flatMap((i) => i.teeth.map((x) => x.toothCode)))
@@ -77,7 +75,7 @@ function RecordBody({ personId, base, tooth, plan, moveOn, chart, options }: Rec
   }
   const goTo = (code: string | null) => void navigate(code === null ? base : `${base}/${code}`, { replace: true })
   const addFor = (finding: ChartFinding, main: boolean) =>
-    canAdd && <Button type={main ? 'primary' : 'default'} onClick={() => setAdding({ tooth: finding.toothCode, finding })}>{t('addToPlan')}</Button>
+    <Button type={main ? 'primary' : 'default'} onClick={() => setAdding({ tooth: finding.toothCode, finding })}>{t('addToPlan')}</Button>
 
   const itemLine = (item: ChartProcedure) => (
     <>
@@ -110,7 +108,7 @@ function RecordBody({ personId, base, tooth, plan, moveOn, chart, options }: Rec
       <div className="k-row" style={{ justifyContent: 'space-between' }}>
         <h3>{t('toothRecord', { code: selected.code })}</h3>
         {/* A condition still waiting has this button beside it, to the same window. */}
-        {canAdd && !current.some((f) => f.toothCode === selected.code && open.has(f.id)) && <Button onClick={() => setAdding({ tooth: selected.code })}>{t('addItem')}</Button>}
+        {!current.some((f) => f.toothCode === selected.code && open.has(f.id)) && <Button onClick={() => setAdding({ tooth: selected.code })}>{t('addItem')}</Button>}
       </div>
       <div className="k-pair">
         <section>
@@ -182,7 +180,7 @@ function RecordBody({ personId, base, tooth, plan, moveOn, chart, options }: Rec
           extra={(
             <div className="k-row">
               {!milkNeeded && <button type="button" className="k-link k-sub" onClick={() => setMilkOn(!milkOn)}>{milkOn ? t('hideMilk') : t('showMilk')}</button>}
-              {canAdd && <Button onClick={() => setAdding({})}>{t('addItem')}</Button>}
+              <Button onClick={() => setAdding({})}>{t('addItem')}</Button>
               <Button type="primary" onClick={() => setExam('open')}>{t('exam')}</Button>
             </div>
           )}

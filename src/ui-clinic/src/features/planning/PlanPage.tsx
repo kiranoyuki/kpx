@@ -1,14 +1,14 @@
 /**
  * One treatment plan, start to finish: where it stands, every item with the one
  * thing to do next, what it costs, its invoices, and who did what. The patient's
- * clinical record is its second tab. The only decision on a plan is the
- * patient's: their first yes starts it (`decisions.md`, 2026-12-23).
+ * clinical record is its second tab, until the plan is closed. The only decision
+ * on a plan is the patient's: their first yes starts it (`decisions.md`, 2026-12-23).
  */
 
 import { Button } from 'antd'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
 
 import { useClinic, type InvoiceSummary, type LedgerEntry, type PlanPageData, type UnbilledPlan } from '../../shared/desk/api'
 import { allergyOf, dayMonth, money, planStage } from '../../shared/desk/format'
@@ -28,12 +28,14 @@ import { PlanItems } from './PlanItems'
 import { usePlanForms } from './usePlanForms'
 
 const TRACK = ['Draft', 'Active', 'Completed']
+const isLive = (plan: PlanPageData) => !['Completed', 'Cancelled'].includes(plan.status)
 const SHORT = 6
 
 export function PlanPage({ tab = 'plan' }: { tab?: 'plan' | 'record' }) {
   const { planId = '', tooth } = useParams()
   const query = useClinic<PlanPageData>(`/plans/${planId}`)
-  return query.data === undefined ? <Waiting query={query} /> : <Plan key={planId} plan={query.data} tab={tab} tooth={tooth} />
+  // Not the plan looked at before, which stands in while this one loads: closed, it would lead away.
+  return query.data?.id !== planId ? <Waiting query={query} /> : <Plan key={planId} plan={query.data} tab={tab} tooth={tooth} />
 }
 
 function Plan({ plan, tab, tooth }: { plan: PlanPageData; tab: 'plan' | 'record'; tooth: string | undefined }) {
@@ -45,6 +47,10 @@ function Plan({ plan, tab, tooth }: { plan: PlanPageData; tab: 'plan' | 'record'
   const allergy = allergyOf(plan.allergies)
   const missing = chart === undefined ? 0 : unplanned(chart).length
   const here = `/plans/${plan.id}`
+  // Nothing goes into a closed plan: the record is then the patient's own, where a service opens a new plan or joins the open one.
+  const record = isLive(plan) ? `${here}/record` : `/patients/${plan.personId}/record`
+  const closed = isLive(plan) ? undefined : { closed: plan.id }
+  if (tab === 'record' && !isLive(plan)) return <Navigate replace to={tooth === undefined ? record : `${record}/${tooth}`} state={closed} />
   return (
     <>
       <PageHead
@@ -54,9 +60,9 @@ function Plan({ plan, tab, tooth }: { plan: PlanPageData; tab: 'plan' | 'record'
       {allergy !== null && <p className="k-notice k-red" style={{ marginBottom: 16 }}>{d('allergy', { what: allergy })}</p>}
       <nav className="k-tabs" aria-label={t('tabs')}>
         <Link to={here} aria-current={tab === 'plan' ? 'page' : undefined}>{t('plan')}</Link>
-        <Link to={`${here}/record`} aria-current={tab === 'record' ? 'page' : undefined}>{r('title')}{missing > 0 && <> <b className="k-count" title={t('unplannedCount')}>{missing}</b></>}</Link>
+        <Link to={record} state={closed} aria-current={tab === 'record' ? 'page' : undefined}>{r('title')}{missing > 0 && <> <b className="k-count" title={t('unplannedCount')}>{missing}</b></>}</Link>
       </nav>
-      {tab === 'record' ? <PatientRecord key={plan.personId} personId={plan.personId} base={`${here}/record`} tooth={tooth} plan={plan} /> : <Overview plan={plan} chart={chartQuery} />}
+      {tab === 'record' ? <PatientRecord key={plan.personId} personId={plan.personId} base={record} tooth={tooth} plan={plan} /> : <Overview plan={plan} chart={chartQuery} />}
     </>
   )
 }
@@ -71,7 +77,7 @@ function Overview({ plan, chart }: { plan: PlanPageData; chart: UseQueryResult<P
   const history = useClinic<{ entries: LedgerEntry[]; total: number }>(`/ledger?planId=${plan.id}&limit=${whole ? '1000' : String(SHORT)}`)
   const bills = useClinic<{ invoices: InvoiceSummary[]; unbilled: UnbilledPlan | null }>(`/desk/plans/${plan.id}/invoices`)
 
-  const live = !['Completed', 'Cancelled'].includes(plan.status)
+  const live = isLive(plan)
   // -1 only once cancelled, which draws no track.
   const at = plan.status === 'PendingApproval' ? 0 : TRACK.indexOf(plan.status)
   const stepOf = (status: string) => plan.steps.find((s) => s.status === status)
