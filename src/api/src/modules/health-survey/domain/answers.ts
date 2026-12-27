@@ -1,6 +1,6 @@
 /** Reading a patient's answers: what is missing, how far they are, and what the clinic's own health record should say. */
 
-import { QUESTIONS, type Question } from './questions.js'
+import { PAGES, QUESTIONS, type Page, type Question } from './questions.js'
 
 export interface Answer { choice: string | null; options: string[]; detail: string }
 export type Answers = Record<string, Answer>
@@ -39,6 +39,41 @@ export function progressOf(answers: Answers): { answered: number; total: number 
   const written = QUESTIONS.filter(isWritten).map((q) => q.id)
   const answered = NUMBERS.filter((n) => !missing.has(n) && (missing.size === 0 || !written.includes(n) || answers[n] !== undefined)).length
   return { answered, total: NUMBERS.length }
+}
+
+/** One line of the signed form, in the patient's words, for staff to read. */
+export interface AnswerLine {
+  part: Page['part']
+  number: string
+  question: string
+  short: string
+  /** "Có: Penicillin"; empty when a question that may stay empty was. */
+  said: string
+  /** What there is beyond the plain answer: "Penicillin", "Hơn 1 năm". */
+  detail: string
+  /** Worth the doctor's attention. */
+  noted: boolean
+  /** Asked to describe it, and did not. */
+  unclear: boolean
+  /** They would rather say it than write it. */
+  inPerson: boolean
+  isPrivate: boolean
+}
+
+export function linesOf(answers: Answers): AnswerLine[] {
+  return PAGES.flatMap((page) => page.questions.map((q): AnswerLine => {
+    const a = answers[q.id]
+    const label = q.choices.find((c) => c.value === a?.choice)?.label ?? ''
+    const more = [...q.options.filter((o) => a?.options.includes(o.value)).map((o) => o.label), a?.detail ?? ''].filter((x) => x !== '').join(', ')
+    return {
+      part: page.part, number: q.number, question: q.text, short: q.short, isPrivate: q.isPrivate,
+      said: [label, more].filter((x) => x !== '').join(': '),
+      detail: more !== '' || a?.choice === 'Yes' || a?.choice === 'No' ? more : label,
+      noted: isWritten(q) ? more !== '' : a?.choice != null && q.notice.includes(a.choice),
+      unclear: a?.choice != null && a.choice === q.opensOn && (q.detail !== null || q.options.length > 0) && more === '',
+      inPerson: a?.choice === 'InPerson',
+    }
+  }))
 }
 
 export interface HealthText { allergies: string | null; medications: string | null; conditions: string | null }

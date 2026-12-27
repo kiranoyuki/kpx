@@ -28,8 +28,33 @@ export const surveyByCode = (tx: Tx, code: string): SurveyRow | undefined => tx.
 export const latestSurvey = (tx: Tx, personId: string): SurveyRow | undefined =>
   tx.get<SurveyRow>(surveys(tx).where('pp.user_id', '=', personId).orderBy(sql`datetime(s.opened_at)`, 'desc').orderBy(sql`s.rowid`, 'desc').limit(1))
 
-export const hasSigned = (tx: Tx, personId: string): boolean =>
-  tx.get(surveys(tx).where('pp.user_id', '=', personId).where('s.signed_at', 'is not', null).limit(1)) !== undefined
+export interface SignedRow {
+  id: string
+  answers: string
+  details_note: string | null
+  signer: string
+  signer_name: string | null
+  signature: string
+  signed_at: string
+  reviewer: string | null
+  reviewed_at: string | null
+}
+
+const signedForms = (tx: Tx) =>
+  tx.qb.selectFrom('health_survey as s').innerJoin('patient_profile as pp', 'pp.id', 's.patient_id').leftJoin('app_user as r', 'r.id', 's.reviewed_by')
+    .select(['s.id as id', 's.answers as answers', 's.details_note as details_note', 's.signer as signer', 's.signer_name as signer_name', 's.signature as signature',
+      's.signed_at as signed_at', 'r.full_name as reviewer', 's.reviewed_at as reviewed_at'])
+    .where('s.signed_at', 'is not', null)
+
+/** The form that counts: the last one they signed. */
+export const signedSurvey = (tx: Tx, personId: string): SignedRow | undefined =>
+  tx.get<SignedRow>(signedForms(tx).where('pp.user_id', '=', personId).orderBy(sql`datetime(s.signed_at)`, 'desc').orderBy(sql`s.rowid`, 'desc').limit(1))
+
+export const signedSurveyById = (tx: Tx, id: string): SignedRow | undefined => tx.get<SignedRow>(signedForms(tx).where('s.id', '=', id))
+
+export function markReviewed(tx: Tx, id: string, by: string, at: Instant): void {
+  tx.run(tx.qb.updateTable('health_survey').set({ reviewed_by: by, reviewed_at: at }).where('id', '=', id).where('reviewed_at', 'is', null))
+}
 
 /** Whether they were here before today: a visit that ended, an appointment that was kept, or a plan made on an earlier day. */
 export function wasHereBefore(tx: Tx, personId: string, today: Span): boolean {

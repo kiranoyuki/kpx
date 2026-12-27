@@ -409,6 +409,7 @@ export const CATALOGUE = {
   HEALTH_SURVEY_SIGNED: { rule: null, en: 'this form has already been signed', vi: 'phiếu này đã được ký' },
   HEALTH_SURVEY_ANSWER_UNKNOWN: { rule: null, en: 'that is not one of the answers to this question', vi: 'đây không phải là câu trả lời của câu hỏi này' },
   HEALTH_SURVEY_INCOMPLETE: { rule: null, en: 'please answer every question before signing', vi: 'vui lòng trả lời hết các câu hỏi trước khi ký' },
+  HEALTH_SURVEY_REVIEWED: { rule: null, en: 'somebody has already gone through this form with the patient', vi: 'phiếu này đã được xem với bệnh nhân' },
   // ---- Pay adjustments (slice S20): rules 43–47 -----------------------------
   ADJ_LOCKED_ONCE_SETTLED: { rule: 43, en: 'a settled adjustment is immutable: raise an offsetting one instead', vi: 'khoản điều chỉnh đã quyết toán không thể sửa: hãy tạo một khoản bù trừ' },
   ADJ_SETTLES_INTO_OWN_RECORD: { rule: 44, en: 'that payroll record belongs to a different staff member', vi: 'bảng lương đó thuộc về một nhân viên khác' },

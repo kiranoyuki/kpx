@@ -28,6 +28,7 @@ import { useAppointmentForms } from '../scheduling/useAppointmentForms'
 import { useBooking } from '../scheduling/useBooking'
 import { patientMessages } from './deskMessages'
 import { HealthSheet } from './HealthSheet'
+import { SurveySheet } from './SurveySheet'
 import type { PatientPageData } from './usePatientForms'
 
 interface Patient extends PatientPageData {
@@ -77,6 +78,7 @@ export function PatientPage() {
       {allergy !== null && <p className="k-notice k-red" style={{ marginBottom: 16 }}>{d('allergy', { what: allergy })}</p>}
       <div className="k-split">
         <div className="k-stack">
+          <SurveySheet personId={p.id} />
           <Sheet title={t('plans')}>{plans.data === undefined ? <div className="k-pad"><Waiting query={plans} /></div> : <PlanTable plans={plans.data.plans} />}</Sheet>
           <Sheet title={r('title')} extra={<Link className="k-btn" to={record}>{r('open')}</Link>}>
             {chart.data === undefined ? <div className="k-pad"><Waiting query={chart} /></div> : found.length === 0 ? <Empty>{r('none')}</Empty> : (
