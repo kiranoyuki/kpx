@@ -67,6 +67,26 @@ describe('the entry dialog', () => {
     await waitFor(() => expect(submit).toHaveBeenCalledWith({ title: 'Crown', n: 1 }))
   })
 
+  it('a reason takes one press, or is typed; nothing is said against it before it is saved without one', async () => {
+    const submit = vi.fn(async () => undefined)
+    show({ title: 'Entry', ok: 'Save it', fields: [{ kind: 'quick', name: 'reason', label: 'Reason', options: ['By mistake', 'Changed'] }], submit })
+    const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+
+    await screen.findByRole('group', { name: 'Reason' })
+    press('By mistake')
+    press('Other')
+    expect(screen.queryByText('This cannot be blank.')).toBeNull()
+    press('Save it')
+    expect(await screen.findByText('This cannot be blank.')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Say why'), { target: { value: 'Broken' } })
+    await waitFor(() => expect(screen.queryByText('This cannot be blank.')).toBeNull())
+    press('Changed')
+    expect(screen.queryByLabelText('Say why')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Changed' })).toHaveAttribute('aria-pressed', 'true')
+    press('Save it')
+    await waitFor(() => expect(submit).toHaveBeenCalledWith({ reason: 'Changed' }))
+  })
+
   it('puts a refusal on the field it names, or at the foot, and stays open', async () => {
     const refuse = vi.fn()
       .mockRejectedValueOnce(new ApiError('BAD_TIME', 'the chair is taken', 409, 'title'))

@@ -1,7 +1,7 @@
 /** The clinical record of a patient who has no open plan to read it in; with one, this address leads there. */
 
 import { useState } from 'react'
-import { Navigate, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useParams } from 'react-router-dom'
 
 import { useClinic, type PlanEntry } from '../../shared/desk/api'
 import { allergyOf } from '../../shared/desk/format'
@@ -17,9 +17,11 @@ export function PatientRecordPage() {
   const { personId = '' } = useParams()
   const query = useClinic<PatientPageData>(`/desk/patients/${personId}`)
   const plans = useClinic<{ plans: PlanEntry[] }>(`/patients/${personId}/plans`)
+  // Coming from a plan just closed, which the list at hand may still call open.
+  const closed = (useLocation().state as { closed?: string } | null)?.closed
   if (query.data === undefined) return <Waiting query={query} />
   if (plans.data === undefined) return <Waiting query={plans} />
-  return <Record key={personId} personId={personId} patient={query.data} plan={openPlanOf(plans.data.plans)} />
+  return <Record key={personId} personId={personId} patient={query.data} plan={openPlanOf(plans.data.plans.filter((p) => p.id !== closed))} />
 }
 
 function Record({ personId, patient, plan }: { personId: string; patient: PatientPageData; plan: PlanEntry | undefined }) {

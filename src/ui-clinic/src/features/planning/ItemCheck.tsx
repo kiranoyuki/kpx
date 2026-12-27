@@ -17,7 +17,7 @@ import { useFindingWords } from '../clinical/useFindingWords'
 import { planMessages } from './messages'
 import type { usePlanForms } from './usePlanForms'
 
-export function ItemCheck({ plan, item, chart, forms, onSwap }: { plan: PlanPageData; item: PlanItem; chart: PatientChart; forms: ReturnType<typeof usePlanForms>; onSwap: (toothCode: string) => void }) {
+export function ItemCheck({ plan, item, chart, forms }: { plan: PlanPageData; item: PlanItem; chart: PatientChart; forms: ReturnType<typeof usePlanForms> }) {
   const t = useT(planMessages)
   const words = useFindingWords()
   const { message } = App.useApp()
@@ -50,7 +50,7 @@ export function ItemCheck({ plan, item, chart, forms, onSwap }: { plan: PlanPage
       <div className="k-row">
         {!elsewhere && <Button loading={saving} onClick={() => void keep()}>{t('keepItem')}</Button>}
         {canMove && <Button onClick={() => forms.move(plan, item, move, t('checkReason', said))}>{move}</Button>}
-        <Button onClick={() => void forms.skip(plan, item, () => onSwap(now.toothCode))}>{t('swapItem')}</Button>
+        <Button onClick={() => void forms.remove(plan, item, chart, now)}>{t('swapItem')}</Button>
       </div>
     </div>
   )

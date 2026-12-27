@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ChartFinding, ChartProcedure, ChartProcedureTooth, PatientChart } from '../src/features/clinical/api'
-import { carried, earlier, itemsFor, toCheck, toothLook, unplanned } from '../src/features/clinical/teeth'
+import { carried, earlier, itemsFor, itemsOn, toCheck, toothLook, unplanned, waitsAgain } from '../src/features/clinical/teeth'
 
 const finding = (over: Partial<ChartFinding> = {}): ChartFinding => ({
   id: 'f1', toothCode: '26', surfaces: 'O', conditionType: 'Caries', conditionName: 'Răng sâu', layer: 'Care', usualWork: 'Filling', status: 'Active', decayLevel: null, grade: null, severity: null, note: null,
@@ -39,6 +39,16 @@ describe('what no plan covers yet', () => {
     expect(missing(chart([finding()], [item('a', 'Accepted', 'Cancelled')], [link('a', 'f1')]))).toEqual(['f1'])
     expect(missing(chart([finding()], [item('a', 'Declined')], [link('a', 'f1')]))).toEqual([])
     expect(missing(chart([finding()], [item('a', 'Declined', 'Completed')], [link('a', 'f1')]))).toEqual(['f1'])
+  })
+
+  it('a deleted item leaves the tooth, and its condition waits again unless something else is for it', () => {
+    const [one, two] = [item('a', 'Accepted'), item('b', 'Proposed')]
+    expect(waitsAgain(chart([finding()], [one], [link('a', 'f1')]), 'a')).toEqual(['26'])
+    expect(waitsAgain(chart([finding()], [one, two], [link('a', 'f1'), link('b', 'f1')]), 'a')).toEqual([])
+    expect(waitsAgain(chart([finding(), finding({ id: 'other', toothCode: '27' })], [one], [link('a', 'f1')]), 'a')).toEqual(['26'])
+
+    const on = (...items: ChartProcedure[]) => itemsOn(chart([], items, items.map((i) => link(i.id, null))), '26').map((p) => p.id)
+    expect(on(item('deleted', 'Skipped'), item('cancelled', 'Skipped', 'Cancelled'), item('refused', 'Declined'))).toEqual(['cancelled', 'refused'])
   })
 
   it('a scaling covers the plaque as well as the tartar it names; a filling does not cover a second cavity', () => {

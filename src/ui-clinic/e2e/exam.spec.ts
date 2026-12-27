@@ -173,7 +173,7 @@ test('what is not saved waits while another page is looked at, and is not droppe
 
   await page.getByRole('link', { name: 'Plan', exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`/plans/${planId}$`))
-  await page.getByRole('link', { name: 'Clinical record' }).click()
+  await page.getByRole('link', { name: 'Clinical record' }).first().click()
   await expect(lines(page)).toHaveCount(1)
 
   await page.getByRole('button', { name: 'Close', exact: true }).click()

@@ -14,6 +14,8 @@ import { useItemWords } from '../../shared/desk/useItemWords'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
+import type { ChartFinding, PatientChart } from '../clinical/api'
+import { waitsAgain } from '../clinical/teeth'
 import { useBooking } from '../scheduling/useBooking'
 import { planMessages } from './messages'
 
@@ -113,12 +115,23 @@ export function usePlanForms() {
     move: (p: PlanPageData, i: PlanItem, title: string, why: string) => ask({
       title, ok: title, done: t('moveDone'), intro: t('moveIntro', { item: itemName(i) }), fields: [], submit: () => send(`/procedures/${i.id}/moves`, { reason: why, doneBy: p.doctorUserId }),
     }),
-    skip: async (p: PlanPageData, i: PlanItem, then?: () => void) => {
+    /** "Xoá": the item leaves the plan for good, and the history keeps it. `swap`: the condition another service is chosen for next, on the record. */
+    remove: async (p: PlanPageData, i: PlanItem, chart: PatientChart, swap?: ChartFinding) => {
       const credits = await removal(p, i)
+      const waits = waitsAgain(chart, i.id).join(', ')
+      const [mistake, another, patient] = [t('why.mistake'), t('why.another'), t('why.patient')]
       ask({
-        title: t('skipTitle'), ok: t('skip'), danger: true, done: t('skipDone'), intro: <>{t('skipIntro', { item: itemName(i) })}{credits}</>,
-        fields: [reason(), { kind: 'select', name: 'doneBy', label: t('cancelBy'), value: p.doctorUserId, optional: true, options: [{ value: p.doctorUserId, label: t('by.doctor') }, { value: p.personId, label: t('by.patient') }] }],
-        submit: async (v) => { await decide(i, 'Skipped', v); then?.() },
+        title: t('deleteTitle'), ok: t('delete'), danger: true, done: t('deleteDone'),
+        intro: <><b>{itemName(i)}</b><p className="k-sub" style={{ margin: '6px 0 0' }}>{swap !== undefined ? t('deleteSwap', { code: swap.toothCode }) : waits === '' ? t('deleteAgain') : t('deleteWaits', { codes: waits })}</p>{credits}</>,
+        fields: [
+          { kind: 'quick', name: 'reason', label: d('dialog.reason'), options: [mistake, another, patient], value: swap === undefined ? undefined : another },
+          { kind: 'select', name: 'doneBy', label: t('cancelBy'), value: p.doctorUserId, optional: true, options: [{ value: p.doctorUserId, label: t('by.doctor') }, { value: p.personId, label: t('by.patient') }] },
+        ],
+        onChange: (changed, _, set) => {
+          if ([mistake, another, patient].includes(String(changed['reason']))) set({ doneBy: changed['reason'] === patient ? p.personId : p.doctorUserId })
+        },
+        submit: (v) => decide(i, 'Skipped', v),
+        then: () => { if (swap !== undefined) void navigate(`/plans/${p.id}/record/${swap.toothCode}`, { state: { addFor: swap.id } }) },
       })
     },
     book: (p: PlanPageData, i: PlanItem) => void book({

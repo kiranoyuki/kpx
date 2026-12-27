@@ -76,17 +76,19 @@ test('the doctor sees four places and no money on any of them', async ({ page })
     await expect(page.getByRole('heading', { name: 'Invoices' })).toHaveCount(0)
   }
 
-  // Nor while adding an item from the tooth chart, where the others are quoted a price.
-  await page.goto('/plans/tp-03')
-  await page.getByRole('group', { name: 'Tooth chart' }).getByRole('button', { name: /^Tooth 46/ }).click()
-  const form = page.getByTestId('add-items')
+  // Nor while adding an item, where the others are quoted a price.
+  await page.goto('/plans/tp-03/record/46')
+  await page.getByTestId('tooth-panel').getByRole('button', { name: /^Add/ }).first().click()
+  const form = page.getByTestId('add-service')
   await form.getByRole('searchbox', { name: 'Find a service' }).fill('dv00065')
   await page.keyboard.press('Enter')
   await expect(form.getByTestId('chosen-service')).toContainText('xoang II')
   await expect(form.getByRole('button', { name: 'Add to plan' })).toBeEnabled()
-  await expect(page.locator('.k-main')).not.toContainText(MONEY)
+  await expect(page.locator('body')).not.toContainText(MONEY)
   // The consultation does have a price.
-  await form.getByRole('button', { name: 'Clear the teeth' }).click()
+  await page.keyboard.press('Escape')
+  await page.goto('/plans/tp-03/record')
+  await page.locator('.k-main').getByRole('button', { name: 'Add item', exact: true }).click()
   await form.getByRole('searchbox', { name: 'Find a service' }).fill('kham')
   await page.keyboard.press('Enter')
   await expect(form.getByTestId('chosen-service')).toContainText('Consultation')

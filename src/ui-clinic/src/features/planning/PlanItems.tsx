@@ -1,110 +1,69 @@
 /**
- * The patient's teeth, and the items of the plan under them. While the plan is
- * open the chart is how items are added (`AddItems.tsx`); a closed one only
- * shows it.
+ * The items of the plan. Nothing is added here: that is done on the clinical
+ * record, beside the conditions (`AddService.tsx`), and here an item is decided
+ * on, worked or deleted (`decisions.md`, 2026-12-27).
  */
 
 import { Button } from 'antd'
 import type { UseQueryResult } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { useClinic, type PlanItem, type PlanningOptions, type PlanPageData } from '../../shared/desk/api'
+import type { PlanItem, PlanPageData } from '../../shared/desk/api'
 import { dayMonth, money } from '../../shared/desk/format'
 import { Empty, Sheet, Status, Waiting, When } from '../../shared/desk/parts'
 import { ON_TEETH } from '../../shared/desk/useItemWords'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
-import type { ClinicalOptions, PatientChart } from '../clinical/api'
-import { Odontogram } from '../clinical/Odontogram'
+import type { PatientChart } from '../clinical/api'
 import { recordMessages } from '../clinical/recordMessages'
-import { isCurrent, isMilk, unplanned } from '../clinical/teeth'
+import { isCurrent } from '../clinical/teeth'
 import { useFindingWords } from '../clinical/useFindingWords'
 import { useAppointmentForms } from '../scheduling/useAppointmentForms'
-import { AddItems } from './AddItems'
-import { FromRecord } from './FromRecord'
 import { ItemActions } from './ItemActions'
 import { ItemCheck } from './ItemCheck'
 import { planMessages } from './messages'
-import { NOTHING, pickTooth } from './pick'
 import { usePlanForms } from './usePlanForms'
 
-export function PlanItems({ plan, chart, live }: { plan: PlanPageData; chart: UseQueryResult<PatientChart>; live: boolean }) {
-  const t = useT(planMessages)
-  const options = useClinic<PlanningOptions>('/planning-options')
-  const clinical = useClinic<ClinicalOptions>('/clinical-options')
-  if (chart.data === undefined) return <Sheet title={t('items')} pad><Waiting query={chart} /></Sheet>
-  if (options.data === undefined) return <Sheet title={t('items')} pad><Waiting query={options} /></Sheet>
-  if (clinical.data === undefined) return <Sheet title={t('items')} pad><Waiting query={clinical} /></Sheet>
-  return <Items plan={plan} chart={chart.data} live={live} options={options.data} clinical={clinical.data} />
-}
-
-function Items({ plan, chart, live, options, clinical }: { plan: PlanPageData; chart: PatientChart; live: boolean; options: PlanningOptions; clinical: ClinicalOptions }) {
+export function PlanItems({ plan, chart: query, live }: { plan: PlanPageData; chart: UseQueryResult<PatientChart>; live: boolean }) {
   const t = useT(planMessages)
   const r = useT(recordMessages)
   const forms = usePlanForms()
   const seesMoney = useSeesMoney()
-  const panel = useRef<HTMLDivElement>(null)
-  const [milkOn, setMilkOn] = useState(false)
-  const [added, setAdded] = useState<readonly string[]>([])
-  const missing = live ? unplanned(chart) : []
-  const [picked, setPicked] = useState(NOTHING)
-
-  const planned = new Set(plan.procedures.filter((i) => !['Declined', 'Skipped'].includes(i.status)).flatMap((i) => i.teeth.map((x) => x.toothCode)))
-  // Never hidden while one of them holds something or is chosen.
-  const milkNeeded = [...picked.teeth, ...planned].some(isMilk) || chart.findings.some((f) => isCurrent(f) && isMilk(f.toothCode))
-  // The latest first: an item just added is right under the form.
-  const newest = [...plan.procedures].reverse()
+  const chart = query.data
+  if (chart === undefined) return <Sheet title={t('inPlan')} pad><Waiting query={query} /></Sheet>
+  // A deleted one is only in the history. Cancelling a plan closes its items the same way: there they say what it was.
+  const items = plan.procedures.filter((i) => i.status !== 'Skipped' || plan.status === 'Cancelled').reverse()
   const proposed = plan.procedures.filter((i) => i.status === 'Proposed')
 
-  const choose = (code: string) => { setPicked(pickTooth(NOTHING, code, options.services, missing)); requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'center' })) }
-
   return (
-    <>
-      <Sheet
-        title={live ? t('items') : r('chart')}
-        extra={!milkNeeded && <button type="button" className="k-link k-sub" onClick={() => setMilkOn(!milkOn)}>{milkOn ? r('hideMilk') : r('showMilk')}</button>}
-      >
-        {live && <p className="k-pad" style={{ paddingBottom: 0 }}>{t('pickTeeth')}</p>}
-        <Odontogram chart={chart} planned={planned} selected={picked.teeth} milk={milkOn || milkNeeded} onPick={live ? (code) => setPicked(pickTooth(picked, code, options.services, missing)) : undefined} />
-        <FromRecord plan={plan} services={options.services} open={missing} onChooseTooth={choose} onAdded={setAdded} />
-        {live && (
-          <AddItems
-            key={added[0]} // a new form after each adding; the teeth stay chosen, one often needs more than one service
-            plan={plan} chart={chart} options={options} clinical={clinical} picked={picked} onPick={setPicked} itemName={forms.itemName} panel={panel}
-            onAdded={(ids) => { setPicked({ ...NOTHING, teeth: picked.teeth, group: picked.group }); setAdded(ids) }}
-          />
-        )}
-      </Sheet>
-      <Sheet
-        title={<>{t('inPlan')} <span className="k-dim">{plan.procedures.length}</span></>}
-        extra={live && proposed.length > 1 && <Button onClick={() => forms.accept(plan, proposed)}>{t('acceptAll', { n: proposed.length })}</Button>}
-      >
-        {plan.procedures.length === 0 ? <Empty>{t('noItems')}</Empty> : (
-          <ul className="k-list">{newest.map((i) => <Item key={i.id} plan={plan} item={i} chart={chart} forms={forms} added={added.includes(i.id)} onSwap={choose} />)}</ul>
-        )}
-        {seesMoney && (
-          <div className="k-pad k-row" style={{ borderTop: '1px solid var(--line)', justifyContent: 'space-between' }}>
-            <span>{t('value')} <b className="k-num">{money(plan.valueVnd)}</b> <span className="k-dim">{t('beforeVat')}</span></span>
-            <span className="k-row">
-              {plan.discount !== null && <span className="k-flag">{t('discounted', { percent: plan.discount.percent, date: dayMonth(plan.discount.expiresOn) })}</span>}
-              {live && <button type="button" className="k-link k-sub" onClick={() => forms.discount(plan)}>{plan.discount === null ? t('discount') : t('editDiscount')}</button>}
-            </span>
-          </div>
-        )}
-      </Sheet>
-    </>
+    <Sheet
+      title={<>{t('inPlan')} <span className="k-dim">{items.length}</span></>}
+      extra={live && proposed.length > 1 && <Button onClick={() => forms.accept(plan, proposed)}>{t('acceptAll', { n: proposed.length })}</Button>}
+    >
+      {items.length === 0 ? <Empty>{t('noItems')} {live && <>{t('addIn')} <Link to={`/plans/${plan.id}/record`}>{r('title')}</Link>.</>}</Empty> : (
+        <ul className="k-list">{items.map((i) => <Item key={i.id} plan={plan} item={i} chart={chart} forms={forms} />)}</ul>
+      )}
+      {seesMoney && (
+        <div className="k-pad k-row" style={{ borderTop: '1px solid var(--line)', justifyContent: 'space-between' }}>
+          <span>{t('value')} <b className="k-num">{money(plan.valueVnd)}</b> <span className="k-dim">{t('beforeVat')}</span></span>
+          <span className="k-row">
+            {plan.discount !== null && <span className="k-flag">{t('discounted', { percent: plan.discount.percent, date: dayMonth(plan.discount.expiresOn) })}</span>}
+            {live && <button type="button" className="k-link k-sub" onClick={() => forms.discount(plan)}>{plan.discount === null ? t('discount') : t('editDiscount')}</button>}
+          </span>
+        </div>
+      )}
+    </Sheet>
   )
 }
 
-function Item({ plan, item, chart, forms, added, onSwap }: { plan: PlanPageData; item: PlanItem; chart: PatientChart; forms: ReturnType<typeof usePlanForms>; added: boolean; onSwap: (toothCode: string) => void }) {
+function Item({ plan, item, chart, forms }: { plan: PlanPageData; item: PlanItem; chart: PatientChart; forms: ReturnType<typeof usePlanForms> }) {
   const t = useT(planMessages)
   const words = useFindingWords()
   const appointments = useAppointmentForms()
   const seesMoney = useSeesMoney()
   const visit = item.nextVisit
   return (
-    <li data-testid="plan-item" className={added ? 'k-new' : undefined}>
+    <li data-testid="plan-item">
       <div>
         <b className={item.status === 'Skipped' ? 'k-strike' : ''}>{forms.itemName(item)}</b> {item.isSpecial && <span className="k-flag">{t('special')}</span>}
         <div className="k-row k-sub" style={{ gap: '2px 14px' }}>
@@ -125,8 +84,8 @@ function Item({ plan, item, chart, forms, added, onSwap }: { plan: PlanPageData;
           </div>
         )}
       </div>
-      <ItemActions plan={plan} item={item} />
-      <ItemCheck plan={plan} item={item} chart={chart} forms={forms} onSwap={onSwap} />
+      <ItemActions plan={plan} item={item} chart={chart} />
+      <ItemCheck plan={plan} item={item} chart={chart} forms={forms} />
     </li>
   )
 }

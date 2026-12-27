@@ -52,12 +52,11 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
   await expect(page.getByTestId('exam-line')).toHaveCount(0)
   await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Sâu răng S2 MO, class 1')
 
-  // The plan says it is not covered, and still leads back to the tooth's record.
+  // The plan says that one waits, and leads back to it.
   await page.getByRole('link', { name: 'Plan', exact: true }).click()
-  await expect(page.getByTestId('unplanned')).toContainText('1 recorded condition is not in the plan yet')
-  await expect(page.getByTestId('unplanned-row')).toHaveText(/^26Sâu răng S2 MO, class 1/)
-  await main(page).getByRole('button', { name: 'Choose tooth 26' }).click()
-  await page.getByRole('link', { name: 'See the record' }).click()
+  await expect(page.getByTestId('plan-item')).toHaveCount(1)
+  await page.getByRole('link', { name: 'Clinical record 1' }).click()
+  await tooth(page, '26').click()
 
   // Into the plan without leaving the record: fillings for that cavity come first.
   const panel = page.getByTestId('tooth-panel')
