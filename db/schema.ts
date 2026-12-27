@@ -323,6 +323,7 @@ export interface HealthSurvey {
   details_note: string | null;
   expires_at: string;
   id: string | null;
+  language: string | null;
   opened_at: string;
   opened_by: string;
   patient_id: string;

@@ -38,7 +38,8 @@ export function signSurvey({ code, input, tx, clock, ids }: { code: string; inpu
     const survey = findOpenSurvey(t, code, at)
     const [missing] = missingAnswers(answers)
     if (missing !== undefined) throw unprocessable('HEALTH_SURVEY_INCOMPLETE', undefined, missing)
-    signRow(t, survey.id, { ...input, answers, at })
+    // The questions are in Vietnamese only, so far.
+    signRow(t, survey.id, { ...input, answers, language: 'vi', at })
 
     const before = healthOf(t, survey.patient_id)
     const after = healthAfter({ allergies: before?.allergies ?? null, medications: before?.current_medications ?? null, conditions: before?.medical_conditions ?? null }, answers)

@@ -57,8 +57,8 @@ describe('the health survey', () => {
     expect(await card(t, id)).toMatchObject({ allergies: 'Penicillin', survey: { state: 'Signed', time: '17:00', note: 'Sai ngày sinh' } })
     expect(t.row("SELECT recorded_by, action, after_summary FROM clinical_entry_log WHERE entity_type = 'HealthRecord' ORDER BY rowid DESC LIMIT 1"))
       .toEqual({ recorded_by: id, action: 'Created', after_summary: 'Allergies: Penicillin · Medications: Không · Conditions: Không' })
-    expect(t.row('SELECT signer, signer_name, details_note, signature FROM health_survey WHERE code = ?', code))
-      .toEqual({ signer: 'Patient', signer_name: null, details_note: 'Sai ngày sinh', signature: SIGNATURE })
+    expect(t.row('SELECT signer, signer_name, details_note, signature, language FROM health_survey WHERE code = ?', code))
+      .toEqual({ signer: 'Patient', signer_name: null, details_note: 'Sai ngày sinh', signature: SIGNATURE, language: 'vi' })
   })
 
   it('is one form a day: pressed again it is the same, and after signing a new one', async () => {

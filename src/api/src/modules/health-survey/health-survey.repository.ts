@@ -50,9 +50,9 @@ export function keepAnswers(tx: Tx, id: string, answers: Answers): void {
   tx.run(tx.qb.updateTable('health_survey').set({ answers: JSON.stringify(answers) }).where('id', '=', id).where('signed_at', 'is', null))
 }
 
-export function signRow(tx: Tx, id: string, s: { answers: Answers; detailsNote: string | null; signer: string; signerName: string | null; signature: string; at: Instant }): void {
+export function signRow(tx: Tx, id: string, s: { answers: Answers; detailsNote: string | null; signer: string; signerName: string | null; signature: string; language: 'vi' | 'en'; at: Instant }): void {
   tx.run(tx.qb.updateTable('health_survey').set({
-    answers: JSON.stringify(s.answers), details_note: s.detailsNote, signer: s.signer, signer_name: s.signerName, signature: s.signature, signed_at: s.at,
+    answers: JSON.stringify(s.answers), details_note: s.detailsNote, signer: s.signer, signer_name: s.signerName, signature: s.signature, signed_at: s.at, language: s.language,
   }).where('id', '=', id).where('signed_at', 'is', null))
 }
 

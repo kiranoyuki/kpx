@@ -41,12 +41,14 @@ CREATE TABLE health_survey (
     -- a PNG, as a data: address
     signature         TEXT,
     signed_at         TEXT,
+    -- the wording that was on the screen when they signed
+    language          TEXT CHECK (language IS NULL OR language IN ('vi','en')),
 
     -- the doctor who went through it with the patient
     reviewed_by       TEXT REFERENCES app_user(id),
     reviewed_at       TEXT,
 
-    CHECK ((signed_at IS NULL) = (signature IS NULL) AND (signed_at IS NULL) = (signer IS NULL)),
+    CHECK ((signed_at IS NULL) = (signature IS NULL) AND (signed_at IS NULL) = (signer IS NULL) AND (signed_at IS NULL) = (language IS NULL)),
     CHECK (signer IS NOT 'Guardian' OR length(trim(coalesce(signer_name, ''))) > 0),
     CHECK ((reviewed_by IS NULL) = (reviewed_at IS NULL)),
     CHECK (reviewed_at IS NULL OR signed_at IS NOT NULL)
