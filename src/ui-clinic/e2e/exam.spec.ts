@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
 /**
- * "Khám răng": choose a condition, press every tooth that has it, save once.
+ * "Khám răng": press a tooth and choose what it has, or choose a condition and
+ * press every tooth that has it, and save once.
  * Each test registers its own patient, because the dev DB persists.
  */
 
@@ -36,11 +37,6 @@ test('one pass over the mouth is saved once', async ({ page }) => {
   await openRecord(page)
   await page.getByRole('button', { name: 'Exam', exact: true }).click()
 
-  // Nothing chosen yet: pressing a tooth says what to do, and marks nothing.
-  await tooth(page, '31').click()
-  await expect(page.getByText('Choose a condition first.')).toBeVisible()
-  await expect(lines(page)).toHaveCount(0)
-
   await choose(page, 'Lung lay')
   for (const code of ['31', '41', '42']) await tooth(page, code).click()
   await tooth(page, '42').click()
@@ -67,6 +63,106 @@ test('one pass over the mouth is saved once', async ({ page }) => {
   await expect(tooth(page, '31')).toHaveAccessibleName('Tooth 31, Lung lay')
   await expect(tooth(page, '42')).toHaveAccessibleName('Tooth 42')
   await expect(page.getByText('Exam: 3 conditions, teeth: 3')).toHaveCount(1)
+})
+
+test('a tooth pressed on the record opens the exam on it, and what is chosen goes on it', async ({ page }) => {
+  const planId = await openRecord(page, [{ toothCode: '16', conditionType: 'Crack' }])
+  const on = (code: string) => page.getByRole('heading', { name: `Tooth ${code}`, exact: true })
+  const pressed = page.getByRole('group', { name: 'Condition', exact: true }).locator('[aria-pressed="true"]')
+  await expect(page.getByRole('heading', { name: 'Exam', exact: true })).toHaveCount(0)
+
+  await tooth(page, '16').click()
+  await expect(page).toHaveURL(new RegExp(`/plans/${planId}/record/16$`))
+  await expect(on('16')).toBeInViewport()
+  await expect(page.getByTestId('tooth-panel')).toContainText('Nứt răng')
+
+  // On at once; pressed again it is off; its class goes to its line.
+  await choose(page, 'Lung lay')
+  await expect(lines(page)).toHaveCount(1)
+  await choose(page, 'Lung lay')
+  await expect(lines(page)).toHaveCount(0)
+  await choose(page, 'Lung lay')
+  await page.locator('.k-armed .ant-segmented-item', { hasText: '2' }).click()
+  await expect(lines(page)).toHaveText(/^16Lung lay2/)
+
+  // Decay waits for its surface.
+  await choose(page, 'Răng sâu')
+  await expect(lines(page)).toHaveCount(1)
+  await surface(page, '16', 'occlusal').click()
+  await expect(lines(page)).toHaveCount(2)
+  await expect(lines(page).nth(1)).toContainText('Răng sâu O')
+
+  // The next tooth: nothing is carried over to it.
+  await tooth(page, '26').click()
+  await expect(on('26')).toBeVisible()
+  await expect(lines(page)).toHaveCount(2)
+  await page.getByRole('searchbox', { name: 'Find a condition' }).fill('')
+  await expect(pressed).toHaveCount(0)
+
+  // One condition on several teeth, in the same exam.
+  await page.getByRole('button', { name: 'Record on several teeth' }).click()
+  await expect(page.getByTestId('tooth-panel')).toHaveCount(0)
+  await choose(page, 'Vôi răng')
+  for (const code of ['31', '41']) await tooth(page, code).click()
+  await expect(lines(page)).toHaveCount(4)
+
+  // On a phone the page does not slide sideways under its table.
+  await page.setViewportSize({ width: 390, height: 800 })
+  expect(await page.evaluate<number>('document.documentElement.scrollWidth')).toBeLessThanOrEqual(390)
+
+  await page.getByRole('button', { name: 'Save to record (conditions: 4, teeth: 3)' }).click()
+  await expect(page).toHaveURL(new RegExp(`/plans/${planId}/record$`))
+  await expect(lines(page)).toHaveCount(0)
+  await expect(page.getByTestId('record-row')).toHaveCount(5)
+  await expect(tooth(page, '16')).toHaveAccessibleName('Tooth 16, Nứt răng, Lung lay, class 2, Răng sâu O')
+})
+
+test('going back leaves the tooth, but never an exam that is not saved', async ({ page }) => {
+  await openRecord(page, [{ toothCode: '36', conditionType: 'Crack' }])
+  const exam = page.getByRole('heading', { name: 'Exam', exact: true })
+  await page.getByTestId('record-row').getByRole('button', { name: '36', exact: true }).click()
+  await expect(exam).toBeVisible()
+  await tooth(page, '37').click()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/record$/)
+  await expect(exam).toHaveCount(0)
+
+  await tooth(page, '36').click()
+  await choose(page, 'Lung lay')
+  await page.goBack()
+  await expect(page).toHaveURL(/\/record$/)
+  await expect(lines(page)).toHaveCount(1)
+  // What was chosen for 36 is not in hand for the tooth pressed next.
+  await tooth(page, '26').click()
+  await expect(page).toHaveURL(/\/record\/26$/)
+  await expect(lines(page)).toHaveCount(1)
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('button', { name: 'Leave', exact: true }).click()
+  await expect(exam).toHaveCount(0)
+  await expect(tooth(page, '36')).toHaveAccessibleName('Tooth 36, Nứt răng')
+})
+
+test('the first service can be added from the tooth, and the exam under way is not lost to the new plan', async ({ page }) => {
+  const stamp = String(Date.now()).slice(-8)
+  const post = async (path: string, data: object) => (await (await page.request.post(`/api/clinic${path}`, { headers: AS, data })).json()) as { id: string }
+  const { id } = await post('/patients', { fullName: `Exam ${stamp}`, phone: `08${stamp}` })
+  await post(`/patients/${id}/findings`, { findings: [{ toothCode: '45', conditionType: 'RetainedRoot' }] })
+  await page.goto(`/patients/${id}/record`)
+  await tooth(page, '45').click()
+  await choose(page, 'Lung lay')
+
+  const dialog = page.getByRole('dialog')
+  await page.getByTestId('tooth-panel').getByRole('button', { name: 'Add to plan' }).click()
+  await dialog.getByTestId('add-service').getByRole('button', { name: /DV\d+/ }).first().click()
+  await dialog.getByRole('button', { name: 'Add to plan' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByTestId('tooth-item')).toHaveCount(1)
+  await expect(lines(page)).toHaveCount(1)
+
+  // Saved, the page is the plan's.
+  await page.getByRole('button', { name: 'Save to record (conditions: 1, teeth: 1)' }).click()
+  await expect(page).toHaveURL(/\/plans\/[^/]+\/record$/)
+  await expect(tooth(page, '45')).toHaveAccessibleName('Tooth 45, Còn chân răng, Lung lay, in this plan')
 })
 
 test('what is not saved waits while another page is looked at, and is not dropped without asking', async ({ page }) => {

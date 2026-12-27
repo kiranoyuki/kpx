@@ -52,6 +52,7 @@ test('the wrong tooth is corrected, and the filling planned for it moves along',
   await expect(panel(page)).toContainText('Răng sâu O')
   await expect(panel(page).getByRole('link', { name: 'Check the service' })).toBeVisible()
   await expect(panel(page).getByTestId('earlier')).toContainText('corrected from: tooth 16, Răng sâu O')
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(page.getByTestId('record-entry').first()).toContainText('Corrected: tooth 17, Răng sâu O. Before: tooth 16, Răng sâu O')
 
   // The plan asks, and the patient is asked again about the other tooth.

@@ -5,6 +5,29 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-27 — A tooth pressed on the clinical record opens Khám răng on it
+
+**Was.** Pressing a tooth showed a small panel under the chart, and "Ghi tình trạng" there recorded one
+condition at a time in a window. Khám răng, with everything in it, was behind a button of its own.
+
+**Now.** Pressing a tooth opens Khám răng with that tooth chosen: on the chart, by its number in the
+list, and from "Hồ sơ răng 16" elsewhere.
+
+- **What is chosen in the list goes on that tooth at once,** and chosen again it comes off. A condition
+  on surfaces waits for its surface. Another tooth pressed is the next one; nothing is carried over.
+- **"Ghi cho nhiều răng" lets the tooth go.** Then a condition is chosen first and goes on every tooth
+  pressed, as when Khám răng is opened with its button.
+- **What the tooth has on record is under the chart,** with Thêm dịch vụ, Sửa, Ghi nhầm and what its
+  services need next.
+- Until a tooth is pressed the record shows the chart and the lists, and no tooth is chosen for you.
+- The browser's Back leaves the tooth. Conditions not saved stay in sight whichever way the page is left
+  and come back to, and closing asks first.
+- "Ghi tình trạng" is gone from the record. The plan's "Dịch vụ" tab still has it for several teeth.
+
+**Consequences.** No change to the API or the database.
+
+---
+
 ## 2026-12-27 — A service is added on the clinical record, and the first one makes the plan
 
 **Was.** A new patient's record had conditions marked "Chưa có dịch vụ" and nothing to do about them

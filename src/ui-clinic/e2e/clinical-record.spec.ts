@@ -39,17 +39,17 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
   await page.goto(`/plans/${planId}`)
   await page.getByRole('link', { name: 'Clinical record' }).click()
 
-  // Record it: the surfaces are ticked, not typed.
+  // Record it: the surfaces are pressed, not typed.
   await tooth(page, '26').click()
   await expect(page).toHaveURL(new RegExp(`/plans/${planId}/record/26$`))
-  await main(page).getByRole('button', { name: 'Record condition' }).click()
   // Found without its accents.
-  await dialog(page).getByRole('searchbox', { name: 'Find a condition' }).fill('sau rang s2')
-  await dialog(page).getByRole('button', { name: /Sâu răng S2$/ }).click()
-  await dialog(page).getByRole('checkbox', { name: 'Tooth 26, occlusal surface' }).check()
-  await dialog(page).getByRole('checkbox', { name: 'Tooth 26, mesial surface' }).check()
-  await dialog(page).locator('.ant-segmented-item', { hasText: '1' }).click()
-  await save(page, 'Save to record')
+  await page.getByRole('searchbox', { name: 'Find a condition' }).fill('sau rang s2')
+  await main(page).getByRole('button', { name: /Sâu răng S2$/ }).click()
+  await main(page).getByRole('button', { name: 'Tooth 26, occlusal surface' }).click()
+  await main(page).getByRole('button', { name: 'Tooth 26, mesial surface' }).click()
+  await page.locator('.k-armed .ant-segmented-item', { hasText: '1' }).click()
+  await page.getByRole('button', { name: 'Save to record (conditions: 1, teeth: 1)' }).click()
+  await expect(page.getByTestId('exam-line')).toHaveCount(0)
   await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Sâu răng S2 MO, class 1')
 
   // The plan says it is not covered, and still leads back to the tooth's record.
@@ -82,6 +82,7 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
   await save(page, 'Save and finish the item')
 
   await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Đã trám ở PK MO, in this plan')
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(page.getByTestId('record-row').filter({ hasText: 'Sâu răng S2 MO' })).toContainText('Treated')
   const session = page.getByTestId('session-done')
   await expect(session).toContainText('bằng Composite xoang II Lớn, #26')
@@ -109,9 +110,11 @@ test('a mistake leaves the chart but stays on the record', async ({ page }) => {
   // A milk tooth with something on it is never hidden.
   await expect(tooth(page, '75')).toHaveAccessibleName('Tooth 75, Răng sâu O')
 
+  await tooth(page, '75').click()
   await page.getByTestId('tooth-panel').getByRole('button', { name: 'Mistake' }).click()
   await dialog(page).getByLabel('What was wrong').fill('It was 74')
   await save(page, 'Mark as a mistake')
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(page.getByTestId('record-row')).toHaveCount(0)
   await expect(page.getByTestId('record-entry').first()).toContainText('Reason: It was 74')
   await main(page).getByRole('button', { name: 'Show 1 marked as mistakes' }).click()

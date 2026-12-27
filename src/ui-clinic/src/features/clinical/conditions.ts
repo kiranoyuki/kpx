@@ -11,10 +11,13 @@ export const decayAt = (level: number): string => `Sâu răng S${String(level)}`
 /** One entry in the list to choose from. S1 to S4 are entries of their own. */
 export interface Choice { key: string; type: ConditionType; level: number | null; name: string; badge: string | null }
 
+/** An entry's place in the list, also of a line on record or in an exam. */
+export const entryKey = (conditionType: string, level: number | null): string => (level === null ? conditionType : `${conditionType}-${String(level)}`)
+
 export function choicesOf(types: readonly ConditionType[]): Choice[] {
   return types.filter((type) => type.offered).flatMap((type) => [
     { key: type.value, type, level: null, name: type.name, badge: type.badge },
-    ...(type.value === DECAY ? [1, 2, 3, 4].map((level) => ({ key: `${type.value}-${String(level)}`, type, level, name: decayAt(level), badge: `S${String(level)}` })) : []),
+    ...(type.value === DECAY ? [1, 2, 3, 4].map((level) => ({ key: entryKey(type.value, level), type, level, name: decayAt(level), badge: `S${String(level)}` })) : []),
   ])
 }
 
