@@ -12,21 +12,15 @@ const dialog = (page: Page) => page.getByRole('dialog')
 const button = (page: Page, name: string) => page.getByRole('main').getByRole('button', { name, exact: true })
 const here = (page: Page) => page.getByTestId('plan-track').locator('[aria-current=step]')
 
-async function choose(page: Page, label: string, option: string): Promise<void> {
-  await dialog(page).getByLabel(label, { exact: true }).click()
-  await page.keyboard.type(option)
-  await page.keyboard.press('Enter')
-}
-
 async function save(page: Page, name: string): Promise<void> {
   await dialog(page).getByRole('button', { name, exact: true }).click()
   await expect(dialog(page)).toBeHidden()
 }
 
-async function newPlan(page: Page, patient: string, title: string, services: readonly string[]): Promise<void> {
-  await page.goto('/plans')
+/** Both patients have a plan under way, so this one is another, opened on their own page. */
+async function newPlan(page: Page, personId: string, title: string, services: readonly string[]): Promise<void> {
+  await page.goto(`/patients/${personId}`)
   await button(page, 'New plan').click()
-  await choose(page, 'Patient', patient)
   await dialog(page).getByLabel('Plan name').fill(title)
   await save(page, 'Create plan')
   await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
@@ -44,7 +38,7 @@ async function newPlan(page: Page, patient: string, title: string, services: rea
 }
 
 test('one plan from the first item to completed: the patient agreeing is what starts it', async ({ page }) => {
-  await newPlan(page, 'Phạm Thị Ngọc', `Hygiene ${String(Date.now())}`, ['DV00049', 'Consultation'])
+  await newPlan(page, 'u-pat03', `Hygiene ${String(Date.now())}`, ['DV00049', 'Consultation'])
   // The latest is on top: the consultation, then the cleaning.
   const item = page.getByTestId('plan-item')
   await expect(here(page)).toContainText('Awaiting patient')
@@ -83,7 +77,7 @@ test('one plan from the first item to completed: the patient agreeing is what st
 })
 
 test('a refused item is offered again, and a cancelled plan says why', async ({ page }) => {
-  await newPlan(page, 'Nguyễn Thị Lan Anh', `Second thoughts ${String(Date.now())}`, ['DV00049'])
+  await newPlan(page, 'u-pat02', `Second thoughts ${String(Date.now())}`, ['DV00049'])
   const item = page.getByTestId('plan-item')
 
   await item.getByRole('button', { name: 'Patient declines' }).click()

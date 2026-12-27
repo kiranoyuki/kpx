@@ -1,6 +1,6 @@
 /** "Dịch vụ điều trị": find a plan by patient, phone or treatment, how far it is, and the one thing to do next. */
 
-import { Button, Pagination } from 'antd'
+import { Pagination } from 'antd'
 import { Navigate, useSearchParams } from 'react-router-dom'
 
 import { useClinic, type PlanList } from '../../shared/desk/api'
@@ -10,7 +10,6 @@ import { useT } from '../../shared/i18n/messages'
 import { planMessages } from './messages'
 import { PlanSearch } from './PlanSearch'
 import { PlanTable } from './PlanTable'
-import { usePlanForms } from './usePlanForms'
 
 const TABS = ['open', 'Draft', 'Active', 'Completed', 'Cancelled']
 /** The tabs whose plans the open one already shows. */
@@ -20,7 +19,6 @@ export function PlansPage() {
   const t = useT(planMessages)
   const d = useT(deskMessages)
   const [params, setParams] = useSearchParams()
-  const forms = usePlanForms()
   // Tab, search and page live in the address, so Back from a plan returns to the same list.
   const tab = TABS.find((key) => key === params.get('status')) ?? 'open'
   const search = (params.get('q') ?? '').slice(0, 100)
@@ -41,7 +39,7 @@ export function PlansPage() {
   const first = list === undefined ? 0 : (list.page - 1) * list.perPage + 1
   return (
     <>
-      <PageHead title={t('title')}><Button type="primary" onClick={() => forms.create()}>{t('new')}</Button></PageHead>
+      <PageHead title={t('title')} />
       <div style={{ marginBottom: 14 }}><PlanSearch label={t('search')} value={search} onSearch={(text) => show({ search: text }, true)} /></div>
       {list === undefined ? <Waiting query={query} /> : (
         <>

@@ -5,6 +5,17 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-27 — "Kế hoạch mới" is gone from the list of plans
+
+**Was.** "Dịch vụ điều trị" had "Kế hoạch mới" at the top, which opened an empty plan for any patient.
+
+**Now.** The list is for finding a plan. The first plan is made with its first service on the patient's
+clinical record, and a second one with "Kế hoạch mới" on the patient's own page, as before.
+
+**Consequences.** No change to the API or the database.
+
+---
+
 ## 2026-12-27 — Services are deleted on the plan's tab, and added only on the clinical record
 
 **Was.** The "Dịch vụ" tab had a tooth chart, a yellow list of conditions without a service, and the
@@ -73,7 +84,8 @@ the chosen one still needs. After saving, the record is where it was.
 - **There is never a second plan by accident.** If one was opened in the meantime, the services go into
   it. Completed and cancelled plans do not count (`POST /patients/:id/procedure-batches`).
 - **"Kế hoạch mới" is gone where there is no open plan:** from the clinical record, and from the
-  patient's page until they have one. There it is for a second plan. The list of plans keeps its own.
+  patient's page until they have one. There it is for a second plan. The list of plans kept its own,
+  until the entry above.
 - **The tab "Dịch vụ" shows only once there is a plan.** Until then the record has no tabs.
 - A film, or another service that does not treat the condition, can be added too. The window says that
   the condition still waits after it.
