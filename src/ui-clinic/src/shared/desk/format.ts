@@ -19,6 +19,8 @@ export const clinicAt = (instant: string): { date: string; time: string } => {
   return { date: at.slice(0, 10), time: at.slice(11) }
 }
 export const todayHere = (): string => clinicNow().slice(0, 10)
+/** `2026-09-04` → `04/09`, with its year unless that is this one. */
+export const dayOf = (date: string): string => (date.slice(0, 4) === todayHere().slice(0, 4) ? dayMonth(date) : fullDate(date))
 export const shiftDay = (date: string, days: number): string => dayjs(date).add(days, 'day').format('YYYY-MM-DD')
 
 const WEEKDAYS: Record<Language, readonly string[]> = {

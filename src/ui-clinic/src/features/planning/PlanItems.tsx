@@ -10,7 +10,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useClinic, type PlanItem, type PlanPageData } from '../../shared/desk/api'
-import { dayMonth, money } from '../../shared/desk/format'
+import { dayOf, money } from '../../shared/desk/format'
 import { Empty, Sheet, Status, Waiting, When } from '../../shared/desk/parts'
 import { ON_TEETH } from '../../shared/desk/useItemWords'
 import { useT } from '../../shared/i18n/messages'
@@ -50,7 +50,7 @@ export function PlanItems({ plan, chart: query, live }: { plan: PlanPageData; ch
         <div className="k-pad k-row" style={{ borderTop: '1px solid var(--line)', justifyContent: 'space-between' }}>
           <span>{t('value')} <b className="k-num">{money(plan.valueVnd)}</b> <span className="k-dim">{t('beforeVat')}</span></span>
           <span className="k-row">
-            {plan.discount !== null && <span className="k-flag">{t('discounted', { percent: plan.discount.percent, date: dayMonth(plan.discount.expiresOn) })}</span>}
+            {plan.discount !== null && <span className="k-flag">{t('discounted', { percent: plan.discount.percent, date: dayOf(plan.discount.expiresOn) })}</span>}
             {live && <button type="button" className="k-link k-sub" onClick={() => forms.discount(plan)}>{plan.discount === null ? t('discount') : t('editDiscount')}</button>}
           </span>
         </div>
