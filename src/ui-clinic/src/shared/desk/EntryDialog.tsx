@@ -10,11 +10,12 @@ import dayjs from 'dayjs'
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 
 import { ApiError } from '../api/client'
-import { errorText } from '../forms/fieldErrors'
+import { refusalText } from '../forms/fieldErrors'
 import { useT } from '../i18n/messages'
 import { usePeople, type Role, type StaffPerson } from './api'
-import { AskContext, type EntrySpec, type Field, type Values } from './entry'
+import { AskContext, list, type EntrySpec, type Field, type Values } from './entry'
 import { typedSearch } from './format'
+import { Many } from './Many'
 import { deskMessages } from './messages'
 import { Stamp, Whos } from './parts'
 
@@ -94,7 +95,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
       spec.then?.(result)
     } catch (error) {
       const named = error instanceof ApiError ? fields.filter(isInput).find((f) => f.name === error.field) : undefined
-      const words = error instanceof ApiError && error.code !== 'NETWORK_ERROR' ? sentence(error.message) : errorText(error)
+      const words = refusalText(error)
       if (named === undefined) setProblem(words)
       else form.setFields([{ name: named.name, errors: [words] }])
       setSaving(false)
@@ -120,6 +121,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
           showSearch={typedSearch}
         />
       )
+      case 'many': return <Many options={[...f.options]} placeholder={f.blank} />
       case 'who': return <Select options={choices(people, f, t('dialog.manager'))} allowClear placeholder={f.required === true ? undefined : t('dialog.none')} />
       case 'check': return <Checkbox>{f.label}</Checkbox>
       case 'quick': return <Quick label={f.label} options={f.options} />
@@ -142,6 +144,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
         key={f.name} name={f.name} label={label} className={f.half === true || who ? undefined : 'k-wide'} initialValue={values[f.name] ?? startValue(f, people)}
         rules={f.optional === true || (f.kind === 'who' && f.required !== true) || f.kind === 'check' ? [] : [{ required: true, message: t('dialog.required'), ...(['text', 'area', 'quick'].includes(f.kind) ? { whitespace: true } : {}) }]}
         {...(f.kind === 'check' ? { valuePropName: 'checked' } : f.kind === 'quick' ? { validateTrigger: 'onBlur' } : {})}
+        {...(f.kind === 'many' ? { getValueProps: (v: Values[string]) => ({ value: list(v) }), normalize: (v: string[]) => v.join() } : {})}
         {...(date === undefined ? {} : {
           getValueProps: (v: string | undefined) => ({ value: v === undefined || v === '' ? null : date === 'HH:mm' ? dayjs(`2000-01-01T${v}`) : dayjs(v) }),
           normalize: (v: dayjs.Dayjs | null) => v?.format(date),
@@ -204,5 +207,3 @@ function Quick({ label, options, id, value, onChange, onBlur }: { label: string;
     </div>
   )
 }
-
-const sentence = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1) + (/[.!?]$/.test(words) ? '' : '.')

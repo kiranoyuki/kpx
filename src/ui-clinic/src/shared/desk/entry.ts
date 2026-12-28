@@ -18,6 +18,8 @@ export type Field =
   | (Named & { kind: 'text' | 'area' | 'date' | 'time'; value?: string | null | undefined })
   | (Named & { kind: 'number' | 'money'; value?: number | null | undefined; min?: number; decimals?: number })
   | (Named & { kind: 'select'; options: ReadonlyArray<{ value: string; label: string; /** Other words it is found by. */ search?: string }>; value?: string | null | undefined; blank?: string })
+  /** Several of these, kept as `36,37`; `list` takes them apart. */
+  | (Named & { kind: 'many'; options: ReadonlyArray<{ value: string; label: string }>; value?: string; blank?: string })
   | (Named & { kind: 'check'; label: string; value?: boolean })
   /** A sentence that is most often one of these: one press each, and another to type it. */
   | (Named & { kind: 'quick'; label: string; options: readonly string[]; value?: string | undefined })
@@ -57,6 +59,8 @@ export const AskContext = createContext<Ask>(() => undefined)
 export const useAsk = (): Ask => useContext(AskContext)
 
 export const text = (v: Values[string]): string | undefined => (v === undefined || v === '' || v === null ? undefined : String(v))
+/** What was chosen of a `many`. */
+export const list = (v: Values[string]): string[] => text(v)?.split(',') ?? []
 export const number = (v: Values[string]): number => Number(v ?? 0)
 /** One key per dialog, so pressing save twice records the money once. */
 export const newKey = (): string => (typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `${String(Date.now())}-${String(Math.random()).slice(2)}`)

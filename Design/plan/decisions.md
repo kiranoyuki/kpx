@@ -17,6 +17,9 @@ a mockup:
 - **Only pictures.** JPG, PNG, WebP and HEIC, up to 25 MB each. Everything else is refused, DICOM and 3D scans
   (STL, PLY, OBJ) too: the X-ray program saves a film as a JPG or PNG, or a screenshot is pasted. What is in the
   file decides, not its name. SVG and GIF are refused as well.
+- **Two places.** A tab "Hình ảnh" on the patient's page has all of them, and under the tooth chart are those of the
+  hồ sơ shown there. They are dragged in, chosen, or pasted with Ctrl+V, since they come from the X-ray sensor and the
+  mouth camera on the clinic's PC. A picture without colour is taken for a film until somebody says otherwise.
 - **Nothing is lost.** A correction is a new version and "Ghi nhầm" is a mark with a reason, as for a condition. An
   older hồ sơ is only read, and its pictures with it.
 
