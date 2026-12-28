@@ -35,6 +35,8 @@ import {
 export interface PlanSummary {
   id: string
   patientId: string
+  /** The clinical record it was made in. New items go only into plans of the one in use. */
+  record: { id: string; openedAt: string; inUse: boolean }
   personId: string
   patientName: string
   doctorId: string
@@ -53,6 +55,7 @@ function toSummary(row: PlanRow): PlanSummary {
   return {
     id: row.id,
     patientId: row.patient_id,
+    record: { id: row.clinical_record_id, openedAt: canonicalStamp(row.record_opened_at), inUse: row.record_in_use === 1 },
     personId: row.person_id,
     patientName: row.patient_name,
     doctorId: row.doctor_id,

@@ -27,7 +27,7 @@ describe('createTestDatabase', () => {
       )
       .get() as { tables: number; views: number }
 
-    expect(counts.tables).toBe(63) // 56, plus idempotency_key (S6.5), booking_request (S17), condition_type and health_survey
+    expect(counts.tables).toBe(64) // 56, plus idempotency_key (S6.5), booking_request (S17), condition_type, health_survey and clinical_record
     expect(counts.views).toBe(48) // v_attribution and v_ledger since 2026-12-22
   })
 

@@ -32,6 +32,10 @@ export function staffIdOfUser(tx: Tx, userId: string): string | undefined {
 export interface PlanRow {
   id: string
   patient_id: string
+  clinical_record_id: string
+  record_opened_at: string
+  /** 1 while that record is the patient's last. */
+  record_in_use: number
   person_id: string
   patient_name: string
   patient_phone: string
@@ -54,9 +58,15 @@ function planQuery(tx: Tx) {
     .innerJoin('app_user as pu', 'pu.id', 'pp.user_id')
     .innerJoin('staff_profile as sd', 'sd.id', 'tp.doctor_id')
     .innerJoin('app_user as du', 'du.id', 'sd.user_id')
+    .innerJoin('clinical_record as r', 'r.id', 'tp.clinical_record_id')
+    .select((eb) => eb.not(eb.exists(
+      eb.selectFrom('clinical_record as later').select('later.id').whereRef('later.patient_id', '=', 'r.patient_id').whereRef('later.number', '>', 'r.number'),
+    )).$castTo<number>().as('record_in_use'))
     .select([
       'tp.id as id',
       'tp.patient_id as patient_id',
+      'tp.clinical_record_id as clinical_record_id',
+      'r.opened_at as record_opened_at',
       'pp.user_id as person_id',
       'pu.full_name as patient_name',
       'pu.phone as patient_phone',
@@ -92,6 +102,7 @@ export function allPlans(tx: Tx): PlanRow[] {
 export interface NewPlan {
   id: string
   patientId: string
+  clinicalRecordId: string
   doctorId: string
   title: string
   paymentMode: string
@@ -105,6 +116,7 @@ export function insertPlan(tx: Tx, plan: NewPlan): void {
     tx.qb.insertInto('treatment_plan').values({
       id: plan.id,
       patient_id: plan.patientId,
+      clinical_record_id: plan.clinicalRecordId,
       doctor_id: plan.doctorId,
       title: plan.title,
       status: 'Draft',

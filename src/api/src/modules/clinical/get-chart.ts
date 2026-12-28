@@ -1,7 +1,9 @@
 /**
- * The clinical record page's reads: the 52-tooth chart for one patient — its
- * findings, the work planned on each tooth, and every procedure with its
- * sessions — plus the option lists the chart's forms need.
+ * The clinical record page's reads: the 52-tooth chart for one patient, from the
+ * record in use or an older one — its findings, the work planned on each tooth,
+ * and every procedure with its sessions — plus the option lists the chart's forms
+ * need. The procedures are the patient's, whichever record their plan was made
+ * in, because the sessions done are read here too; `onRecord` tells them apart.
  *
  * Simple projections (`conventions.md` §2). What a condition means for the
  * tooth is `condition_type`'s layer, as in `v_tooth_chart`. Each finding and session carries its latest clinical
@@ -12,7 +14,9 @@ import type { Transactor } from '@kpx/db'
 
 import { canonicalStamp } from '../planning/domain/decision-chain.js'
 import { vietnameseName } from '../planning/get-plans.js'
+import { clinicDateOf, instantOfStored } from '../../shared/time.js'
 import {
+  clinicalRecordsOf,
   findingsOf,
   listClinicalStaff,
   listConditionTypes,
@@ -24,10 +28,25 @@ import {
   proceduresOfPatient,
   procedureTeethOf,
   sessionsFor,
+  timesHere,
+  type FindingRow,
 } from './clinical.repository.js'
 import { lastEntryByRecord, trailEntries, type LastEntry } from './get-clinical-trail.js'
 import { CHARTABLE_STATUSES, type Layer } from './domain/conditions.js'
+import { timeAway, type TimeAway } from './domain/time-away.js'
 import { isOpenProcedure, toothLinkRefusal, toothUnlinkRefusal } from './domain/tooth-links.js'
+
+/** One "Hồ sơ lâm sàng" of the patient. */
+export interface ChartRecord {
+  id: string
+  /** 1 for the first. */
+  number: number
+  openedAt: string
+  openedByName: string
+  openedByRole: string
+  /** The last one opened. The others are only read. */
+  inUse: boolean
+}
 
 export interface ChartFinding {
   id: string
@@ -87,6 +106,8 @@ export interface ChartSession {
 export interface ChartProcedure {
   id: string
   planId: string
+  /** Of a plan made in the record shown, or what it left on the tooth is drawn there. */
+  onRecord: boolean
   planTitle: string
   planStatus: string
   sequence: number
@@ -117,16 +138,29 @@ export interface PatientChart {
   patientId: string
   patientName: string
   openVisit: { id: string; status: string } | null
+  /** The record shown; null before the patient has one. */
+  record: ChartRecord | null
+  /** All of theirs, the one in use first. */
+  records: ChartRecord[]
+  /** A year or more away since the last exam, on the record in use: the teeth may have changed. */
+  away: TimeAway | null
   findings: ChartFinding[]
   procedureTeeth: ChartProcedureTooth[]
   procedures: ChartProcedure[]
 }
 
-
-export function getPatientChart(tx: Transactor, personId: string): PatientChart | undefined {
+/** `recordId`: the record to look at; the one in use when it is not said. Undefined for no such patient, or no such record of theirs. */
+export function getPatientChart(tx: Transactor, personId: string, recordId?: string): PatientChart | undefined {
   return tx.read((t) => {
     const patient = patientOfPerson(t, personId)
     if (patient === undefined) return undefined
+    const records = clinicalRecordsOf(t, patient.id).map((row, i): ChartRecord => ({
+      id: row.id, number: row.number, openedAt: canonicalStamp(row.opened_at), openedByName: row.opened_by_name, openedByRole: row.opened_by_role, inUse: i === 0,
+    }))
+    const record = recordId === undefined ? records[0] : records.find((r) => r.id === recordId)
+    if (record === undefined && recordId !== undefined) return undefined
+    const findings = record === undefined ? [] : findingsOf(t, record.id)
+    const drawnBy = new Set(findings.map((f) => f.observed_during_procedure_id))
 
     const procedures = proceduresOfPatient(t, patient.id)
     const sessions = sessionsFor(
@@ -141,7 +175,10 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
       patientId: patient.id,
       patientName: patient.full_name,
       openVisit: openVisitOf(t, patient.person_id) ?? null,
-      findings: findingsOf(t, patient.id).map((row) => ({
+      record: record ?? null,
+      records,
+      away: record?.inUse === true ? awaySince(record, findings, timesHere(t, personId)) : null,
+      findings: findings.map((row) => ({
         id: row.id,
         toothCode: row.tooth_code,
         surfaces: row.surfaces,
@@ -175,6 +212,7 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
       procedures: procedures.map((row) => ({
         id: row.id,
         planId: row.plan_id,
+        onRecord: row.clinical_record_id === record?.id || drawnBy.has(row.id),
         planTitle: row.plan_title,
         planStatus: row.plan_status,
         sequence: row.sequence,
@@ -209,6 +247,13 @@ export function getPatientChart(tx: Transactor, personId: string): PatientChart 
       })),
     }
   })
+}
+
+/** The last exam is the day the record was opened, or a finding was last written on it by hand. */
+function awaySince(record: ChartRecord, findings: readonly FindingRow[], here: readonly string[]): TimeAway | null {
+  const day = (at: string) => clinicDateOf(instantOfStored(at))
+  const exams = findings.filter((f) => f.observed_during_procedure_id === null).map((f) => day(f.observed_at))
+  return timeAway([day(record.openedAt), ...exams].reduce((a, b) => (a > b ? a : b)), here.map(day))
 }
 
 export interface ClinicalOptions {

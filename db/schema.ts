@@ -160,6 +160,14 @@ export interface ClinicalEntryLog {
   summary: string;
 }
 
+export interface ClinicalRecord {
+  id: string | null;
+  number: number;
+  opened_at: string;
+  opened_by: string;
+  patient_id: string;
+}
+
 export interface CommissionEntry {
   amount: number;
   commission_base: number;
@@ -687,6 +695,7 @@ export interface Tooth {
 }
 
 export interface ToothCondition {
+  clinical_record_id: string;
   condition_type: string;
   decay_level: number | null;
   grade: number | null;
@@ -721,6 +730,7 @@ export interface TreatmentFailure {
 }
 
 export interface TreatmentPlan {
+  clinical_record_id: string;
   created_at: Generated<string>;
   doctor_id: string;
   estimated_end_date: string | null;
@@ -1430,6 +1440,7 @@ export interface DB {
   chair_readiness: ChairReadiness;
   chair_type: ChairType;
   clinical_entry_log: ClinicalEntryLog;
+  clinical_record: ClinicalRecord;
   commission_entry: CommissionEntry;
   commission_rule: CommissionRule;
   condition_type: ConditionType;

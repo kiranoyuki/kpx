@@ -27,12 +27,21 @@ INSERT INTO procedure_instruction (id, created_by, service_category_id, title, i
 ('pi-03', 'st-doc04', 'sc-02', 'Scale and polish', '1. Ultrasonic supragingival. 2. Hand scale subgingival. 3. Polish with prophy paste. 4. Oral hygiene instruction.', 'Ultrasonic tip, curettes, prophy cup and paste', 1, '2025-04-01 02:00:00');
 
 -- ---------------------------------------------------------------- the plans --
-INSERT INTO treatment_plan (id, patient_id, doctor_id, title, status, is_special, payment_mode, start_date, estimated_end_date, notes, created_at, updated_at) VALUES
-('tp-01', 'pp-01', 'st-doc01', 'Lower right molar implant — #46', 'Active', 1, 'PerSession', '2026-08-25', '2027-03-31', 'Bone density adequate on CBCT. Staged: extract, heal, place fixture, crown.', '2026-08-25 02:40:00', '2026-08-25 03:20:00'),
-('tp-02', 'pp-02', 'st-doc04', 'Full fixed orthodontic course', 'Active', 1, 'Upfront', NULL, NULL, 'Class II div 1. The patient is still deciding on the appliance course.', '2026-08-25 03:00:00', '2026-08-25 03:00:00'),
-('tp-03', 'pp-03', 'st-doc01', 'Root canal and crown — #36', 'Active', 0, 'PerSession', '2026-09-03', '2026-11-30', 'Irreversible pulpitis. RCT then crown.', '2026-08-28 02:30:00', '2026-08-30 07:00:00'),
-('tp-04', 'pp-04', 'st-doc04', 'Six-month hygiene recall', 'Completed', 0, 'PerSession', '2026-09-02', '2026-09-02', 'Routine recall, no active disease.', '2026-08-30 04:00:00', '2026-09-02 07:40:00'),
-('tp-05', 'pp-05', 'st-doc04', 'Whitening and hygiene — staff', 'Completed', 0, 'PerSession', '2026-09-01', '2026-09-01', 'Dr Minh as a patient, treated by Dr Quỳnh. Earns him no commission.', '2026-08-31 10:00:00', '2026-09-01 09:30:00');
+-- Everybody's first record, dated by the earliest thing in it.
+INSERT INTO clinical_record (id, patient_id, number, opened_by, opened_at) VALUES
+('cr-pp-01','pp-01',1,'u-doc01','2026-08-25 02:20:00'),
+('cr-pp-02','pp-02',1,'u-doc04','2026-08-25 03:00:00'),
+('cr-pp-03','pp-03',1,'u-doc01','2026-08-28 02:30:00'),
+('cr-pp-04','pp-04',1,'u-doc04','2026-08-30 04:00:00'),
+('cr-pp-05','pp-05',1,'u-doc04','2026-08-31 10:00:00'),
+('cr-pp-06','pp-06',1,'u-rec01','2026-04-11 02:35:00');
+
+INSERT INTO treatment_plan (id, patient_id, clinical_record_id, doctor_id, title, status, is_special, payment_mode, start_date, estimated_end_date, notes, created_at, updated_at) VALUES
+('tp-01', 'pp-01', 'cr-pp-01', 'st-doc01', 'Lower right molar implant — #46', 'Active', 1, 'PerSession', '2026-08-25', '2027-03-31', 'Bone density adequate on CBCT. Staged: extract, heal, place fixture, crown.', '2026-08-25 02:40:00', '2026-08-25 03:20:00'),
+('tp-02', 'pp-02', 'cr-pp-02', 'st-doc04', 'Full fixed orthodontic course', 'Active', 1, 'Upfront', NULL, NULL, 'Class II div 1. The patient is still deciding on the appliance course.', '2026-08-25 03:00:00', '2026-08-25 03:00:00'),
+('tp-03', 'pp-03', 'cr-pp-03', 'st-doc01', 'Root canal and crown — #36', 'Active', 0, 'PerSession', '2026-09-03', '2026-11-30', 'Irreversible pulpitis. RCT then crown.', '2026-08-28 02:30:00', '2026-08-30 07:00:00'),
+('tp-04', 'pp-04', 'cr-pp-04', 'st-doc04', 'Six-month hygiene recall', 'Completed', 0, 'PerSession', '2026-09-02', '2026-09-02', 'Routine recall, no active disease.', '2026-08-30 04:00:00', '2026-09-02 07:40:00'),
+('tp-05', 'pp-05', 'cr-pp-05', 'st-doc04', 'Whitening and hygiene — staff', 'Completed', 0, 'PerSession', '2026-09-01', '2026-09-01', 'Dr Minh as a patient, treated by Dr Quỳnh. Earns him no commission.', '2026-08-31 10:00:00', '2026-09-01 09:30:00');
 
 -- ----------------------------------------------------------- the procedures --
 -- All start Proposed; decisions below move them.

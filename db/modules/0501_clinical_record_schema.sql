@@ -106,10 +106,13 @@ CREATE TABLE health_record (
 );
 
 
--- A clinical finding on one tooth. A patient's Active rows ARE their odontogram.
+-- A clinical finding on one tooth. The Active rows of a patient's record in use
+-- ARE their odontogram.
 CREATE TABLE tooth_condition (
     id             TEXT PRIMARY KEY,
     patient_id     TEXT NOT NULL REFERENCES patient_profile(id) ON DELETE CASCADE,
+    -- the look at the mouth it is part of (0402)
+    clinical_record_id TEXT NOT NULL,
     tooth_code     TEXT NOT NULL REFERENCES tooth(code),
     -- canonical-ordered subset of that tooth's valid_surfaces; NULL for
     -- whole-tooth findings
@@ -136,6 +139,7 @@ CREATE TABLE tooth_condition (
     -- the row this one corrects; that one is kept as it was, marked Replaced
     replaces_id    TEXT UNIQUE REFERENCES tooth_condition(id),
 
+    FOREIGN KEY (clinical_record_id, patient_id) REFERENCES clinical_record(id, patient_id),
     CONSTRAINT ck_cond_resolved_has_date CHECK (
         (status = 'Resolved') = (resolved_at IS NOT NULL)),
     CONSTRAINT ck_cond_decay_level CHECK (
@@ -204,6 +208,7 @@ CREATE TABLE procedure_session (
 
 
 CREATE INDEX idx_cond_patient      ON tooth_condition(patient_id, status);
+CREATE INDEX idx_cond_record       ON tooth_condition(clinical_record_id);
 CREATE INDEX idx_cond_tooth        ON tooth_condition(tooth_code);
 CREATE INDEX idx_cond_observed     ON tooth_condition(observed_during_procedure_id);
 CREATE INDEX idx_ptooth_procedure  ON procedure_tooth(procedure_id);
@@ -220,9 +225,9 @@ CREATE INDEX idx_session_status    ON procedure_session(status);
 -- VIEWS
 -- =============================================================================
 
--- THE ODONTOGRAM. The chart draws three layers, and only two of them are the
--- patient's actual dental health — planned work is an overlay for the doctor to
--- read, never a fact about the tooth.
+-- THE ODONTOGRAM, from the record in use. The chart draws three layers, and only
+-- two of them are the patient's actual dental health — planned work is an overlay
+-- for the doctor to read, never a fact about the tooth.
 CREATE VIEW v_tooth_chart AS
 -- layer 1 + 2: existing state and findings to treat
 SELECT u.full_name AS patient, c.patient_id, t.code AS tooth, t.name AS tooth_name,
@@ -235,6 +240,7 @@ JOIN tooth t            ON t.code = c.tooth_code
 JOIN patient_profile pp ON pp.id = c.patient_id
 JOIN app_user u         ON u.id = pp.user_id
 WHERE c.status IN ('Active','Monitoring')
+  AND c.clinical_record_id = (SELECT id FROM clinical_record WHERE patient_id = c.patient_id ORDER BY number DESC LIMIT 1)
 UNION ALL
 -- layer 3: planned work. NOT the record — it is drawn, not charted.
 SELECT u.full_name, tp.patient_id, t.code, t.name,

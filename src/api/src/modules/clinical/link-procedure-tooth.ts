@@ -20,7 +20,8 @@
  * A Resolved finding can still be treated: resolving it does not take it off
  * the record, and later work may address it again.
  *
- * Also refused, with no rule number: a finding marked `EnteredInError`
+ * Also refused, with no rule number: a finding on another clinical record than the
+ * one the plan was made in (`FINDING_OTHER_RECORD`); a finding marked `EnteredInError`
  * (`FINDING_ENTERED_IN_ERROR`) — it is no longer on the record, so nothing
  * can treat it — and a second row for the same procedure and tooth
  * (`DUPLICATE_VALUE`, the schema's UNIQUE, named on `toothCode`).
@@ -90,6 +91,9 @@ export function linkToothWithin(t: Tx, { input, ids }: { input: LinkProcedureToo
     // Rule 18 — and on the tooth the finding is on.
     if (finding.tooth_code !== input.toothCode) {
       throw unprocessable('FINDING_OTHER_TOOTH', undefined, 'addressesConditionId')
+    }
+    if (finding.clinical_record_id !== procedure.clinical_record_id) {
+      throw unprocessable('FINDING_OTHER_RECORD', undefined, 'addressesConditionId')
     }
     if (finding.status === 'EnteredInError') {
       throw unprocessable('FINDING_ENTERED_IN_ERROR', undefined, 'addressesConditionId')

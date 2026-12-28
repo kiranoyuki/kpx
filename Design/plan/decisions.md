@@ -5,6 +5,39 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-28 — A patient can have several clinical records ("Hồ sơ lâm sàng")
+
+**Was.** One record for each patient, for good. A patient who came back years later with different teeth was
+charted on top of the old findings, and a new service went into the old plan if that was still open.
+
+**Now.** A patient can have several, one for each time the whole mouth is looked at afresh. The owner chose from
+a mockup:
+
+- **A new hồ sơ starts empty, and so does a new kế hoạch.** Nothing is copied or carried over.
+- **Every kế hoạch belongs to one hồ sơ**, the one in use when it is made, and stays with it. A hồ sơ can have
+  several kế hoạch, or none. It can also have nothing on it: a healthy mouth, or a patient who only wants their
+  teeth whitened.
+- **Only the last one is written to.** An older hồ sơ is read. Opening a new one says so first.
+- **The old kế hoạch is left alone.** Nothing is moved or closed, and its services can still be done. New
+  services go into a kế hoạch of the hồ sơ in use.
+- **Back after a year or more, the page suggests a new hồ sơ.** It counts the time between visits, not from the
+  last exam, so a patient who comes every six months never sees it. It stays until the next exam.
+
+**What finished work does.** It is drawn on the hồ sơ in use, also when its kế hoạch belongs to an older one. If
+the condition it was planned for was found again on that tooth, that is the one it treats. The old hồ sơ is not
+touched.
+
+**A patient's first hồ sơ opens by itself**, with the first thing that needs one: a condition, or a kế hoạch.
+Nobody has to press anything for it.
+
+**Consequences.** New table `clinical_record` (module 4), named by every `tooth_condition` and `treatment_plan`.
+`db/upgrades/2026-12-28-clinical-records.sql` gives each patient of a database already in use one first hồ sơ,
+dated by the earliest thing recorded, with all of their conditions and kế hoạch in it. Comparing two hồ sơ, and
+printing one, are left for later (`REMAINING_WORK.md`). Three pull requests: the database and API, the hồ sơ on
+the screen, the kế hoạch on the screen.
+
+---
+
 ## 2026-12-28 — The patient's page has a card on top and tabs
 
 **Was.** Everything about a patient was on one long page, each thing in short. For the teeth, "Mở hồ sơ"

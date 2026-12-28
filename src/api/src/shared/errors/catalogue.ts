@@ -176,6 +176,10 @@ export const CATALOGUE = {
   FINDING_ENTERED_IN_ERROR: { rule: null, en: 'that finding was entered in error and is no longer on the record', vi: 'tình trạng đó đã bị đánh dấu ghi nhầm và không còn trong hồ sơ' },
   /** Only what is on the tooth now can be corrected; a replaced line is history */
   FINDING_NOT_CURRENT: { rule: null, en: 'that finding has been treated, replaced or marked as a mistake; look at the chart again', vi: 'tình trạng đó đã được xử lý, đã thay bằng dòng mới hoặc đã bị đánh dấu ghi nhầm; hãy xem lại sơ đồ răng' },
+  /** A clinical record is only read once the patient has a later one */
+  RECORD_NOT_IN_USE: { rule: null, en: 'the patient has a newer clinical record, so this one can only be read; look at the page again', vi: 'bệnh nhân đã có hồ sơ lâm sàng mới hơn nên hồ sơ này chỉ còn để xem; hãy xem lại trang' },
+  /** A plan's work treats what was found on the record it was made in */
+  FINDING_OTHER_RECORD: { rule: null, en: 'that finding is on another clinical record than this plan', vi: 'tình trạng đó nằm ở hồ sơ lâm sàng khác với kế hoạch này' },
   /** A condition still open on a tooth is one line */
   FINDING_ALREADY_ON_TOOTH: { rule: null, en: 'that tooth already has this condition; correct that entry instead', vi: 'răng này đã có tình trạng đó; hãy sửa dòng đó thay vì ghi thêm một dòng trùng' },
   /** A correction says something else than the entry does */
