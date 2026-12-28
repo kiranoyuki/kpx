@@ -1,6 +1,6 @@
 /**
  * Saving lines of an exam. What the API refuses stays, with why, and holds
- * nothing else back.
+ * nothing else back. A new clinical record is saved whole or not at all.
  */
 
 import { ApiError } from '../../shared/api/client'
@@ -21,7 +21,16 @@ const said = ({ toothCode, surfaces, conditionType, status, decayLevel, grade, n
 const refusedOf = (sent: readonly ChartFinding[], error: unknown): ChartFinding | undefined =>
   error instanceof ApiError ? sent[Number(/^findings\.(\d+)/.exec(error.field ?? '')?.[1] ?? -1)] : undefined
 
-export async function saveExam({ personId, chart, lines, doneBy, post }: { personId: string; chart: PatientChart; lines: readonly ChartFinding[]; doneBy: string | undefined; post: Post }): Promise<Saved> {
+interface Saving {
+  personId: string
+  /** The clinical record in use when the exam was started. */
+  on: string | null
+  lines: readonly ChartFinding[]
+  doneBy: string | undefined
+  post: Post
+}
+
+export async function saveExam({ personId, on, chart, lines, doneBy, post }: Saving & { chart: PatientChart }): Promise<Saved> {
   const saved = new Set<ChartFinding>()
   const refused = new Map<ChartFinding, unknown>()
 
@@ -29,7 +38,8 @@ export async function saveExam({ personId, chart, lines, doneBy, post }: { perso
   let fresh = lines.filter((f) => f.replacesId === null)
   while (fresh.length > 0) {
     try {
-      await post(`/patients/${personId}/findings`, { doneBy, findings: fresh.map(said) })
+      // For the record it was found on: refused if somebody has opened a later one since.
+      await post(`/patients/${personId}/findings`, { doneBy, ...(on === null ? {} : { recordId: on }), findings: fresh.map(said) })
       fresh.forEach((f) => saved.add(f))
       break
     } catch (error) {
@@ -52,4 +62,14 @@ export async function saveExam({ personId, chart, lines, doneBy, post }: { perso
     }
   }
   return { saved, refused }
+}
+
+/** "Hồ sơ mới" with everything found, which may be nothing. Undefined once it is saved, else why it was not. */
+export async function saveRecord({ personId, on, lines, doneBy, post }: Saving): Promise<{ error: unknown; about: ChartFinding | undefined } | undefined> {
+  try {
+    await post(`/patients/${personId}/clinical-records`, { doneBy, replaces: on, findings: lines.map(said) })
+    return undefined
+  } catch (error) {
+    return { error, about: refusedOf(lines, error) }
+  }
 }

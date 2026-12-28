@@ -50,7 +50,8 @@ export function ItemCheck({ plan, item, chart, forms }: { plan: PlanPageData; it
       <div className="k-row">
         {!elsewhere && <Button loading={saving} onClick={() => void keep()}>{t('keepItem')}</Button>}
         {canMove && <Button onClick={() => forms.move(plan, item, move, t('checkReason', said))}>{move}</Button>}
-        <Button onClick={() => void forms.remove(plan, item, chart, now)}>{t('swapItem')}</Button>
+        {/* Another service would be a new one, and nothing new goes into the plan of an older record. */}
+        {plan.record.inUse && <Button onClick={() => void forms.remove(plan, item, chart, now)}>{t('swapItem')}</Button>}
       </div>
     </div>
   )

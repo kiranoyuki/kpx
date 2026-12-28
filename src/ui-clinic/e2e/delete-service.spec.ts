@@ -89,7 +89,7 @@ test('a cancelled plan still shows the services it had, and the next service ope
   // The record is the patient's own now, with everything to add from: beside the condition, and on its tooth.
   await page.getByRole('link', { name: 'Clinical record' }).click()
   await expect(page).toHaveURL(/\/patients\/[^/]+\/record$/)
-  await expect(page.getByText('This patient has no open plan.')).toBeVisible()
+  await expect(page.getByText('This record has no open plan.')).toBeVisible()
   const row = page.getByTestId('record-row').filter({ hasText: 'Răng sâu O' })
   await expect(row.getByRole('button', { name: 'Add to plan' })).toBeVisible()
   await page.goto(`/plans/${planId}/record/16`)
@@ -102,12 +102,12 @@ test('a cancelled plan still shows the services it had, and the next service ope
   await page.getByRole('button', { name: 'Close', exact: true }).click()
 
   // From then on the patient's record works in the new plan, also when come to from the old one.
-  await expect(page.getByText('This patient has no open plan.')).toHaveCount(0)
+  await expect(page.getByText('This record has no open plan.')).toHaveCount(0)
   const fresh = page.url()
   await page.goto(`/plans/${planId}`)
   await expect(items(page)).toHaveCount(2)
   await page.getByRole('link', { name: 'Clinical record' }).click()
   await expect(page).toHaveURL(fresh)
   await expect(row).toBeVisible()
-  await expect(page.getByText('This patient has no open plan.')).toHaveCount(0)
+  await expect(page.getByText('This record has no open plan.')).toHaveCount(0)
 })

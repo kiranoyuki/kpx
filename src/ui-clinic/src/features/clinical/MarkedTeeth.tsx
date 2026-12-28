@@ -34,6 +34,8 @@ interface MarkedTeethProps {
   saving: string | null
   /** Why a line was not saved. */
   refused: ReadonlyMap<ChartFinding, string>
+  /** A new clinical record is saved whole: no line by itself, and services come after. */
+  whole: boolean
   onTooth: (toothCode: string) => void
   onChange: (row: ExamRow, patch: Partial<ChartFinding>) => void
   onDrop: (line: ChartFinding) => void
@@ -42,7 +44,7 @@ interface MarkedTeethProps {
   onEdit: (finding: ChartFinding) => void
 }
 
-export function MarkedTeeth({ chart, drawn, rows, at, plan, saving, refused, onTooth, onChange, onDrop, onSave, onAdd, onEdit }: MarkedTeethProps) {
+export function MarkedTeeth({ chart, drawn, rows, at, plan, saving, refused, whole, onTooth, onChange, onDrop, onSave, onAdd, onEdit }: MarkedTeethProps) {
   const t = useT(recordMessages)
   const words = useFindingWords()
   const types = useConditionTypes()
@@ -122,12 +124,12 @@ export function MarkedTeeth({ chart, drawn, rows, at, plan, saving, refused, onT
         </td>
         <td className="k-notes"><Input.TextArea autoSize={{ minRows: 1, maxRows: 6 }} maxLength={1000} aria-label={label(t('note'))} value={now.note ?? ''} disabled={locked} onChange={(e) => onChange(r, { note: e.target.value === '' ? null : e.target.value })} /></td>
         <td className="k-mid"><Checkbox aria-label={label(t('watchShort'))} checked={now.status === 'Monitoring'} disabled={locked} onChange={(e) => onChange(r, { status: e.target.checked ? 'Monitoring' : 'Active' })} /></td>
-        <td className="k-does">{was === undefined && services[i]?.length === 0 ? <span className="k-dim">{t('saveFirst')}</span> : work(code, was, services, i)}</td>
+        <td className="k-does">{was === undefined && services[i]?.length === 0 ? <span className="k-dim">{t(whole ? 'saveRecordFirst' : 'saveFirst')}</span> : work(code, was, services, i)}</td>
         <td className="k-act">
           <div className="k-row">
             {line !== undefined ? (
               <>
-                <Button size="small" type="primary" loading={saving === line.id} disabled={saving !== null} onClick={() => onSave(line)}>{line.replacesId === null ? t('saveRow') : t('updateRow')}</Button>
+                {!whole && <Button size="small" type="primary" loading={saving === line.id} disabled={saving !== null} onClick={() => onSave(line)}>{line.replacesId === null ? t('saveRow') : t('updateRow')}</Button>}
                 <button type="button" className="k-link k-sub" disabled={saving !== null} aria-label={was === undefined ? t('dropOf', { what: words.onTooth(now) }) : undefined} onClick={() => onDrop(line)}>{was === undefined ? t('drop') : t('undo')}</button>
               </>
             ) : (
@@ -162,7 +164,7 @@ export function MarkedTeeth({ chart, drawn, rows, at, plan, saving, refused, onT
               )
               return (
                 <tbody key={code} data-testid="marked-tooth" data-tooth={code} className={code === at ? 'k-on' : undefined}>
-                  {here.length === 0 && <tr>{picture}<td colSpan={4} className="k-dim">{t('nothingHere')} {t('chooseAbove')}</td><td className="k-does">{work(code, undefined, services, 0)}</td><td /></tr>}
+                  {here.length === 0 && <tr>{picture}<td colSpan={4} className="k-dim">{t('nothingHere')} {t('chooseAbove')}</td><td className="k-does">{!whole && work(code, undefined, services, 0)}</td><td /></tr>}
                   {here.map((r, i) => row(r, i, code, services, picture))}
                 </tbody>
               )

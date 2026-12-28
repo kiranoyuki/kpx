@@ -5,6 +5,9 @@
  * listed under the chart (`MarkedTeeth.tsx`), saved a line at a time or together,
  * and the exam stays open until it is closed. What is not saved yet is kept while
  * another page is looked at.
+ *
+ * "Hồ sơ mới" is the same exam on an empty chart, saved whole, with or without
+ * anything found: that is when it takes over from the record before it.
  */
 
 import { Alert, App, Button } from 'antd'
@@ -20,13 +23,13 @@ import { useT } from '../../shared/i18n/messages'
 import type { ChartFinding, ChartTooth, ClinicalOptions, PatientChart } from './api'
 import { ConditionList } from './ConditionList'
 import type { Choice } from './conditions'
-import { changing, entriesOn, examRows, lineFor, needsSurface, openOn, press, pressAgain, put, tidy, withExam } from './exam'
+import { changing, entriesOn, examRows, lineFor, needsSurface, openOn, press, pressAgain, put, tidy, withExam, type Exam } from './exam'
 import { Examiner } from './Examiner'
 import { GradePicker } from './GradePicker'
 import { MarkedTeeth } from './MarkedTeeth'
 import { Odontogram } from './Odontogram'
 import { recordMessages } from './recordMessages'
-import { saveExam } from './saveExam'
+import { saveExam, saveRecord } from './saveExam'
 import { isMilk } from './teeth'
 import { Badge } from './ToothDrawing'
 import { useExaminer } from './useExaminer'
@@ -37,7 +40,9 @@ interface ExamProps {
   options: ClinicalOptions
   plan?: PlanPageData | undefined
   /** Not saved yet. */
-  lines: readonly ChartFinding[]
+  exam: Exam
+  /** What the new record will be called; undefined when what is found goes on the one there is. */
+  newName?: string | undefined
   onLines: (lines: readonly ChartFinding[]) => void
   /** Teeth the open plan works on. */
   planned?: ReadonlySet<string> | undefined
@@ -52,7 +57,9 @@ interface ExamProps {
   onClose: () => void
 }
 
-export function ExamSheet({ personId, chart, options, plan, lines, onLines, planned, anyPlan, tooth: at, onTooth, milkOn, onMilk, onAdd, onEdit, onClose }: ExamProps) {
+const reasonOf = (error: unknown): string => (error instanceof ApiError && error.code !== 'NETWORK_ERROR' ? error.message : errorText(error))
+
+export function ExamSheet({ personId, chart, options, plan, exam: { lines, on, isNew }, newName, onLines, planned, anyPlan, tooth: at, onTooth, milkOn, onMilk, onAdd, onEdit, onClose }: ExamProps) {
   const t = useT(recordMessages)
   const language = useLanguage()
   const { message, modal } = App.useApp()
@@ -64,6 +71,7 @@ export function ExamSheet({ personId, chart, options, plan, lines, onLines, plan
   const [saving, setSaving] = useState<string | null>(null)
   // Why a line was not saved, until it is changed.
   const [refused, setRefused] = useState<ReadonlyMap<ChartFinding, string>>(new Map())
+  const [notSaved, setNotSaved] = useState<string | null>(null)
 
   const busy = saving !== null
   const keep = (next: readonly ChartFinding[]) => { if (!busy) onLines(tidy(chart, next)) }
@@ -134,16 +142,31 @@ export function ExamSheet({ personId, chart, options, plan, lines, onLines, plan
   /** Saves these and stays: the tooth, the list and what else is not saved are as they were. */
   const save = async (which: readonly ChartFinding[], what: string) => {
     setSaving(what)
-    const { saved, refused: no } = await saveExam({ personId, chart, lines: which, doneBy: examiner.doneBy, post: send })
+    const { saved, refused: no } = await saveExam({ personId, on, chart, lines: which, doneBy: examiner.doneBy, post: send })
     await queryClient.invalidateQueries()
     onLines(lines.filter((f) => !saved.has(f)))
-    setRefused(new Map([...no].map(([f, error]) => [f, error instanceof ApiError && error.code !== 'NETWORK_ERROR' ? error.message : errorText(error)])))
+    setRefused(new Map([...no].map(([f, error]) => [f, reasonOf(error)])))
     if (saved.size > 0) {
       arm(null)
       const only = which.length === 1 ? which[0] : undefined
       void message.success(only === undefined ? t('examSaved', { n: saved.size }) : t('rowSaved', { code: only.toothCode }))
     }
     setSaving(null)
+  }
+
+  // A patient's first record opens with their first condition: it is only saved by itself when nothing is found.
+  const whole = newName !== undefined && (isNew || !waiting)
+  const saveWhole = async () => {
+    setSaving('all')
+    const no = await saveRecord({ personId, on, lines, doneBy: examiner.doneBy, post: send })
+    await queryClient.invalidateQueries()
+    setSaving(null)
+    if (no === undefined) {
+      void message.success(t('recordSaved', { name: newName ?? '' }))
+      return onClose()
+    }
+    setRefused(new Map(no.about === undefined ? [] : [[no.about, reasonOf(no.error)]]))
+    setNotSaved(no.about === undefined ? reasonOf(no.error) : null)
   }
 
   // Said once for all the lines it is about.
@@ -156,7 +179,7 @@ export function ExamSheet({ personId, chart, options, plan, lines, onLines, plan
   const milkNeeded = (at !== null && isMilk(at.code)) || rows.some((r) => isMilk(r.now.toothCode))
   return (
     <Sheet
-      title={t('exam')}
+      title={isNew ? t('newExam', { name: newName ?? '' }) : t('exam')}
       extra={<div className="k-row">{!milkNeeded && <button type="button" className="k-link k-sub" onClick={() => onMilk(!milkOn)}>{milkOn ? t('hideMilk') : t('showMilk')}</button>}<Button onClick={leave} disabled={busy}>{t('close')}</Button></div>}
     >
       <div className="k-exam">
@@ -183,15 +206,17 @@ export function ExamSheet({ personId, chart, options, plan, lines, onLines, plan
         </div>
       </div>
       <MarkedTeeth
-        chart={chart} drawn={drawn} rows={rows} at={at?.code} plan={plan} saving={saving} refused={refused} onTooth={onTooth} onAdd={onAdd} onEdit={onEdit}
+        chart={chart} drawn={drawn} rows={rows} at={at?.code} plan={plan} saving={saving} refused={refused} whole={isNew} onTooth={onTooth} onAdd={onAdd} onEdit={onEdit}
         onChange={(row, patch) => change(row.now, patch)} onDrop={(f) => keep(lines.filter((x) => x !== f))} onSave={(f) => void save([f], f.id)}
       />
       {why.size > 0 && <Alert type="error" showIcon title={[...why].map(([reason, which]) => <div key={reason}>{t('refused', { which: which.join('; '), why: reason })}</div>)} style={{ margin: '12px 16px' }} />}
+      {notSaved !== null && <Alert type="error" showIcon title={<span className="k-why">{notSaved}</span>} style={{ margin: '12px 16px' }} />}
       <div className="k-examfoot">
         <Examiner {...examiner} />
         <div className="k-row">
-          {waiting && <span className="k-sub">{t('notSaved', { n: lines.length })}</span>}
-          <Button type="primary" disabled={!waiting || busy} loading={saving === 'all'} onClick={() => void save(lines, 'all')}>{waiting ? t('saveAll', { n: lines.length }) : t('allSaved')}</Button>
+          {(waiting || whole) && <span className="k-sub">{waiting ? t('notSaved', { n: lines.length }) : t('savesEmpty')}</span>}
+          {whole ? <Button type="primary" disabled={busy} loading={busy} onClick={() => void saveWhole()}>{t('saveRecord', { name: newName })}</Button>
+            : <Button type="primary" disabled={!waiting || busy} loading={saving === 'all'} onClick={() => void save(lines, 'all')}>{waiting ? t('saveAll', { n: lines.length }) : t('allSaved')}</Button>}
         </div>
       </div>
     </Sheet>
