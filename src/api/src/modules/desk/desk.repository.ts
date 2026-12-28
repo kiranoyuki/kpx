@@ -80,13 +80,13 @@ export function openWaits(tx: Tx): OpenWaitRow[] {
   )
 }
 
-/** The plan a person is being treated under: their newest open one. */
+/** The plan a person is being treated under: their newest open one, of the clinical record in use before any older one. */
 export function openPlanOf(tx: Tx, personId: string): { id: string; title: string } | undefined {
   return tx.get<{ id: string; title: string }>(
-    tx.qb.selectFrom('treatment_plan as tp').innerJoin('patient_profile as pp', 'pp.id', 'tp.patient_id')
+    tx.qb.selectFrom('treatment_plan as tp').innerJoin('patient_profile as pp', 'pp.id', 'tp.patient_id').innerJoin('clinical_record as cr', 'cr.id', 'tp.clinical_record_id')
       .select(['tp.id as id', 'tp.title as title'])
       .where('pp.user_id', '=', personId).where('tp.status', 'in', ['Active', 'PendingApproval', 'Draft'])
-      .orderBy(sql`case tp.status when 'Active' then 0 else 1 end`).orderBy('tp.created_at', 'desc'),
+      .orderBy('cr.number', 'desc').orderBy(sql`case tp.status when 'Active' then 0 else 1 end`).orderBy('tp.created_at', 'desc'),
   )
 }
 

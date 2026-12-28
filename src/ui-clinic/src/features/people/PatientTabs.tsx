@@ -3,15 +3,17 @@
 import { Button } from 'antd'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { useClinic, type Appointment, type LedgerEntry, type PlanEntry, type PlanPageData } from '../../shared/desk/api'
 import { Empty, Sheet, Status, Waiting, When, Whos } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
 import type { PatientChart } from '../clinical/api'
+import { unsaved } from '../clinical/exam'
 import { PatientRecord } from '../clinical/PatientRecord'
-import { recordMessages } from '../clinical/recordMessages'
+import { NewRecordDialog } from '../clinical/RecordHead'
+import { inUseOf, namesWithNew, recordName, recordPath, startRecord } from '../clinical/records'
 import { SessionsDone } from '../clinical/SessionsDone'
 import { LedgerList } from '../ledger/LedgerList'
 import { ledgerMessages } from '../ledger/messages'
@@ -27,11 +29,8 @@ export type Plans = UseQueryResult<{ plans: PlanEntry[] }>
 
 /** The clinical record, worked on in the plan that is open. The first service of a record without one opens it. An older record is only read. */
 export function TeethTab({ personId, plans, tooth }: { personId: string; plans: Plans; tooth: string | undefined }) {
-  const t = useT(patientMessages)
-  const r = useT(recordMessages)
   const older = useSearchParams()[0].get('record') ?? undefined
-  const live = (plans.data?.plans ?? []).filter((p) => isLive(p) && p.record.inUse)
-  const open = openPlanOf(live)
+  const open = openPlanOf(plans.data?.plans ?? [])
   const query = useClinic<PlanPageData>(open === undefined ? null : `/plans/${open.id}`)
   // Neither the plan open before, which stands in while this one loads, nor one just closed.
   const plan = query.data !== undefined && query.data.id === open?.id && isLive(query.data) ? query.data : undefined
@@ -40,26 +39,33 @@ export function TeethTab({ personId, plans, tooth }: { personId: string; plans: 
   const [shown, setShown] = useState(ready)
   if (ready && !shown) setShown(true)
   if (!ready && !shown) return <Waiting query={plans.data === undefined ? plans : query} />
-  return (
-    <>
-      {older === undefined && open === undefined && <p className="k-sub" style={{ marginBottom: 12 }}>{r('noPlan')}</p>}
-      {older === undefined && open !== undefined && live.length > 1 && <p className="k-sub" style={{ marginBottom: 12 }}>{t('addsTo')} <Link to={`/plans/${open.id}`}>{open.title}</Link>. {t('otherPlans')}</p>}
-      <PatientRecord personId={personId} base={`/patients/${personId}/record`} tooth={tooth} older={older} plan={plan} onPatient />
-    </>
-  )
+  return <PatientRecord personId={personId} base={recordPath(personId)} tooth={tooth} older={older} plan={plan} onPatient />
 }
 
-/** Every plan with its services to read. They are worked on in the plan, and added on the record. */
-export function ServicesTab({ personId, plans }: { personId: string; plans: Plans }) {
+/** Every plan with its services to read, and the record each belongs to. They are worked on in the plan, and added on the record. */
+export function ServicesTab({ personId, plans, chart: query }: { personId: string; plans: Plans; chart: UseQueryResult<PatientChart> }) {
   const t = useT(patientMessages)
   const forms = usePlanForms()
+  const navigate = useNavigate()
+  const [asking, setAsking] = useState(false)
   if (plans.data === undefined) return <Waiting query={plans} />
-  // The first plan is made with its first service, on the record.
-  const second = plans.data.plans.some(isLive)
+  if (query.data === undefined) return <Waiting query={query} />
+  const chart = query.data
+  const make = () => {
+    setAsking(false)
+    forms.create(personId, recordName(inUseOf(chart)?.openedAt ?? '', chart.records))
+  }
+  // Back after a year or more, a new record is offered first, unless the one in use is being written on already.
+  const under = unsaved.get(personId)
+  const offer = chart.away !== null && (under === undefined || under.isNew || under.lines.length === 0)
   return (
-    <Sheet title={t('plans')} extra={second && <Button onClick={() => forms.create(personId)}>{t('newPlan')}</Button>}>
-      <PlanTable plans={plans.data.plans} under={(p) => <ItemsToRead planId={p.id} />} />
-    </Sheet>
+    <>
+      {/* The first plan is made with its first service, on the record. */}
+      <Sheet title={t('plans')} extra={plans.data.plans.length > 0 && <Button type="primary" onClick={() => (offer ? setAsking(true) : make())}>{t('newPlan')}</Button>}>
+        <PlanTable plans={plans.data.plans} records={chart.records} under={(p) => <ItemsToRead plan={p} records={chart.records} />} />
+      </Sheet>
+      {asking && <NewRecordDialog names={namesWithNew(chart)} years={chart.away?.years} onWrite={make} onNew={() => { startRecord(chart); void navigate(recordPath(personId)) }} onClose={() => setAsking(false)} />}
+    </>
   )
 }
 

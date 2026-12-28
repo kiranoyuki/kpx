@@ -16,6 +16,9 @@ export const CLINIC_THEME: ThemeConfig = {
     colorBorder: '#c3cad4',
     colorBorderSecondary: '#dde1e7',
     colorBgLayout: '#eef0f3',
+    // The chosen line of a list: made from the ink it would be dark under dark words.
+    controlItemBgActive: '#e6e9ee',
+    controlItemBgActiveHover: '#dde1e7',
     borderRadius: 6,
     fontFamily: '"Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", sans-serif',
   },
