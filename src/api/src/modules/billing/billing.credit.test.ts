@@ -60,7 +60,7 @@ function refusal(fn: () => unknown): AppError {
 
 const row = <T>(db: TestDatabase, sql: string, ...args: unknown[]): T => db.sqlite.prepare(sql).get(...args) as T
 
-/** A fresh database with the root canal issued at 3,465,000; returns its invoice and line. */
+/** A fresh database with the root canal issued at 3,150,000; returns its invoice and line. */
 function issuedRootCanal(): { db: TestDatabase; invoiceId: string; lineId: string } {
   const db = createTestDatabase()
   open.push(db)
@@ -74,7 +74,7 @@ function issuedRootCanal(): { db: TestDatabase; invoiceId: string; lineId: strin
 describe('creditLine', () => {
   it('reverses exactly what the line charged; 31 — the paid invoice now owes the patient', () => {
     const { db, invoiceId, lineId } = issuedRootCanal()
-    pay(db, invoiceId, 3_465_000)
+    pay(db, invoiceId, 3_150_000)
 
     const after = credit(db, invoiceId, lineId)
 
@@ -85,10 +85,22 @@ describe('creditLine', () => {
       description: 'Credit — Root Canal Therapy, tooth 36 MOD: Root canal redone elsewhere',
       lineTotalVnd: -3_150_000,
       discountVnd: 0,
-      vatVnd: -315_000,
-      amountVnd: -3_465_000,
+      vatVnd: -286_364,
+      amountVnd: -3_150_000,
     })
-    expect(after).toMatchObject({ totalVnd: 0, status: 'Paid', paidVnd: 3_465_000, owedToPatientVnd: 3_465_000 })
+    expect(after).toMatchObject({ totalVnd: 0, status: 'Paid', paidVnd: 3_150_000, owedToPatientVnd: 3_150_000 })
+  })
+
+  it('gives back the VAT that was added on top of a line from before prices included it', () => {
+    const db = createTestDatabase()
+    open.push(db)
+
+    // inv-04: whitening at 3,000,000 less 300,000, and 270,000 of VAT on top.
+    const after = credit(db, 'inv-04', 'il-05')
+
+    expect(after.vatIncluded).toBe(false)
+    expect(after.lines.at(-1)).toMatchObject({ creditsLineId: 'il-05', lineTotalVnd: -2_700_000, vatVnd: -270_000, amountVnd: -2_970_000 })
+    expect(after).toMatchObject({ totalVnd: 450_000, vatVnd: 0, owedToPatientVnd: 2_970_000 })
   })
 
   it('31 — credited before any payment: nothing is due', () => {
@@ -127,20 +139,20 @@ describe('creditLine', () => {
     expect(() => credit(db, invoiceId, lineId)).toThrow(/forced failure/)
 
     expect(row(db, 'SELECT count(*) AS n FROM invoice_line WHERE invoice_id = ?', invoiceId)).toEqual({ n: 1 })
-    expect(row(db, 'SELECT total, status FROM invoice WHERE id = ?', invoiceId)).toEqual({ total: 3_465_000, status: 'PartiallyPaid' })
+    expect(row(db, 'SELECT total, status FROM invoice WHERE id = ?', invoiceId)).toEqual({ total: 3_150_000, status: 'PartiallyPaid' })
   })
 })
 
 describe('refundPayment', () => {
   it('pays back what the credit freed; the refund is listed and nothing more is owed', () => {
     const { db, invoiceId, lineId } = issuedRootCanal()
-    pay(db, invoiceId, 3_465_000)
+    pay(db, invoiceId, 3_150_000)
     credit(db, invoiceId, lineId)
 
-    const after = refund(db, invoiceId, 3_465_000)
+    const after = refund(db, invoiceId, 3_150_000)
 
-    expect(after).toMatchObject({ refundedVnd: 3_465_000, paidVnd: 0, owedToPatientVnd: 0, status: 'Paid' })
-    expect(after.payments.at(-1)).toMatchObject({ direction: 'Out', amountVnd: 3_465_000 })
+    expect(after).toMatchObject({ refundedVnd: 3_150_000, paidVnd: 0, owedToPatientVnd: 0, status: 'Paid' })
+    expect(after.payments.at(-1)).toMatchObject({ direction: 'Out', amountVnd: 3_150_000 })
   })
 
   it('34 — REFUND_NEEDS_CREDIT: no refund on an invoice with no credit', () => {
@@ -158,12 +170,12 @@ describe('refundPayment', () => {
 
   it('rollback — a failure storing the key leaves no refund', () => {
     const { db, invoiceId, lineId } = issuedRootCanal()
-    pay(db, invoiceId, 3_465_000)
+    pay(db, invoiceId, 3_150_000)
     credit(db, invoiceId, lineId)
     db.sqlite.exec(`CREATE TRIGGER fail_key BEFORE INSERT ON idempotency_key
                     WHEN NEW.command = 'refund-payment' BEGIN SELECT RAISE(ABORT, 'forced failure'); END`)
 
-    expect(() => refund(db, invoiceId, 3_465_000)).toThrow(/forced failure/)
+    expect(() => refund(db, invoiceId, 3_150_000)).toThrow(/forced failure/)
 
     expect(row(db, "SELECT count(*) AS n FROM payment WHERE invoice_id = ? AND direction = 'Out'", invoiceId)).toEqual({ n: 0 })
   })

@@ -5,10 +5,10 @@
 
 import type { Tx } from '@kpx/db'
 
-import { add, subtract } from '../../shared/money.js'
-import { getInvoice, linesOf, paymentsOf, planForBilling, settlementOf, writeTotals, type LineRow } from './billing.repository.js'
-import { invoiceTotals } from './domain/line-pricing.js'
+import { getInvoice, linesOf, paymentsOf, planForBilling, settlementOf, writeTotals } from './billing.repository.js'
+import { invoiceTotals, lineCharge } from './domain/line-pricing.js'
 import { balanceDue, owedToPatient, paidSoFar, type Settlement } from './domain/settlement.js'
+import { figuresOf } from './line-charge.js'
 
 export interface InvoiceLineDto {
   id: string
@@ -27,7 +27,7 @@ export interface InvoiceLineDto {
   /** A percentage, as stored: 10 is 10%. */
   vatRate: number
   vatVnd: number
-  /** What the line adds to the bill: total − discount + VAT. */
+  /** What the line adds to the bill: its total less its discount, and VAT on top on an old invoice. */
   amountVnd: number
 }
 
@@ -44,6 +44,8 @@ export interface InvoiceDetail {
   subtotalVnd: number
   discountVnd: number
   vatVnd: number
+  /** The VAT is inside the prices and the total; false on an invoice from before 2026-12-28. */
+  vatIncluded: boolean
   totalVnd: number
   /** Where the discount came from, once issued: the voucher's code, or the approved discount. */
   voucherCode: string | null
@@ -70,11 +72,9 @@ export interface PaymentDto {
   receivedBy: string
 }
 
-const toFigures = (l: LineRow) => ({ lineTotalVnd: l.line_total, discountVnd: l.discount_amount, vatVnd: l.vat_amount })
-
 /** Rule 25 — re-derive and store the invoice's totals from its lines. */
 export function retotal(tx: Tx, invoiceId: string): void {
-  writeTotals(tx, invoiceId, invoiceTotals(linesOf(tx, invoiceId).map(toFigures)))
+  writeTotals(tx, invoiceId, invoiceTotals(linesOf(tx, invoiceId).map(figuresOf)))
 }
 
 /** What has been paid against an invoice so far. */
@@ -104,6 +104,7 @@ export function getInvoiceDetail(tx: Tx, invoiceId: string): InvoiceDetail | und
     subtotalVnd: invoice.subtotal,
     discountVnd: invoice.discount_amount,
     vatVnd: invoice.vat_total,
+    vatIncluded: invoice.vat_included === 1,
     totalVnd: invoice.total,
     voucherCode: invoice.promotion_code,
     approvedDiscountId: invoice.discount_proposal_id,
@@ -137,7 +138,7 @@ export function getInvoiceDetail(tx: Tx, invoiceId: string): InvoiceDetail | und
       discountVnd: l.discount_amount,
       vatRate: l.vat_rate,
       vatVnd: l.vat_amount,
-      amountVnd: add(subtract(l.line_total, l.discount_amount), l.vat_amount),
+      amountVnd: lineCharge(figuresOf(l)),
     })),
   }
 }

@@ -48,8 +48,8 @@ test('a completed, invoiced consultation earns Dr Minh 15%, and it settles into 
   await expect(line).toContainText('Consultation')
   await expect(line).toContainText('15%')
   await expect(line).toContainText('Role standard')
-  await expect(line).toContainText('200.000 ₫')
-  await expect(line).toContainText('30.000 ₫')
+  await expect(line).toContainText('181.818 ₫')
+  await expect(line).toContainText('27.273 ₫')
 
   const openRun = page.getByRole('button', { name: /^Open the pay run for/ })
   if (await openRun.isVisible()) {

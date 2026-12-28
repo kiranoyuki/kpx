@@ -231,6 +231,8 @@ export interface PlanItem {
   quantity: number
   unitPriceVnd: number | null
   priceVnd: number | null
+  /** VAT an invoice from before 2026-12-28 put on top of the price; otherwise 0. */
+  vatAddedVnd: number
   doctorNote: string | null
   nextVisit: { id: string; date: string; time: string; durationMinutes: number; chairId: string | null; chair: string | null; doctorId: string; doctorName: string } | null
 }

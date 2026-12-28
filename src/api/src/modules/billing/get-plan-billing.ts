@@ -12,7 +12,7 @@
 import type { Transactor, Tx } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
-import { add, multiply } from '../../shared/money.js'
+import { multiply } from '../../shared/money.js'
 import { clinicDateOf } from '../../shared/time.js'
 import {
   chargesFor,
@@ -26,6 +26,7 @@ import {
   isBillableProcedure,
   isBillableSession,
   isFreeRework,
+  lineCharge,
   lineVat,
   procedureCharge,
   sessionCharge,
@@ -40,6 +41,7 @@ export interface BillableItem {
   description: string
   /** Null when it cannot be priced yet; `problem` says why. */
   lineTotalVnd: number | null
+  /** The part of it that is VAT. */
   vatVnd: number | null
   amountVnd: number | null
   problem: string | null
@@ -77,8 +79,8 @@ function item(
     return { ...base, description, lineTotalVnd: null, vatVnd: null, amountVnd: null, problem: 'LINE_SESSION_BEYOND_PLAN' }
   }
   const lineTotalVnd = multiply(charge.unitPriceVnd, charge.quantity)
-  const vatVnd = lineVat(lineTotalVnd, 0, priced.vatBasisPoints)
-  return { ...base, description, lineTotalVnd, vatVnd, amountVnd: add(lineTotalVnd, vatVnd), problem: null }
+  const vatVnd = lineVat(lineTotalVnd, 0, priced.vatBasisPoints, true)
+  return { ...base, description, lineTotalVnd, vatVnd, amountVnd: lineCharge({ lineTotalVnd, discountVnd: 0, vatVnd, vatIncluded: true }), problem: null }
 }
 
 /** What the plan could be billed for now: agreed work when it is paid up front, else each finished session. */

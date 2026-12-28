@@ -16,7 +16,7 @@ import { canonicalStamp, nextStatuses, type ProcedureStatus } from './domain/dec
 import { nextPlanStatuses, type PlanStatus } from './domain/plan-chain.js'
 import { nextStep, progressOf, standing, type NextStep, type PlanProgress, type SummaryItem } from './domain/plan-summary.js'
 import { quantityFor, resolveUnitPrice, type PricingBasis } from './domain/quote.js'
-import { allergiesOf, itemsOfPlans, nextVisitsOf, openSessionsOf, planSteps, type NextVisitRow, type PlanItemRow } from './plan-reads.repository.js'
+import { allergiesOf, itemsOfPlans, nextVisitsOf, openSessionsOf, planSteps, vatAddedOn, type NextVisitRow, type PlanItemRow } from './plan-reads.repository.js'
 import {
   allPlans,
   getPlan,
@@ -95,6 +95,7 @@ function pricedItems(t: Tx, planIds: readonly string[], today: string): Map<stri
   const prices = ids.length === 0 ? [] : pricesFor(t, [...new Set(rows.map((r) => r.service_category_id))])
   const teeth = ids.length === 0 ? [] : teethFor(t, ids)
   const visits = nextVisitsOf(t, ids, today)
+  const vatAdded = vatAddedOn(t, ids)
   const byPlan = new Map<string, PricedItem[]>(planIds.map((id) => [id, []]))
   for (const row of rows) {
     const own = teeth.filter((x) => x.procedure_id === row.id).map((x) => ({ toothCode: x.tooth_code, surfaces: x.surfaces, role: x.role }))
@@ -105,7 +106,7 @@ function pricedItems(t: Tx, planIds: readonly string[], today: string): Map<stri
     const nextVisit = visits.find((v) => v.procedure_id === row.id) ?? null
     byPlan.get(row.plan_id)?.push({
       id: row.id, name: row.service, status: row.status, row, unitPriceVnd, quantity, quantityAssumed: assumed, teeth: own,
-      priceVnd: unitPriceVnd === null ? null : multiply(unitPriceVnd, quantity), nextVisit, nextVisitAt: nextVisit?.scheduled_at ?? null,
+      priceVnd: unitPriceVnd === null ? null : multiply(unitPriceVnd, quantity), vatAddedVnd: vatAdded.get(row.id) ?? 0, nextVisit, nextVisitAt: nextVisit?.scheduled_at ?? null,
     })
   }
   return byPlan
@@ -168,6 +169,8 @@ export interface PlanProcedure {
   /** Priced per tooth or surface and none is noted yet, so one is assumed. */
   quantityAssumed: boolean
   priceVnd: number | null
+  /** What an invoice from before 2026-12-28 put on top of it. 0 on any other: there the VAT is in the price. */
+  vatAddedVnd: number
   doctorNote: string | null
   completedDate: string | null
   nextVisit: { id: string; date: string; time: string; durationMinutes: number; chairId: string | null; chair: string | null; doctorId: string; doctorName: string } | null
@@ -212,7 +215,7 @@ export function getPlanDetail(tx: Transactor, clock: Clock, planId: string): Pla
           isSpecial: row.is_special === 1, isFree: row.remedy_for_failure_id !== null,
           status: row.status as ProcedureStatus, plannedSessions: row.planned_sessions, sessionsDone: Number(row.sessions_done),
           openSession: session === undefined ? null : { id: session.id, performedBy: session.performed_by, assistantId: session.assistant_id },
-          teeth: item.teeth, unitPriceVnd: item.unitPriceVnd, quantity: item.quantity, quantityAssumed: item.quantityAssumed, priceVnd: item.priceVnd,
+          teeth: item.teeth, unitPriceVnd: item.unitPriceVnd, quantity: item.quantity, quantityAssumed: item.quantityAssumed, priceVnd: item.priceVnd, vatAddedVnd: item.vatAddedVnd,
           doctorNote: row.doctor_note, completedDate: row.completed_date,
           nextVisit: nextVisit === null ? null : {
             id: nextVisit.id, date: nextVisit.scheduled_at.slice(0, 10), time: nextVisit.scheduled_at.slice(11, 16), durationMinutes: nextVisit.duration_minutes,

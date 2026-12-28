@@ -11,23 +11,15 @@
  * |------------|----------------------------------------------------------------|
  * | unit price | `price_list` for (service, material, today), base as fallback  |
  * | quantity   | the category's pricing basis against the procedure's teeth     |
- * | VAT        | the category's rate, as basis points, half away from zero      |
+ * | VAT        | inside the price (ruling 2026-12-28), at the category's rate   |
  * | due        | `Upfront`: in full at acceptance. `PerSession`: split across   |
  * |            | the planned sessions, remainder on the last (`allocate`)       |
  *
  * Discounts and vouchers are **not** applied here: their stacking and rounding
- * are open questions 1–3, owned by billing (S6). The quote is list price + VAT.
+ * are open questions 1–3, owned by billing (S6). The quote is the list price.
  */
 
-import {
-  add,
-  allocate,
-  applyBasisPoints,
-  multiply,
-  sum,
-  type BasisPoints,
-  type Vnd,
-} from '../../../shared/money.js'
+import { allocate, multiply, sum, vatWithin, type BasisPoints, type Vnd } from '../../../shared/money.js'
 
 export type PricingBasis = 'PerProcedure' | 'PerTooth' | 'PerSurface' | 'PerQuadrant' | 'PerUnit'
 export type PaymentMode = 'Upfront' | 'PerSession'
@@ -135,6 +127,7 @@ export interface QuoteLine {
   unitPriceVnd: Vnd | null
   quantity: number
   lineTotalVnd: Vnd
+  /** The part of it that is VAT. */
   vatVnd: Vnd
   amountVnd: Vnd
   dueTodayVnd: Vnd
@@ -164,8 +157,8 @@ function quoteLine(item: QuoteItemInput, mode: PaymentMode): QuoteLine {
     }
   }
   const lineTotalVnd = multiply(item.unitPriceVnd, item.quantity)
-  const vatVnd = applyBasisPoints(lineTotalVnd, item.vatBasisPoints)
-  const amountVnd = add(lineTotalVnd, vatVnd)
+  const vatVnd = vatWithin(lineTotalVnd, item.vatBasisPoints)
+  const amountVnd = lineTotalVnd
   // Upfront bills the accepted procedure in full; PerSession bills each
   // session as it happens (`entities.md`, TreatmentPlan.paymentMode).
   const shares =

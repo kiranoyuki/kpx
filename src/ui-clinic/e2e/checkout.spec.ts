@@ -4,7 +4,7 @@ import type { APIRequestContext } from '@playwright/test'
 
 /**
  * S11 (slice-plan E2E): the whole end of the visit. A new walk-in with a
- * consultation billed up front (220.000 ₫ with VAT) is set up and seated
+ * consultation billed up front (200.000 ₫ with VAT) is set up and seated
  * through the API, since the dev DB persists between runs. The manager
  * sends her back to the desk from the Chairs page; the desk opens checkout,
  * is refused while the ticket waits (rule 95) and while money is owed (rule
@@ -63,7 +63,7 @@ test('the chair hands back, the desk accepts, collects after the chair, and clos
   await expect(page.getByText(/^VISIT_CLOSE_BALANCE/)).toBeVisible()
 
   await page.getByRole('button', { name: 'Collect', exact: true }).click()
-  await expect(page.getByText(/^Collected 220\.000 ₫ after the chair/)).toBeVisible()
+  await expect(page.getByText(/^Collected 200\.000 ₫ after the chair/)).toBeVisible()
   await expect(page.getByText('Nothing blocks closing.')).toBeVisible()
 
   await close.click()

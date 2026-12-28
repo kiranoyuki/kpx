@@ -78,7 +78,7 @@ describe('openInvoice', () => {
 })
 
 describe('addLine — a completed session', () => {
-  it('prices the root canal on 36 at the list price, with 10% VAT, and derives the totals (25)', () => {
+  it('prices the root canal on 36 at the list price, with 10% VAT inside it, and derives the totals (25)', () => {
     const db = database()
     completeExisting(db, 'ps-05')
     const invoice = add(db, draft(db, 'tp-03').id, 'ps-05')
@@ -92,20 +92,20 @@ describe('addLine — a completed session', () => {
         quantity: 1,
         lineTotalVnd: 3_500_000,
         vatRate: 10,
-        vatVnd: 350_000,
-        amountVnd: 3_850_000,
+        vatVnd: 318_182,
+        amountVnd: 3_500_000,
       }),
     ])
-    expect(invoice).toMatchObject({ subtotalVnd: 3_500_000, discountVnd: 0, vatVnd: 350_000, totalVnd: 3_850_000 })
+    expect(invoice).toMatchObject({ subtotalVnd: 3_500_000, discountVnd: 0, vatVnd: 318_182, vatIncluded: true, totalVnd: 3_500_000 })
   })
 
-  it('29 — binds the procedure price; 32 — the session learns its worth', () => {
+  it('29 — binds the procedure price; 32 — the session learns its worth, which has no VAT in it', () => {
     const db = database()
     completeExisting(db, 'ps-05')
     add(db, draft(db, 'tp-03').id, 'ps-05')
 
     expect(row(db, "SELECT unit_price FROM treatment_procedure WHERE id = 'pr-07'")).toEqual({ unit_price: 3_500_000 })
-    expect(row(db, "SELECT billable_amount FROM procedure_session WHERE id = 'ps-05'")).toEqual({ billable_amount: 3_500_000 })
+    expect(row(db, "SELECT billable_amount FROM procedure_session WHERE id = 'ps-05'")).toEqual({ billable_amount: 3_181_818 })
   })
 
   it('a two-session crown bills each session its half (PFM, 5,000,000)', () => {
@@ -117,7 +117,7 @@ describe('addLine — a completed session', () => {
       description: 'Porcelain Crown — Porcelain-fused-metal, tooth 36 (session 1 of 2)',
       unitPriceVnd: 2_500_000,
       quantity: 1,
-      vatVnd: 250_000,
+      vatVnd: 227_273,
     })
     // The bound price is the whole crown's unit price, not the session's share.
     expect(row(db, "SELECT unit_price FROM treatment_procedure WHERE id = 'pr-08'")).toEqual({ unit_price: 5_000_000 })
@@ -205,8 +205,8 @@ describe('addLine — a whole procedure (Upfront)', () => {
 
     const invoice = addWhole(db, draft(db, 'tp-02').id, course)
 
-    expect(invoice.lines[0]).toMatchObject({ procedureId: course, unitPriceVnd: 45_000_000, quantity: 1, vatVnd: 4_500_000 })
-    expect(row(db, 'SELECT billable_amount FROM procedure_session WHERE id = ?', first)).toEqual({ billable_amount: 11_250_000 })
+    expect(invoice.lines[0]).toMatchObject({ procedureId: course, unitPriceVnd: 45_000_000, quantity: 1, vatVnd: 4_090_909 })
+    expect(row(db, 'SELECT billable_amount FROM procedure_session WHERE id = ?', first)).toEqual({ billable_amount: 10_227_272 })
     // …and its sessions are not billed a second time, even once completed.
     completeExisting(db, first)
     expect(refusal(() => add(db, invoice.id, first)).code).toBe('LINE_ALREADY_BILLED')
@@ -244,7 +244,7 @@ describe('getPlanBilling', () => {
     expect(billing?.plan).toMatchObject({ paymentMode: 'PerSession', patientName: 'Phạm Thị Ngọc' })
     expect(billing?.invoices.map((i) => [i.id, i.status, i.legalNumber])).toEqual([['inv-05', 'PartiallyPaid', '1C26TAA-0000005']])
     expect(billing?.billable).toEqual([
-      expect.objectContaining({ sessionId: 'ps-05', lineTotalVnd: 3_500_000, vatVnd: 350_000, amountVnd: 3_850_000, problem: null }),
+      expect.objectContaining({ sessionId: 'ps-05', lineTotalVnd: 3_500_000, vatVnd: 318_182, amountVnd: 3_500_000, problem: null }),
     ])
   })
 
@@ -256,7 +256,7 @@ describe('getPlanBilling', () => {
     const billable = getPlanBilling(db.tx, 'tp-02', clock)?.billable
 
     expect(billable?.map((b) => [b.procedureId, b.sessionId, b.amountVnd, b.problem])).toEqual([
-      [course, null, 49_500_000, null],
+      [course, null, 45_000_000, null],
       [filling, null, null, 'LINE_QUANTITY_UNKNOWN'],
     ])
   })

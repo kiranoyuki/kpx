@@ -373,12 +373,12 @@ That simplification creates one obligation. VAT is charged **per line** and the 
 | Line | Gross | Allocated discount | Net | VAT rate | VAT |
 |------|-------|--------------------|-----|----------|-----|
 | Composite filling | 1,000,000 | 100,000 | 900,000 | 0% | 0 |
-| Teeth whitening | 2,000,000 | 200,000 | 1,800,000 | 10% | 180,000 |
-| **Invoice** | **3,000,000** | **300,000** | **2,700,000** | | **180,000** |
+| Teeth whitening | 2,200,000 | 220,000 | 1,980,000 | 10% | 180,000 |
+| **Invoice** | **3,200,000** | **320,000** | **2,880,000** | | **180,000** |
 
-Computing VAT before the discount charges 200,000 instead of 180,000 and bills 2,900,000 instead of 2,880,000 — **a 20,000 overcharge on one visit**, growing with every mixed-rate invoice, and misstating the tax the clinic owes. It was a real defect in this design until now: `vatAmount` was `lineTotal × vatRate` while `discountAmount` only reduced the subtotal afterwards.
+Prices include VAT since 2026-12-28, so the patient pays 2,880,000 and 180,000 of it is tax. Computing VAT before the discount would declare 200,000 — **20,000 of tax on money that was never paid**, growing with every mixed-rate invoice.
 
-`InvoiceLine.discountAmount` holds each line's share, and `vatAmount` is computed on `lineTotal − discountAmount`. Shares are rounded down to whole đồng with the last line absorbing the remainder, so they sum to the invoice discount exactly — VND has no minor unit, so the rounding has to land somewhere deliberate.
+`InvoiceLine.discountAmount` holds each line's share, and `vatAmount` is the VAT inside `lineTotal − discountAmount`. Shares are rounded down to whole đồng with the last line absorbing the remainder, so they sum to the invoice discount exactly — VND has no minor unit, so the rounding has to land somewhere deliberate.
 
 At most one discount source applies per invoice: a voucher code **or** an approved `DiscountProposal`, never both. Stacking is a business decision the clinic has not asked for, and forbidding it keeps the allocation unambiguous.
 

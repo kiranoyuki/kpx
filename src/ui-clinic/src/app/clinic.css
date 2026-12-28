@@ -292,3 +292,5 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 @media (max-width: 860px) { .k-view { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: calc(100vh - 100px); } .k-about { max-height: 40vh; } .k-picall { grid-template-columns: repeat(2, minmax(0, 1fr)); } .k-picall > :nth-child(2) { grid-column: 1 / -1; order: 3; } }
 @media (max-width: 640px) { .k-addpics .ant-modal-body { max-height: none; } .k-pics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .k-picrows > li, .k-pictwo { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .k-pictile.k-fresh .k-shot { animation: none; } }
+/* The figures under an invoice: each as wide as its words, so a long label does not run into the next. */
+.k-totals.ant-descriptions .ant-descriptions-view > table { table-layout: auto; }

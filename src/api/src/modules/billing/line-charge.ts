@@ -7,11 +7,14 @@
 import type { Tx } from '@kpx/db'
 
 import { creditsOn } from './billing.repository.js'
-import { lineCharge } from './domain/funding.js'
+import { lineCharge, type LineFigures } from './domain/line-pricing.js'
 
-interface Line { id: string; line_total: number; discount_amount: number; vat_amount: number }
+export interface ChargedLine { line_total: number; discount_amount: number; vat_amount: number; vat_included: number }
 
-const own = (l: Omit<Line, 'id'>): number => lineCharge({ lineTotalVnd: l.line_total, discountVnd: l.discount_amount, vatVnd: l.vat_amount })
+export const figuresOf = (l: ChargedLine): LineFigures => ({
+  lineTotalVnd: l.line_total, discountVnd: l.discount_amount, vatVnd: l.vat_amount, vatIncluded: l.vat_included === 1,
+})
+const own = (l: ChargedLine): number => lineCharge(figuresOf(l))
 
 /** A credit's own amount is negative, so it is added. */
-export const chargeLeftOn = (t: Tx, line: Line): number => creditsOn(t, line.id).reduce((left, credit) => left + own(credit), own(line))
+export const chargeLeftOn = (t: Tx, line: ChargedLine & { id: string }): number => creditsOn(t, line.id).reduce((left, credit) => left + own(credit), own(line))
