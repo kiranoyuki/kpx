@@ -94,7 +94,12 @@ test('register → the code → eight pages on a phone → signed → the allerg
   await expect(card).not.toContainText('HIV')
 
   // Reception sees the form without the private answers; the doctor sees that one of them is for the two of them alone.
-  const viewAs = async (role: string) => { await page.getByRole('combobox', { name: 'Viewing as' }).click(); await page.locator('.ant-select-item-option', { hasText: role }).click() }
+  // The list can close under the click while the page behind it is still loading, so pick until it holds.
+  const viewAs = (role: string) => expect(async () => {
+    await page.getByRole('combobox', { name: 'Viewing as' }).click()
+    await page.locator('.ant-select-item-option', { hasText: role }).click({ timeout: 2_000 })
+    await expect(page.getByTestId('role-picker')).toContainText(role, { timeout: 1_000 })
+  }).toPass()
   await viewAs('Receptionist')
   await card.getByRole('link', { name: 'See the form' }).click()
   const form = page.getByTestId('survey')
