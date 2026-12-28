@@ -3,26 +3,31 @@
  * sessions done. A tooth pressed opens the exam on it. It is a tab of a treatment
  * plan and of the patient's page, which works in the plan that is open; with none,
  * the first item opens one.
+ *
+ * A patient can have several. Only the last is written on; an older one is the
+ * same page without anything to press (`decisions.md`, 2026-12-28).
  */
 
-import { Button } from 'antd'
+import { App, Button } from 'antd'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { useClinic, type PlanPageData, type Role } from '../../shared/desk/api'
-import { clinicAt } from '../../shared/desk/format'
+import { clinicAt, todayHere } from '../../shared/desk/format'
 import { Empty, Sheet, Waiting, When, Whos } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
 import { HealthSheet } from '../people/HealthSheet'
 import { AddService } from '../planning/AddService'
 import type { ChartFinding, ChartProcedure, ClinicalOptions, ClinicalTrail, ClinicalTrailEntry, PatientChart } from './api'
 import { ByCondition, ByTabs } from './ByCondition'
-import { unsaved } from './exam'
+import { blank, NO_EXAM, unsaved, type Exam } from './exam'
 import { ExamSheet } from './ExamSheet'
 import { FindingDialog } from './FindingDialog'
 import { Odontogram } from './Odontogram'
+import { NewRecordDialog, OnlyToRead, RecordRow } from './RecordHead'
 import { ItemLine, SeenBy } from './RecordParts'
 import { recordMessages } from './recordMessages'
+import { recordName, recordPath, useChart, useWholeChart } from './records'
 import { SessionsDone } from './SessionsDone'
 import { byPlace, earlier, isCurrent, isMilk, isTreated, itemsFor, itemsOn, teethInPlans, unplanned } from './teeth'
 import { useFindingWords } from './useFindingWords'
@@ -30,57 +35,83 @@ import { useRecordForms } from './useRecordForms'
 
 const RECENT = 6
 
-/** `base` is this record's address; the tooth being examined is the part after it. `onPatient`: the medical history and the sessions have tabs of their own there. */
-interface RecordProps { personId: string; base: string; tooth?: string | undefined; plan?: PlanPageData | undefined; onPatient?: boolean }
+/** `base` is this record's address; the tooth being examined is the part after it. `older`: the one to read, when it is not the one in use. `onPatient`: the medical history and the sessions have tabs of their own there. */
+interface RecordProps { personId: string; base: string; tooth?: string | undefined; older?: string | undefined; plan?: PlanPageData | undefined; onPatient?: boolean }
 
 export function PatientRecord(props: RecordProps) {
-  const chart = useClinic<PatientChart>(`/patients/${props.personId}/chart`)
+  const chart = useChart(props.personId, props.older)
+  const whole = useWholeChart(props.personId, props.older)
   const options = useClinic<ClinicalOptions>('/clinical-options')
-  if (chart.data === undefined) return <Waiting query={chart} />
+  if (chart.data === undefined || whole.data === undefined) return <Waiting query={chart} />
   if (options.data === undefined) return <Waiting query={options} />
-  return <RecordBody {...props} chart={chart.data} options={options.data} />
+  return <RecordBody {...props} chart={chart.data} whole={whole.data} options={options.data} />
 }
 
-function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, options }: RecordProps & { chart: PatientChart; options: ClinicalOptions }) {
+function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, whole, options }: RecordProps & { chart: PatientChart; whole: PatientChart; options: ClinicalOptions }) {
   const t = useT(recordMessages)
   const words = useFindingWords()
   const forms = useRecordForms(chart)
   const navigate = useNavigate()
+  const { message } = App.useApp()
+  const inUse = chart.records.find((r) => r.inUse)
+  const canWrite = chart.record?.inUse !== false
   const [milkOn, setMilkOn] = useState(false)
   const [wrongShown, setWrongShown] = useState(false)
   // Open without a tooth.
   const [exam, setExam] = useState(false)
-  const [lines, setLines] = useState<readonly ChartFinding[]>(() => unsaved.get(personId) ?? [])
+  const [draft, setDraft] = useState<Exam>(() => unsaved.get(personId) ?? NO_EXAM)
+  const started = draft.isNew || draft.lines.length > 0
   const [editing, setEditing] = useState<ChartFinding | null>(null)
   // "Đổi dịch vụ" on the plan leads here, to choose another service for this condition.
   const asked = (useLocation().state as { addFor?: string } | null)?.addFor
   // `opensPlan`: there was no plan when the window opened. One that arrives meanwhile does not change what is being filled in.
   const [adding, setAdding] = useState<{ tooth?: string; finding?: ChartFinding; opensPlan: boolean } | null>(() => {
     const finding = chart.findings.find((f) => f.id === asked)
-    return finding === undefined ? null : { tooth: finding.toothCode, finding, opensPlan: plan === undefined }
+    return finding === undefined || !canWrite ? null : { tooth: finding.toothCode, finding, opensPlan: plan === undefined }
   })
   const add = (to: { tooth?: string; finding?: ChartFinding }) => setAdding({ ...to, opensPlan: plan === undefined })
+
+  // Back after a year or more: writing on the record in use is asked about first, once.
+  const [writes, setWrites] = useState(false)
+  const away = canWrite && !writes && !started ? chart.away : null
+  const [asking, setAsking] = useState<{ go?: () => void } | null>(null)
+  const touch = (go: () => void) => { if (away === null) go(); else setAsking({ go }) }
   const [by, setBy] = useState<'tooth' | 'condition'>('tooth')
 
   const working = plan?.procedures.filter((i) => !['Declined', 'Skipped'].includes(i.status)) ?? []
   const current = chart.findings.filter(isCurrent)
-  const planned = plan === undefined ? undefined : onPatient ? teethInPlans(chart) : new Set(working.flatMap((i) => i.teeth.map((x) => x.toothCode)))
+  const inPlans = teethInPlans(chart)
+  const planned = onPatient ? (plan === undefined && inPlans.size === 0 ? undefined : inPlans) : plan === undefined ? undefined : new Set(working.flatMap((i) => i.teeth.map((x) => x.toothCode)))
   const selected = options.teeth.find((x) => x.code === tooth)
   // Never hidden while one of them holds something.
   const milkNeeded = current.some((f) => isMilk(f.toothCode))
   const open = new Set(unplanned(chart).map((f) => f.id))
+  const atTooth = canWrite && selected !== undefined
   // Opening the exam is a step back undoes; going from tooth to tooth inside it is not.
   const pick = (code: string) => {
     setExam(false)
     void navigate(`${base}/${code}`)
   }
-  const keep = (next: readonly ChartFinding[]) => {
+  const change = (next: Exam) => {
     unsaved.set(personId, next)
-    setLines(next)
+    setDraft(next)
     // Saving does not end the exam, however it was come back to.
     if (selected === undefined) setExam(true)
   }
   const goTo = (code: string | null) => void navigate(code === null ? base : `${base}/${code}`, { replace: true })
+
+  // A new record is the patient's, not the plan's: it is made on their page, on the empty chart.
+  const now = new Date().toISOString()
+  const names = { now: inUse === undefined ? '' : recordName(inUse.openedAt, [...chart.records, { openedAt: now }]), next: recordName(now, chart.records) }
+  const startNew = () => {
+    setAsking(null)
+    change({ lines: [], on: inUse?.id ?? null, isNew: true })
+    void navigate(recordPath(personId), { replace: onPatient })
+  }
+  const askNew = () => {
+    if (inUse !== undefined && clinicAt(inUse.openedAt).date === todayHere()) void message.info(t('openedToday', { name: recordName(inUse.openedAt, chart.records) }))
+    else setAsking({})
+  }
 
   const flag = (f: ChartFinding) => {
     const says = f.status === 'EnteredInError' ? t('wrong') : isTreated(chart, f) ? t('resolved') : f.status === 'Monitoring' ? t('watching') : null
@@ -91,8 +122,17 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, opt
   const wrong = chart.findings.filter((f) => f.status === 'EnteredInError').length
   const rows = chart.findings.filter((f) => f.status !== 'Replaced' && (wrongShown || f.status !== 'EnteredInError')).sort((a, b) => rank(a) - rank(b) || b.observedAt.localeCompare(a.observedAt) || byPlace(a, b))
 
+  // A tooth pressed, or come to by its address, waits for the answer as well.
+  const toWrite = asking?.go !== undefined || (away !== null && atTooth)
   const windows = (
     <>
+      {(asking !== null || toWrite) && (
+        <NewRecordDialog
+          names={names} years={toWrite ? chart.away?.years : undefined} onNew={startNew}
+          onWrite={() => { setWrites(true); setAsking(null); asking?.go?.() }}
+          onClose={() => { setAsking(null); if (atTooth) goTo(null) }}
+        />
+      )}
       {adding !== null && <AddService personId={personId} plan={adding.opensPlan ? undefined : plan} tooth={adding.tooth} finding={adding.finding} chart={chart} clinical={options} onClose={() => { setAdding(null); if (asked !== undefined) goTo(tooth ?? null) }} />}
       {editing !== null && (
         <FindingDialog
@@ -104,14 +144,15 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, opt
   )
 
   // An exam not saved yet is never out of sight, whichever way the page is come back to.
-  if (exam || lines.length > 0 || selected !== undefined) return (
+  if (canWrite && !toWrite && (exam || started || atTooth)) return (
     <>
       {windows}
       <ExamSheet
-        personId={personId} chart={chart} options={options} plan={plan} lines={lines} onLines={keep} planned={planned} anyPlan={onPatient} milkOn={milkOn} onMilk={setMilkOn}
+        key={draft.isNew ? 'new' : 'exam'} personId={personId} chart={draft.isNew ? blank(chart) : chart} options={options} plan={plan} planned={draft.isNew ? undefined : planned} anyPlan={onPatient} milkOn={milkOn} onMilk={setMilkOn}
+        exam={draft} newName={draft.isNew || chart.record === null ? names.next : undefined} onLines={(lines) => change({ ...draft, lines, on: started ? draft.on : inUse?.id ?? null })}
         tooth={selected ?? null} onTooth={(code) => { setExam(code === null); goTo(code) }}
         onAdd={(code, finding) => add(finding === undefined ? { tooth: code } : { tooth: code, finding })} onEdit={setEditing}
-        onClose={() => { unsaved.delete(personId); setLines([]); setExam(false); goTo(null) }}
+        onClose={() => { unsaved.delete(personId); setDraft(NO_EXAM); setExam(false); goTo(null) }}
       />
     </>
   )
@@ -119,17 +160,19 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, opt
     <div className={onPatient ? 'k-stack' : 'k-split'}>
       {windows}
       <div className="k-stack">
+        {onPatient && chart.records.length > 0 && <RecordRow chart={chart} onNew={askNew} />}
+        {canWrite && chart.away !== null && <div className="k-notice k-row" style={{ justifyContent: 'space-between' }}><span><b>{t('backNotice', { n: chart.away.years })}</b> {t('backAdvice')}</span>{!onPatient && <Button onClick={askNew}>{t('newRecord')}</Button>}</div>}
+        {!canWrite && <OnlyToRead personId={personId} />}
         <Sheet
           title={t('chart')}
           extra={(
             <div className="k-row">
               {!milkNeeded && <button type="button" className="k-link k-sub" onClick={() => setMilkOn(!milkOn)}>{milkOn ? t('hideMilk') : t('showMilk')}</button>}
-              <Button onClick={() => add({})}>{t('addItem')}</Button>
-              <Button type="primary" onClick={() => setExam(true)}>{t('exam')}</Button>
+              {canWrite && <><Button onClick={() => touch(() => add({}))}>{t('addItem')}</Button><Button type="primary" onClick={() => touch(() => setExam(true))}>{t('exam')}</Button></>}
             </div>
           )}
         >
-          <Odontogram chart={chart} planned={planned} anyPlan={onPatient} selected={undefined} milk={milkOn || milkNeeded} onPick={pick} />
+          <Odontogram chart={chart} planned={planned} anyPlan={onPatient} selected={undefined} milk={milkOn || milkNeeded} onPick={canWrite ? pick : undefined} />
         </Sheet>
 
         <Sheet
@@ -141,7 +184,7 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, opt
             </div>
           )}
         >
-          {rows.length === 0 ? <Empty>{t('noFindings')}</Empty> : by === 'condition' ? <ByCondition lines={current} onPick={pick} /> : (
+          {rows.length === 0 ? <Empty>{chart.record === null ? t('noFindings') : t('nothingFound')}</Empty> : by === 'condition' ? <ByCondition lines={current} onPick={canWrite ? pick : undefined} /> : (
             <div className="k-scroll">
               <table>
                 <thead><tr><th>{t('col.tooth')}</th><th>{t('state')}</th><th>{t('work')}</th><th>{t('col.by')}</th></tr></thead>
@@ -151,14 +194,14 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, opt
                     const items = f.layer === 'Fixed' ? itemsOn(chart, f.toothCode).filter((p) => p.status === 'Completed') : itemsFor(chart, f)
                     return (
                       <tr key={f.id} data-testid="record-row" className={isCurrent(f) ? '' : 'k-off'}>
-                        <td><button type="button" className="k-link k-num" onClick={() => pick(f.toothCode)}><b>{f.toothCode}</b></button></td>
+                        <td>{canWrite ? <button type="button" className="k-link k-num" onClick={() => pick(f.toothCode)}><b>{f.toothCode}</b></button> : <b className="k-num">{f.toothCode}</b>}</td>
                         <td>
                           <span className={f.status === 'EnteredInError' ? 'k-strike' : undefined}>{words.state(f)}</span>{' '}
                           {flag(f)}
                           {f.note !== null && <div className="k-sub">{f.note}</div>}
                         </td>
                         <td>
-                          {open.has(f.id) ? <div className="k-stack" style={{ gap: 6, justifyItems: 'start' }}><span className="k-flag k-red">{t('unplanned')}</span><Button onClick={() => add({ tooth: f.toothCode, finding: f })}>{t('addToPlan')}</Button></div>
+                          {open.has(f.id) ? <div className="k-stack" style={{ gap: 6, justifyItems: 'start' }}><span className="k-flag k-red">{t('unplanned')}</span>{canWrite && <Button onClick={() => touch(() => add({ tooth: f.toothCode, finding: f }))}>{t('addToPlan')}</Button>}</div>
                             : f.status === 'EnteredInError' ? null
                             : items.length === 0 ? <span className="k-dim">{t('noItem')}</span>
                             : items.map((p) => <div key={p.id}><ItemLine item={p} name={forms.itemName(p)} chart={chart} planId={plan?.id} /></div>)}
@@ -172,11 +215,11 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, opt
             </div>
           )}
         </Sheet>
-        {!onPatient && <SessionsDone chart={chart} planId={plan?.id} />}
+        {!onPatient && <SessionsDone chart={canWrite ? whole : chart} planId={plan?.id} />}
       </div>
       <aside className="k-stack">
         {!onPatient && <HealthSheet personId={personId} link />}
-        <RecentEntries personId={personId} chart={chart} itemName={forms.fullName} />
+        <RecentEntries personId={personId} chart={canWrite ? whole : chart} itemName={forms.fullName} />
       </aside>
     </div>
   )
@@ -201,7 +244,10 @@ function RecentEntries({ personId, chart, itemName }: { personId: string; chart:
   const dropped = new Set(chart.procedures.flatMap((p) => p.sessions.filter((s) => s.status === 'Cancelled').map((s) => s.id)))
   // A line that took another's place says it once: the old one being replaced is not news.
   const replaced = new Set(chart.findings.filter((f) => f.status === 'Replaced').map((f) => f.id))
-  const told = trail.data.entries.filter((e) => !dropped.has(e.entityId) && !(e.action === 'Updated' && replaced.has(e.entityId)))
+  // What was found on another record is told there. On an older one the rest is only what was done for it.
+  const known = new Set([...chart.findings.map((f) => f.id), ...chart.procedures.flatMap((p) => p.sessions.map((s) => s.id))])
+  const elsewhere = (e: ClinicalTrailEntry): boolean => (e.entityType === 'ToothCondition' || chart.record?.inUse === false) && !known.has(e.entityId)
+  const told = trail.data.entries.filter((e) => !elsewhere(e) && !dropped.has(e.entityId) && !(e.action === 'Updated' && replaced.has(e.entityId)))
   // Conditions saved together are one exam. Work that is finished also charts what it leaves, but beside its session.
   const saved = (e: ClinicalTrailEntry): string => `${e.recordedAt} ${e.recordedBy.id}`
   const atWork = new Set(told.filter((e) => e.entityType === 'ProcedureSession').map(saved))

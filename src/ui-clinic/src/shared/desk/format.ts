@@ -7,6 +7,8 @@ export const money = (vnd: number): string => `${vnd.toLocaleString('vi-VN')} đ
 /** `2026-09-04` → `04/09`. */
 export const dayMonth = (date: string): string => `${date.slice(8, 10)}/${date.slice(5, 7)}`
 export const fullDate = (date: string): string => `${dayMonth(date)}/${date.slice(0, 4)}`
+/** `2026-09-04` → `09/2026`. */
+export const monthYear = (date: string): string => fullDate(date).slice(3)
 
 const CLINIC_NOW = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 /** Now on the clinic's wall clock, whatever the browser's zone: `2026-09-04 17:00`. */
@@ -17,6 +19,8 @@ export const clinicAt = (instant: string): { date: string; time: string } => {
   return { date: at.slice(0, 10), time: at.slice(11) }
 }
 export const todayHere = (): string => clinicNow().slice(0, 10)
+/** `2026-09-04` → `04/09`, with its year unless that is this one. */
+export const dayOf = (date: string): string => (date.slice(0, 4) === todayHere().slice(0, 4) ? dayMonth(date) : fullDate(date))
 export const shiftDay = (date: string, days: number): string => dayjs(date).add(days, 'day').format('YYYY-MM-DD')
 
 const WEEKDAYS: Record<Language, readonly string[]> = {

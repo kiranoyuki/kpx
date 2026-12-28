@@ -11,7 +11,7 @@ import { useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 
 import { useClinic, type InvoiceSummary, type LedgerEntry, type PlanPageData, type UnbilledPlan } from '../../shared/desk/api'
-import { allergyOf, dayMonth, money, planStage } from '../../shared/desk/format'
+import { allergyOf, dayOf, money, planStage } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { PageHead, PatientLink, Sheet, Status, Waiting, Who } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
@@ -21,6 +21,7 @@ import { useMoneyForms } from '../cashier/useMoneyForms'
 import type { PatientChart } from '../clinical/api'
 import { PatientRecord } from '../clinical/PatientRecord'
 import { recordMessages } from '../clinical/recordMessages'
+import { recordPath, useChart } from '../clinical/records'
 import { unplanned } from '../clinical/teeth'
 import { LedgerList } from '../ledger/LedgerList'
 import { planMessages } from './messages'
@@ -42,14 +43,16 @@ function Plan({ plan, tab, tooth }: { plan: PlanPageData; tab: 'plan' | 'record'
   const t = useT(planMessages)
   const d = useT(deskMessages)
   const r = useT(recordMessages)
-  const chartQuery = useClinic<PatientChart>(`/patients/${plan.personId}/chart`)
+  // The record it was made in, also once the patient has a newer one: then it is only read.
+  const older = plan.record.inUse ? undefined : plan.record.id
+  const chartQuery = useChart(plan.personId, older)
   const chart = chartQuery.data
   const allergy = allergyOf(plan.allergies)
-  const missing = chart === undefined ? 0 : unplanned(chart).length
+  const missing = chart === undefined || older !== undefined ? 0 : unplanned(chart).length
   const here = `/plans/${plan.id}`
   // Nothing goes into a closed plan: the record is then the patient's own, where a service opens a new plan or joins the open one.
-  const record = isLive(plan) ? `${here}/record` : `/patients/${plan.personId}/record`
-  if (tab === 'record' && !isLive(plan)) return <Navigate replace to={tooth === undefined ? record : `${record}/${tooth}`} />
+  const record = isLive(plan) ? `${here}/record` : recordPath(plan.personId, older)
+  if (tab === 'record' && !isLive(plan)) return <Navigate replace to={tooth === undefined || older !== undefined ? record : `${record}/${tooth}`} />
   return (
     <>
       <PageHead
@@ -61,7 +64,7 @@ function Plan({ plan, tab, tooth }: { plan: PlanPageData; tab: 'plan' | 'record'
         <Link to={here} aria-current={tab === 'plan' ? 'page' : undefined}>{t('plan')}</Link>
         <Link to={record} aria-current={tab === 'record' ? 'page' : undefined}>{r('title')}{missing > 0 && <> <b className="k-count" title={t('unplannedCount')}>{missing}</b></>}</Link>
       </nav>
-      {tab === 'record' ? <PatientRecord key={plan.personId} personId={plan.personId} base={record} tooth={tooth} plan={plan} /> : <Overview plan={plan} chart={chartQuery} />}
+      {tab === 'record' ? <PatientRecord key={plan.personId} personId={plan.personId} base={record} tooth={tooth} older={older} plan={plan} /> : <Overview plan={plan} chart={chartQuery} />}
     </>
   )
 }
@@ -81,9 +84,9 @@ function Overview({ plan, chart }: { plan: PlanPageData; chart: UseQueryResult<P
   const at = plan.status === 'PendingApproval' ? 0 : TRACK.indexOf(plan.status)
   const stepOf = (status: string) => plan.steps.find((s) => s.status === status)
   const under = (status: string): string => {
-    if (status === 'Draft') return t('created', { date: dayMonth(plan.createdAt) })
+    if (status === 'Draft') return t('created', { date: dayOf(plan.createdAt) })
     const step = stepOf(status)
-    if (step !== undefined && TRACK.indexOf(status) <= at) return dayMonth(step.date)
+    if (step !== undefined && TRACK.indexOf(status) <= at) return dayOf(step.date)
     return status === 'Active' ? t('whenAgreed') : ''
   }
 
@@ -93,7 +96,7 @@ function Overview({ plan, chart }: { plan: PlanPageData; chart: UseQueryResult<P
         <div className="k-stack">
           <Sheet pad>
             {plan.status === 'Cancelled' ? (
-              <div><Status of="plan" value="Cancelled" /> <span className="k-sub">{dayMonth(stepOf('Cancelled')?.date ?? '')}. {stepOf('Cancelled')?.reason}</span></div>
+              <div><Status of="plan" value="Cancelled" /> <span className="k-sub">{dayOf(stepOf('Cancelled')?.date ?? '')}. {stepOf('Cancelled')?.reason}</span></div>
             ) : (
               <ol className="k-track" data-testid="plan-track">
                 {TRACK.map((s, i) => (

@@ -8,13 +8,13 @@ const finding = (over: Partial<ChartFinding> = {}): ChartFinding => ({
   observedById: 'u-doc01', observedByName: 'Minh', observedByRole: 'Doctor', observedAt: '2026-09-04T03:00:00.000Z', replacesId: null, lastEntry: null, ...over,
 })
 const item = (id: string, status: string, planStatus = 'Active'): ChartProcedure => ({
-  id, planId: 'p', planTitle: 'Plan', planStatus, sequence: 1, service: 'Filling', serviceVi: null, material: null, area: null, quantity: 1, toothScope: 'SingleTooth', leavesSomething: true, usualWork: 'Filling', status, plannedSessions: 1, linkable: true, unlinkable: true, sessions: [], materials: [],
+  id, planId: 'p', onRecord: true, planTitle: 'Plan', planStatus, sequence: 1, service: 'Filling', serviceVi: null, material: null, area: null, quantity: 1, toothScope: 'SingleTooth', leavesSomething: true, usualWork: 'Filling', status, plannedSessions: 1, linkable: true, unlinkable: true, sessions: [], materials: [],
 })
 const link = (procedureId: string, addressesConditionId: string | null, toothCode = '26'): ChartProcedureTooth => ({
   id: `l-${procedureId}`, procedureId, toothCode, surfaces: null, addressesConditionId, role: null, service: 'Filling', procedureStatus: '', planned: true,
 })
 const chart = (findings: ChartFinding[], procedures: ChartProcedure[] = [], procedureTeeth: ChartProcedureTooth[] = []): PatientChart => ({
-  personId: 'u', patientId: 'pp', patientName: 'Ngọc', openVisit: null, findings, procedures, procedureTeeth,
+  personId: 'u', patientId: 'pp', patientName: 'Ngọc', openVisit: null, record: null, records: [], away: null, findings, procedures, procedureTeeth,
 })
 const missing = (c: PatientChart) => unplanned(c).map((f) => f.id)
 

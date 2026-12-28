@@ -116,5 +116,17 @@ export function examRows(chart: PatientChart, lines: readonly ChartFinding[], te
 export const withExam = (chart: PatientChart, lines: readonly ChartFinding[], teeth: readonly Pick<ChartTooth, 'code' | 'validSurfaces'>[]): PatientChart =>
   ({ ...chart, findings: [...chart.findings.filter((f) => !isCurrent(f)), ...examRows(chart, lines, teeth).map((r) => r.now)] })
 
+export interface Exam {
+  lines: readonly ChartFinding[]
+  /** The clinical record in use when it was started; null when the patient had none. */
+  on: string | null
+  /** It is a new record, which takes over from that one. */
+  isNew: boolean
+}
+export const NO_EXAM: Exam = { lines: [], on: null, isNew: false }
+
 /** Exams started and not saved, by person: looking at another page and coming back loses nothing. */
-export const unsaved = new Map<string, readonly ChartFinding[]>()
+export const unsaved = new Map<string, Exam>()
+
+/** What a new record is drawn on: nothing comes from the one before. */
+export const blank = (chart: PatientChart): PatientChart => ({ ...chart, findings: [], procedureTeeth: [], procedures: [] })

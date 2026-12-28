@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import type { PlanEntry, PlanListEntry } from '../../shared/desk/api'
-import { dayMonth, money, phoneOf, planStage, todayHere } from '../../shared/desk/format'
+import { dayOf, money, phoneOf, planStage, todayHere } from '../../shared/desk/format'
 import { HereLabel } from '../../shared/desk/Here'
 import { deskMessages } from '../../shared/desk/messages'
 import { Empty, Meter, PatientLink, Status, Who } from '../../shared/desk/parts'
@@ -23,7 +23,7 @@ export function PlanTable({ plans, withPatient = false, under }: { plans: readon
   const next = (p: PlanEntry): string => {
     if (p.next === null) return ''
     const at = p.next.at
-    const when = at === null ? '' : `${at.slice(0, 10) === todayHere() ? d('today') : dayMonth(at)} ${at.slice(11, 16)}`
+    const when = at === null ? '' : `${at.slice(0, 10) === todayHere() ? d('today') : dayOf(at)} ${at.slice(11, 16)}`
     return t(`next.${p.next.kind}` as 'next.Complete', { item: nameOf(p.next.item, p.next.itemVi), when })
   }
   return (

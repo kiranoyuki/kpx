@@ -130,6 +130,8 @@ export interface ChartSession {
 export interface ChartProcedure {
   id: string
   planId: string
+  /** Of a plan made in the record shown, or what it left on the tooth is drawn there. */
+  onRecord: boolean
   planTitle: string
   planStatus: string
   sequence: number
@@ -153,11 +155,29 @@ export interface ChartProcedure {
   materials: Array<{ item: string; unit: string; quantity: number }>
 }
 
+/** One "Hồ sơ lâm sàng" of the patient. */
+export interface ChartRecord {
+  id: string
+  /** 1 for the first. */
+  number: number
+  openedAt: string
+  openedByName: string
+  openedByRole: Role
+  /** The last one opened. The others are only read. */
+  inUse: boolean
+}
+
 export interface PatientChart {
   personId: string
   patientId: string
   patientName: string
   openVisit: { id: string; status: string } | null
+  /** The record shown; null before the patient has one. */
+  record: ChartRecord | null
+  /** The one in use first. */
+  records: ChartRecord[]
+  /** Back after a year or more, on the record in use, until the next exam. */
+  away: { years: number; lastHere: string } | null
   findings: ChartFinding[]
   procedureTeeth: ChartProcedureTooth[]
   procedures: ChartProcedure[]

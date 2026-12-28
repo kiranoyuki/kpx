@@ -10,7 +10,7 @@ import { errorText } from '../forms/fieldErrors'
 import { useT } from '../i18n/messages'
 import { canOpen, homeOf, useViewRole } from '../role/viewRole'
 import type { Role } from './api'
-import { dayMonth, todayHere } from './format'
+import { dayOf, todayHere } from './format'
 import { deskMessages } from './messages'
 
 /** Who did it, by role. The role never decides who may; it says whose work this is. */
@@ -46,10 +46,10 @@ export function Meter({ done, total, bar }: { done: number; total: number; bar: 
   )
 }
 
-/** "Hôm nay 09:00" or "05/09 09:00". */
+/** "Hôm nay 09:00" or "05/09 09:00", with the year unless it is this one. */
 export function When({ date, time }: { date: string; time: string }) {
   const t = useT(deskMessages)
-  return <span className="k-num">{date === todayHere() ? t('today') : dayMonth(date)} {time}</span>
+  return <span className="k-num">{date === todayHere() ? t('today') : dayOf(date)} {time}</span>
 }
 
 export const PatientLink = ({ id, name }: { id: string; name: string }) => <Link to={`/patients/${id}`}>{name}</Link>

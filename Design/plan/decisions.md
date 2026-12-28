@@ -30,6 +30,10 @@ touched.
 **A patient's first hồ sơ opens by itself**, with the first thing that needs one: a condition, or a kế hoạch.
 Nobody has to press anything for it.
 
+**On the screen.** A new hồ sơ is an exam on an empty chart, saved whole. That is the moment the one before it is
+locked, not when the exam is opened. A hồ sơ is called by its month, or by its day where two share the month. On
+the day one was opened there is no second: "Khám răng" writes on that one.
+
 **Consequences.** New table `clinical_record` (module 4), named by every `tooth_condition` and `treatment_plan`.
 `db/upgrades/2026-12-28-clinical-records.sql` gives each patient of a database already in use one first hồ sơ,
 dated by the earliest thing recorded, with all of their conditions and kế hoạch in it. Comparing two hồ sơ, and
