@@ -97,7 +97,7 @@ a page.
 | Group | Principal | Notes |
 |---|---|---|
 | `/api/clinic/*` | staff — required | everything the internal app calls |
-| `/api/public/*` | anonymous | rate-limited; the only unauthenticated writes in the system |
+| `/api/public/*` | anonymous | rate-limited; the only unauthenticated writes in the system: booking requests and the health survey |
 | `/api/patient/*` | authenticated patient | **not registered until Phase J** — see `conventions.md` §15 |
 | `/api/health` | none | unchanged |
 

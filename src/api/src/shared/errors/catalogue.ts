@@ -404,6 +404,11 @@ export const CATALOGUE = {
   WAITLIST_DATE_OUT_OF_RANGE: { rule: null, en: 'choose a day from today up to 90 days ahead', vi: 'hãy chọn một ngày từ hôm nay đến 90 ngày tới' },
   REQUEST_REFERENCE_UNKNOWN: { rule: null, en: 'no request has that reference', vi: 'không có yêu cầu nào mang mã này' },
   RATE_LIMITED: { rule: null, en: 'too many requests from here; please wait a few minutes', vi: 'quá nhiều yêu cầu từ đây; vui lòng đợi vài phút' },
+  // ---- The patient's health survey (`decisions.md`, 2026-12-27) --------------
+  HEALTH_SURVEY_LINK_UNKNOWN: { rule: null, en: 'this link is no longer open; please ask reception for a new one', vi: 'đường dẫn này không còn mở; bạn vui lòng xin lễ tân mã mới' },
+  HEALTH_SURVEY_SIGNED: { rule: null, en: 'this form has already been signed', vi: 'phiếu này đã được ký' },
+  HEALTH_SURVEY_ANSWER_UNKNOWN: { rule: null, en: 'that is not one of the answers to this question', vi: 'đây không phải là câu trả lời của câu hỏi này' },
+  HEALTH_SURVEY_INCOMPLETE: { rule: null, en: 'please answer every question before signing', vi: 'vui lòng trả lời hết các câu hỏi trước khi ký' },
   // ---- Pay adjustments (slice S20): rules 43–47 -----------------------------
   ADJ_LOCKED_ONCE_SETTLED: { rule: 43, en: 'a settled adjustment is immutable: raise an offsetting one instead', vi: 'khoản điều chỉnh đã quyết toán không thể sửa: hãy tạo một khoản bù trừ' },
   ADJ_SETTLES_INTO_OWN_RECORD: { rule: 44, en: 'that payroll record belongs to a different staff member', vi: 'bảng lương đó thuộc về một nhân viên khác' },

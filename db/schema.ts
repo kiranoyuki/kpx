@@ -317,6 +317,25 @@ export interface HealthRecord {
   patient_id: string;
 }
 
+export interface HealthSurvey {
+  answers: Generated<string>;
+  code: string;
+  details_note: string | null;
+  expires_at: string;
+  id: string | null;
+  language: string | null;
+  opened_at: string;
+  opened_by: string;
+  patient_id: string;
+  questions_version: number;
+  reviewed_at: string | null;
+  reviewed_by: string | null;
+  signature: string | null;
+  signed_at: string | null;
+  signer: string | null;
+  signer_name: string | null;
+}
+
 export interface IdempotencyKey {
   command: string;
   created_at: string;
@@ -1423,6 +1442,7 @@ export interface DB {
   equipment_maintenance: EquipmentMaintenance;
   follow_up_task: FollowUpTask;
   health_record: HealthRecord;
+  health_survey: HealthSurvey;
   idempotency_key: IdempotencyKey;
   inventory_batch: InventoryBatch;
   inventory_item: InventoryItem;

@@ -1,0 +1,46 @@
+/**
+ * The health survey's two sides: reception opens it, under `/api/clinic`; the
+ * patient fills it in and signs it, under `/api/public`, where the code in the
+ * link is what lets them in.
+ */
+
+import type { FastifyInstance } from 'fastify'
+
+import { attributedTo } from '../../platform/auth/attribution.js'
+import { routeGroup } from '../../platform/auth/permissions.js'
+import { idParam } from '../../platform/http/fields.js'
+import { rateLimit } from '../../platform/http/rate-limit.js'
+import { parseRequest } from '../../platform/http/request.js'
+import { getSurveyForm, saveAnswers } from './fill-survey.js'
+import { answersBody, codeParam, signBody, toSignSurveyInput } from './health-survey.http.js'
+import { openSurvey } from './open-survey.js'
+import { signSurvey } from './sign-survey.js'
+
+export const healthSurveyRoutes = routeGroup('people', async (app) => {
+  app.post('/patients/:id/health-survey', async (request) => {
+    const { id } = parseRequest(idParam, request.params)
+    return openSurvey({ personId: id, tx: app.tx, clock: app.clock, ids: app.ids, staffId: attributedTo(request) })
+  })
+})
+
+export async function healthSurveyPublicRoutes(app: FastifyInstance): Promise<void> {
+  // Every patient on the clinic's Wi-Fi is one address, and one form is about a
+  // dozen requests. The code is what keeps strangers out; this only stops a flood.
+  app.addHook('onRequest', rateLimit({ limit: 600, windowMs: 15 * 60 * 1000, clock: app.clock }))
+
+  app.get('/health-surveys/:code', async (request, reply) => {
+    const { code } = parseRequest(codeParam, request.params)
+    void reply.header('Cache-Control', 'no-store')
+    return getSurveyForm(app.tx, app.clock, code)
+  })
+
+  app.post('/health-surveys/:code/answers', async (request) => {
+    const { code } = parseRequest(codeParam, request.params)
+    return saveAnswers({ code, answers: parseRequest(answersBody, request.body).answers, tx: app.tx, clock: app.clock })
+  })
+
+  app.post('/health-surveys/:code/sign', async (request) => {
+    const { code } = parseRequest(codeParam, request.params)
+    return signSurvey({ code, input: toSignSurveyInput(parseRequest(signBody, request.body)), tx: app.tx, clock: app.clock, ids: app.ids })
+  })
+}

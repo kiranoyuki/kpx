@@ -2,6 +2,7 @@ import { buildApp } from './app.js'
 import { config } from './config.js'
 import { openDatabase } from '@kpx/db'
 import { CLINIC_ROUTES } from './clinic-routes.js'
+import { healthSurveyPublicRoutes } from './modules/health-survey/health-survey.routes.js'
 import { waitlistPublicRoutes } from './modules/waitlist/waitlist.routes.js'
 import { mockPatientRoutes, patientPlanningRoutes } from './modules/planning/patient.routes.js'
 
@@ -15,7 +16,7 @@ const app = buildApp({
   trustProxy: config.trustProxy,
   routes: {
     clinic: [...CLINIC_ROUTES],
-    public: [waitlistPublicRoutes, mockPatientRoutes],
+    public: [waitlistPublicRoutes, healthSurveyPublicRoutes, mockPatientRoutes],
     patient: [patientPlanningRoutes],
   },
 })

@@ -175,3 +175,22 @@ describe('2026-12-26-clinic-services', () => {
     expect([schema(), rows()]).toEqual(was)
   })
 })
+
+describe('2026-12-27-health-survey', () => {
+  const SURVEY = '2026-12-27-health-survey'
+  const schema = () => db.prepare("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name").all()
+  const people = () => ['app_user', 'patient_profile', 'health_record', 'clinical_entry_log'].map((table) => db.prepare(`SELECT * FROM ${table} ORDER BY id`).all())
+
+  it('ends with the schema a fresh build has and every record as it was; run again it changes nothing', () => {
+    const fresh = schema()
+    const was = people()
+    db.exec('DROP TABLE health_survey')
+    expect(upgrade(SURVEY)).toMatchObject({ status: 0 })
+    expect(schema()).toEqual(fresh)
+    expect(people()).toEqual(was)
+
+    db.exec("INSERT INTO health_survey (id, patient_id, code, questions_version, opened_by, opened_at, expires_at) VALUES ('hs-1', 'pp-01', 'c', 1, 'u-rec01', '2026-12-27T01:00:00Z', '2026-12-27T17:00:00Z')")
+    expect(upgrade(SURVEY)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
+    expect(db.prepare('SELECT count(*) FROM health_survey').pluck().get()).toBe(1)
+  })
+})

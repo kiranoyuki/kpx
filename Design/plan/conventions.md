@@ -582,14 +582,17 @@ duplicating that condition in application code is how the two answers drift apar
 
 ### Public routes
 
-`/api/public/*` is the only unauthenticated surface, and `POST /api/public/booking-requests`
-is the only unauthenticated **write** in the system. Consequences:
+`/api/public/*` is the only unauthenticated surface. It has two unauthenticated **writes**:
+`POST /api/public/booking-requests`, and the health survey a patient fills in and signs
+(`/api/public/health-surveys/:code`, `decisions.md` 2026-12-27). Consequences:
 
 - Rate-limited. Not optional, and not a Phase J item.
 - Reads return the minimum that answers the question. A booking-request lookup by reference
   returns its status; it does not return the requester's name, phone or history. A wrong
   reference is a 404, never a 403 that confirms the reference exists.
 - No enumerable identifiers. A reference code is looked up, never guessed from a sequence.
+- A link that shows who somebody is, as the health survey's does, is random, for one person,
+  and short-lived: it answers nothing once signed, or after the clinic day it was made on.
 
 ### Reads a patient makes about themselves
 

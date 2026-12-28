@@ -5,6 +5,43 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-27 — A new patient fills in their own health form ("Khai tiền sử")
+
+**Was.** The clinic asked on paper: 21 medical and 23 dental questions, then a signature. KPX had three
+boxes, Dị ứng, Thuốc đang dùng and Bệnh nền, which somebody had to type from that paper.
+
+**Now.** The patient answers on a page of their own, on their phone or on a clinic tablet. The owner chose
+from a mockup:
+
+- **Own phone by QR code, or the clinic's tablet.** "Khai tiền sử" on the card in "Hôm nay" shows the code,
+  and "Mở trên máy này" opens the same page there. It is also offered right after "Đăng ký bệnh nhân".
+- **Eight pages by topic, about six questions each** (fuller medical pages at the owner's word, 2026-12-28), with
+  the paper's own questions, numbers and confirmation text. Answers are kept at every page, so a phone that
+  was closed carries on.
+- **It never holds up a visit.** A first visit with no form says "Chưa khai tiền sử"; "Lên ghế" works as before.
+- **HIV, mental health and addiction (medical 8, 16, 17) are for Bác sĩ and Quản lý.** They also have a third
+  answer, "Nói riêng với bác sĩ". They are never copied to the health record, and no staff screen shows
+  them yet.
+
+**What signing does.** It closes the form for good and fills Dị ứng, Thuốc đang dùng and Bệnh nền, so the red
+warning shows at once. What staff had written stays, with the patient's answers after it. The entry in the
+clinical trail is the patient's. Filling the form in again makes a new one.
+
+**Where it differs from the paper.** Question 18 is two, pregnant and breastfeeding, with "Không áp dụng",
+because KPX does not record a patient's sex. "Lần gần đây nhất bạn gặp nha sĩ" is a list to choose from.
+Dental questions also have "Không biết". Everything else is as written, including medical 6, "thuốc kháng
+sinh để điều trị bệnh tim": worth checking with a doctor, because the usual question is about antibiotics
+taken before dental treatment.
+
+**The link.** A random code for one patient. It stops working once signed, or at the end of the clinic day.
+Until then whoever has it can read the patient's name, birth date, phone and answers.
+
+**Consequences.** New table `health_survey` (module 14), and `db/upgrades/2026-12-27-health-survey.sql` for a
+database in use. A second unauthenticated write, so `conventions.md` §15 changed. The answers and signature
+are stored, but staff cannot open them yet: that is the next change, then the questions in English.
+
+---
+
 ## 2026-12-27 — Khám răng lists every marked tooth, and saving does not leave it
 
 **Was.** Under the chart were "Hồ sơ răng 24", for the chosen tooth only, and "Lần khám này", for what was

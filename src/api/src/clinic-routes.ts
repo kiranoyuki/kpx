@@ -12,6 +12,7 @@ import { commissionRoutes } from './modules/commission/commission.routes.js'
 import { payrollRoutes } from './modules/payroll/payroll.routes.js'
 import { clinicalRoutes } from './modules/clinical/clinical.routes.js'
 import { deskRoutes } from './modules/desk/desk.routes.js'
+import { healthSurveyRoutes } from './modules/health-survey/health-survey.routes.js'
 import { inventoryRoutes } from './modules/inventory/inventory.routes.js'
 import { notificationRoutes } from './modules/notifications/notifications.routes.js'
 import { waitlistClinicRoutes } from './modules/waitlist/waitlist.clinic-routes.js'
@@ -24,6 +25,7 @@ import { visitRoutes } from './modules/visits/visits.routes.js'
 
 export const CLINIC_ROUTES: readonly GroupedRoutes[] = [
   peopleRoutes,
+  healthSurveyRoutes,
   schedulingRoutes,
   planningRoutes,
   clinicalRoutes,

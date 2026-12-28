@@ -1,7 +1,7 @@
 /**
  * The public waitlist routes (slice S17), under `/api/public`: no sign-in,
- * rate-limited per caller. Submitting is the system's only unauthenticated
- * write; the lookup tells a reference's status and nothing about the person.
+ * rate-limited per caller. Submitting is an unauthenticated write;
+ * the lookup tells a reference's status and nothing about the person.
  */
 
 import type { FastifyInstance } from 'fastify'

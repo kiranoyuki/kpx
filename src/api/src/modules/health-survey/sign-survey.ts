@@ -1,0 +1,50 @@
+/**
+ * The patient signs: the form is closed for good, and the clinic's own health
+ * record takes in their allergies, medicines and conditions, so the red
+ * warnings show from that moment. One write: signed with the record and its
+ * trail row (rule 127), or not signed.
+ *
+ * | Code                            | Field        | Status |
+ * |---------------------------------|--------------|--------|
+ * | `HEALTH_SURVEY_ANSWER_UNKNOWN`  | the question | 422    |
+ * | `HEALTH_SURVEY_INCOMPLETE`      | the question | 422    |
+ */
+
+import type { Transactor } from '@kpx/db'
+
+import type { Clock } from '../../shared/clock.js'
+import { unprocessable } from '../../shared/errors/AppError.js'
+import type { Ids } from '../../shared/ids.js'
+import { healthOf } from '../people/people.repository.js'
+import { writeHealth } from '../people/save-health.js'
+import { healthAfter, missingAnswers, type Answers } from './domain/answers.js'
+import { offeredAnswers } from './fill-survey.js'
+import { findOpenSurvey } from './find-open-survey.js'
+import { signRow } from './health-survey.repository.js'
+
+export interface SignSurveyInput {
+  answers: Answers
+  /** What the patient says is wrong in their name, birth date or phone. */
+  detailsNote: string | null
+  signer: 'Patient' | 'Guardian'
+  signerName: string | null
+  signature: string
+}
+
+export function signSurvey({ code, input, tx, clock, ids }: { code: string; input: SignSurveyInput; tx: Transactor; clock: Clock; ids: Ids }): { signed: true } {
+  const answers = offeredAnswers(input.answers)
+  return tx.write((t) => {
+    const at = clock.now()
+    const survey = findOpenSurvey(t, code, at)
+    const [missing] = missingAnswers(answers)
+    if (missing !== undefined) throw unprocessable('HEALTH_SURVEY_INCOMPLETE', undefined, missing)
+    // The questions are in Vietnamese only, so far.
+    signRow(t, survey.id, { ...input, answers, language: 'vi', at })
+
+    const before = healthOf(t, survey.patient_id)
+    const after = healthAfter({ allergies: before?.allergies ?? null, medications: before?.current_medications ?? null, conditions: before?.medical_conditions ?? null }, answers)
+    // The patient is who said it, so the entry is theirs.
+    writeHealth(t, { patientId: survey.patient_id, ...after, by: survey.person_id, at, ids, summary: 'Health record, from the form the patient signed' })
+    return { signed: true as const }
+  })
+}
