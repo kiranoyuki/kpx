@@ -203,6 +203,7 @@ test('the first service makes the plan, and the next ones join it', async ({ pag
   expect(plans).toHaveLength(1)
   await page.getByRole('link', { name: 'Services', exact: true }).click()
   await expect(page.getByTestId('plan-row')).toContainText('Two bad teeth')
+  await page.getByRole('button', { name: 'Items of Two bad teeth' }).click()
   await expect(page.getByTestId('service')).toHaveCount(2)
   await expect(newPlan).toBeVisible()
 })

@@ -66,6 +66,7 @@ the day one was opened there is no second: "Khám răng" writes on that one.
 Services are still added only on the hồ sơ (2026-12-27). The window now lists the open kế hoạch of that hồ sơ and
 a new one, and the usual one stays chosen: the one under way, else the newest. "Kế hoạch mới" on the services tab
 makes one in the hồ sơ in use. Every kế hoạch on the patient's page and on its own page names its hồ sơ.
+On that tab every kế hoạch starts closed; pressing its row shows its services.
 
 **Consequences.** New table `clinical_record` (module 4), named by every `tooth_condition` and `treatment_plan`.
 `db/upgrades/2026-12-28-clinical-records.sql` gives each patient of a database already in use one first hồ sơ,
