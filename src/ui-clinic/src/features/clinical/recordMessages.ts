@@ -3,8 +3,8 @@ import { defineMessages } from '../../shared/i18n/messages'
 export const recordMessages = defineMessages({
   en: {
     title: 'Clinical record', open: 'Open record', none: 'Nothing on the record yet.', noPlan: 'This patient has no open plan. Adding the first item creates one.',
-    chart: 'Tooth chart', showMilk: 'Show milk teeth', hideMilk: 'Hide milk teeth', 'legend.care': 'Needs treatment', 'legend.watch': 'Watching', 'legend.fixed': 'Restored', 'legend.noted': 'Only noted', 'legend.gone': 'Missing or not erupted', 'legend.planned': 'Has a service',
-    tooth: 'Tooth {code}', inPlan: 'has a service', toothRecord: 'On record for tooth {code}',
+    chart: 'Tooth chart', showMilk: 'Show milk teeth', hideMilk: 'Hide milk teeth', 'legend.care': 'Needs treatment', 'legend.watch': 'Watching', 'legend.fixed': 'Restored', 'legend.noted': 'Only noted', 'legend.gone': 'Missing or not erupted', 'legend.planned': 'In this plan', 'legend.served': 'Has a service',
+    tooth: 'Tooth {code}', inPlan: 'in this plan', served: 'has a service', toothRecord: 'On record for tooth {code}',
     state: 'Condition', work: 'Treatment', nothingHere: 'Nothing recorded on this tooth.', addItem: 'Add item', addToPlan: 'Add to plan', watching: 'Watching', mistake: 'Mistake',
     findings: 'Recorded conditions', 'col.tooth': 'Tooth', 'col.by': 'Recorded', unplanned: 'Not in any plan', noItem: 'No item', showWrong: 'Show {n} marked as mistakes', hideWrong: 'Hide mistakes', resolved: 'Treated', wrong: 'Mistake', noFindings: 'No condition recorded. Press “Exam” to start.',
     sessions: 'Sessions done', noSessions: 'No sessions yet.', nth: 'session {n}/{total}', noNote: 'No note', corrected: 'Corrected', materials: 'Materials: {list}', editNote: 'Edit note', addMaterial: 'Record material',
@@ -24,8 +24,8 @@ export const recordMessages = defineMessages({
   },
   vi: {
     title: 'Hồ sơ lâm sàng', open: 'Mở hồ sơ', none: 'Chưa ghi nhận tình trạng nào.', noPlan: 'Bệnh nhân chưa có dịch vụ điều trị đang mở. Khi thêm dịch vụ đầu tiên, kế hoạch sẽ được tạo cùng lúc.',
-    chart: 'Sơ đồ răng', showMilk: 'Hiện răng sữa', hideMilk: 'Ẩn răng sữa', 'legend.care': 'Cần điều trị', 'legend.watch': 'Theo dõi', 'legend.fixed': 'Đã phục hồi', 'legend.noted': 'Chỉ ghi nhận', 'legend.gone': 'Mất hoặc chưa mọc', 'legend.planned': 'Đã có dịch vụ',
-    tooth: 'Răng {code}', inPlan: 'đã có dịch vụ', toothRecord: 'Hồ sơ răng {code}',
+    chart: 'Sơ đồ răng', showMilk: 'Hiện răng sữa', hideMilk: 'Ẩn răng sữa', 'legend.care': 'Cần điều trị', 'legend.watch': 'Theo dõi', 'legend.fixed': 'Đã phục hồi', 'legend.noted': 'Chỉ ghi nhận', 'legend.gone': 'Mất hoặc chưa mọc', 'legend.planned': 'Đã có dịch vụ', 'legend.served': 'Đã có dịch vụ',
+    tooth: 'Răng {code}', inPlan: 'đã có dịch vụ', served: 'đã có dịch vụ', toothRecord: 'Hồ sơ răng {code}',
     state: 'Tình trạng', work: 'Điều trị', nothingHere: 'Chưa ghi nhận gì trên răng này.', addItem: 'Thêm dịch vụ', addToPlan: 'Thêm dịch vụ', watching: 'Theo dõi', mistake: 'Ghi nhầm',
     findings: 'Tình trạng đã ghi nhận', 'col.tooth': 'Răng', 'col.by': 'Ghi nhận', unplanned: 'Chưa có dịch vụ', noItem: 'Không có dịch vụ', showWrong: 'Hiện {n} mục ghi nhầm', hideWrong: 'Ẩn mục ghi nhầm', resolved: 'Đã xử lý', wrong: 'Ghi nhầm', noFindings: 'Chưa ghi nhận tình trạng nào. Bấm “Khám răng” để bắt đầu.',
     sessions: 'Các buổi đã làm', noSessions: 'Chưa có buổi điều trị nào.', nth: 'buổi {n}/{total}', noNote: 'Không có ghi chú', corrected: 'Đã sửa', materials: 'Vật tư: {list}', editNote: 'Sửa ghi chú', addMaterial: 'Ghi vật tư',

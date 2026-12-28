@@ -68,7 +68,7 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
   await dialog(page).getByRole('button', { name: /xoang II Lớn DV00065/ }).click()
   await save(page, 'Add to plan')
   await expect(page).toHaveURL(new RegExp(`/plans/${planId}/record/26$`))
-  await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Sâu răng S2 MO, class 1, has a service')
+  await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Sâu răng S2 MO, class 1, in this plan')
   await expect(panel.getByRole('button', { name: 'Add item' })).toBeVisible()
 
   // Worked from the record.
@@ -80,7 +80,7 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
   await dialog(page).getByLabel('What was done').fill('Shade A2.')
   await save(page, 'Save and finish the item')
 
-  await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Đã trám ở PK MO, has a service')
+  await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Đã trám ở PK MO, in this plan')
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(page.getByTestId('record-row').filter({ hasText: 'Sâu răng S2 MO' })).toContainText('Treated')
   const session = page.getByTestId('session-done')

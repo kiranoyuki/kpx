@@ -12,10 +12,12 @@ import { useFindingWords } from './useFindingWords'
 
 const LOOKS = ['care', 'watch', 'fixed', 'noted', 'gone'] as const
 
-export function Odontogram({ chart, planned, selected, milk, onPick, onFace }: {
+export function Odontogram({ chart, planned, anyPlan = false, selected, milk, onPick, onFace }: {
   chart: PatientChart
   /** Teeth the open plan works on; undefined when no plan is being read. */
   planned?: ReadonlySet<string> | undefined
+  /** They are the teeth of every open plan, as on the patient's page, not of the one being read. */
+  anyPlan?: boolean | undefined
   /** The tooth being read, or every tooth chosen to work on. */
   selected: string | readonly string[] | undefined
   milk: boolean
@@ -50,7 +52,7 @@ export function Odontogram({ chart, planned, selected, milk, onPick, onFace }: {
         <ToothArt code={code} marks={marks} types={types} />
         <button
           type="button" aria-pressed={on} disabled={onPick === undefined}
-          aria-label={[t('tooth', { code }), ...here.map((f) => words.state(f)), ...(mine ? [t('inPlan')] : [])].join(', ')}
+          aria-label={[t('tooth', { code }), ...here.map((f) => words.state(f)), ...(mine ? [t(anyPlan ? 'served' : 'inPlan')] : [])].join(', ')}
         >
           {code}
         </button>
@@ -67,7 +69,7 @@ export function Odontogram({ chart, planned, selected, milk, onPick, onFace }: {
       </div>
       <p className="k-legend">
         {LOOKS.map((l) => <span key={l}><i className={`k-${l}`} />{t(`legend.${l}`)}</span>)}
-        {planned !== undefined && <span><i className="k-planned" />{t('legend.planned')}</span>}
+        {planned !== undefined && <span><i className="k-planned" />{t(anyPlan ? 'legend.served' : 'legend.planned')}</span>}
       </p>
     </div>
   )

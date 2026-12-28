@@ -108,7 +108,7 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, opt
     <>
       {windows}
       <ExamSheet
-        personId={personId} chart={chart} options={options} plan={plan} lines={lines} onLines={keep} planned={planned} milkOn={milkOn} onMilk={setMilkOn}
+        personId={personId} chart={chart} options={options} plan={plan} lines={lines} onLines={keep} planned={planned} anyPlan={onPatient} milkOn={milkOn} onMilk={setMilkOn}
         tooth={selected ?? null} onTooth={(code) => { setExam(code === null); goTo(code) }}
         onAdd={(code, finding) => add(finding === undefined ? { tooth: code } : { tooth: code, finding })} onEdit={setEditing}
         onClose={() => { unsaved.delete(personId); setLines([]); setExam(false); goTo(null) }}
@@ -129,7 +129,7 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, opt
             </div>
           )}
         >
-          <Odontogram chart={chart} planned={planned} selected={undefined} milk={milkOn || milkNeeded} onPick={pick} />
+          <Odontogram chart={chart} planned={planned} anyPlan={onPatient} selected={undefined} milk={milkOn || milkNeeded} onPick={pick} />
         </Sheet>
 
         <Sheet
