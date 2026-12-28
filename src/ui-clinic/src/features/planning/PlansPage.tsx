@@ -17,15 +17,19 @@ const TABS = ['open', 'Draft', 'Active', 'Completed', 'Cancelled']
 /** The tabs whose plans the open one already shows. */
 const INSIDE_OPEN = ['Draft', 'Active']
 
+/** Tab, search, page and who is here live in the address, so Back from a plan returns to the same list. */
+const listAt = (params: URLSearchParams) => ({
+  tab: TABS.find((key) => key === params.get('status')) ?? 'open',
+  search: (params.get('q') ?? '').slice(0, 100),
+  page: /^[1-9]\d{0,5}$/.test(params.get('page') ?? '') ? Number(params.get('page')) : 1,
+  here: params.has(HERE),
+})
+
 export function PlansPage() {
   const t = useT(planMessages)
   const d = useT(deskMessages)
   const [params, setParams] = useSearchParams()
-  // Tab, search, page and who is here live in the address, so Back from a plan returns to the same list.
-  const tab = TABS.find((key) => key === params.get('status')) ?? 'open'
-  const search = (params.get('q') ?? '').slice(0, 100)
-  const page = /^[1-9]\d{0,5}$/.test(params.get('page') ?? '') ? Number(params.get('page')) : 1
-  const here = params.has(HERE)
+  const { tab, search, page, here } = listAt(params)
   const query = useClinic<PlanList>(`/desk/plans?${new URLSearchParams({ tab, search, page: String(page), here: String(here) }).toString()}`)
 
   // Links from before plans had pages of their own.
@@ -34,7 +38,8 @@ export function PlansPage() {
 
   /** Another tab, search or filter starts on its first page. */
   const show = (next: { tab?: string; search?: string; page?: number; here?: boolean }, replace = false) => {
-    const to = { tab, search, here, page: 1, ...next }
+    // From the address as it is now: a search asked a moment ago may not be drawn yet.
+    const to = { ...listAt(new URLSearchParams(window.location.search)), page: 1, ...next }
     setParams({ ...(to.tab === 'open' ? {} : { status: to.tab }), ...(to.search === '' ? {} : { q: to.search }), ...(to.here ? { [HERE]: '1' } : {}), ...(to.page === 1 ? {} : { page: String(to.page) }) }, { replace })
   }
   const nameOf = (key: string): string => (key === 'open' ? t('tab.open') : d.value('plan', key))
