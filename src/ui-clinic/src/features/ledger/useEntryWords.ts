@@ -1,7 +1,7 @@
 /** What one entry says, in the language of the screen. */
 
 import type { LedgerEntry } from '../../shared/desk/api'
-import { dayMonth, money } from '../../shared/desk/format'
+import { dayOf, money } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
@@ -19,7 +19,7 @@ export function useEntryWords() {
       : e.kind === 'CheckIn' || e.kind === 'CheckOut' ? e.kind
       : e.kind === 'Contact' && !['Reached', 'NoAnswer', 'CallbackRequested'].includes(e.event) ? 'Contact.other'
       : `${e.kind}.${e.event}`
-    const slot = e.kind.startsWith('Appointment') && e.detail !== null ? `${dayMonth(e.detail)} ${e.detail.slice(11, 16)}` : ''
+    const slot = e.kind.startsWith('Appointment') && e.detail !== null ? `${dayOf(e.detail)} ${e.detail.slice(11, 16)}` : ''
     const material = e.kind === 'Procedure' || e.kind === 'Session' ? e.detail : null
     return t(again as 'CheckIn', {
       subject: [nameOf(e.subject, e.subjectVi) || t('visit'), material].filter(Boolean).join(', '), detail: e.detail ?? '', slot,
