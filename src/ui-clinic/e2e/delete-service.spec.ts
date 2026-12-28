@@ -62,8 +62,8 @@ test('a service is deleted with one press for the reason, and its tooth waits ag
   await expect(history(page).first()).toContainText(name)
 
   // Empty, the tab says where services are added.
-  await expect(page.getByRole('main')).toContainText('No items yet. Add them in the Clinical record.')
-  await page.getByRole('main').locator('.k-empty').getByRole('link', { name: 'Clinical record' }).click()
+  await expect(page.getByRole('main')).toContainText(/No items yet\. Add on record \d\d\/\d{4}/)
+  await page.getByRole('main').locator('.k-empty').getByRole('link', { name: /^Add on record/ }).click()
   await expect(page).toHaveURL(new RegExp(`/plans/${planId}/record$`))
   await expect(page.getByTestId('record-row')).toContainText('Not in any plan')
   await expect(page.getByTestId('record-row').getByRole('button', { name: 'Add to plan' })).toBeVisible()
@@ -89,7 +89,7 @@ test('a cancelled plan still shows the services it had, and the next service ope
   // The record is the patient's own now, with everything to add from: beside the condition, and on its tooth.
   await page.getByRole('link', { name: 'Clinical record' }).click()
   await expect(page).toHaveURL(/\/patients\/[^/]+\/record$/)
-  await expect(page.getByText('This record has no open plan.')).toBeVisible()
+  await expect(page.getByTestId('record-plan')).toHaveText(/^Two services.*Cancelled$/)
   const row = page.getByTestId('record-row').filter({ hasText: 'Răng sâu O' })
   await expect(row.getByRole('button', { name: 'Add to plan' })).toBeVisible()
   await page.goto(`/plans/${planId}/record/16`)
@@ -102,12 +102,12 @@ test('a cancelled plan still shows the services it had, and the next service ope
   await page.getByRole('button', { name: 'Close', exact: true }).click()
 
   // From then on the patient's record works in the new plan, also when come to from the old one.
-  await expect(page.getByText('This record has no open plan.')).toHaveCount(0)
+  await expect(page.getByTestId('record-plan')).toHaveCount(2)
   const fresh = page.url()
   await page.goto(`/plans/${planId}`)
   await expect(items(page)).toHaveCount(2)
   await page.getByRole('link', { name: 'Clinical record' }).click()
   await expect(page).toHaveURL(fresh)
   await expect(row).toBeVisible()
-  await expect(page.getByText('This record has no open plan.')).toHaveCount(0)
+  await expect(page.getByTestId('record-plan')).toHaveCount(2)
 })
