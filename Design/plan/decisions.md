@@ -15,8 +15,9 @@ from a mockup:
 
 - **Own phone by QR code, or the clinic's tablet.** "Khai tiền sử" on the card in "Hôm nay" shows the code,
   and "Mở trên máy này" opens the same page there. It is also offered right after "Đăng ký bệnh nhân".
-- **Nine short pages by topic,** with the paper's own questions, numbers and confirmation text. Answers are
-  kept at every page, so a phone that was closed carries on.
+- **Eight pages by topic, about six questions each** (fuller medical pages at the owner's word, 2026-12-28), with
+  the paper's own questions, numbers and confirmation text. Answers are kept at every page, so a phone that
+  was closed carries on.
 - **It never holds up a visit.** A first visit with no form says "Chưa khai tiền sử"; "Lên ghế" works as before.
 - **HIV, mental health and addiction (medical 8, 16, 17) are for Bác sĩ and Quản lý.** They also have a third
   answer, "Nói riêng với bác sĩ". They are never copied to the health record, and no staff screen shows

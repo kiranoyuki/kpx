@@ -47,7 +47,7 @@ describe('the health survey', () => {
     expect(t.row('SELECT opened_by, questions_version FROM health_survey WHERE code = ?', code)).toEqual({ opened_by: 'u-rec01', questions_version: 1 })
     const [, form] = await t.patient('GET', code)
     expect(form).toMatchObject({ patient: { fullName: 'Trần Thị Mai', dateOfBirth: '1988-03-14', doctor: null }, today: '2026-09-04', answers: {} })
-    expect(form.pages).toHaveLength(9)
+    expect(form.pages).toHaveLength(8)
 
     expect(await t.patient('POST', `${code}/answers`, { answers: PENICILLIN })).toEqual([200, { answered: 1, total: 44 }])
     expect((await card(t, id)).survey).toEqual({ state: 'Open', answered: 1, total: 44 })

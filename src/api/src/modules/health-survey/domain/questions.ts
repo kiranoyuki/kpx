@@ -55,20 +55,18 @@ const PRIVATE: Partial<Question> = { choices: [YES, NO, IN_PERSON], notice: ['Ye
 const WOMEN: Partial<Question> = { choices: [YES, NO, NOT_APPLICABLE] }
 
 export const PAGES: readonly Page[] = [
-  { part: 'Medical', title: 'Sức khoẻ chung', questions: [
+  { part: 'Medical', title: 'Sức khoẻ chung và tim mạch', questions: [
     ask('m1', 'Bạn cảm thấy sức khoẻ của mình có tốt không?', 'Sức khoẻ không tốt', DESCRIBE, { opensOn: 'No', notice: ['No'] }),
     ask('m2', 'Hiện tại hoặc trong một năm qua bạn có cần chăm sóc sức khoẻ không?', 'Điều trị trong một năm qua', 'Bạn đã điều trị gì?'),
     ask('m3', 'Bạn có đang dùng thuốc gì không, kể cả thuốc tránh thai?', 'Đang dùng thuốc', 'Tên thuốc đang sử dụng'),
-  ] },
-  { part: 'Medical', title: 'Tim mạch, huyết áp, gan', questions: [
     ask('m4', 'Bạn đang có hoặc từng có bất kỳ vấn đề gì về tim mạch hay chảy máu không?', 'Tim mạch hoặc chảy máu'),
     ask('m5', 'Bạn đã từng nghe về tình trạng bạn có tiếng thổi tim không?', 'Tiếng thổi tim'),
     ask('m6', 'Bạn có dùng thuốc kháng sinh để điều trị bệnh tim không?', 'Kháng sinh vì bệnh tim'),
+  ] },
+  { part: 'Medical', title: 'Bệnh đang có hoặc từng mắc', questions: [
     ask('m7', 'Bạn đang có hoặc từng có tình trạng cao huyết áp không?', 'Cao huyết áp'),
     ask('m8', 'Bạn đã từng được chẩn đoán có dương tính HIV hay AIDS không?', 'HIV/AIDS', DESCRIBE, PRIVATE),
     ask('m9', 'Bạn có bị viêm gan hay bệnh về gan không?', 'Bệnh gan'),
-  ] },
-  { part: 'Medical', title: 'Bệnh từng mắc', questions: [
     ask('m10', 'Bạn có từng bị những vấn đề sau hay không?', 'Bệnh từng mắc', 'Bệnh khác', {
       hint: 'Sốt thấp khớp, hen suyễn, rối loạn máu, đái tháo đường, viêm khớp, lao, giang mai, đau tim, bệnh thận, rối loạn miễn dịch hoặc bệnh khác.',
       options: [
