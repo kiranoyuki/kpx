@@ -1,6 +1,7 @@
 import { buildApp } from './app.js'
 import { config } from './config.js'
 import { openDatabase } from '@kpx/db'
+import { createPictureFiles } from './platform/files/picture-files.js'
 import { CLINIC_ROUTES } from './clinic-routes.js'
 import { healthSurveyPublicRoutes } from './modules/health-survey/health-survey.routes.js'
 import { waitlistPublicRoutes } from './modules/waitlist/waitlist.routes.js'
@@ -12,6 +13,7 @@ const sqlite = openDatabase(config.databasePath)
 
 const app = buildApp({
   sqlite,
+  pictures: createPictureFiles(config.picturesPath),
   allowStubAuth: config.allowStubAuth,
   trustProxy: config.trustProxy,
   routes: {

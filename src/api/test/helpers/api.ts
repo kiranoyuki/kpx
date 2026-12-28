@@ -10,11 +10,14 @@
  * patient — the row a naive authorisation check gets wrong.
  */
 
+import { dirname, join } from 'node:path'
+
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from 'fastify'
 
 import { buildApp } from '../../src/app.js'
 import { FixedClock, type Clock } from '../../src/shared/clock.js'
 import { SeqIds, type Ids } from '../../src/shared/ids.js'
+import { createPictureFiles } from '../../src/platform/files/picture-files.js'
 import { ACTING_USER_HEADER } from '../../src/platform/auth/principal.js'
 import type { RouteGroups } from '../../src/routes.js'
 import { createTestDatabase, type TestDatabase, type TestDatabaseOptions } from './db.js'
@@ -25,6 +28,8 @@ export type TestInjectOptions = InjectOptions & { as?: string }
 export interface TestApi {
   app: FastifyInstance
   db: TestDatabase
+  /** Beside the database, and gone with it. */
+  picturesPath: string
   clock: Clock
   ids: Ids
   /** The seeded manager: the one staff login. */
@@ -69,10 +74,12 @@ function idFromView(db: TestDatabase, where: string): string {
 
 export function createTestApi(options: TestApiOptions = {}): TestApi {
   const db = createTestDatabase(options)
+  const picturesPath = join(dirname(db.path), 'pictures')
   const clock = options.clock ?? FixedClock(TEST_NOW)
   const ids = options.ids ?? SeqIds('test')
   const app = buildApp({
     sqlite: db.sqlite,
+    pictures: createPictureFiles(picturesPath),
     allowStubAuth: options.allowStubAuth ?? true,
     routes: options.routes,
     logger: options.logger ?? false,
@@ -84,6 +91,7 @@ export function createTestApi(options: TestApiOptions = {}): TestApi {
   return {
     app,
     db,
+    picturesPath,
     clock,
     ids,
     staffId: idFromView(db, "staff_portal = 'yes' AND role = 'Manager'"),

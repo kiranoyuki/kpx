@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createTestApi, type TestApi } from '../test/helpers/api.js'
+import { createPictureFiles } from './platform/files/picture-files.js'
 import { createTestDatabase, type TestDatabase } from '../test/helpers/db.js'
 import { buildApp } from './app.js'
 import type { RoutePlugin } from './routes.js'
@@ -78,7 +79,7 @@ describe('the stub-auth guard', () => {
   it('refuses to build the app when ALLOW_STUB_AUTH is not set', () => {
     const database = (db = createTestDatabase({ seed: false }))
 
-    expect(() => buildApp({ sqlite: database.sqlite, allowStubAuth: false })).toThrow(
+    expect(() => buildApp({ sqlite: database.sqlite, pictures: createPictureFiles('/nowhere'), allowStubAuth: false })).toThrow(
       /ALLOW_STUB_AUTH/,
     )
   })
@@ -86,7 +87,7 @@ describe('the stub-auth guard', () => {
   it('names the reason, so the failure is actionable', () => {
     const database = (db = createTestDatabase({ seed: false }))
 
-    expect(() => buildApp({ sqlite: database.sqlite, allowStubAuth: false })).toThrow(
+    expect(() => buildApp({ sqlite: database.sqlite, pictures: createPictureFiles('/nowhere'), allowStubAuth: false })).toThrow(
       /X-Acting-User/,
     )
   })

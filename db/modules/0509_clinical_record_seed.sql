@@ -78,13 +78,6 @@ INSERT INTO procedure_tooth (id, procedure_id, tooth_code, surfaces, addresses_c
 ('pt-11','pr-10','16',NULL,'tc-15',NULL,NULL),
 ('pt-12','pr-10','26',NULL,'tc-16',NULL,NULL);
 
--- ------------------------------------------------------------------- media --
-INSERT INTO patient_media (id, patient_id, type, stage, file_url, taken_at, uploaded_by, procedure_id, notes) VALUES
-('pm-01','pp-01','CBCT',      'Before','s3://kpx/media/pp-01/cbct-20260825.dcm','2026-08-25','u-ast01','pr-01','Bone volume assessment for #46 implant.'),
-('pm-02','pp-01','Xray',      'After', 's3://kpx/media/pp-01/pa-46-20260828.jpg','2026-08-28','u-ast01','pr-02','Post-extraction periapical.'),
-('pm-03','pp-03','Xray',      'Before','s3://kpx/media/pp-03/pa-36-20260828.jpg','2026-08-28','u-ast01','pr-07','Periapical #36 showing pulpal involvement.'),
-('pm-04','pp-05','Photograph','Before','s3://kpx/media/pp-05/shade-20260831.jpg','2026-08-31','u-ast01','pr-11','Baseline shade for whitening.');
-
 -- ---------------------------------------------------------------- sessions --
 -- billable_amount is NULL throughout: nothing has been invoiced, so no price
 -- has bound. Module 6 fills these as invoice lines are created.

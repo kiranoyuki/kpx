@@ -18,6 +18,7 @@ import { notificationRoutes } from './modules/notifications/notifications.routes
 import { waitlistClinicRoutes } from './modules/waitlist/waitlist.clinic-routes.js'
 import { ledgerRoutes } from './modules/ledger/ledger.routes.js'
 import { peopleRoutes } from './modules/people/people.routes.js'
+import { pictureRoutes } from './modules/pictures/pictures.routes.js'
 import { planningRoutes } from './modules/planning/planning.routes.js'
 import { schedulingRoutes } from './modules/scheduling/scheduling.routes.js'
 import { followUpRoutes } from './modules/visits/follow-ups.routes.js'
@@ -29,6 +30,7 @@ export const CLINIC_ROUTES: readonly GroupedRoutes[] = [
   schedulingRoutes,
   planningRoutes,
   clinicalRoutes,
+  pictureRoutes,
   billingRoutes,
   visitRoutes,
   followUpRoutes,

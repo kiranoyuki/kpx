@@ -9,9 +9,8 @@
  *    trail row on that record, with the receptionist as who did it.
  * 2. *Inventory* — the source is scanned for every statement that writes a
  *    clinical table. Each writer must be on the list below, and every use case
- *    calling one must also append a trail row. PatientMedia has no
- *    writer yet: the day one lands, this test fails until it is listed and
- *    logged.
+ *    calling one must also append a trail row. The routes that write a
+ *    PatientMedia are called in `pictures.api.test.ts`.
  *
  * **No route mutates the trail** (rule 129): there is a GET and nothing else.
  */
@@ -126,7 +125,10 @@ function writersOf(table: string): string[] {
  */
 const WRITERS: Record<(typeof CLINICAL_TABLES)[number], Record<string, 'logged' | 'price, not clinical data' | 'logged by the completion in the same write'>> = {
   health_record: { 'modules/people/people.repository.ts#putHealth': 'logged' },
-  patient_media: {},
+  patient_media: {
+    'modules/pictures/pictures.repository.ts#insertPicture': 'logged',
+    'modules/pictures/pictures.repository.ts#setPictureStatus': 'logged',
+  },
   tooth_condition: {
     'modules/clinical/clinical.repository.ts#insertFinding': 'logged',
     'modules/clinical/clinical.repository.ts#markFindingEnteredInError': 'logged',
@@ -149,10 +151,6 @@ describe('127 — the write-path inventory', () => {
     expect(writersOf(table).sort()).toEqual(Object.keys(WRITERS[table]).sort())
   })
 
-  it('PatientMedia: no write path exists yet, so none can skip the trail', () => {
-    expect(writersOf('patient_media')).toEqual([])
-  })
-
   it('every use case that calls a logged writer also appends a trail row', () => {
     const logged = CLINICAL_TABLES.flatMap((table) =>
       Object.entries(WRITERS[table]).flatMap(([writer, kind]) => (kind === 'logged' ? [writer.split('#')[1] ?? ''] : [])),
@@ -173,6 +171,9 @@ describe('127 — the write-path inventory', () => {
       'modules/clinical/start-session.ts',
       'modules/ledger/correct-attribution.ts',
       'modules/people/save-health.ts',
+      'modules/pictures/add-picture.ts',
+      'modules/pictures/correct-picture.ts',
+      'modules/pictures/mark-picture-entered-in-error.ts',
       'modules/planning/record-decision.ts',
     ])
     for (const file of callers) expect(readFileSync(file, 'utf8')).toMatch(/\bappendClinicalEntry\(t,/)
