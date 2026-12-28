@@ -172,6 +172,8 @@ export const usePatientList = () => useClinic<{ patients: PatientEntry[] }>('/de
 export interface PlanEntry {
   id: string
   personId: string
+  /** The clinical record it was made in, for good. */
+  record: { id: string; openedAt: string; inUse: boolean }
   patientName: string
   doctorId: string
   doctorUserId: string

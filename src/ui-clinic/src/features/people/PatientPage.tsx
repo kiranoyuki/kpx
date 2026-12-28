@@ -19,6 +19,7 @@ import { UnbilledList } from '../cashier/CashierPage'
 import { useMoneyForms } from '../cashier/useMoneyForms'
 import type { PatientChart } from '../clinical/api'
 import { recordMessages } from '../clinical/recordMessages'
+import { useChart, useWholeChart } from '../clinical/records'
 import { isCurrent, isTreated, unplanned } from '../clinical/teeth'
 import { useFindingWords } from '../clinical/useFindingWords'
 import { LedgerList } from '../ledger/LedgerList'
@@ -56,7 +57,8 @@ function OnePatient({ personId }: { personId: string }) {
   const d = useT(deskMessages)
   const query = useClinic<Patient>(`/desk/patients/${personId}`)
   const plans = useClinic<{ plans: PlanEntry[] }>(`/patients/${personId}/plans`)
-  const chart = useClinic<PatientChart>(`/patients/${personId}/chart`)
+  const chart = useChart(personId)
+  const whole = useWholeChart(personId)
   const seesMoney = useSeesMoney()
   const tabs = TABS.filter((x) => x !== 'payments' || seesMoney)
   const tab = at === '' ? 'all' : tabs.find((x) => x === at && x !== 'all')
@@ -73,7 +75,7 @@ function OnePatient({ personId }: { personId: string }) {
       {tab === 'health' && <div className="k-stack"><HealthSheet personId={p.id} /><SurveySheet personId={p.id} /></div>}
       {tab === 'record' && <TeethTab personId={p.id} plans={plans} tooth={tooth} />}
       {tab === 'services' && <ServicesTab personId={p.id} plans={plans} />}
-      {tab === 'sessions' && <SessionsTab chart={chart} />}
+      {tab === 'sessions' && <SessionsTab chart={whole} />}
       {tab === 'payments' && <div className="k-stack"><Money patient={p} /></div>}
       {tab === 'appointments' && <AppointmentsTab personId={p.id} patient={p.fullName} appointments={p.appointments} />}
       {tab === 'entries' && <EntriesTab personId={p.id} />}
@@ -127,7 +129,7 @@ function Card({ patient: p, plans, chart, tabs, tab }: { patient: Patient; plans
   )
 }
 
-function Overview({ patient: p, plans, chart }: { patient: Patient; plans: Plans; chart: ReturnType<typeof useClinic<PatientChart>> }) {
+function Overview({ patient: p, plans, chart }: { patient: Patient; plans: Plans; chart: ReturnType<typeof useChart> }) {
   const t = useT(patientMessages)
   const d = useT(deskMessages)
   const r = useT(recordMessages)

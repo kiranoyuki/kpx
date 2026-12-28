@@ -7,6 +7,9 @@ type Chart = Pick<PatientChart, 'findings' | 'procedureTeeth' | 'procedures'>
 const OPEN_ITEM = ['Proposed', 'Accepted', 'Scheduled', 'InProgress']
 const OPEN_PLAN = ['Draft', 'PendingApproval', 'Active']
 
+/** Only what belongs to the record shown. The whole chart also has the services of the patient's other records, for the sessions done. */
+export const ofRecord = (chart: PatientChart): PatientChart => ({ ...chart, procedures: chart.procedures.filter((p) => p.onRecord) })
+
 /** On the tooth now: not yet treated, and not a mistake. */
 export const isCurrent = (f: ChartFinding): boolean => f.status === 'Active' || f.status === 'Monitoring'
 

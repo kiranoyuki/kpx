@@ -1,0 +1,159 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/**
+ * Several clinical records for one patient (`decisions.md`, 2026-12-28): a new
+ * one starts empty, the one before it is only read, and somebody back after a
+ * year or more is offered a new one. Each test registers its own patient.
+ */
+
+const AS = { 'X-Acting-User': 'u-mgr01' }
+const main = (page: Page) => page.getByRole('main')
+const dialog = (page: Page) => page.getByRole('dialog')
+const chart = (page: Page) => page.getByRole('group', { name: 'Tooth chart' })
+const tooth = (page: Page, code: string) => chart(page).getByRole('button', { name: new RegExp(`^Tooth ${code}(?!.* surface$)`) })
+const records = (page: Page) => page.getByRole('navigation', { name: 'Clinical records' }).getByRole('link')
+const rows = (page: Page) => page.getByTestId('record-row')
+const button = (page: Page, name: string) => main(page).getByRole('button', { name, exact: true })
+
+async function post(page: Page, path: string, data: object): Promise<{ id: string }> {
+  const answer = await page.request.post(`/api/clinic${path}`, { headers: AS, data })
+  expect(answer.ok(), `${path}: ${await answer.text()}`).toBe(true)
+  return (await answer.json()) as { id: string }
+}
+
+/** With a crack on 26 and a plan for it. */
+async function patient(page: Page): Promise<{ id: string; planId: string }> {
+  const stamp = String(Date.now()).slice(-8)
+  const { id } = await post(page, '/patients', { fullName: `Records ${stamp}`, phone: `07${stamp}` })
+  await post(page, `/patients/${id}/findings`, { findings: [{ toothCode: '26', conditionType: 'Crack' }] })
+  const plan = await post(page, '/plans', { personId: id, doctorId: 'st-doc01', title: 'The old plan', paymentMode: 'PerSession' })
+  return { id, planId: plan.id }
+}
+
+interface Chart { records: Array<{ openedAt: string }>; record: { openedAt: string; inUse: boolean } | null; away: { years: number; lastHere: string } | null }
+/** As it will be in three years: the API reads the real clock, so what it says of the first record is moved back. */
+async function threeYearsOn(page: Page): Promise<void> {
+  const back = (r: { openedAt: string }) => { r.openedAt = `${String(Number(r.openedAt.slice(0, 4)) - 3)}${r.openedAt.slice(4)}` }
+  await page.route('**/api/clinic/patients/*/chart*', async (route) => {
+    const answer = await route.fetch()
+    const body = await answer.json() as Chart
+    const [first] = body.records.slice(-1)
+    if (first !== undefined) back(first)
+    if (body.record !== null && (body.records.length === 1 || !body.record.inUse)) back(body.record)
+    if (body.records.length === 1 && body.record !== null) body.away = { years: 3, lastHere: body.record.openedAt.slice(0, 10) }
+    await route.fulfill({ response: answer, json: body })
+  })
+}
+
+async function choose(page: Page, name: string): Promise<void> {
+  await page.getByRole('searchbox', { name: 'Find a condition' }).fill(name)
+  await page.getByRole('group', { name: 'Condition', exact: true }).getByRole('button', { name: new RegExp(`${name}$`) }).click()
+}
+
+test('a new record starts empty, and once it is saved the old one can only be read', async ({ page }) => {
+  const { id, planId } = await patient(page)
+  await threeYearsOn(page)
+  await page.goto(`/patients/${id}/record`)
+  await expect(records(page)).toHaveCount(1)
+  await expect(main(page)).toContainText('The patient is back. Years away: 3.')
+
+  // What it does is said first, and going back changes nothing.
+  await button(page, 'New record').click()
+  await expect(dialog(page)).toContainText(/Once the new record is saved, record \d\d\/\d{4} can only be read/)
+  await expect(dialog(page)).toContainText('The new record starts empty.')
+  await dialog(page).getByRole('button', { name: 'Go back' }).click()
+  await expect(rows(page)).toHaveCount(1)
+
+  await button(page, 'New record').click()
+  await dialog(page).getByRole('button', { name: 'Open a new record' }).click()
+  await expect(main(page).getByRole('heading', { name: /^New record \d\d\/\d{4}$/ })).toBeVisible()
+  await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26')
+  await choose(page, 'Mất răng')
+  await tooth(page, '36').click()
+  // Saved whole: a line has no button of its own, and services come after.
+  await expect(page.getByTestId('exam-line')).toHaveCount(1)
+  await expect(button(page, 'Save')).toHaveCount(0)
+  await expect(page.getByTestId('exam-line')).toContainText('Save the record first')
+
+  // Still there after a look at another page. The old one can still be written on until this is saved.
+  await page.getByRole('link', { name: 'Services', exact: true }).click()
+  await page.getByRole('link', { name: /^Teeth/ }).click()
+  await expect(page.getByTestId('exam-line')).toHaveCount(1)
+  await main(page).getByRole('button', { name: /^Save record/ }).click()
+
+  await expect(records(page)).toHaveCount(2)
+  await expect(records(page).first()).toHaveAttribute('aria-current', 'true')
+  await expect(records(page).first()).toContainText('In use')
+  await expect(rows(page)).toHaveCount(1)
+  await expect(tooth(page, '36')).toHaveAccessibleName('Tooth 36, Mất răng')
+  await expect(main(page)).not.toContainText('The patient is back.')
+  await expect(main(page)).toContainText('This record has no open plan.')
+
+  await records(page).nth(1).click()
+  await expect(page).toHaveURL(/\?record=/)
+  await expect(main(page)).toContainText('You are reading an older record. It can no longer be changed.')
+  await expect(rows(page)).toHaveCount(1)
+  await expect(tooth(page, '26')).toHaveAccessibleName(/^Tooth 26, Nứt răng/)
+  await expect(tooth(page, '26')).toBeDisabled()
+  for (const name of ['Exam', 'Add item', 'Add to plan']) await expect(button(page, name)).toHaveCount(0)
+  await main(page).getByRole('link', { name: 'Go to the record in use' }).click()
+  await expect(button(page, 'Exam')).toBeVisible()
+
+  // The plan made in the old one shows that one.
+  await page.goto(`/plans/${planId}/record`)
+  await expect(main(page)).toContainText('You are reading an older record.')
+  await expect(rows(page)).toContainText('Nứt răng')
+})
+
+test('a mouth with nothing to record is saved as well, for a new patient and for one who is back', async ({ page }) => {
+  const stamp = String(Date.now()).slice(-8)
+  const { id } = await post(page, '/patients', { fullName: `Healthy ${stamp}`, phone: `06${stamp}` })
+  await threeYearsOn(page)
+  await page.goto(`/patients/${id}/record`)
+  await expect(records(page)).toHaveCount(0)
+  await button(page, 'Exam').click()
+  await main(page).getByRole('button', { name: /^Save record/ }).click()
+  await expect(records(page)).toHaveCount(1)
+  await expect(main(page)).toContainText('No condition recorded.')
+
+  await button(page, 'New record').click()
+  await dialog(page).getByRole('button', { name: 'Open a new record' }).click()
+  await expect(main(page)).toContainText('It can be saved with no condition.')
+  await main(page).getByRole('button', { name: /^Save record/ }).click()
+  await expect(records(page)).toHaveCount(2)
+})
+
+test('after years away, writing on the old record is asked about first, once', async ({ page }) => {
+  const { id, planId } = await patient(page)
+  await threeYearsOn(page)
+  await page.goto(`/patients/${id}/record`)
+  await tooth(page, '16').click()
+  await expect(dialog(page)).toContainText('The patient is back. Years away: 3')
+  await dialog(page).getByRole('button', { name: 'Close' }).click()
+  await expect(dialog(page)).toBeHidden()
+  await expect(page).toHaveURL(new RegExp(`/patients/${id}/record$`))
+
+  await button(page, 'Add item').click()
+  await dialog(page).getByRole('button', { name: /^Write on record/ }).click()
+  await expect(page.getByTestId('add-service')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await tooth(page, '16').click()
+  await expect(main(page).getByRole('heading', { name: 'Exam', exact: true })).toBeVisible()
+  await expect(dialog(page)).toBeHidden()
+
+  // From its plan, it leads to the patient's own page.
+  await page.goto(`/plans/${planId}/record`)
+  await button(page, 'Exam').click()
+  await dialog(page).getByRole('button', { name: 'Open a new record' }).click()
+  await expect(page).toHaveURL(new RegExp(`/patients/${id}/record$`))
+  await expect(main(page).getByRole('heading', { name: /^New record/ })).toBeVisible()
+})
+
+test('a second record on the same day is not offered', async ({ page }) => {
+  const { id } = await patient(page)
+  await page.goto(`/patients/${id}/record`)
+  await expect(main(page)).not.toContainText('The patient is back.')
+  await button(page, 'New record').click()
+  await expect(page.getByText(/^Record \d\d\/\d{4} was opened today\./)).toBeVisible()
+  await expect(dialog(page)).toHaveCount(0)
+})

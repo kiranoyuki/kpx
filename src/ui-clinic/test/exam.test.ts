@@ -83,7 +83,7 @@ describe('pressing the list with a tooth chosen', () => {
 describe('the chart during an exam', () => {
   const decay = type('Caries', { name: 'Răng sâu', bySurface: true })
   const onRecord: ChartFinding = { ...lineOf('old', '17', decay), surfaces: 'O', decayLevel: 2, grade: 1 }
-  const chart = (over: Partial<PatientChart> = {}): PatientChart => ({ personId: 'u', patientId: 'p', patientName: 'Ngọc', openVisit: null, findings: [onRecord], procedures: [], procedureTeeth: [], ...over })
+  const chart = (over: Partial<PatientChart> = {}): PatientChart => ({ personId: 'u', patientId: 'p', patientName: 'Ngọc', openVisit: null, record: null, records: [], away: null, findings: [onRecord], procedures: [], procedureTeeth: [], ...over })
   const found = press([], caries, back, 'M', null)
 
   it('shows a condition found again as the one line it will be', () => {
@@ -93,7 +93,7 @@ describe('the chart during an exam', () => {
 
   it('keeps what was treated, or marked as a mistake, apart from the new line', () => {
     const treated = chart({
-      procedures: [{ id: 'filling', planId: 'x', planTitle: 'Plan', planStatus: 'Active', sequence: 1, service: 'Filling', serviceVi: null, material: null, area: null, quantity: 1, toothScope: 'SingleTooth', leavesSomething: true, usualWork: 'Filling', status: 'Completed', plannedSessions: 1, linkable: false, unlinkable: false, sessions: [], materials: [] }],
+      procedures: [{ id: 'filling', planId: 'x', onRecord: true, planTitle: 'Plan', planStatus: 'Active', sequence: 1, service: 'Filling', serviceVi: null, material: null, area: null, quantity: 1, toothScope: 'SingleTooth', leavesSomething: true, usualWork: 'Filling', status: 'Completed', plannedSessions: 1, linkable: false, unlinkable: false, sessions: [], materials: [] }],
       procedureTeeth: [{ id: 'l', procedureId: 'filling', toothCode: '17', surfaces: 'O', addressesConditionId: 'old', role: null, service: 'Filling', procedureStatus: 'Completed', planned: true }],
     })
     expect(withExam(treated, found, [back]).findings.map((f) => f.id)).toEqual(['old', '17-Caries'])
@@ -105,7 +105,7 @@ describe('changing what is on record', () => {
   const onRecord = (type: ConditionType, over: Partial<ChartFinding> = {}): ChartFinding => ({ ...lineOf(`f-${type.value}`, '17', type), ...over })
   const decay = onRecord(caries.type, { surfaces: 'O' })
   const loose = onRecord(mobility.type, { grade: 1, note: 'Since May' })
-  const chart: PatientChart = { personId: 'u', patientId: 'p', patientName: 'Ngọc', openVisit: null, findings: [decay, loose], procedures: [], procedureTeeth: [] }
+  const chart: PatientChart = { personId: 'u', patientId: 'p', patientName: 'Ngọc', openVisit: null, record: null, records: [], away: null, findings: [decay, loose], procedures: [], procedureTeeth: [] }
 
   it('starts from what is there, and is one row with it', () => {
     const lines = pressAgain(decay, [], s2, back, 'D', null) ?? []
