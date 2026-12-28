@@ -5,6 +5,29 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-28 — The clinic keeps its own price list ("Bảng giá")
+
+**Was.** The 293 services in use had no price except Khám và tư vấn, and a price could only be put in by hand in the
+database. Any service with a price was shown on the patients' own site.
+
+**Now.** Quản lý types the prices in KPX. The owner chose from a mockup:
+
+- **A price is never rewritten.** A new one is a new row that says from which day it counts, who typed it and when.
+  Of two for the same day the one typed last counts, which is how a slip is put right. A day that has passed is
+  refused.
+- **A price that has not started can be taken back.** That is a row as well, and says the day has no price of its own.
+  Whatever is in force before it goes on, also when it is changed in the meantime.
+- **A new price counts for everything not on an invoice yet**, also for what a patient has already agreed to. An
+  invoice keeps the price it was made with.
+- **Patients see only Khám và tư vấn, as before.** A service is on their site because it is marked for them
+  (`service_category.shown_to_patients`), not because it has a price. The same goes for what they can ask for.
+
+**Consequences.** `price_list` gains `set_at` and `taken_back`; the prices from before have no time and come before any
+typed for the same day. `db/upgrades/2026-12-28-price-list.sql` brings a database already in use there. Which price is
+in force is decided in one place, `services/domain/prices.ts`, for the price list, a plan and an invoice alike.
+
+---
+
 ## 2026-12-28 — Prices include VAT
 
 **Was.** A price was before VAT, and 10% came on top on the invoice: 500.000 was 550.000 to pay. A plan said

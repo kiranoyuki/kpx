@@ -168,6 +168,10 @@ export const CATALOGUE = {
   LINE_ALREADY_BILLED: { rule: null, en: 'that work is already on an invoice', vi: 'công việc đó đã có trên một hoá đơn' },
   /** No price in force for the service and material on the billing date */
   LINE_PRICE_NOT_SET: { rule: null, en: 'that service has no price in force; set one in the price list first', vi: 'dịch vụ đó chưa có giá đang áp dụng; hãy đặt giá trong bảng giá trước' },
+  /** A price counts from a day that has not passed: what was charged before was right at the time */
+  PRICE_DATE_PAST: { rule: null, en: 'a price can only start today or later', vi: 'giá chỉ áp dụng được từ hôm nay trở đi' },
+  /** Only a price that has not started can be taken back; one that counts is followed by another */
+  PRICE_IN_FORCE: { rule: null, en: 'that price already counts; set a new one instead', vi: 'giá này đã áp dụng; hãy đặt giá mới' },
   /** The pricing basis counts teeth or surfaces and none are linked */
   LINE_QUANTITY_UNKNOWN: { rule: null, en: 'that service is priced per tooth or surface, and the procedure has none linked', vi: 'dịch vụ đó tính giá theo răng hoặc theo mặt răng, nhưng thủ thuật chưa gắn răng nào' },
   /** A session numbered past the procedure's planned sessions has no share of the price */

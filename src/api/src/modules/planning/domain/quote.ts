@@ -9,7 +9,7 @@
  *
  * | Step       | Source                                                         |
  * |------------|----------------------------------------------------------------|
- * | unit price | `price_list` for (service, material, today), base as fallback  |
+ * | unit price | the caller's: `services/domain/prices.ts`, on the day          |
  * | quantity   | the category's pricing basis against the procedure's teeth     |
  * | VAT        | inside the price (ruling 2026-12-28), at the category's rate   |
  * | due        | `Upfront`: in full at acceptance. `PerSession`: split across   |
@@ -23,36 +23,6 @@ import { allocate, multiply, sum, vatWithin, type BasisPoints, type Vnd } from '
 
 export type PricingBasis = 'PerProcedure' | 'PerTooth' | 'PerSurface' | 'PerQuadrant' | 'PerUnit'
 export type PaymentMode = 'Upfront' | 'PerSession'
-
-export interface PriceRow {
-  /** Null is the category's base price. */
-  materialOptionId: string | null
-  unitPriceVnd: Vnd
-  /** Clinic-local `YYYY-MM-DD`. */
-  effectiveFrom: string
-}
-
-/**
- * The price in force on `today` — `v_current_price`'s rule, without its
- * `date('now')`: the material's own row beats the base row, and the latest
- * effective date wins within each. Undefined when nothing is priced yet.
- */
-export function resolveUnitPrice(
-  rows: readonly PriceRow[],
-  materialOptionId: string | null,
-  today: string,
-): Vnd | undefined {
-  const inForce = rows.filter(
-    (row) =>
-      row.effectiveFrom <= today &&
-      (row.materialOptionId === null || row.materialOptionId === materialOptionId),
-  )
-  const latest = (own: boolean) =>
-    inForce
-      .filter((row) => (row.materialOptionId !== null) === own)
-      .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? 1 : -1))[0]
-  return (latest(true) ?? latest(false))?.unitPriceVnd
-}
 
 export interface ToothLink {
   toothCode: string

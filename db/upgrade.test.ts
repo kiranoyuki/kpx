@@ -55,6 +55,13 @@ const withoutRecords = () => {
   db.pragma('legacy_alter_table = OFF')
   db.pragma('foreign_keys = ON')
 }
+const PRICE_LIST = '2026-12-28-price-list'
+/** As it was with one price for each day, and every priced service shown to patients. */
+const withoutPriceList = () => db.exec(`DROP VIEW v_current_price; DROP INDEX uq_price_base; DROP INDEX uq_price_material;
+  ALTER TABLE price_list DROP COLUMN set_at; ALTER TABLE price_list DROP COLUMN taken_back; ALTER TABLE service_category DROP COLUMN shown_to_patients;
+  CREATE UNIQUE INDEX uq_price_base ON price_list(service_category_id, effective_from) WHERE material_option_id IS NULL;
+  CREATE UNIQUE INDEX uq_price_material ON price_list(service_category_id, material_option_id, effective_from) WHERE material_option_id IS NOT NULL;
+  CREATE VIEW v_current_price AS SELECT id AS service_category_id FROM service_category;`)
 const contents = () => TABLES.map((table) => db.prepare(`SELECT * FROM ${table} ORDER BY id`).all())
 
 describe('2026-12-23-patient-decides', () => {
@@ -150,6 +157,7 @@ describe('2026-12-26-clinic-services', () => {
 
   /** As it was with KPX's nine services: names unique, and what they leave listed in the table. */
   const before = () => {
+    withoutPriceList()
     db.pragma('foreign_keys = OFF')
     db.pragma('legacy_alter_table = ON')
     db.exec(`DELETE FROM service_category WHERE code IS NOT NULL;
@@ -164,15 +172,16 @@ describe('2026-12-26-clinic-services', () => {
     db.pragma('foreign_keys = ON')
   }
 
-  it('ends, with the one for the picker, as a fresh build is; every price, plan item and rule still has its own', () => {
+  it('ends, with the ones for the picker and the price list, as a fresh build is; every price, plan item and rule still has its own', () => {
     const fresh = [plainSchema(), rows()]
     before()
     expect(plainSchema()).not.toEqual(fresh[0])
 
     const ran = upgrade(SERVICES)
     expect([ran.status, ran.stderr]).toEqual([0, ''])
-    expect(plainSchema()).toEqual(fresh[0])
     expect(upgrade('2026-12-26-service-picker').status).toBe(0)
+    expect(upgrade(PRICE_LIST).status).toBe(0)
+    expect(plainSchema()).toEqual(fresh[0])
     expect(rows()).toEqual(fresh[1])
   })
 
@@ -363,5 +372,26 @@ describe('2026-12-28-vat-included', () => {
     const done = [plainSchema(), rows()]
     expect(upgrade(VAT).status).toBe(1)
     expect([plainSchema(), rows()]).toEqual(done)
+  })
+})
+
+describe(PRICE_LIST, () => {
+  const rows = () => ['service_category', 'price_list'].map((table) => db.prepare(`SELECT * FROM ${table} ORDER BY id`).all())
+
+  it('ends as a fresh build is: every price as it was, and only Khám và tư vấn for patients', () => {
+    const fresh = [plainSchema(), rows()]
+    withoutPriceList()
+    expect(plainSchema()).not.toEqual(fresh[0])
+    const ran = upgrade(PRICE_LIST)
+    expect([ran.status, ran.stderr]).toEqual([0, ''])
+    expect([plainSchema(), rows()]).toEqual(fresh)
+    expect(db.prepare('SELECT id FROM service_category WHERE shown_to_patients = 1').pluck().all()).toEqual(['sc-01'])
+  })
+
+  it('changes nothing when it has already run', () => {
+    db.exec("INSERT INTO price_list (id, service_category_id, unit_price, effective_from, set_by, set_at) VALUES ('p-1', 'dv00049', 300000, '2026-12-28', 'u-mgr01', '2026-12-28T03:00:00.000Z')")
+    const was = [plainSchema(), rows()]
+    expect(upgrade(PRICE_LIST)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
+    expect([plainSchema(), rows()]).toEqual(was)
   })
 })

@@ -12,10 +12,12 @@ import type { Transactor, Tx } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import { multiply, type Vnd } from '../../shared/money.js'
 import { clinicDateOf, instantOfStored } from '../../shared/time.js'
+import { resolveUnitPrice } from '../services/domain/prices.js'
+import { pricesFor } from '../services/services.repository.js'
 import { canonicalStamp, nextStatuses, type ProcedureStatus } from './domain/decision-chain.js'
 import { nextPlanStatuses, type PlanStatus } from './domain/plan-chain.js'
 import { nextStep, progressOf, standing, type NextStep, type PlanProgress, type SummaryItem } from './domain/plan-summary.js'
-import { quantityFor, resolveUnitPrice, type PricingBasis } from './domain/quote.js'
+import { quantityFor, type PricingBasis } from './domain/quote.js'
 import { allergiesOf, itemsOfPlans, nextVisitsOf, openSessionsOf, planSteps, vatAddedOn, type NextVisitRow, type PlanItemRow } from './plan-reads.repository.js'
 import {
   allPlans,
@@ -26,7 +28,6 @@ import {
   listMaterials,
   listServices,
   plansForPerson,
-  pricesFor,
   teethFor,
   trailOf,
   type PlanRow,
@@ -92,7 +93,7 @@ interface PricedItem extends SummaryItem {
 function pricedItems(t: Tx, planIds: readonly string[], today: string): Map<string, PricedItem[]> {
   const rows = itemsOfPlans(t, planIds)
   const ids = rows.map((r) => r.id)
-  const prices = ids.length === 0 ? [] : pricesFor(t, [...new Set(rows.map((r) => r.service_category_id))])
+  const prices = pricesFor(t, [...new Set(rows.map((r) => r.service_category_id))])
   const teeth = ids.length === 0 ? [] : teethFor(t, ids)
   const visits = nextVisitsOf(t, ids, today)
   const vatAdded = vatAddedOn(t, ids)
@@ -100,8 +101,7 @@ function pricedItems(t: Tx, planIds: readonly string[], today: string): Map<stri
   for (const row of rows) {
     const own = teeth.filter((x) => x.procedure_id === row.id).map((x) => ({ toothCode: x.tooth_code, surfaces: x.surfaces, role: x.role }))
     const { quantity, assumed } = quantityFor(row.pricing_basis as PricingBasis, own, row.quantity)
-    const listed = prices.filter((p) => p.service_category_id === row.service_category_id)
-      .map((p) => ({ materialOptionId: p.material_option_id, unitPriceVnd: p.unit_price, effectiveFrom: p.effective_from }))
+    const listed = prices.filter((p) => p.serviceId === row.service_category_id)
     const unitPriceVnd = row.remedy_for_failure_id !== null ? 0 : (row.unit_price ?? resolveUnitPrice(listed, row.material_option_id, today) ?? null)
     const nextVisit = visits.find((v) => v.procedure_id === row.id) ?? null
     byPlan.get(row.plan_id)?.push({
@@ -265,11 +265,7 @@ export function getPlanningOptions(tx: Transactor, clock: Clock): PlanningOption
     const services = listServices(t)
     const prices = pricesFor(t, services.map((s) => s.id))
     const priceOf = (serviceId: string, materialId: string | null): number | null =>
-      resolveUnitPrice(
-        prices.filter((p) => p.service_category_id === serviceId)
-          .map((p) => ({ materialOptionId: p.material_option_id, unitPriceVnd: p.unit_price, effectiveFrom: p.effective_from })),
-        materialId, today,
-      ) ?? null
+      resolveUnitPrice(prices.filter((p) => p.serviceId === serviceId), materialId, today) ?? null
     return {
     services: services.map((row) => ({
       nameVi: vietnameseName(row.description),
