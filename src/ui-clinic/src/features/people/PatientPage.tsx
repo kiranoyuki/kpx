@@ -10,6 +10,7 @@ import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 
 import { useClinic, type Appointment, type InvoiceSummary, type LedgerEntry, type PlanEntry, type UnbilledPlan } from '../../shared/desk/api'
 import { allergyOf, money } from '../../shared/desk/format'
+import { EVERYONE } from '../../shared/desk/Here'
 import { deskMessages } from '../../shared/desk/messages'
 import { BackLink, Empty, Sheet, Waiting, When } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
@@ -107,7 +108,7 @@ function Card({ patient: p, plans, chart, tabs, tab }: { patient: Patient; plans
   }
   return (
     <>
-      <BackLink to="/patients" label={t('all')} />
+      <BackLink to={`/patients?${EVERYONE}=1`} label={t('all')} />
       <section className="k-patient">
         <div>
           <div>

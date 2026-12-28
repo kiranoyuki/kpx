@@ -1,12 +1,12 @@
-/** "Bệnh nhân": find someone by name or phone, and see what is open for them. */
+/** "Bệnh nhân": who is in the clinic now, or everyone; find someone by name or phone, and see what is open for them. */
 
 import { Button, Input } from 'antd'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useState } from 'react'
 
-import { useClinic, usePatientList, type PlanEntry } from '../../shared/desk/api'
+import { useClinic, usePatientList, type PatientEntry, type PlanEntry } from '../../shared/desk/api'
 import { money, planStage, plain } from '../../shared/desk/format'
-import { HERE, HereFilter, HereLabel } from '../../shared/desk/Here'
+import { EVERYONE, HereFilter, HereLabel } from '../../shared/desk/Here'
 import { deskMessages } from '../../shared/desk/messages'
 import { Empty, PageHead, PatientLink, Sheet, Status, Waiting, When } from '../../shared/desk/parts'
 import { useServiceName } from '../../shared/desk/useServiceName'
@@ -29,20 +29,26 @@ export function PatientsPage() {
 
   const wanted = plain(typed.trim())
   const digits = wanted.replace(/\D/g, '')
-  // In the address, so Back from a patient returns to the same list.
-  const here = params.has(HERE)
-  const inClinic = (query.data?.patients ?? []).filter((p) => p.here !== null).sort((a, b) => (a.here?.place ?? 0) - (b.here?.place ?? 0))
-  const shown = (here ? inClinic : (query.data?.patients ?? [])).filter((p) => plain(p.fullName).includes(wanted) || (digits !== '' && p.phone.replace(/\D/g, '').includes(digits)))
+  const matching = (list: PatientEntry[]) => list.filter((p) => plain(p.fullName).includes(wanted) || (digits !== '' && p.phone.replace(/\D/g, '').includes(digits)))
+  // The page opens on who is here. Everyone is in the address, so Back from a patient returns to the same list.
+  const here = !params.has(EVERYONE)
+  const show = (onlyHere: boolean) => setParams(onlyHere ? {} : { [EVERYONE]: '1' })
+  const everyone = query.data?.patients ?? []
+  const inClinic = everyone.filter((p) => p.here !== null).sort((a, b) => (a.here?.place ?? 0) - (b.here?.place ?? 0))
+  const shown = matching(here ? inClinic : everyone)
+  // Someone who is not here today is still a patient: never "not found, register them".
+  const elsewhere = here && shown.length === 0 && wanted !== '' ? matching(everyone).length : 0
   return (
     <>
       <PageHead title={t('title')}><Button type="primary" onClick={() => forms.register()}>{t('register')}</Button></PageHead>
       <div className="k-findrow">
         <Input className="k-search" type="search" aria-label={t('search')} placeholder={t('search')} value={typed} onChange={(e) => setTyped(e.target.value)} />
-        <HereFilter on={here} count={query.data === undefined ? undefined : inClinic.length} onChange={(on) => setParams(on ? { [HERE]: '1' } : {})} />
+        <HereFilter on={here} count={query.data === undefined ? undefined : inClinic.length} onChange={show} />
       </div>
       {query.data === undefined ? <Waiting query={query} /> : (
         <Sheet scroll>
-          {shown.length === 0 ? <Empty>{here && inClinic.length === 0 ? d('here.none') : t('none')}</Empty> : (
+          {elsewhere > 0 ? <Empty>{t('elsewhere', { n: elsewhere })} <button type="button" className="k-link" onClick={() => show(false)}>{t('showAll')}</button></Empty>
+          : shown.length === 0 ? <Empty>{here && wanted === '' ? d('here.none') : t('none')}</Empty> : (
             <table>
               <thead><tr><th>{t('col.patient')}</th><th>{t('col.plans')}</th><th>{t('col.next')}</th>{seesMoney && <th className="k-r">{t('col.owed')}</th>}</tr></thead>
               <tbody>

@@ -5,6 +5,23 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-28 — "Bệnh nhân" opens on who is in the clinic
+
+**Was.** The page opened on "Mọi bệnh nhân", and "Đang ở phòng khám" had to be pressed each time.
+
+**Now.** It opens on "Đang ở phòng khám" for every role that has the page. The owner asked for it.
+
+- **Pressing "Bệnh nhân" in the menu always comes back to it.** "Mọi bệnh nhân" is the one kept in the address, so
+  Back still returns to the list as it was.
+- **"Tất cả bệnh nhân" on a patient's page opens everyone**, as it says.
+- **A search never says "not found, register them" about someone who only is not here today.** It says how many were
+  found among all patients, with "Xem mọi bệnh nhân" beside it. Otherwise the new default would lead to
+  registering the same person twice.
+
+**Consequences.** No change to the API or the database. "Dịch vụ điều trị" still opens on "Mọi bệnh nhân".
+
+---
+
 ## 2026-12-28 — Pictures of a patient's mouth ("Hình ảnh")
 
 **Was.** KPX kept no pictures. A table for them existed, with four rows from the seed that named files nobody had.
