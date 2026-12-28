@@ -25,6 +25,9 @@ internet ── Caddy (web image) ──┬─ <ip>.sslip.io          patient ap
 - **Database.** Built from the seed on the first start, in the `kpx-data`
   volume. Restarts and upgrades keep it; only a reset (below) starts over.
   One API container is the only writer (`conventions.md` §3).
+- **Patients' pictures.** Files in `/data/pictures`, in the same volume, so a
+  reset takes them too. The database only holds their names: the backup that
+  `db/upgrade.sh` makes does not contain them.
 - **Cost.** In `us-west1` (Oregon) the e2-micro VM and its 30 GB standard disk
   are within Google's free tier. The public IPv4 address is not: about
   US$0.005 an hour, roughly US$3.65 a month, static or ephemeral alike. A static

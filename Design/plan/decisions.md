@@ -5,6 +5,32 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-28 — Pictures of a patient's mouth ("Hình ảnh")
+
+**Was.** KPX kept no pictures. A table for them existed, with four rows from the seed that named files nobody had.
+
+**Now.** Photos and X-rays can be added to a patient's hồ sơ lâm sàng, each with a description. The owner chose from
+a mockup:
+
+- **Every picture belongs to one hồ sơ**, the one in use when it is added, and is shown grouped by it. The teeth it
+  shows can be named, and so can before, during or after the treatment. None of that is needed to save it.
+- **Only pictures.** JPG, PNG, WebP and HEIC, up to 25 MB each. Everything else is refused, DICOM and 3D scans
+  (STL, PLY, OBJ) too: the X-ray program saves a film as a JPG or PNG, or a screenshot is pasted. What is in the
+  file decides, not its name. SVG and GIF are refused as well.
+- **Nothing is lost.** A correction is a new version and "Ghi nhầm" is a mark with a reason, as for a condition. An
+  older hồ sơ is only read, and its pictures with it.
+
+**Where the files are.** In a folder beside the database (`PICTURES_PATH`), not in it. A HEIC is turned into a JPG in
+the browser, because Chrome on a PC cannot show one, so the API only ever sees the other three.
+
+**Consequences.** `patient_media` names its `clinical_record`, with who took the picture, what the file was called and
+its status; `patient_media_tooth` is new. `db/upgrades/2026-12-28-patient-pictures.sql` brings a database already in
+use there, after the one for the clinical records, and takes the four old rows out. A backup of the database is no
+longer a backup of everything (`deploy/README.md`). As with conditions, what happens to a picture is told on the
+chart ("Ghi nhận gần đây"), not in "Sổ ghi nhận". Two pull requests: the database and API, then the screens.
+
+---
+
 ## 2026-12-28 — A patient can have several clinical records ("Hồ sơ lâm sàng")
 
 **Was.** One record for each patient, for good. A patient who came back years later with different teeth was

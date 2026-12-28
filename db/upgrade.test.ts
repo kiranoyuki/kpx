@@ -254,3 +254,50 @@ describe(RECORDS, () => {
     expect(was()).toEqual(done)
   })
 })
+
+describe('2026-12-28-patient-pictures', () => {
+  const PICTURES = '2026-12-28-patient-pictures'
+  const OLD_ROW = "('pm-01','pp-01','CBCT','Before','s3://kpx/media/pp-01/cbct-20260825.dcm','2026-08-25','u-ast01','pr-01',NULL)"
+  /** As it was when no screen used it, with one of the seed's rows. */
+  const before = (row = OLD_ROW) => {
+    db.exec(`DROP TABLE patient_media_tooth; DROP TABLE patient_media;
+      CREATE TABLE patient_media (id TEXT PRIMARY KEY, patient_id TEXT NOT NULL REFERENCES patient_profile(id) ON DELETE CASCADE, type TEXT NOT NULL CHECK (type IN ('Xray','CBCT','Photograph','Other')),
+        stage TEXT CHECK (stage IS NULL OR stage IN ('Before','During','After')), file_url TEXT NOT NULL, taken_at TEXT, uploaded_by TEXT NOT NULL REFERENCES app_user(id),
+        procedure_id TEXT REFERENCES treatment_procedure(id) ON DELETE SET NULL, notes TEXT);
+      CREATE INDEX idx_media_patient ON patient_media(patient_id); CREATE INDEX idx_media_procedure ON patient_media(procedure_id);
+      INSERT INTO patient_media VALUES ${row};`)
+  }
+  const pictures = () => db.prepare('SELECT * FROM patient_media').all()
+
+  it('ends with the schema a fresh build has, and without the rows that never had a file', () => {
+    const fresh = plainSchema()
+    before()
+    expect(plainSchema()).not.toEqual(fresh)
+    const ran = upgrade(PICTURES)
+    expect([ran.status, ran.stderr]).toEqual([0, ''])
+    expect([plainSchema(), pictures()]).toEqual([fresh, []])
+  })
+
+  it('comes after the one for the records', () => {
+    const fresh = plainSchema()
+    before()
+    withoutRecords()
+    expect(upgrade(RECORDS).status).toBe(0)
+    expect(upgrade(PICTURES).status).toBe(0)
+    expect(plainSchema()).toEqual(fresh)
+  })
+
+  it('changes nothing when a picture is one it does not know, or when it has already run', () => {
+    before("('pm-9','pp-01','Xray',NULL,'somewhere/else.jpg',NULL,'u-ast01',NULL,NULL)")
+    const was = [plainSchema(), pictures()]
+    expect(upgrade(PICTURES)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
+    expect([plainSchema(), pictures()]).toEqual(was)
+
+    db.exec('DELETE FROM patient_media')
+    expect(upgrade(PICTURES).status).toBe(0)
+    db.exec(`INSERT INTO patient_media (id, patient_id, clinical_record_id, type, taken_at, taken_by, uploaded_by, uploaded_at, file_url, file_name, file_bytes)
+      VALUES ('p-1', 'pp-01', 'cr-pp-01', 'Xray', '2026-12-28', 'u-ast01', 'u-mgr01', '2026-12-28T03:00:00.000Z', 'p-1.png', 'phim.png', 9)`)
+    expect(upgrade(PICTURES).status).toBe(1)
+    expect(pictures()).toHaveLength(1)
+  })
+})

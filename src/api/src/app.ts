@@ -9,6 +9,7 @@ import {
 
 import { assertStubAuthAllowed } from './platform/auth/principal.js'
 import { SystemClock, type Clock } from './shared/clock.js'
+import type { PictureFiles } from './platform/files/picture-files.js'
 import { UuidIds, type Ids } from './shared/ids.js'
 import { registerRouteGroups, type RouteGroups } from './routes.js'
 import { registerErrorHandler } from './platform/http/error-handler.js'
@@ -21,6 +22,8 @@ import { registerErrorHandler } from './platform/http/error-handler.js'
  */
 export interface AppDeps {
   sqlite: SqliteDatabase
+  /** Where patients' pictures are kept. */
+  pictures: PictureFiles
   /** Must be true while authentication is the X-Acting-User stub. */
   allowStubAuth: boolean
   /** Module routes, by audience. Empty until step 16. */
@@ -53,6 +56,7 @@ declare module 'fastify' {
      * cases; they never open a transaction themselves.
      */
     tx: Transactor
+    pictures: PictureFiles
   }
 }
 
@@ -69,6 +73,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   app.decorate('clock', deps.clock ?? SystemClock)
   app.decorate('ids', deps.ids ?? UuidIds)
   app.decorate('tx', createTransactor(deps.sqlite))
+  app.decorate('pictures', deps.pictures)
 
   // Registered first, so nothing added later can escape it.
   registerErrorHandler(app)

@@ -2,6 +2,7 @@
 // fails at startup rather than partway through a request.
 
 import { existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /**
@@ -20,6 +21,8 @@ export interface Config {
   port: number
   host: string
   databasePath: string
+  /** The folder patients' pictures are kept in. Beside the database unless `PICTURES_PATH` says otherwise. */
+  picturesPath: string
   /** TODO(auth): removed in Phase J, with the stub it guards. */
   allowStubAuth: boolean
   /**
@@ -88,11 +91,13 @@ function parseTrustProxy(raw: string | undefined): string | undefined {
 
 function parseConfig(env: NodeJS.ProcessEnv): Config {
   const nodeEnv = parseNodeEnv(env.NODE_ENV)
+  const databasePath = parseDatabasePath(env.DATABASE_PATH)
   return {
     nodeEnv,
     port: parsePort(env.PORT),
     host: env.HOST ?? '0.0.0.0',
-    databasePath: parseDatabasePath(env.DATABASE_PATH),
+    databasePath,
+    picturesPath: env.PICTURES_PATH || join(dirname(databasePath), 'pictures'),
     allowStubAuth: parseAllowStubAuth(env.ALLOW_STUB_AUTH, nodeEnv),
     trustProxy: parseTrustProxy(env.TRUST_PROXY),
   }

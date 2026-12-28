@@ -451,15 +451,27 @@ export interface Notification {
 }
 
 export interface PatientMedia {
+  clinical_record_id: string;
+  file_bytes: number;
+  file_name: string;
   file_url: string;
   id: string | null;
   notes: string | null;
   patient_id: string;
   procedure_id: string | null;
+  replaces_id: string | null;
   stage: string | null;
-  taken_at: string | null;
+  status: Generated<string>;
+  taken_at: string;
+  taken_by: string;
   type: string;
+  uploaded_at: string;
   uploaded_by: string;
+}
+
+export interface PatientMediaTooth {
+  media_id: string;
+  tooth_code: string;
 }
 
 export interface PatientProfile {
@@ -1463,6 +1475,7 @@ export interface DB {
   material_option: MaterialOption;
   notification: Notification;
   patient_media: PatientMedia;
+  patient_media_tooth: PatientMediaTooth;
   patient_profile: PatientProfile;
   payment: Payment;
   payment_allocation: PaymentAllocation;
