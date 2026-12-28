@@ -12,7 +12,7 @@ const main = (page: Page) => page.getByRole('main')
 
 test('every part has its tab and its address, and the browser’s Back goes from tab to tab', async ({ page }) => {
   await page.goto(PATIENT)
-  await expect(tabs(page)).toHaveText(['Overview', 'Medical history', /^Teeth/, 'Services', 'Treatment history', /^Payments/, 'Appointments', 'Entries'])
+  await expect(tabs(page)).toHaveText(['Overview', 'Medical history', /^Teeth/, 'Services', 'Treatment history', /^Payments/, 'Pictures', 'Appointments', 'Entries'])
   await expect(tabs(page).first()).toHaveAttribute('aria-current', 'page')
   // The first tab still has everything the page had.
   for (const name of ['Treatment plans', 'Clinical record', 'Invoices', 'Medical history', 'Appointments', 'Recent entries']) await expect(main(page).getByRole('heading', { name, exact: true })).toBeVisible()
@@ -21,7 +21,7 @@ test('every part has its tab and its address, and the browser’s Back goes from
 
   for (const [name, address, heading] of [
     ['Medical history', 'health', 'Medical history'], ['Teeth', 'record', 'Tooth chart'], ['Services', 'services', 'Treatment plans'], ['Treatment history', 'sessions', 'Sessions done'],
-    ['Payments', 'payments', 'Invoices'], ['Appointments', 'appointments', 'Appointments'], ['Entries', 'entries', 'Everything recorded'],
+    ['Payments', 'payments', 'Invoices'], ['Pictures', 'pictures', 'Pictures'], ['Appointments', 'appointments', 'Appointments'], ['Entries', 'entries', 'Everything recorded'],
   ] as const) {
     await open(page, name)
     await expect(page).toHaveURL(new RegExp(`${PATIENT}/${address}$`))
@@ -143,8 +143,8 @@ test('the doctor has no Payments tab, and its address leads back to the first', 
   await page.addInitScript(() => sessionStorage.setItem('kpx.viewRole', 'Doctor'))
   await page.goto(`${PATIENT}/payments`)
   await expect(page).toHaveURL(new RegExp(`${PATIENT}$`))
-  await expect(tabs(page)).toHaveCount(7)
-  for (const name of ['Overview', 'Services', 'Treatment history', 'Entries']) {
+  await expect(tabs(page)).toHaveCount(8)
+  for (const name of ['Overview', 'Services', 'Treatment history', 'Pictures', 'Entries']) {
     await open(page, name)
     if (name === 'Services') {
       await page.getByRole('button', { name: 'Items of Lower right molar implant — #46' }).click()

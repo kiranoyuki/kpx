@@ -178,6 +178,13 @@ export const CATALOGUE = {
   FINDING_NOT_CURRENT: { rule: null, en: 'that finding has been treated, replaced or marked as a mistake; look at the chart again', vi: 'tình trạng đó đã được xử lý, đã thay bằng dòng mới hoặc đã bị đánh dấu ghi nhầm; hãy xem lại sơ đồ răng' },
   /** A clinical record is only read once the patient has a later one */
   RECORD_NOT_IN_USE: { rule: null, en: 'the patient has a newer clinical record, so this one can only be read; look at the page again', vi: 'bệnh nhân đã có hồ sơ lâm sàng mới hơn nên hồ sơ này chỉ còn để xem; hãy xem lại trang' },
+  /** What a file holds decides, not its name */
+  PICTURE_NOT_A_PICTURE: { rule: null, en: 'KPX only takes pictures: JPG, PNG, WebP or HEIC', vi: 'KPX chỉ nhận ảnh: JPG, PNG, WebP hoặc HEIC' },
+  PICTURE_TOO_LARGE: { rule: null, en: 'a picture can be 25 MB at most', vi: 'mỗi ảnh tối đa 25 MB' },
+  PICTURE_TAKEN_LATER: { rule: null, en: 'a picture cannot have been taken after today', vi: 'ngày chụp không thể sau hôm nay' },
+  /** What was corrected or marked as a mistake is history */
+  PICTURE_NOT_CURRENT: { rule: null, en: 'that picture has been corrected or marked as a mistake; look at the page again', vi: 'hình ảnh đó đã được sửa hoặc đã bị đánh dấu ghi nhầm; hãy xem lại trang' },
+  PICTURE_UNCHANGED: { rule: null, en: 'nothing was changed', vi: 'chưa có gì thay đổi' },
   /** A plan's work treats what was found on the record it was made in */
   FINDING_OTHER_RECORD: { rule: null, en: 'that finding is on another clinical record than this plan', vi: 'tình trạng đó nằm ở hồ sơ lâm sàng khác với kế hoạch này' },
   /** A condition still open on a tooth is one line */

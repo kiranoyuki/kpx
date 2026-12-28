@@ -182,6 +182,9 @@ describe('127 — every clinical write commits its trail row', () => {
 })
 
 describe('128 — CLINICAL_LOG_ENTITY_OTHER_PATIENT', () => {
+  // The seed has no pictures: their files would have to come with it.
+  const PICTURE = `INSERT INTO patient_media (id, patient_id, clinical_record_id, type, taken_at, taken_by, uploaded_by, uploaded_at, file_url, file_name, file_bytes)
+    VALUES ('pm-01', 'pp-01', 'cr-pp-01', 'Xray', '2026-08-28', 'u-ast01', 'u-mgr01', '2026-08-28T03:00:00.000Z', 'pm-01.png', 'phim.png', 9)`
   // Each record belongs to pp-01 or pp-03; the trail row claims the other patient.
   it.each<[ClinicalEntityType, string, string]>([
     ['ToothCondition', 'tc-01', 'pp-03'],
@@ -190,6 +193,7 @@ describe('128 — CLINICAL_LOG_ENTITY_OTHER_PATIENT', () => {
     ['PatientMedia', 'pm-01', 'pp-03'],
   ])('a %s trail row must name its own patient', (entityType, entityId, wrongPatient) => {
     const db = database()
+    db.sqlite.exec(PICTURE)
     const before = trailCount(db)
     const write = (patientId: string) =>
       db.tx.write((t) =>

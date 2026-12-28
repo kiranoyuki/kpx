@@ -23,6 +23,7 @@ import { useChart, useWholeChart } from '../clinical/records'
 import { isCurrent, isTreated, unplanned } from '../clinical/teeth'
 import { useFindingWords } from '../clinical/useFindingWords'
 import { LedgerList } from '../ledger/LedgerList'
+import { PicturesTab } from '../pictures/PicturesTab'
 import { PlanTable } from '../planning/PlanTable'
 import { useAppointmentForms } from '../scheduling/useAppointmentForms'
 import { patientMessages } from './deskMessages'
@@ -43,7 +44,7 @@ interface Patient extends PatientPageData {
 }
 
 /** The word in the address; the first tab has none. */
-const TABS = ['all', 'health', 'record', 'services', 'sessions', 'payments', 'appointments', 'entries'] as const
+const TABS = ['all', 'health', 'record', 'services', 'sessions', 'payments', 'pictures', 'appointments', 'entries'] as const
 type Tab = (typeof TABS)[number]
 
 export function PatientPage() {
@@ -77,6 +78,7 @@ function OnePatient({ personId }: { personId: string }) {
       {tab === 'services' && <ServicesTab personId={p.id} plans={plans} chart={chart} />}
       {tab === 'sessions' && <SessionsTab chart={whole} />}
       {tab === 'payments' && <div className="k-stack"><Money patient={p} /></div>}
+      {tab === 'pictures' && <PicturesTab personId={p.id} chart={chart} />}
       {tab === 'appointments' && <AppointmentsTab personId={p.id} patient={p.fullName} appointments={p.appointments} />}
       {tab === 'entries' && <EntriesTab personId={p.id} />}
     </>

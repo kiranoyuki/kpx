@@ -9,7 +9,7 @@ export const patientMessages = defineMessages({
     appointments: 'Appointments', noAppointments: 'No appointments yet.', recent: 'Recent entries', consultation: 'Consultation',
     save: 'Save record', saved: 'Record saved.', name: 'Full name', phone: 'Phone number', dob: 'Date of birth', healthTitle: 'Medical history', takenBy: 'Doctor who asked',
     historySaved: 'Saved.',
-    tabs: 'Parts of the patient page', 'tab.all': 'Overview', 'tab.health': 'Medical history', 'tab.record': 'Teeth', 'tab.services': 'Services', 'tab.sessions': 'Treatment history', 'tab.payments': 'Payments', 'tab.appointments': 'Appointments', 'tab.entries': 'Entries',
+    tabs: 'Parts of the patient page', 'tab.all': 'Overview', 'tab.health': 'Medical history', 'tab.record': 'Teeth', 'tab.services': 'Services', 'tab.sessions': 'Treatment history', 'tab.payments': 'Payments', 'tab.pictures': 'Pictures', 'tab.appointments': 'Appointments', 'tab.entries': 'Entries',
     value: 'Value of services', paid: 'Collected', entries: 'Everything recorded', 'col.time': 'Time', 'col.service': 'Service', 'col.people': 'Doctor', 'col.chair': 'Chair', 'col.status': 'Status', minutes: '{n} minutes', noChair: 'No chair yet',
   },
   vi: {
@@ -20,7 +20,7 @@ export const patientMessages = defineMessages({
     appointments: 'Lịch hẹn', noAppointments: 'Chưa có lịch hẹn.', recent: 'Ghi nhận gần đây', consultation: 'Tư vấn',
     save: 'Lưu hồ sơ', saved: 'Đã lưu hồ sơ.', name: 'Họ và tên', phone: 'Số điện thoại', dob: 'Ngày sinh', healthTitle: 'Tiền sử bệnh', takenBy: 'Bác sĩ khai thác',
     historySaved: 'Đã lưu.',
-    tabs: 'Phần của trang bệnh nhân', 'tab.all': 'Tổng quan', 'tab.health': 'Tiền sử', 'tab.record': 'Tình trạng răng', 'tab.services': 'Dịch vụ', 'tab.sessions': 'Lịch sử điều trị', 'tab.payments': 'Thanh toán', 'tab.appointments': 'Lịch hẹn', 'tab.entries': 'Ghi nhận',
+    tabs: 'Phần của trang bệnh nhân', 'tab.all': 'Tổng quan', 'tab.health': 'Tiền sử', 'tab.record': 'Tình trạng răng', 'tab.services': 'Dịch vụ', 'tab.sessions': 'Lịch sử điều trị', 'tab.payments': 'Thanh toán', 'tab.pictures': 'Hình ảnh', 'tab.appointments': 'Lịch hẹn', 'tab.entries': 'Ghi nhận',
     value: 'Giá trị dịch vụ', paid: 'Đã thu', entries: 'Mọi ghi nhận', 'col.time': 'Thời gian', 'col.service': 'Dịch vụ', 'col.people': 'Bác sĩ', 'col.chair': 'Ghế', 'col.status': 'Trạng thái', minutes: '{n} phút', noChair: 'Chưa xếp ghế',
   },
 })

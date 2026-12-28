@@ -74,6 +74,16 @@ interface ErrorEnvelope {
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
+  const response = await request(path, { ...init, headers })
+  return (await response.json().catch(() => undefined)) as T
+}
+
+/** A file, such as a patient's picture. An address in `<img src>` would not say who asks for it. */
+export const apiFile = async (path: string): Promise<Blob> => (await request(path)).blob()
+
+/** The answer, or the refusal thrown. */
+async function request(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers)
   headers.set('Accept-Language', getLanguage())
   for (const [name, value] of Object.entries(actingUserHeaders())) {
     if (!headers.has(name)) headers.set(name, value)
@@ -87,20 +97,15 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
       cause,
     })
   }
+  if (response.ok) return response
 
-  const body = (await response.json().catch(() => undefined)) as ErrorEnvelope | undefined
-
-  if (!response.ok) {
-    const error = body?.error
-    throw new ApiError(
-      error?.code ?? `HTTP_${String(response.status)}`,
-      error?.message ?? response.statusText,
-      response.status,
-      error?.field,
-    )
-  }
-
-  return body as T
+  const error = ((await response.json().catch(() => undefined)) as ErrorEnvelope | undefined)?.error
+  throw new ApiError(
+    error?.code ?? `HTTP_${String(response.status)}`,
+    error?.message ?? response.statusText,
+    response.status,
+    error?.field,
+  )
 }
 
 /** `apiFetch(path, jsonBody({ … }))` — a JSON POST. */
