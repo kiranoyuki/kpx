@@ -294,3 +294,27 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 @media (prefers-reduced-motion: reduce) { .k-pictile.k-fresh .k-shot { animation: none; } }
 /* The figures under an invoice: each as wide as its words, so a long label does not run into the next. */
 .k-totals.ant-descriptions .ant-descriptions-view > table { table-layout: auto; }
+
+/* Bảng giá: groups beside the prices, and what is typed kept in sight until it is saved. */
+.k-prices { display: flex; flex-direction: column; min-height: calc(100vh - 88px); }
+.k-pricegrid { display: grid; grid-template-columns: 212px minmax(0, 1fr); gap: 16px; align-items: start; flex: 1; }
+.k-pricegrid .k-svcgroups { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; } .k-pricegrid .k-svcgroups button { padding: 6px 9px; } .k-pricegrid .k-svcgroups button > span { min-width: 0; overflow-wrap: anywhere; } .k-pricegrid .k-svcgroups hr { border: 0; border-top: 1px solid var(--line-2); margin: 5px 9px; } .k-pricegrid .k-svcgroups [aria-pressed=true] small { color: #c5ccd7; }
+.k-prices .k-whoshow { max-width: 100%; overflow-x: auto; }
+.k-pricetable { table-layout: fixed; } .k-pricetable th:nth-child(2) { width: 112px; } .k-pricetable th:nth-child(3) { width: 178px; } .k-pricetable th:nth-child(4) { width: 112px; } .k-pricetable th:nth-child(5) { width: 84px; }
+.k .k-pricetable thead th { position: sticky; top: 0; z-index: 2; background: var(--paper); box-shadow: 0 1px 0 var(--line); } .k .k-pricetable thead th:first-child { border-radius: var(--r) 0 0; } .k .k-pricetable thead th:last-child { border-radius: 0 var(--r) 0 0; }
+.k .k-pricetable :is(th, td) { padding-inline: 8px; } .k .k-pricetable :is(th, td):first-child { padding-left: 16px; } .k .k-pricetable :is(th, td):last-child { padding-right: 16px; }
+.k .k-pricetable td { padding-block: 8px; overflow-wrap: anywhere; } .k .k-pricetable td:not(:nth-child(3)) { padding-top: 13px; }
+.k .k-pricetable .k-pricegroup th { background: var(--sunk); color: var(--ink); font-weight: 650; border-top: 1px solid var(--line); padding-block: 8px; }
+.k-price { width: 100%; min-height: 32px; scroll-margin: 64px 0 96px; font: inherit; font-variant-numeric: tabular-nums; text-align: right; color: inherit; background: var(--paper); border: 1px solid var(--line-2); border-radius: 6px; padding: 4px 11px; } .k-price::placeholder { color: var(--ink-3); } .k-price:hover { border-color: var(--ink-3); } .k-typed .k-price { border-color: var(--bs); background: #edf3fd; font-weight: 600; }
+.k-hint { font-size: 12px; color: var(--ink-3); margin-top: 3px; font-variant-numeric: tabular-nums; } .k-hint.k-ask { color: var(--warn); font-weight: 600; }
+.k-savebar { position: sticky; bottom: 0; z-index: 5; margin: 20px -28px -64px; padding: 12px 28px; background: var(--paper); border-top: 1px solid var(--line-2); box-shadow: 0 -8px 22px -14px rgb(23 32 46 / .35); display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; } .k-savebar > b { margin-right: auto; } .k-savebar label { display: flex; gap: 8px; align-items: center; white-space: nowrap; color: var(--ink-2); }
+.k-pricelog { border: 1px solid var(--line); border-radius: var(--r); } .k-pricelog > li { display: grid; grid-template-columns: 118px minmax(0, 1fr) auto; gap: 2px 14px; align-items: baseline; padding: 10px 14px; } .k-pricelog small { display: block; font-size: 13px; color: var(--ink-3); } .k-pricelog .k-link { font-size: 13px; }
+@media (max-width: 900px) {
+  .k-pricegrid { grid-template-columns: minmax(0, 1fr); } .k-pricegrid .k-svcgroups { position: static; display: flex; flex-wrap: nowrap; overflow-x: auto; } .k-pricegrid .k-svcgroups button { white-space: nowrap; flex: none; } .k-pricegrid .k-svcgroups hr { display: none; }
+  .k-savebar { margin: 16px -16px -56px; padding: 12px 16px; }
+}
+@media (max-width: 720px) {
+  .k .k-pricetable, .k .k-pricetable tbody { display: block; } .k .k-pricetable thead { display: none; } .k .k-pricetable .k-pricegroup, .k .k-pricetable .k-pricegroup th { display: block; }
+  .k .k-pricetable tr:not(.k-pricegroup) { display: grid; grid-template-columns: minmax(0, 1fr) 160px; border-top: 1px solid var(--line); padding: 10px 0; } .k .k-pricetable tr:not(.k-pricegroup) td { border: 0; padding: 2px 16px; }
+  .k .k-pricetable td:first-child, .k .k-pricetable td:last-child { grid-column: 1 / -1; } .k .k-pricetable td:last-child:empty { display: none; } .k .k-pricetable td:nth-child(3) { grid-area: 2 / 2 / span 2; } .k-pricetable td[data-label]::before { content: attr(data-label) ' '; color: var(--ink-2); font-size: 13px; } .k .k-pricetable td:nth-child(4), .k .k-pricetable td:last-child { text-align: left; }
+}

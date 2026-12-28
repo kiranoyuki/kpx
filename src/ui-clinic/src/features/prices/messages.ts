@@ -1,0 +1,36 @@
+import { defineMessages } from '../../shared/i18n/messages'
+
+export const priceMessages = defineMessages({
+  en: {
+    title: 'Price list', sub: 'A new price counts for every service that is not on an invoice yet.',
+    find: 'Find a service by name or number', filter: 'Filter by price', 'show.all': 'All services', 'show.none': 'No price yet', 'show.has': 'Priced',
+    groups: 'Groups of services', all: 'All',
+    'col.service': 'Service', 'col.per': 'Charged', 'col.price': 'Price (đ), VAT included', 'col.vat': 'VAT in it', 'col.more': 'More',
+    'per.SingleTooth': 'per tooth', 'per.Bridge': 'per tooth', 'per.MultiTooth': 'once', 'per.FullMouth': 'once', 'per.None': 'once', 'per.Arch': 'per jaw', 'per.Sextant': 'per sextant', 'per.Area': 'per sextant or jaw', 'per.Quantity': 'per piece',
+    priceOf: 'Price of {name}', enter: 'Enter a price', noPrice: 'No price yet', wasPrice: 'Now {price}', next: '{price} from {day}', short: 'Is a zero missing?',
+    sameName: 'Same name, check the number', sameAs: 'Same name as {codes}', history: 'History',
+    noMatch: 'No service matches “{typed}”.', nothingNone: 'Every service in this group has a price.', nothingHas: 'No service in this group has a price yet.', nothing: 'This group has no services yet.',
+    waiting: '{n} prices not saved', from: 'They count from', today: 'Today, {day}', later: 'Another day', firstDay: 'First day', drop: 'Discard', save: 'Save {n} prices', saved: '{n} prices saved.', savedFrom: '{n} prices saved. They count from {day}.',
+    dropTitle: 'Discard {n} prices that are not saved?', dropWhy: 'The prices in use stay as they are.', dropNo: 'Keep them',
+    leaveTitle: '{n} prices are not saved', leaveWhy: 'If you leave this page, the prices you typed are lost.', stay: 'Stay', leaveDrop: 'Discard and leave', leaveSave: 'Save and leave',
+    historyTitle: 'Price history', historySub: '{name}. Prices include VAT, {per}.', fromDay: 'From {day}', close: 'Close',
+    'state.Current': 'In use', 'state.Upcoming': 'Coming', 'state.Past': 'Old price', 'state.Corrected': 'Corrected the same day', 'state.TakenBack': 'Taken back',
+    takeBack: 'Take it back', takeBackWhy: 'The price stays {price}.', takeBackNone: 'The service has no price then.', takenBack: 'Taken back.',
+  },
+  vi: {
+    title: 'Bảng giá dịch vụ', sub: 'Giá mới áp dụng cho mọi dịch vụ chưa lập hoá đơn.',
+    find: 'Tìm tên hoặc mã dịch vụ', filter: 'Lọc theo giá', 'show.all': 'Mọi dịch vụ', 'show.none': 'Chưa có giá', 'show.has': 'Đã có giá',
+    groups: 'Nhóm dịch vụ', all: 'Tất cả',
+    'col.service': 'Dịch vụ', 'col.per': 'Tính theo', 'col.price': 'Giá (đ), đã gồm VAT', 'col.vat': 'Trong đó VAT', 'col.more': 'Xem thêm',
+    'per.SingleTooth': 'mỗi răng', 'per.Bridge': 'mỗi răng', 'per.MultiTooth': 'một lần', 'per.FullMouth': 'một lần', 'per.None': 'một lần', 'per.Arch': 'mỗi hàm', 'per.Sextant': 'mỗi vùng', 'per.Area': 'mỗi vùng hoặc hàm', 'per.Quantity': 'mỗi cái',
+    priceOf: 'Giá {name}', enter: 'Nhập giá', noPrice: 'Chưa có giá', wasPrice: 'Đang là {price}', next: '{price} từ {day}', short: 'Có thiếu số 0 không?',
+    sameName: 'Trùng tên, xem kỹ mã', sameAs: 'Cùng tên với {codes}', history: 'Lịch sử',
+    noMatch: 'Không có dịch vụ nào khớp “{typed}”.', nothingNone: 'Mọi dịch vụ ở nhóm này đã có giá.', nothingHas: 'Chưa có dịch vụ nào ở nhóm này có giá.', nothing: 'Nhóm này chưa có dịch vụ.',
+    waiting: '{n} giá chưa lưu', from: 'Áp dụng từ', today: 'Hôm nay, {day}', later: 'Ngày khác', firstDay: 'Ngày bắt đầu', drop: 'Bỏ', save: 'Lưu {n} giá', saved: 'Đã lưu {n} giá.', savedFrom: 'Đã lưu {n} giá, áp dụng từ {day}.',
+    dropTitle: 'Bỏ {n} giá chưa lưu?', dropWhy: 'Các giá đang dùng không đổi.', dropNo: 'Giữ lại',
+    leaveTitle: 'Còn {n} giá chưa lưu', leaveWhy: 'Rời trang này thì các giá vừa nhập sẽ mất.', stay: 'Ở lại', leaveDrop: 'Bỏ và rời trang', leaveSave: 'Lưu và rời trang',
+    historyTitle: 'Lịch sử giá', historySub: '{name}. Giá đã gồm VAT, tính {per}.', fromDay: 'Từ {day}', close: 'Đóng',
+    'state.Current': 'Đang dùng', 'state.Upcoming': 'Sắp dùng', 'state.Past': 'Giá cũ', 'state.Corrected': 'Đã sửa trong ngày', 'state.TakenBack': 'Đã rút lại',
+    takeBack: 'Rút lại giá này', takeBackWhy: 'Giá vẫn là {price}.', takeBackNone: 'Dịch vụ sẽ chưa có giá.', takenBack: 'Đã rút lại.',
+  },
+})
