@@ -33,7 +33,7 @@ test('both lists show who is in the clinic, until the visit is finished', async 
   const { id: firstVisit } = await post(page, '/visits', { personId: unplanned, reason: 'Toothache' })
 
   const only = page.getByRole('button', { name: /^In the clinic \d+$/ })
-  const everyone = page.getByRole('button', { name: 'Everyone' })
+  const everyone = page.getByRole('button', { name: 'Everyone', exact: true })
   const plan = page.getByTestId('plan-row').filter({ hasText: withPlan })
   const patient = (name: string) => page.getByTestId('patient-row').filter({ hasText: name })
 
@@ -96,6 +96,6 @@ for (const role of ['Manager', 'Doctor']) {
     await page.goto('/patients/u-pat02')
     await page.getByRole('link', { name: 'All patients' }).click()
     await expect(page.getByRole('heading', { name: 'Patients', level: 1 })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Everyone' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: 'Everyone', exact: true })).toHaveAttribute('aria-pressed', 'true')
   })
 }
