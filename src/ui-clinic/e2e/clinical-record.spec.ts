@@ -68,7 +68,7 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
   await dialog(page).getByRole('button', { name: /xoang II Lớn DV00065/ }).click()
   await save(page, 'Add to plan')
   await expect(page).toHaveURL(new RegExp(`/plans/${planId}/record/26$`))
-  await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Sâu răng S2 MO, class 1, in this plan')
+  await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Sâu răng S2 MO, class 1, has a service')
   await expect(panel.getByRole('button', { name: 'Add item' })).toBeVisible()
 
   // Worked from the record.
@@ -80,7 +80,7 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
   await dialog(page).getByLabel('What was done').fill('Shade A2.')
   await save(page, 'Save and finish the item')
 
-  await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Đã trám ở PK MO, in this plan')
+  await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Đã trám ở PK MO, has a service')
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(page.getByTestId('record-row').filter({ hasText: 'Sâu răng S2 MO' })).toContainText('Treated')
   const session = page.getByTestId('session-done')
@@ -120,27 +120,24 @@ test('a mistake leaves the chart but stays on the record', async ({ page }) => {
   await expect(page.getByTestId('record-row')).toContainText('Răng sâu O')
 })
 
-test('the patient page lists the record and opens it where it is worked on', async ({ page }) => {
+test('the patient page lists the record and opens it on its own tab, with a plan or without', async ({ page }) => {
   const personId = await patient(page)
   await post(page, `/patients/${personId}/findings`, { findings: [{ toothCode: '36', surfaces: 'O', conditionType: 'Caries' }] })
 
-  // No open plan: the record has a page of its own, and the first plan is made there.
+  // No open plan: the first one is made here.
   await page.goto(`/patients/${personId}`)
-  await expect(page.getByRole('button', { name: 'Book', exact: true })).toBeVisible()
   await expect(page.getByTestId('finding')).toContainText('Not in any plan')
   await page.getByRole('link', { name: 'Open record' }).click()
   await expect(page).toHaveURL(new RegExp(`/patients/${personId}/record$`))
   await expect(tooth(page, '36')).toBeVisible()
   await expect(main(page).getByRole('button', { name: 'Add to plan' }).first()).toBeVisible()
 
-  // With one, both the button and the tooth lead into it.
-  const planId = await runningPlan(page, personId)
-  await page.goto(`/patients/${personId}/record/36`)
-  await expect(page).toHaveURL(new RegExp(`/plans/${planId}/record/36$`))
+  // With one it is the same tab, and what is added goes into that plan.
+  await runningPlan(page, personId)
   await page.goto(`/patients/${personId}`)
-  await expect(page.getByRole('link', { name: 'Open record' })).toHaveAttribute('href', `/plans/${planId}/record`)
   await page.getByRole('link', { name: '36', exact: true }).click()
-  await expect(page).toHaveURL(new RegExp(`/plans/${planId}/record/36$`))
+  await expect(page).toHaveURL(new RegExp(`/patients/${personId}/record/36$`))
+  await expect(page.getByText('This patient has no open plan.')).toHaveCount(0)
   await expect(main(page).getByRole('button', { name: 'Add to plan' }).first()).toBeVisible()
 })
 
@@ -152,11 +149,12 @@ test('the first service makes the plan, and the next ones join it', async ({ pag
   // Nothing to open a plan with, and no plan's tabs, before there is one.
   await page.goto(`/patients/${personId}`)
   await expect(page.getByTestId('finding')).toHaveCount(2)
+  await page.getByRole('link', { name: 'Services', exact: true }).click()
+  await expect(page.getByText('No plans here yet.')).toBeVisible()
   await expect(newPlan).toHaveCount(0)
-  await page.getByRole('link', { name: 'Open record' }).click()
+  await page.getByRole('link', { name: /^Teeth/ }).click()
   await expect(page.getByText('Adding the first item creates one.')).toBeVisible()
-  await expect(newPlan).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'Plan', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /^Teeth/ })).toHaveText('Teeth 2')
 
   // Another tooth can join in the window; closing it saves nothing.
   const row = (code: string) => page.getByTestId('record-row').filter({ has: page.getByRole('button', { name: code, exact: true }) })
@@ -184,12 +182,11 @@ test('the first service makes the plan, and the next ones join it', async ({ pag
   expect(before).toBeGreaterThan(100)
   await save(page, 'Add to plan')
 
-  // The record is where it was, now inside the plan.
-  await expect(page).toHaveURL(/\/plans\/[^/]+\/record$/)
+  // The record is where it was, and works in the plan from now on.
+  await expect(page.getByText('Adding the first item creates one.')).toHaveCount(0)
   expect(Math.abs((await scrolled()) - before)).toBeLessThan(100)
   const url = page.url()
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Two bad teeth')
-  await expect(page.getByRole('link', { name: 'Plan', exact: true })).toBeVisible()
+  expect(url).toMatch(new RegExp(`/patients/${personId}/record$`))
   await expect(row('45').getByRole('button', { name: 'Add to plan' })).toHaveCount(0)
 
   // A film treats nothing: the window says the condition stays, and it does.
@@ -205,7 +202,9 @@ test('the first service makes the plan, and the next ones join it', async ({ pag
 
   const { plans } = (await (await page.request.get(`/api/clinic/patients/${personId}/plans`, { headers: AS })).json()) as { plans: unknown[] }
   expect(plans).toHaveLength(1)
-  await page.goto(`/patients/${personId}`)
+  await page.getByRole('link', { name: 'Services', exact: true }).click()
+  await expect(page.getByTestId('plan-row')).toContainText('Two bad teeth')
+  await expect(page.getByTestId('service')).toHaveCount(2)
   await expect(newPlan).toBeVisible()
 })
 
@@ -234,7 +233,9 @@ test('the window is for the condition it was opened beside, and nothing takes it
   // Nor does it close while it saves.
   await page.route('**/procedure-batches', async (route) => { await page.keyboard.press('Escape'); await expect(dialog(page)).toBeVisible(); await route.continue() })
   await save(page, 'Add to plan')
-  await expect(page).toHaveURL(new RegExp(`/plans/${id}/record$`))
+  await expect(page.getByText('This patient has no open plan.')).toHaveCount(0)
+  const joined = await (await page.request.get(`/api/clinic/plans/${id}`, { headers: AS })).json() as { procedures: unknown[] }
+  expect(joined.procedures).toHaveLength(1)
   await expect(row('Mẻ răng B').getByRole('button', { name: 'Add to plan' })).toHaveCount(0)
   await expect(row('Răng sâu O').getByRole('button', { name: 'Add to plan' })).toBeVisible()
 })

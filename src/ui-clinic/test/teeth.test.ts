@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ChartFinding, ChartProcedure, ChartProcedureTooth, PatientChart } from '../src/features/clinical/api'
-import { carried, earlier, itemsFor, itemsOn, toCheck, toothLook, unplanned, waitsAgain } from '../src/features/clinical/teeth'
+import { carried, earlier, itemsFor, itemsOn, teethInPlans, toCheck, toothLook, unplanned, waitsAgain } from '../src/features/clinical/teeth'
 
 const finding = (over: Partial<ChartFinding> = {}): ChartFinding => ({
   id: 'f1', toothCode: '26', surfaces: 'O', conditionType: 'Caries', conditionName: 'Răng sâu', layer: 'Care', usualWork: 'Filling', status: 'Active', decayLevel: null, grade: null, severity: null, note: null,
@@ -60,6 +60,12 @@ describe('what no plan covers yet', () => {
 
   it('a film on the tooth covers nothing', () => {
     expect(missing(chart([finding()], [{ ...item('film', 'Accepted'), usualWork: null, leavesSomething: false }], [link('film', null)]))).toEqual(['f1'])
+  })
+
+  it('a tooth has a service when any open plan has one on it, done or not', () => {
+    const items = [item('a', 'Accepted'), { ...item('b', 'Completed'), planId: 'q' }, item('no', 'Declined'), item('deleted', 'Skipped'), item('ended', 'Completed', 'Completed')]
+    const on = [link('a', null, '26'), link('b', null, '36'), link('no', null, '11'), link('deleted', null, '12'), link('ended', null, '13')]
+    expect([...teethInPlans(chart([], items, on))]).toEqual(['26', '36'])
   })
 
   it('finished work on the tooth does not cover a new problem it never named', () => {

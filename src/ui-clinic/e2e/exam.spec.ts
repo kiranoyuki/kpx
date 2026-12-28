@@ -176,11 +176,11 @@ test('the first service can be added from the tooth, and the exam under way is n
   await expect(page.getByTestId('tooth-item')).toHaveCount(1)
   await expect(lines(page)).toHaveCount(1)
 
-  // Saved, the page is the plan's.
+  // Saved, the exam goes on where it was.
   await save(page, 1)
-  await expect(page).toHaveURL(/\/plans\/[^/]+\/record\/45$/)
+  await expect(page).toHaveURL(new RegExp(`/patients/${id}/record/45$`))
   await expect(exam(page)).toBeVisible()
-  await expect(tooth(page, '45')).toHaveAccessibleName('Tooth 45, Còn chân răng, Lung lay, in this plan')
+  await expect(tooth(page, '45')).toHaveAccessibleName('Tooth 45, Còn chân răng, Lung lay, has a service')
 })
 
 test('what is not saved waits while another page is looked at, and is not dropped without asking', async ({ page }) => {
@@ -318,7 +318,8 @@ test('a service added with no tooth chosen leaves the exam open in the new plan'
   await rowsOf(page, '45').getByRole('button', { name: 'Add to plan' }).click()
   await dialog.getByTestId('add-service').getByRole('button', { name: /DV\d+/ }).first().click()
   await dialog.getByRole('button', { name: 'Add to plan' }).click()
-  await expect(page).toHaveURL(/\/plans\/[^/]+\/record$/)
+  await expect(dialog).toBeHidden()
+  await expect(page).toHaveURL(new RegExp(`/patients/${id}/record$`))
   await expect(exam(page)).toBeVisible()
   await expect(rowsOf(page, '45').getByTestId('tooth-item')).toHaveCount(1)
 })

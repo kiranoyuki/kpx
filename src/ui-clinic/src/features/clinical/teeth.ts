@@ -78,6 +78,12 @@ export const needsWork = (chart: Chart, f: ChartFinding): boolean =>
 /** Problems on the record that no plan covers yet. */
 export const unplanned = (chart: Chart): ChartFinding[] => chart.findings.filter((f) => needsWork(chart, f) && itemsFor(chart, f).length === 0)
 
+/** The teeth with a service in any plan that is open. */
+export function teethInPlans(chart: Chart): Set<string> {
+  const items = new Set(chart.procedures.filter((p) => OPEN_PLAN.includes(p.planStatus) && !['Declined', 'Skipped'].includes(p.status)).map((p) => p.id))
+  return new Set(chart.procedureTeeth.filter((x) => items.has(x.procedureId)).map((x) => x.toothCode))
+}
+
 /** The teeth with a condition that waits for a service again once this item is deleted. */
 export function waitsAgain(chart: Chart, itemId: string): string[] {
   const was = new Set(unplanned(chart).map((f) => f.id))

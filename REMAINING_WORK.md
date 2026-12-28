@@ -39,6 +39,8 @@ To deliver them:
 
 | From | Gap | What it would take |
 |---|---|---|
+| Patient tabs (2026-12-28) | The owner wants a tab "Hình ảnh" on the patient's page. KPX keeps no pictures of a patient yet. | Its own design first: where the files are kept, who may see them, which kinds. |
+| Patient tabs (2026-12-28) | The owner wants a tab "Labo". KPX counts lab items in stock, but keeps no lab orders per patient. | Its own design first: what is ordered, from which lab, when it is due and what it costs. |
 | Health form (2026-12-27) | HIV, mental health and addiction are hidden from Lễ tân on the screen only: every request is the manager's. | Real login, then the API leaves them out for anyone but a doctor or the manager. |
 | Health form (2026-12-27) | A patient who says their name, birth date or phone is wrong only leaves a note for the desk: a registered patient's details cannot be changed. | A command to correct them, with who did it. |
 | Health form (2026-12-27) | A patient who has signed once is not asked again after some months. | The owner's word on how often, then "Khai tiền sử" again on the signed form. |

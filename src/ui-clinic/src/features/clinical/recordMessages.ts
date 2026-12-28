@@ -3,8 +3,8 @@ import { defineMessages } from '../../shared/i18n/messages'
 export const recordMessages = defineMessages({
   en: {
     title: 'Clinical record', open: 'Open record', none: 'Nothing on the record yet.', noPlan: 'This patient has no open plan. Adding the first item creates one.',
-    chart: 'Tooth chart', showMilk: 'Show milk teeth', hideMilk: 'Hide milk teeth', 'legend.care': 'Needs treatment', 'legend.watch': 'Watching', 'legend.fixed': 'Restored', 'legend.noted': 'Only noted', 'legend.gone': 'Missing or not erupted', 'legend.planned': 'In this plan',
-    tooth: 'Tooth {code}', inPlan: 'in this plan', toothRecord: 'On record for tooth {code}',
+    chart: 'Tooth chart', showMilk: 'Show milk teeth', hideMilk: 'Hide milk teeth', 'legend.care': 'Needs treatment', 'legend.watch': 'Watching', 'legend.fixed': 'Restored', 'legend.noted': 'Only noted', 'legend.gone': 'Missing or not erupted', 'legend.planned': 'Has a service',
+    tooth: 'Tooth {code}', inPlan: 'has a service', toothRecord: 'On record for tooth {code}',
     state: 'Condition', work: 'Treatment', nothingHere: 'Nothing recorded on this tooth.', addItem: 'Add item', addToPlan: 'Add to plan', watching: 'Watching', mistake: 'Mistake',
     findings: 'Recorded conditions', 'col.tooth': 'Tooth', 'col.by': 'Recorded', unplanned: 'Not in any plan', noItem: 'No item', showWrong: 'Show {n} marked as mistakes', hideWrong: 'Hide mistakes', resolved: 'Treated', wrong: 'Mistake', noFindings: 'No condition recorded. Press “Exam” to start.',
     sessions: 'Sessions done', noSessions: 'No sessions yet.', nth: 'session {n}/{total}', noNote: 'No note', corrected: 'Corrected', materials: 'Materials: {list}', editNote: 'Edit note', addMaterial: 'Record material',

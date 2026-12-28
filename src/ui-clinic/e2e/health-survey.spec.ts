@@ -116,6 +116,10 @@ test('register → the code → eight pages on a phone → signed → the allerg
   await expect(form.getByRole('row')).toHaveCount(45)
   await expect(form.getByRole('img', { name: 'Signature' })).toBeVisible()
   await form.getByRole('button', { name: 'Show less' }).click()
+  // It is on the tab for the medical history as well.
+  await page.getByRole('link', { name: 'Medical history', exact: true }).click()
+  await expect(page).toHaveURL(/\/health$/)
+  await expect(form).toContainText('HIV/AIDS')
   await form.getByRole('button', { name: 'Gone through with the patient' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Gone through with the patient' }).click()
   await expect(form).toContainText('went through it with the patient')

@@ -61,13 +61,18 @@ function HomeLink({ className }: { className?: string }) {
   return <Link className={className} to={homeOf(role)}>{t(role === 'Doctor' ? 'homePlans' : 'home')}</Link>
 }
 
-export function PageHead({ title, sub, back, children }: { title: string; sub?: ReactNode; back?: { to: string; label: string }; children?: ReactNode }) {
+/** The way back, unless the role does not see where it leads. */
+export function BackLink({ to, label }: { to: string; label: string }) {
   const role = useViewRole()
+  return canOpen(role, to) ? <Link className="k-back" to={to}>{label}</Link> : <HomeLink className="k-back" />
+}
+
+export function PageHead({ title, sub, back, children }: { title: string; sub?: ReactNode; back?: { to: string; label: string }; children?: ReactNode }) {
   useEffect(() => { document.title = `${title} · KPX` }, [title])
   return (
     <div className="k-head">
       <div>
-        {back !== undefined && (canOpen(role, back.to) ? <Link className="k-back" to={back.to}>{back.label}</Link> : <HomeLink className="k-back" />)}
+        {back !== undefined && <BackLink {...back} />}
         <h1>{title}</h1>
         {sub !== undefined && <div className="k-sub">{sub}</div>}
       </div>

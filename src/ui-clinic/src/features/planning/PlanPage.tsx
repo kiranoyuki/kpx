@@ -24,11 +24,11 @@ import { recordMessages } from '../clinical/recordMessages'
 import { unplanned } from '../clinical/teeth'
 import { LedgerList } from '../ledger/LedgerList'
 import { planMessages } from './messages'
+import { isLive } from './openPlan'
 import { PlanItems } from './PlanItems'
 import { usePlanForms } from './usePlanForms'
 
 const TRACK = ['Draft', 'Active', 'Completed']
-const isLive = (plan: PlanPageData) => !['Completed', 'Cancelled'].includes(plan.status)
 const SHORT = 6
 
 export function PlanPage({ tab = 'plan' }: { tab?: 'plan' | 'record' }) {
@@ -49,8 +49,7 @@ function Plan({ plan, tab, tooth }: { plan: PlanPageData; tab: 'plan' | 'record'
   const here = `/plans/${plan.id}`
   // Nothing goes into a closed plan: the record is then the patient's own, where a service opens a new plan or joins the open one.
   const record = isLive(plan) ? `${here}/record` : `/patients/${plan.personId}/record`
-  const closed = isLive(plan) ? undefined : { closed: plan.id }
-  if (tab === 'record' && !isLive(plan)) return <Navigate replace to={tooth === undefined ? record : `${record}/${tooth}`} state={closed} />
+  if (tab === 'record' && !isLive(plan)) return <Navigate replace to={tooth === undefined ? record : `${record}/${tooth}`} />
   return (
     <>
       <PageHead
@@ -60,7 +59,7 @@ function Plan({ plan, tab, tooth }: { plan: PlanPageData; tab: 'plan' | 'record'
       {allergy !== null && <p className="k-notice k-red" style={{ marginBottom: 16 }}>{d('allergy', { what: allergy })}</p>}
       <nav className="k-tabs" aria-label={t('tabs')}>
         <Link to={here} aria-current={tab === 'plan' ? 'page' : undefined}>{t('plan')}</Link>
-        <Link to={record} state={closed} aria-current={tab === 'record' ? 'page' : undefined}>{r('title')}{missing > 0 && <> <b className="k-count" title={t('unplannedCount')}>{missing}</b></>}</Link>
+        <Link to={record} aria-current={tab === 'record' ? 'page' : undefined}>{r('title')}{missing > 0 && <> <b className="k-count" title={t('unplannedCount')}>{missing}</b></>}</Link>
       </nav>
       {tab === 'record' ? <PatientRecord key={plan.personId} personId={plan.personId} base={record} tooth={tooth} plan={plan} /> : <Overview plan={plan} chart={chartQuery} />}
     </>

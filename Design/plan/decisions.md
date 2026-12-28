@@ -5,6 +5,33 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-28 — The patient's page has a card on top and tabs
+
+**Was.** Everything about a patient was on one long page, each thing in short. For the teeth, "Mở hồ sơ"
+left for the plan's page. The services in a plan, the sessions done and the older entries were on other pages.
+
+**Now.** A card with the name, the phone and four figures (Giá trị dịch vụ, Đã thu, Còn nợ, Tiền cọc đang
+giữ), and under it eight tabs, each at its own address.
+
+- **"Tổng quan" is the page as it was**, and is where a patient opens. The signed health form is on it, and
+  on Tiền sử.
+- **Tiền sử, Tình trạng răng, Dịch vụ, Lịch sử điều trị, Thanh toán, Lịch hẹn and Ghi nhận** show one part
+  each, in full.
+- **No buttons at the top of the page.** "Kế hoạch mới" is on Dịch vụ, and still only when a plan is open
+  already. "Đặt lịch" is on Lịch hẹn.
+- **The clinical record stays with the patient.** "Mở hồ sơ" and every tooth open the tab Tình trạng răng,
+  which works in the plan that is open. With two open, the chart marks the teeth of both, and a line says
+  which one new services go into. The plan's own page keeps its record too.
+- **A number on a tab is work that waits there**: conditions without a service on Tình trạng răng, finished
+  work without an invoice on Thanh toán.
+- **Bác sĩ sees no figures and no Thanh toán**, as everywhere (2026-12-25).
+
+**Consequences.** Only screens: no change to the API or the database. `/patients/:id/record` used to lead
+into the open plan (2026-12-22) and now stays where it is. Giá trị dịch vụ leaves cancelled plans out. The
+owner wants tabs for Hình ảnh and Labo later (`REMAINING_WORK.md`).
+
+---
+
 ## 2026-12-27 — A new patient fills in their own health form ("Khai tiền sử")
 
 **Was.** The clinic asked on paper: 21 medical and 23 dental questions, then a signature. KPX had three
