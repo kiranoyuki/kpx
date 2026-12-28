@@ -5,6 +5,21 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-28 — Bác sĩ has no "Dịch vụ điều trị" in the menu
+
+**Was.** The Bác sĩ role saw four places, and started on the list of every patient's plans (2026-12-25).
+
+**Now.** Three: Bệnh nhân, Lịch hẹn and Sổ ghi nhận. The owner chose Bệnh nhân as the first page.
+
+- **A plan still opens from its patient**, from the list on Bệnh nhân or the tab "Dịch vụ". Its link back leads to
+  Bệnh nhân. Only the list is hidden, and its address leads there too.
+- **What goes with the list:** finding a plan by the name of its treatment, and the finished and cancelled plans of
+  the whole clinic in one place. Quản lý keeps both.
+
+**Consequences.** Only screens. Quản lý and Lễ tân see what they saw. It hides, and locks nothing, as before.
+
+---
+
 ## 2026-12-28 — Pictures of a patient's mouth ("Hình ảnh")
 
 **Was.** KPX kept no pictures. A table for them existed, with four rows from the seed that named files nobody had.
