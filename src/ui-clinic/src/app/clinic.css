@@ -104,6 +104,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 .k-lane > h2 { padding: 0 2px 8px; display: flex; gap: 8px; } .k-lane > h2 span { color: var(--ink-3); font-weight: 500; }
 .k-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; display: grid; gap: 10px; }
 .k-card + .k-card { margin-top: 10px; }
+.k-qr { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; } .k-qr > .k-stack { flex: 1 1 200px; gap: 10px; } .k-qr p { margin: 0; }
 .k-lane .k-none { border: 1px dashed var(--line-2); border-radius: var(--r); padding: 18px 14px; color: var(--ink-3); }
 
 .k-track { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }

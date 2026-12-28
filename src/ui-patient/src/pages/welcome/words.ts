@@ -1,0 +1,28 @@
+/** What the form says around its questions; the questions themselves come from the API. Vietnamese only until the questions are translated too. */
+
+export const say = {
+  loading: 'Đang mở phiếu…',
+  hello: (name: string) => `Xin chào, ${name}!`,
+  thanksForComing: (clinic: string) => `Cảm ơn bạn đã đến với ${clinic}. Trước khi khám, mời bạn trả lời vài câu hỏi về sức khoẻ, để bác sĩ chọn thuốc và cách điều trị an toàn cho bạn.`,
+  mostlyTaps: 'Phần lớn chỉ cần chạm “Có” hoặc “Không”.',
+  details: 'Thông tin của bạn', review: 'Xem lại và ký tên',
+  Medical: 'Tiền sử y khoa', Dental: 'Tiền sử nha khoa',
+  count: (n: number) => `${String(n)} câu`,
+  start: 'Bắt đầu', resume: 'Tiếp tục', back: 'Quay lại', next: 'Tiếp', sign: 'Ký và gửi', right: 'Đúng rồi, tiếp tục',
+  help: 'Cần giúp đỡ, bạn cứ hỏi lễ tân.',
+  answered: (n: number, of: number) => `Đã trả lời ${String(n)}/${String(of)}`,
+  range: (from: string, to: string, of: number) => `Câu ${from} đến ${to} trong ${String(of)} câu`,
+  areTheseRight: 'Thông tin này đã đúng chưa?',
+  name: 'Họ tên', born: 'Ngày sinh', phone: 'Số điện thoại', doctor: 'Bác sĩ điều trị', notKnown: 'Chưa ghi', doctorLater: 'Phòng khám sẽ sắp xếp',
+  somethingWrong: 'Có chỗ chưa đúng', whatIsWrong: 'Chỗ nào chưa đúng?', deskWillFix: 'Lễ tân sẽ xem lại giúp bạn.',
+  onlyTheDoctor: 'Chỉ bác sĩ và quản lý đọc câu trả lời này.', mayBeEmpty: 'Có thể để trống', pickAll: 'Chọn tất cả mục đúng với bạn',
+  notAnswered: 'Bạn chưa trả lời câu này.', stillLeft: (n: number) => `Còn ${String(n)} câu chưa trả lời`,
+  checkFirst: 'Xem lại trước khi ký', checkLead: 'Đây là những câu bác sĩ sẽ lưu ý. Bạn có thể quay lại để xem các câu khác.', nothingToNote: 'Không có câu nào cần lưu ý.',
+  change: 'Sửa', changeOf: (what: string) => `Sửa: ${what}`,
+  oath: 'Tôi xác nhận rằng câu trả lời cho các câu hỏi đã nêu là chính xác với tình trạng sức khoẻ của tôi. Vì bất kỳ sự thay đổi về tình trạng sức khỏe của tôi hoặc loại thuốc tôi dùng có thể ảnh hưởng đến việc điều trị nha khoa, tôi hiểu rõ tầm quan trọng của nó và đồng ý chịu trách nhiệm thông báo cho nha sĩ về bất kỳ thay đổi nào trong bất kỳ cuộc hẹn tiếp theo.',
+  signer: 'Người ký', Patient: 'Bệnh nhân', Guardian: 'Cha mẹ, người giám hộ', signerName: 'Họ tên người ký', needSignerName: 'Xin ghi họ tên người ký',
+  signHere: 'Ký tên vào khung', signAgain: 'Ký lại', signBox: 'Khung ký tên', needSignature: 'Xin ký tên vào khung', date: (d: string) => `Ngày: ${d}`,
+  thanks: 'Cảm ơn bạn!', thanksLead: 'Bác sĩ sẽ đọc câu trả lời trước khi khám. Mời bạn ngồi chờ, chúng tôi sẽ gọi tên bạn.', handBack: 'Nếu đang dùng máy của phòng khám, xin đưa lại cho lễ tân.',
+  signedAlready: 'Phiếu này đã được ký', closed: 'Phiếu này không còn mở', closedLead: 'Bạn vui lòng xin lễ tân mã mới.',
+  unreachable: (phone: string) => `Không kết nối được tới phòng khám lúc này. Vui lòng thử lại hoặc gọi ${phone}.`, retry: 'Thử lại',
+}

@@ -119,6 +119,8 @@ export interface VisitCard {
   personId: string
   patient: string
   allergies: string | null
+  /** The form a new patient fills in; null when there is nothing to say about it. */
+  survey: { state: 'Missing' } | { state: 'Open'; answered: number; total: number } | { state: 'Signed'; time: string; note: string | null } | null
   reason: string
   arrivedDate: string
   arrivedTime: string
@@ -147,7 +149,11 @@ export interface Today {
   followUps: Array<{ id: string; title: string; personId: string; patient: string; phone: string }>
   lowStock: Array<{ id: string; name: string; unit: string; onHand: number; reorderAt: number }>
 }
-export const useToday = () => useClinic<Today>('/desk/today')
+/** Asks again by itself while a patient is filling in their form: they do that on another screen. */
+export const useToday = () => useQuery({
+  ...clinicQuery<Today>('/desk/today'), placeholderData: keepPreviousData, retry: 1,
+  refetchInterval: (query) => (query.state.data?.visits.some((v) => v.survey?.state === 'Open') === true ? 10_000 : false),
+})
 
 /** Where a patient is in the clinic now: the columns of "Hôm nay". */
 export type Lane = 'Waiting' | 'InChair' | 'Checkout'

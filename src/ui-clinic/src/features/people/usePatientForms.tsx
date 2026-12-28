@@ -7,6 +7,7 @@ import { text, useAsk } from '../../shared/desk/entry'
 import { deskMessages } from '../../shared/desk/messages'
 import { useT } from '../../shared/i18n/messages'
 import { patientMessages } from './deskMessages'
+import { useSurvey, type SurveyPerson } from './useSurvey'
 
 export interface PatientPageData {
   id: string
@@ -22,6 +23,7 @@ export function usePatientForms() {
   const d = useT(deskMessages)
   const ask = useAsk()
   const navigate = useNavigate()
+  const survey = useSurvey()
 
   return {
     register: () => {
@@ -35,9 +37,13 @@ export function usePatientForms() {
         submit: async ({ allergies, ...v }) => {
           id ??= (await send<{ id: string }>('/patients', v)).id
           if (text(allergies) !== undefined) await send(`/patients/${id}/health`, { allergies, doneBy: v['doneBy'] })
-          return id
+          return { personId: id, patient: String(v['fullName']) }
         },
-        then: (made) => void navigate(`/patients/${String(made)}`),
+        then: (made) => {
+          const person = made as SurveyPerson
+          void navigate(`/patients/${person.personId}`)
+          survey.offer(person)
+        },
       })
     },
     health: (p: PatientPageData) => ask({

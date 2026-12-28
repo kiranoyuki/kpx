@@ -7,7 +7,7 @@
 import { Alert, App, Button, Checkbox, DatePicker, Form, Input, InputNumber, Modal, Select, TimePicker } from 'antd'
 import { useQueryClient } from '@tanstack/react-query'
 import dayjs from 'dayjs'
-import { useCallback, useState, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
 
 import { ApiError } from '../api/client'
 import { errorText } from '../forms/fieldErrors'
@@ -47,7 +47,9 @@ function startValue(f: Input, people: readonly StaffPerson[]): Values[string] {
 export function EntryDialogs({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState<{ spec: EntrySpec; key: number } | null>(null)
   const people = usePeople()
-  const ask = useCallback((spec: EntrySpec) => setOpen((was) => ({ spec, key: (was?.key ?? 0) + 1 })), [])
+  // Counted, not taken from the last one: a dialog opened as another closes must not take over what was typed in it.
+  const opened = useRef(0)
+  const ask = useCallback((spec: EntrySpec) => { opened.current += 1; setOpen({ spec, key: opened.current }) }, [])
   return (
     <AskContext.Provider value={ask}>
       {children}

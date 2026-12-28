@@ -10,6 +10,7 @@ import { LanguageSwitcher } from '../shared/components/LanguageSwitcher'
 import { useClinic } from '../shared/desk/api'
 import { EntryDialogs } from '../shared/desk/EntryDialog'
 import { useT } from '../shared/i18n/messages'
+import { patientSite } from '../shared/patientSite'
 import { RolePicker } from '../shared/role/RolePicker'
 import { canOpen, homeOf, useViewRole } from '../shared/role/viewRole'
 import { shellMessages } from './messages'
@@ -29,12 +30,6 @@ const NAV: ReadonlyArray<{ to: string; label: keyof typeof shellMessages.en; bad
   { to: '/staff', label: 'nav.staff' },
   { to: '/ledger', label: 'nav.ledger' },
 ]
-
-/** The patient app: the clinic's own host without `clinic.`, or its port in development. */
-function patientSite(): string {
-  const { protocol, hostname, host } = window.location
-  return host.startsWith('clinic.') ? `${protocol}//${host.slice('clinic.'.length)}` : `${protocol}//${hostname}:5174`
-}
 
 export function AppLayout() {
   const t = useT(shellMessages)

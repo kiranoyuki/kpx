@@ -68,7 +68,7 @@ export default defineConfig({
     {
       command: 'npm run dev',
       cwd: uiDir,
-      env: { KPX_UI_PORT: String(uiPort), KPX_API_URL: apiUrl },
+      env: { KPX_UI_PORT: String(uiPort), KPX_API_URL: apiUrl, VITE_PATIENT_PORT: String(patientPort) },
       url: uiUrl,
       reuseExistingServer: false,
       timeout: 120_000,
