@@ -1,7 +1,7 @@
 -- =============================================================================
 -- KPX — MODULE 5: Clinical Record
 -- surface_combination · health_record · tooth_condition
--- procedure_tooth · patient_media · procedure_session
+-- procedure_tooth · patient_media · patient_media_tooth · procedure_session
 --
 -- Source of truth: Design/core-entities/entities.md
 -- Build order:     Design/plan/build-plan.md  (module 5 of 9; depends on 1–4)
@@ -164,16 +164,43 @@ CREATE TABLE procedure_tooth (
 );
 
 
+-- A picture of the patient's mouth: a photo, or an X-ray saved as a picture. The
+-- file is kept outside the database (deploy/README.md). What is said of it is
+-- never rewritten: a correction is a new row with the same file.
 CREATE TABLE patient_media (
     id           TEXT PRIMARY KEY,
     patient_id   TEXT NOT NULL REFERENCES patient_profile(id) ON DELETE CASCADE,
-    type         TEXT NOT NULL CHECK (type IN ('Xray','CBCT','Photograph','Other')),
+    -- the look at the mouth it is part of (0402)
+    clinical_record_id TEXT NOT NULL,
+    type         TEXT NOT NULL CHECK (type IN ('Xray','Photograph','Other')),
     stage        TEXT CHECK (stage IS NULL OR stage IN ('Before','During','After')),
-    file_url     TEXT NOT NULL,
-    taken_at     TEXT,
+    notes        TEXT,
+    -- a day at the clinic, YYYY-MM-DD
+    taken_at     TEXT NOT NULL,
+    taken_by     TEXT NOT NULL REFERENCES app_user(id),
     uploaded_by  TEXT NOT NULL REFERENCES app_user(id),
+    uploaded_at  TEXT NOT NULL,
+    -- the file's name in the folder of pictures, which is the API's to know
+    file_url     TEXT NOT NULL,
+    -- what it was called where it came from, and its size
+    file_name    TEXT NOT NULL,
+    file_bytes   INTEGER NOT NULL CHECK (file_bytes > 0),
+    -- Replaced: corrected by a later row, which names it in replaces_id
+    status       TEXT NOT NULL DEFAULT 'Active'
+                     CHECK (status IN ('Active','EnteredInError','Replaced')),
+    replaces_id  TEXT UNIQUE REFERENCES patient_media(id),
+    -- nothing writes it: a picture belongs to its record, not to a service
     procedure_id TEXT REFERENCES treatment_procedure(id) ON DELETE SET NULL,
-    notes        TEXT
+
+    FOREIGN KEY (clinical_record_id, patient_id) REFERENCES clinical_record(id, patient_id)
+);
+
+
+-- The teeth a picture shows. None: the whole mouth.
+CREATE TABLE patient_media_tooth (
+    media_id   TEXT NOT NULL REFERENCES patient_media(id) ON DELETE CASCADE,
+    tooth_code TEXT NOT NULL REFERENCES tooth(code),
+    PRIMARY KEY (media_id, tooth_code)
 );
 
 
@@ -215,6 +242,7 @@ CREATE INDEX idx_ptooth_procedure  ON procedure_tooth(procedure_id);
 CREATE INDEX idx_ptooth_tooth      ON procedure_tooth(tooth_code);
 CREATE INDEX idx_ptooth_condition  ON procedure_tooth(addresses_condition_id);
 CREATE INDEX idx_media_patient     ON patient_media(patient_id);
+CREATE INDEX idx_media_record      ON patient_media(clinical_record_id);
 CREATE INDEX idx_media_procedure   ON patient_media(procedure_id);
 CREATE INDEX idx_session_procedure ON procedure_session(procedure_id, session_number);
 CREATE INDEX idx_session_appt      ON procedure_session(appointment_id);

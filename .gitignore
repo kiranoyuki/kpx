@@ -29,3 +29,6 @@ blob-report/
 .idea/
 .vscode/
 *.swp
+
+# Patients' pictures, beside a database in use
+db/pictures/

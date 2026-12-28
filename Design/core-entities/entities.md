@@ -298,19 +298,29 @@ Medical history and baseline health data for a patient.
 ---
 
 ### PatientMedia
-Imaging and photographs associated with a patient.
+A picture of a patient's mouth: a photo, or an X-ray saved as a picture. Never rewritten: a correction is a new
+row with the same file.
 
 | Field | Type | Notes |
 |-------|------|-------|
 | id | UUID | PK |
 | patientId | UUID | FK → PatientProfile |
-| type | enum | Xray, CBCT, Photograph, Other |
+| clinicalRecordId | UUID | FK → ClinicalRecord, of the same patient — the record in use when it was added |
+| type | enum | Xray, Photograph, Other |
 | stage | enum | Before, During, After; nullable |
-| fileUrl | string | storage reference |
+| notes | text | nullable; the description |
 | takenAt | date | |
+| takenBy | UUID | FK → User |
 | uploadedBy | UUID | FK → User |
-| procedureId | UUID | FK → TreatmentProcedure; nullable |
-| notes | text | |
+| uploadedAt | timestamp | |
+| fileUrl | string | the file's name in the folder of pictures |
+| fileName | string | what it was called where it came from |
+| fileBytes | int | |
+| status | enum | Active, EnteredInError, Replaced |
+| replacesId | UUID | FK → PatientMedia; nullable, unique — the version this one corrects |
+| procedureId | UUID | FK → TreatmentProcedure; nullable. Nothing writes it |
+
+- 1–N → `PatientMediaTooth` (mediaId, toothCode): the teeth it shows. None means the whole mouth.
 
 ---
 

@@ -45,6 +45,13 @@ check "a booking request is taken" 201 "${patient[@]}" -H 'Content-Type: applica
   -d "{\"fullName\":\"Khách Thử Nghiệm\",\"phone\":\"0903 999 $(date +%S)1\",\"preferredDate\":\"$day\",\"preferredPeriod\":\"Morning\",\"serviceCategoryId\":\"sc-01\"}" \
   "$base/api/public/booking-requests"
 reference=$(sed -n 's/.*"reference":"\([^"]*\)".*/\1/p' "$body")
+# So does a picture, whose file is kept beside the database.
+picture=$(mktemp)
+trap 'rm -f "$body" "$picture"' EXIT
+base64 -d > "$picture" <<<'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+check "a picture is added to a patient's record" 201 "${clinic[@]}" -H 'X-Acting-User: u-mgr01' \
+  -F "data={\"type\":\"Photograph\",\"takenAt\":\"$(date -u +%F)\"}" -F "file=@$picture" "$base/api/clinic/patients/u-pat03/pictures"
+picture_id=$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' "$body")
 "${compose[@]}" stop api >/dev/null 2>&1
 "${compose[@]}" run --rm --no-deps api ./db/upgrade.sh 2026-12-23-patient-decides
 echo "✓ a data fix runs from the image"
@@ -54,4 +61,6 @@ for _ in $(seq 1 60); do
   sleep 2
 done
 check "after a restart, the request is still there ($reference)" 200 "${patient[@]}" "$base/api/public/booking-requests/$reference"
+check "after a restart, the picture is still there" 200 "${clinic[@]}" -H 'X-Acting-User: u-mgr01' "$base/api/clinic/pictures/$picture_id/file"
+cmp "$picture" "$body"
 echo "smoke: all checks passed"
