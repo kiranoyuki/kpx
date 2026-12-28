@@ -47,3 +47,10 @@ export function errorText(error: unknown): string {
   if (error instanceof ApiError) return `${error.code}: ${error.message}`
   return error instanceof Error ? error.message : t('requestFailed')
 }
+
+/** A refusal as a sentence, without its code, for whoever is filling in a form. */
+export function refusalText(error: unknown): string {
+  if (!(error instanceof ApiError) || error.code === 'NETWORK_ERROR') return errorText(error)
+  const words = error.message
+  return words.charAt(0).toUpperCase() + words.slice(1) + (/[.!?]$/.test(words) ? '' : '.')
+}

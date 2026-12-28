@@ -17,6 +17,8 @@ import { clinicAt, todayHere } from '../../shared/desk/format'
 import { Empty, Sheet, Waiting, When, Whos } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
 import { HealthSheet } from '../people/HealthSheet'
+import { usePictures } from '../pictures/api'
+import { RecordPictures } from '../pictures/RecordPictures'
 import { AddService } from '../planning/AddService'
 import type { ChartFinding, ChartProcedure, ClinicalOptions, ClinicalTrail, ClinicalTrailEntry, PatientChart } from './api'
 import { ByCondition, ByTabs } from './ByCondition'
@@ -215,6 +217,7 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
             </div>
           )}
         </Sheet>
+        <RecordPictures chart={chart} />
         {!onPatient && <SessionsDone chart={canWrite ? whole : chart} planId={plan?.id} />}
       </div>
       <aside className="k-stack">
@@ -229,6 +232,7 @@ function RecentEntries({ personId, chart, itemName }: { personId: string; chart:
   const t = useT(recordMessages)
   const words = useFindingWords()
   const trail = useClinic<ClinicalTrail>(`/patients/${personId}/clinical-trail`)
+  const pictures = usePictures(personId).data?.pictures ?? []
   if (trail.data === undefined) return <Sheet title={t('recent')} pad><Waiting query={trail} /></Sheet>
 
   const say = (e: ClinicalTrailEntry): string => {
@@ -238,7 +242,8 @@ function RecentEntries({ personId, chart, itemName }: { personId: string; chart:
     if (finding !== undefined) return t(e.action === 'EnteredInError' ? 'recent.mistake' : e.action === 'Updated' ? 'recent.treated' : 'recent.found', { what: words.onTooth(finding) })
     const item = chart.procedures.find((p) => p.sessions.some((s) => s.id === e.entityId))
     if (item !== undefined) return t(e.action === 'Corrected' ? 'recent.corrected' : e.action === 'Updated' ? 'recent.done' : 'recent.started', { what: itemName(item) })
-    return e.entityType === 'HealthRecord' ? t('recent.health') : e.entityType === 'PatientMedia' ? t('recent.media') : e.summary
+    if (e.entityType === 'PatientMedia') return t.value('recent.picture', e.action).replace('{n}', String(addedWith(e).length))
+    return e.entityType === 'HealthRecord' ? t('recent.health') : e.summary
   }
   // A session dropped with its item is not work done; the plan's history tells that one.
   const dropped = new Set(chart.procedures.flatMap((p) => p.sessions.filter((s) => s.status === 'Cancelled').map((s) => s.id)))
@@ -246,15 +251,27 @@ function RecentEntries({ personId, chart, itemName }: { personId: string; chart:
   const replaced = new Set(chart.findings.filter((f) => f.status === 'Replaced').map((f) => f.id))
   // What was found on another record is told there. On an older one the rest is only what was done for it.
   const known = new Set([...chart.findings.map((f) => f.id), ...chart.procedures.flatMap((p) => p.sessions.map((s) => s.id))])
-  const elsewhere = (e: ClinicalTrailEntry): boolean => (e.entityType === 'ToothCondition' || chart.record?.inUse === false) && !known.has(e.entityId)
-  const told = trail.data.entries.filter((e) => !elsewhere(e) && !dropped.has(e.entityId) && !(e.action === 'Updated' && replaced.has(e.entityId)))
+  const elsewhere = (e: ClinicalTrailEntry): boolean => {
+    if (e.entityType !== 'PatientMedia') return (e.entityType === 'ToothCondition' || chart.record?.inUse === false) && !known.has(e.entityId)
+    const on = pictures.find((p) => p.id === e.entityId)?.recordId
+    return chart.record?.inUse === false ? on !== chart.record.id : on !== undefined && on !== chart.record?.id
+  }
+  const told = trail.data.entries.filter((e) => !elsewhere(e) && !dropped.has(e.entityId) && !(e.action === 'Updated' && (replaced.has(e.entityId) || e.entityType === 'PatientMedia')))
   // Conditions saved together are one exam. Work that is finished also charts what it leaves, but beside its session.
   const saved = (e: ClinicalTrailEntry): string => `${e.recordedAt} ${e.recordedBy.id}`
   const atWork = new Set(told.filter((e) => e.entityType === 'ProcedureSession').map(saved))
   const exams = new Map<string, ClinicalTrailEntry[]>()
   for (const e of told) if (e.entityType === 'ToothCondition' && e.action === 'Created' && !atWork.has(saved(e))) exams.set(saved(e), [...(exams.get(saved(e)) ?? []), e])
   const examOf = (e: ClinicalTrailEntry): ClinicalTrailEntry[] => { const all = exams.get(saved(e)) ?? []; return all.length > 1 && all.includes(e) ? all : [e] }
-  const entries = told.filter((e) => examOf(e)[0] === e).slice(0, RECENT)
+  // Pictures are sent one by one: those added after each other by the same person on the same day are told once.
+  const added = (e: ClinicalTrailEntry): string | null => (e.entityType === 'PatientMedia' && e.action === 'Created' ? `${clinicAt(e.recordedAt).date} ${e.recordedBy.id}` : null)
+  const addedWith = (e: ClinicalTrailEntry): ClinicalTrailEntry[] => {
+    const rest = told.slice(told.indexOf(e))
+    const end = rest.findIndex((x) => added(x) !== added(e))
+    return end === -1 ? rest : rest.slice(0, end)
+  }
+  const first = (e: ClinicalTrailEntry): boolean => { const before = told[told.indexOf(e) - 1]; return added(e) === null || before === undefined || added(before) !== added(e) }
+  const entries = told.filter((e) => examOf(e)[0] === e && first(e)).slice(0, RECENT)
   return (
     <Sheet title={t('recent')}>
       {entries.length === 0 ? <Empty>{t('none')}</Empty> : (
@@ -263,7 +280,7 @@ function RecentEntries({ personId, chart, itemName }: { personId: string; chart:
             <li key={e.id} data-testid="record-entry">
               <time><When {...clinicAt(e.recordedAt)} /></time>
               <div>{examOf(e).length > 1 ? t('recent.exam', { n: examOf(e).length, teeth: new Set(examOf(e).map((x) => chart.findings.find((f) => f.id === x.entityId)?.toothCode)).size }) : say(e)}</div>
-              {e.reason !== null && !(e.entityType === 'ToothCondition' && e.action === 'Corrected') && <div className="k-sub">{t('reasonIs', { reason: e.reason })}</div>}
+              {e.reason !== null && !(['ToothCondition', 'PatientMedia'].includes(e.entityType) && e.action === 'Corrected') && <div className="k-sub">{t('reasonIs', { reason: e.reason })}</div>}
               <Whos people={[{ role: e.recordedBy.role as Role, name: e.recordedBy.name }]} />
             </li>
           ))}
