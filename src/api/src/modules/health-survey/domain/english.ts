@@ -1,0 +1,97 @@
+/**
+ * The form in English: what each question, answer and page of `questions.ts`
+ * reads as. The Vietnamese is the clinic's own form and the one that counts;
+ * this follows it, question by question. `answers.test.ts` fails when a
+ * wording is missing here.
+ */
+
+import type { Language } from '../../../shared/errors/catalogue.js'
+import { PAGES, type Option, type Page, type Question } from './questions.js'
+
+/** Its text, its few words, then what the box asks for and the hint, where it has them. */
+type Wording = readonly [text: string, short: string, detail?: string, hint?: string]
+
+export const PAGE_TITLES: Readonly<Record<string, string>> = {
+  'Sức khoẻ chung và tim mạch': 'General health and heart',
+  'Bệnh đang có hoặc từng mắc': 'Illnesses now or in the past',
+  'Thuốc và dị ứng': 'Medicines and allergies',
+  'Thói quen và tình trạng hiện tại': 'Habits and how you are now',
+  'Chăm sóc răng hằng ngày': 'Daily care of your teeth',
+  'Răng và nướu': 'Teeth and gums',
+  'Khớp hàm và thói quen': 'Jaw and habits',
+  'Những lần điều trị trước': 'Earlier dental treatment',
+}
+
+/** By what is stored, as the Vietnamese labels are. */
+export const LABELS: Readonly<Record<string, string>> = {
+  Yes: 'Yes', No: 'No', Unsure: 'Not sure', InPerson: 'I will tell the doctor in person', NotApplicable: 'Does not apply',
+  RheumaticFever: 'Rheumatic fever', Asthma: 'Asthma', BloodDisorder: 'Blood disorder', Diabetes: 'Diabetes', RheumatoidArthritis: 'Rheumatoid arthritis', Arthritis: 'Arthritis',
+  Tuberculosis: 'Tuberculosis', Syphilis: 'Syphilis', HeartAttack: 'Heart attack', KidneyDisease: 'Kidney disease', ImmuneDisorder: 'Immune system disorder',
+  Penicillin: 'Penicillin', Ibuprofen: 'Ibuprofen', Aspirin: 'Aspirin', Codeine: 'Codeine', Acetaminophen: 'Acetaminophen (Paracetamol, Panadol)', Barbiturates: 'Barbiturates (sedatives, sleeping pills)',
+  Antibiotics: 'Antibiotics', HeartMedicine: 'Heart medicine', BloodThinner: 'Blood thinner', Nitroglycerin: 'Nitroglycerin (chest pain)', Antihistamine: 'Antihistamine (allergy)',
+  Tranquilizers: 'Tranquilizers', OralContraceptive: 'Birth control pill', Insulin: 'Insulin',
+  Under6Months: 'Less than 6 months ago', Under1Year: '6 months to 1 year ago', Over1Year: 'More than 1 year ago', Never: 'Never',
+}
+
+const DESCRIBE = 'Please describe'
+const NOTE = 'Note'
+
+export const WORDINGS: Readonly<Record<string, Wording>> = {
+  m1: ['Do you feel you are in good health?', 'Not in good health', DESCRIBE],
+  m2: ['Do you need medical care now, or have you in the past year?', 'Treated in the past year', 'What were you treated for?'],
+  m3: ['Are you taking any medicine, including birth control?', 'Taking medicine', 'Names of the medicines'],
+  m4: ['Do you have, or have you ever had, any heart or bleeding problem?', 'Heart or bleeding problem', DESCRIBE],
+  m5: ['Have you ever been told that you have a heart murmur?', 'Heart murmur', DESCRIBE],
+  m6: ['Do you take antibiotics to treat a heart condition?', 'Antibiotics for the heart', DESCRIBE],
+  m7: ['Do you have, or have you ever had, high blood pressure?', 'High blood pressure', DESCRIBE],
+  m8: ['Have you ever been diagnosed with HIV or AIDS?', 'HIV/AIDS', DESCRIBE],
+  m9: ['Do you have hepatitis or any liver disease?', 'Liver disease', DESCRIBE],
+  m10: ['Have you ever had any of these?', 'Past illnesses', 'Another illness', 'Rheumatic fever, asthma, blood disorder, diabetes, arthritis, tuberculosis, syphilis, heart attack, kidney disease, immune disorder or another illness.'],
+  m11: ['Do you bleed easily?', 'Bleeds easily', NOTE],
+  m12: ['Have you ever had a severe or unusual reaction, or an allergy, to any of these medicines?', 'Medicine allergy', undefined, 'Penicillin, Ibuprofen, Aspirin, Codeine, Acetaminophen, Barbiturates.'],
+  m13: ['Are you taking any of these medicines?', 'Kinds of medicine taken', 'Another medicine', 'Antibiotics, heart medicine, blood thinner, nitroglycerin, aspirin, antihistamine, tranquilizers, birth control pill, insulin.'],
+  m14: ['Do you faint easily?', 'Faints easily', DESCRIBE],
+  m15: ['Are you allergic to anything at all?', 'Other allergy', 'Please describe, for example: seafood, latex gloves'],
+  m16: ['Have you ever had a nervous breakdown or psychiatric treatment?', 'Nervous breakdown, psychiatric treatment', DESCRIBE],
+  m17: ['Are you addicted to alcohol or drugs?', 'Alcohol or drug addiction'],
+  m18a: ['Women: Are you pregnant?', 'Pregnant', NOTE],
+  m18b: ['Women: Are you breastfeeding?', 'Breastfeeding', NOTE],
+  m19: ['Are you in any pain now?', 'In pain', DESCRIBE],
+  m20: ['Do you smoke?', 'Smokes', 'How many cigarettes a day?'],
+  m21: ['Do you drink alcohol?', 'Drinks alcohol', 'How often?'],
+  d1: ['Do you brush your teeth regularly?', 'Does not brush regularly'],
+  d2: ['Do you use dental floss?', 'Does not floss'],
+  d3: ['Do you use mouthwash?', 'Mouthwash', 'Which one?'],
+  d4: ['Do you use any other dental care product at home?', 'Other care product', 'Which one?'],
+  d5: ['When did you last see a dentist?', 'Last dental visit'],
+  d6: ['Have your teeth hurt or felt uncomfortable lately?', 'Toothache or discomfort', 'Which tooth, and how does it feel?'],
+  d7: ['Do your gums bleed?', 'Bleeding gums', DESCRIBE],
+  d8: ['Are any of your teeth loose?', 'Loose teeth', DESCRIBE],
+  d9: ['Do you wear a full or partial denture?', 'Wears a denture', DESCRIBE],
+  d10: ['Have you ever been diagnosed with gum disease?', 'Gum disease', DESCRIBE],
+  d11: ['Are your teeth sensitive to heat, cold, sweets or pressure?', 'Sensitive teeth', DESCRIBE],
+  d12: ['Does your jaw joint click?', 'Clicking jaw', DESCRIBE],
+  d13: ['Do you grind your teeth?', 'Grinds teeth', DESCRIBE],
+  d14: ['Do you wear a bite guard?', 'Wears a bite guard', DESCRIBE],
+  d15: ['Have you ever had orthodontic treatment?', 'Had orthodontic treatment', DESCRIBE],
+  d16: ['Do you have a dry mouth?', 'Dry mouth', DESCRIBE],
+  d17: ['Does food get stuck between your teeth?', 'Food gets stuck', DESCRIBE],
+  d18: ['Have you had any problem or unpleasant experience with dental treatment before?', 'Unpleasant experience before', DESCRIBE],
+  d19: ['Have you felt fear or worry about dental treatment before?', 'Fear or worry', DESCRIBE],
+  d20: ['Have you ever needed medical treatment before dental treatment?', 'Needed medical treatment first', DESCRIBE],
+  d21: ['Have you ever reacted to the anaesthetic used in dental treatment?', 'Reaction to anaesthetic', DESCRIBE],
+  d22: ['Are you happy with your smile?', 'Not happy with their smile', 'What are you not happy with?'],
+  d23: ['What would you like to change about your dental health now?', 'Would like to change', DESCRIBE],
+}
+
+const labelled = (o: Option): Option => ({ ...o, label: LABELS[o.value] ?? o.label })
+
+function inEnglish(q: Question): Question {
+  const [text, short, detail, hint] = WORDINGS[q.id] ?? [q.text, q.short]
+  return { ...q, text, short, detail: q.detail === null ? null : (detail ?? q.detail), hint: q.hint === null ? null : (hint ?? q.hint), choices: q.choices.map(labelled), options: q.options.map(labelled) }
+}
+
+const ENGLISH: readonly Page[] = PAGES.map((p) => ({ ...p, title: PAGE_TITLES[p.title] ?? p.title, questions: p.questions.map(inEnglish) }))
+
+/** The form's pages as the reader's language has them. */
+export const pagesIn = (language: Language): readonly Page[] => (language === 'en' ? ENGLISH : PAGES)

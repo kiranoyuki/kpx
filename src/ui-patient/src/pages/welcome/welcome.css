@@ -12,7 +12,9 @@ body:has(> #root > .w) { margin: 0; }
 .w-txt { border: 0; background: none; font: inherit; color: var(--c); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 10px 0; }
 
 .w-hi { background: var(--c); color: #fff; padding: 22px 24px 0; display: grid; grid-template-rows: auto 1fr auto; gap: 16px; }
-.w-hi header { font-weight: 700; font-size: 18px; } .w-hi h1 { font-size: 36px; line-height: 1.15; font-weight: 700; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.w-hi header { font-size: 18px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
+.w-lang { display: flex; gap: 4px; } .w-lang button { font: inherit; font-size: 16px; min-height: 44px; padding: 6px 12px; border: 1px solid transparent; border-radius: 8px; background: none; color: #d5e5f6; cursor: pointer; } .w-lang button[aria-pressed="true"] { border-color: rgb(255 255 255 / .6); color: #fff; font-weight: 600; } .w-lang button:hover { color: #fff; }
+ .w-hi h1 { font-size: 36px; line-height: 1.15; font-weight: 700; letter-spacing: -.015em; overflow-wrap: anywhere; }
 .w-mid { align-self: center; display: grid; gap: 22px; } .w-hello { display: grid; gap: 10px; } .w-hello p { color: #e6f0fa; max-width: 34em; }
 .w-tooth { width: 58px; height: auto; display: block; } .w-tooth path { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .w-hi ol { border-top: 1px solid rgb(255 255 255 / .28); } .w-hi li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid rgb(255 255 255 / .28); } .w-hi li span { color: #d5e5f6; white-space: nowrap; }

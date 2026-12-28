@@ -37,12 +37,16 @@ Dental questions also have "Không biết". Everything else is as written, inclu
 sinh để điều trị bệnh tim": worth checking with a doctor, because the usual question is about antibiotics
 taken before dental treatment.
 
+**In English too.** The first screen has "Tiếng Việt" and "English". The Vietnamese is the clinic's form and the
+one that counts; the English follows it question by question (`domain/english.ts`) and is for the owner to
+check. The form keeps which language was signed. Staff read it in their own language, and what goes on the
+health record is always in Vietnamese, with the patient's own words as typed.
+
 **The link.** A random code for one patient. It stops working once signed, or at the end of the clinic day.
 Until then whoever has it can read the patient's name, birth date, phone and answers.
 
 **Consequences.** New table `health_survey` (module 14), and `db/upgrades/2026-12-27-health-survey.sql` for a
-database in use. A second unauthenticated write, so `conventions.md` §15 changed. The questions are in
-Vietnamese only; the English wording is the next change.
+database in use. A second unauthenticated write, so `conventions.md` §15 changed.
 
 ---
 

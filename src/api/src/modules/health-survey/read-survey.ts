@@ -3,6 +3,7 @@
 import type { Transactor } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
+import type { Language } from '../../shared/errors/catalogue.js'
 import { clinicDateOf, clinicTimeOf, instantOfStored } from '../../shared/time.js'
 import { linesOf, type AnswerLine } from './domain/answers.js'
 import { answersOf, signedSurvey } from './health-survey.repository.js'
@@ -15,12 +16,14 @@ export interface SignedForm {
   signer: string
   signerName: string | null
   signature: string
+  /** The language it was in when they signed. */
+  signedIn: string
   detailsNote: string | null
   lines: AnswerLine[]
   review: { by: string; date: string; time: string } | null
 }
 
-export function readSurvey(tx: Transactor, clock: Clock, personId: string): { state: SurveyState | null; signed: SignedForm | null } {
+export function readSurvey(tx: Transactor, clock: Clock, personId: string, language: Language): { state: SurveyState | null; signed: SignedForm | null } {
   return tx.read((t) => {
     const state = surveyState(t, personId, clock.now())
     const s = signedSurvey(t, personId)
@@ -31,7 +34,7 @@ export function readSurvey(tx: Transactor, clock: Clock, personId: string): { st
       state,
       signed: {
         id: s.id, signedDate: clinicDateOf(signedAt), signedTime: clinicTimeOf(signedAt), signer: s.signer, signerName: s.signer_name, signature: s.signature,
-        detailsNote: s.details_note, lines: linesOf(answersOf(s)),
+        detailsNote: s.details_note, lines: linesOf(answersOf(s), language), signedIn: s.language,
         review: reviewedAt === null ? null : { by: s.reviewer ?? '', date: clinicDateOf(reviewedAt), time: clinicTimeOf(reviewedAt) },
       },
     }

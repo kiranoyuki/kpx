@@ -39,7 +39,6 @@ To deliver them:
 
 | From | Gap | What it would take |
 |---|---|---|
-| Health form (2026-12-27) | The questions are in Vietnamese only. | The English wording, checked by the owner. |
 | Health form (2026-12-27) | HIV, mental health and addiction are hidden from Lễ tân on the screen only: every request is the manager's. | Real login, then the API leaves them out for anyone but a doctor or the manager. |
 | Health form (2026-12-27) | A patient who says their name, birth date or phone is wrong only leaves a note for the desk: a registered patient's details cannot be changed. | A command to correct them, with who did it. |
 | Health form (2026-12-27) | A patient who has signed once is not asked again after some months. | The owner's word on how often, then "Khai tiền sử" again on the signed form. |

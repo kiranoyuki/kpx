@@ -1,12 +1,13 @@
 import { useEffect, useRef, type PointerEvent } from 'react'
 
-import { say } from './words'
+import { useSay } from './words'
 
 /** What is kept, whatever screen it was signed on: big enough to read, small enough to send. */
 const WIDTH = 600
 
 /** A box to sign in with a finger, a pen or the mouse. Gives a PNG, or nothing once cleared. */
 export function SignaturePad({ clearedTimes, onChange }: { clearedTimes: number; onChange: (png: string) => void }) {
+  const say = useSay()
   const canvas = useRef<HTMLCanvasElement>(null)
   const drawing = useRef(false)
 

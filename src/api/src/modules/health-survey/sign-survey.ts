@@ -14,6 +14,7 @@ import type { Transactor } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
 import { unprocessable } from '../../shared/errors/AppError.js'
+import type { Language } from '../../shared/errors/catalogue.js'
 import type { Ids } from '../../shared/ids.js'
 import { healthOf } from '../people/people.repository.js'
 import { writeHealth } from '../people/save-health.js'
@@ -29,6 +30,8 @@ export interface SignSurveyInput {
   signer: 'Patient' | 'Guardian'
   signerName: string | null
   signature: string
+  /** The wording they had in front of them. */
+  language: Language
 }
 
 export function signSurvey({ code, input, tx, clock, ids }: { code: string; input: SignSurveyInput; tx: Transactor; clock: Clock; ids: Ids }): { signed: true } {
@@ -38,8 +41,7 @@ export function signSurvey({ code, input, tx, clock, ids }: { code: string; inpu
     const survey = findOpenSurvey(t, code, at)
     const [missing] = missingAnswers(answers)
     if (missing !== undefined) throw unprocessable('HEALTH_SURVEY_INCOMPLETE', undefined, missing)
-    // The questions are in Vietnamese only, so far.
-    signRow(t, survey.id, { ...input, answers, language: 'vi', at })
+    signRow(t, survey.id, { ...input, answers, at })
 
     const before = healthOf(t, survey.patient_id)
     const after = healthAfter({ allergies: before?.allergies ?? null, medications: before?.current_medications ?? null, conditions: before?.medical_conditions ?? null }, answers)

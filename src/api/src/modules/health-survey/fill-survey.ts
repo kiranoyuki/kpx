@@ -4,9 +4,11 @@ import type { Transactor } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
 import { unprocessable } from '../../shared/errors/AppError.js'
+import type { Language } from '../../shared/errors/catalogue.js'
 import { clinicDateOf } from '../../shared/time.js'
 import { cleanAnswers, progressOf, type Answers } from './domain/answers.js'
-import { PAGES, type Page } from './domain/questions.js'
+import { pagesIn } from './domain/english.js'
+import type { Page } from './domain/questions.js'
 import { findOpenSurvey } from './find-open-survey.js'
 import { answersOf, formPerson, keepAnswers } from './health-survey.repository.js'
 
@@ -18,14 +20,14 @@ export interface SurveyForm {
   answers: Answers
 }
 
-export function getSurveyForm(tx: Transactor, clock: Clock, code: string): SurveyForm {
+export function getSurveyForm(tx: Transactor, clock: Clock, code: string, language: Language): SurveyForm {
   const now = clock.now()
   return tx.read((t) => {
     const survey = findOpenSurvey(t, code, now)
     const p = formPerson(t, survey.person_id)
     return {
       patient: { fullName: p?.full_name ?? '', phone: p?.phone ?? '', dateOfBirth: p?.date_of_birth ?? null, doctor: p?.doctor ?? null },
-      today: clinicDateOf(now), pages: PAGES, answers: answersOf(survey),
+      today: clinicDateOf(now), pages: pagesIn(language), answers: answersOf(survey),
     }
   })
 }

@@ -57,14 +57,14 @@ describe('the health form at the desk', () => {
 const line = (number: string, short: string, more: Partial<AnswerLine>): AnswerLine =>
   ({ part: 'Medical', number, question: `${short}?`, short, said: 'Không', detail: '', noted: false, unclear: false, inPerson: false, isPrivate: false, ...more })
 const SIGNED: NonNullable<PatientSurvey['signed']> = {
-  id: 'hs-1', signedDate: '2026-12-27', signedTime: '10:24', signer: 'Guardian', signerName: 'Lê Văn Bình', signature: 'data:image/png;base64,AAAA', detailsNote: null, review: null,
+  id: 'hs-1', signedDate: '2026-12-27', signedTime: '10:24', signer: 'Guardian', signerName: 'Lê Văn Bình', signature: 'data:image/png;base64,AAAA', signedIn: 'vi', detailsNote: null, review: null,
   lines: [
     line('7', 'Cao huyết áp', {}), line('8', 'HIV/AIDS', { said: 'Có: từ 2019', detail: 'từ 2019', noted: true, isPrivate: true }),
     line('12', 'Dị ứng thuốc', { said: 'Có: Penicillin', detail: 'Penicillin', noted: true }), line('15', 'Dị ứng khác', { said: 'Có', noted: true, unclear: true }),
   ],
 }
 const sheet = (signed: PatientSurvey['signed']) => {
-  queryClient.setQueryData(['clinic', '/patients/u-mai/health-survey'], { state: null, signed })
+  queryClient.setQueryData(['clinic', '/patients/u-mai/health-survey', 'en'], { state: null, signed })
   vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(url.endsWith('/health-survey') ? { state: null, signed } : { people: [] }), { status: 200, headers: { 'content-type': 'application/json' } })))
   return page(<SurveySheet personId="u-mai" />)
 }
@@ -95,6 +95,11 @@ describe('the signed form on the patient\'s page', () => {
     expect(screen.getByText('Questions 8, 16 and 17 are for the doctor and the manager only.')).toBeInTheDocument()
     expect(screen.getByText('For the doctor and the manager')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Gone through with the patient' })).toBeNull()
+  })
+
+  it('says when it was signed in English', () => {
+    sheet({ ...SIGNED, signer: 'Patient', signerName: null, signedIn: 'en' })
+    expect(screen.getByText('Signed by the patient (in English), 10:24 on 27/12/2026')).toBeInTheDocument()
   })
 
   it('is folded once the doctor has gone through it, and is not there without a signed form', () => {

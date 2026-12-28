@@ -21,8 +21,8 @@ function setup() {
   let now = toInstant('2026-09-04T10:00:00Z')
   const clock: Clock = { now: () => now }
   const t = manager({ clock, routes: { public: [healthSurveyPublicRoutes] } })
-  const patient = async (method: 'GET' | 'POST', path: string, payload?: object) => {
-    const r = await t.inject({ method, url: `/api/public/health-surveys/${path}`, ...(payload === undefined ? {} : { payload }) })
+  const patient = async (method: 'GET' | 'POST', path: string, payload?: object, language = 'vi') => {
+    const r = await t.inject({ method, url: `/api/public/health-surveys/${path}`, headers: { 'accept-language': language }, ...(payload === undefined ? {} : { payload }) })
     return [r.statusCode, r.json()] as const
   }
   return { ...t, patient, setNow: (at: string) => { now = toInstant(at) } }
@@ -34,6 +34,9 @@ async function arrive(t: ManagerApi): Promise<string> {
   return made.id as string
 }
 const card = async (t: ManagerApi, personId: string) => (await t.get('/desk/today'))[1].visits.find((v: { personId: string }) => v.personId === personId)
+/** The form as staff read it, in Vietnamese unless they have the app in English. */
+const read = async (t: ManagerApi, personId: string, language = 'vi') =>
+  (await t.inject({ method: 'GET', url: `/api/clinic/patients/${personId}/health-survey`, as: t.staffId, headers: { 'accept-language': language } })).json()
 const open = async (t: ManagerApi, personId: string): Promise<string> => (await t.post(`/patients/${personId}/health-survey`, { doneBy: 'u-rec01' }))[1].code as string
 const signed = (more: object = {}) => ({ answers: allNo(PENICILLIN), signer: 'Patient', signature: SIGNATURE, ...more })
 
@@ -114,13 +117,13 @@ describe('the health survey', () => {
   it('the doctor reads it, private answers marked as such, and says once that they went through it', async () => {
     const t = setup()
     const id = await arrive(t)
-    expect((await t.get(`/patients/${id}/health-survey`))[1]).toEqual({ state: { state: 'Missing' }, signed: null })
+    expect(await read(t, id)).toEqual({ state: { state: 'Missing' }, signed: null })
     const code = await open(t, id)
-    expect((await t.get(`/patients/${id}/health-survey`))[1]).toMatchObject({ state: { state: 'Open' }, signed: null })
+    expect(await read(t, id)).toMatchObject({ state: { state: 'Open' }, signed: null })
     const inPerson: Answers = { ...PENICILLIN, m8: { choice: 'InPerson', options: [], detail: '' }, m15: { choice: 'Yes', options: [], detail: '' }, d23: { choice: null, options: [], detail: 'Răng trắng hơn' } }
     await t.patient('POST', `${code}/sign`, signed({ answers: allNo(inPerson), signer: 'Guardian', signerName: 'Lê Văn Bình' }))
 
-    const form = (await t.get(`/patients/${id}/health-survey`))[1].signed
+    const form = (await read(t, id)).signed
     expect(form).toMatchObject({ signedDate: '2026-09-04', signedTime: '17:00', signer: 'Guardian', signerName: 'Lê Văn Bình', signature: SIGNATURE, review: null })
     const line = (number: string, part = 'Medical') => form.lines.find((l: { number: string; part: string }) => l.number === number && l.part === part)
     expect(line('12')).toMatchObject({ said: 'Có: Penicillin', detail: 'Penicillin', noted: true, isPrivate: false })
@@ -131,9 +134,27 @@ describe('the health survey', () => {
     expect(line('23', 'Dental')).toMatchObject({ said: 'Răng trắng hơn', noted: true })
 
     expect((await t.post(`/health-surveys/${form.id}/review`, { doneBy: 'u-doc04' }))[0]).toBe(200)
-    expect((await t.get(`/patients/${id}/health-survey`))[1].signed.review).toMatchObject({ date: '2026-09-04', time: '17:00' })
+    expect((await read(t, id)).signed.review).toMatchObject({ date: '2026-09-04', time: '17:00' })
     expect(t.row('SELECT reviewed_by FROM health_survey WHERE id = ?', form.id)).toEqual({ reviewed_by: 'u-doc04' })
     expect(await t.post(`/health-surveys/${form.id}/review`)).toMatchObject([409, { error: { code: 'HEALTH_SURVEY_REVIEWED' } }])
+  })
+
+  it('in English the patient reads and signs English; the record stays Vietnamese, and staff read it in their own language', async () => {
+    const t = setup()
+    const id = await arrive(t)
+    const code = await open(t, id)
+    const [, form] = await t.patient('GET', code, undefined, 'en')
+    expect(form.pages[0]).toMatchObject({ title: 'General health and heart', questions: [{ id: 'm1', text: 'Do you feel you are in good health?' }, {}, {}, {}, {}, {}] })
+    const answers = allNo({ ...PENICILLIN, m7: { choice: 'Yes', options: [], detail: 'since 2023' } })
+    expect((await t.patient('POST', `${code}/sign`, signed({ answers }), 'en'))[0]).toBe(200)
+    expect(t.row("SELECT medical_conditions FROM health_record ORDER BY rowid DESC LIMIT 1")).toEqual({ medical_conditions: 'Cao huyết áp: since 2023' })
+
+    const seen = async (language: string) => {
+      const { signedIn, lines } = (await read(t, id, language)).signed
+      return [signedIn, lines.find((l: { part: string; number: string }) => l.part === 'Medical' && l.number === '7').said]
+    }
+    expect(await seen('vi')).toEqual(['en', 'Có: since 2023'])
+    expect(await seen('en')).toEqual(['en', 'Yes: since 2023'])
   })
 
   it('a form that is not signed cannot be gone through', async () => {

@@ -36,6 +36,7 @@ export interface SignedRow {
   signer_name: string | null
   signature: string
   signed_at: string
+  language: string
   reviewer: string | null
   reviewed_at: string | null
 }
@@ -43,7 +44,7 @@ export interface SignedRow {
 const signedForms = (tx: Tx) =>
   tx.qb.selectFrom('health_survey as s').innerJoin('patient_profile as pp', 'pp.id', 's.patient_id').leftJoin('app_user as r', 'r.id', 's.reviewed_by')
     .select(['s.id as id', 's.answers as answers', 's.details_note as details_note', 's.signer as signer', 's.signer_name as signer_name', 's.signature as signature',
-      's.signed_at as signed_at', 'r.full_name as reviewer', 's.reviewed_at as reviewed_at'])
+      's.signed_at as signed_at', 's.language as language', 'r.full_name as reviewer', 's.reviewed_at as reviewed_at'])
     .where('s.signed_at', 'is not', null)
 
 /** The form that counts: the last one they signed. */

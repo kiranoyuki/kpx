@@ -1,8 +1,9 @@
 import type { SurveyAnswer, SurveyQuestion } from '../../api'
-import { say } from './words'
+import { useSay } from './words'
 
 /** One question: its answers as buttons, and under "Có" what there is to tick and describe. */
 export function Question({ question: q, answer: a, missed, onChange }: { question: SurveyQuestion; answer: SurveyAnswer; missed: boolean; onChange: (next: SurveyAnswer) => void }) {
+  const say = useSay()
   const title = `q-${q.id}`
   const written = q.choices.length === 0
   const open = q.opensOn !== null && a.choice === q.opensOn && (q.options.length > 0 || q.detail !== null)

@@ -40,7 +40,7 @@ beforeEach(() => {
   HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,AAAA'
   Element.prototype.setPointerCapture = () => undefined
 })
-afterEach(() => { vi.unstubAllGlobals(); window.history.pushState({}, '', '/') })
+afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); window.history.pushState({}, '', '/') })
 
 describe('the new patient\'s form', () => {
   it('greets them by name, goes page by page, and is sent once signed', async () => {
@@ -92,6 +92,19 @@ describe('the new patient\'s form', () => {
     open()
     fireEvent.click(await screen.findByRole('button', { name: 'Tiếp tục' }))
     expect(screen.getByRole('heading', { name: 'Lần trước' })).toBeInTheDocument()
+  })
+
+  it('in English everything is, the questions are asked for in English, and the answers stay', async () => {
+    api([200, { ...FORM, answers: { m1: { choice: 'No', options: [], detail: '' }, m2: { choice: 'No', options: [], detail: '' } } }])
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'English' }))
+    expect(await screen.findByRole('heading', { name: 'Hello, Trần Thị Mai!' })).toBeInTheDocument()
+    const asked = vi.mocked(fetch).mock.calls.at(-1)?.[1]
+    expect(new Headers(asked?.headers).get('Accept-Language')).toBe('en')
+    expect(document.documentElement.lang).toBe('en')
+    press('Carry on')
+    expect(screen.getByText('Questions 1 to 2 of 2')).toBeInTheDocument()
+    expect(screen.getByText('2 of 4 answered')).toBeInTheDocument()
   })
 
   it('"Sửa" goes back to the question, with its answer', async () => {
