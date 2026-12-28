@@ -1,30 +1,36 @@
 /**
  * "Thêm dịch vụ" on the clinical record, the one place items are added: for a
  * condition, for a tooth, or for neither, as an examination is. It goes into the
- * plan that is open; a patient without one gets a new plan, saved together with
- * the service (`decisions.md`, 2026-12-27).
+ * plan that is open, another one of this clinical record, or a new one saved
+ * together with the service, as a record without a plan gets (`decisions.md`,
+ * 2026-12-27 and 2026-12-28).
  */
 
 import { Input, Modal, Select } from 'antd'
 import { useState } from 'react'
 
-import { useClinic, usePeople, type PlanningOptions, type PlanPageData } from '../../shared/desk/api'
+import { useClinic, usePeople, type PlanEntry, type PlanningOptions, type PlanPageData } from '../../shared/desk/api'
 import { fullDate, todayHere } from '../../shared/desk/format'
 import { Waiting } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
 import type { ChartFinding, ClinicalOptions, PatientChart } from '../clinical/api'
 import { recordMessages } from '../clinical/recordMessages'
+import { recordName } from '../clinical/records'
 import { isCurrent, unplanned } from '../clinical/teeth'
 import { useExaminer } from '../clinical/useExaminer'
 import { useFindingWords } from '../clinical/useFindingWords'
 import { planMessages } from './messages'
+import { isLive } from './openPlan'
 import { NOTHING, pickTooth } from './pick'
 import { Labelled, ServiceForm } from './ServiceForm'
 import { useAddBatch } from './useAddBatch'
 import { usePlanForms } from './usePlanForms'
 
+const NEW = 'new'
+
 interface AddServiceProps {
   personId: string
+  /** The one it goes into unless another is chosen. */
   plan: PlanPageData | undefined
   /** None: the service is chosen first, and teeth only if it is done on them. */
   tooth: string | undefined
@@ -42,7 +48,7 @@ export function AddService(props: AddServiceProps) {
   return <AddServiceForm {...props} services={options.data.services} />
 }
 
-function AddServiceForm({ personId, plan, tooth, finding, chart, clinical, services, onClose }: AddServiceProps & { services: PlanningOptions['services'] }) {
+function AddServiceForm({ personId, plan: usual, tooth, finding, chart, clinical, services, onClose }: AddServiceProps & { services: PlanningOptions['services'] }) {
   const t = useT(planMessages)
   const r = useT(recordMessages)
   const words = useFindingWords()
@@ -50,6 +56,11 @@ function AddServiceForm({ personId, plan, tooth, finding, chart, clinical, servi
   // A tooth can have two that wait: the one asked for goes first.
   const open = [...unplanned(chart)].sort((a, b) => Number(b.id === finding?.id) - Number(a.id === finding?.id))
   const found = chart.findings.filter(isCurrent)
+  const [into, setInto] = useState(usual?.id ?? NEW)
+  const offered = useClinic<{ plans: PlanEntry[] }>(usual === undefined ? null : `/patients/${personId}/plans`).data?.plans.filter((p) => isLive(p) && p.record.id === usual?.record.id) ?? []
+  const other = useClinic<PlanPageData>(into === NEW || into === usual?.id ? null : `/plans/${into}`).data
+  const plan = into === NEW ? undefined : into === usual?.id ? usual : other?.id === into ? other : undefined
+  const loading = into !== NEW && plan === undefined
   const [picked, setPicked] = useState(() => (tooth === undefined ? NOTHING : pickTooth(NOTHING, tooth, services, open)))
   const [title, setTitle] = useState(() => t('planOn', { date: fullDate(todayHere()) }))
   const [paymentMode, setPaymentMode] = useState('PerSession')
@@ -59,7 +70,7 @@ function AddServiceForm({ personId, plan, tooth, finding, chart, clinical, servi
   const finder = (finding ?? found.find((f) => f.toothCode === tooth))?.observedById
   const lead = useExaminer(people.find((p) => p.userId === finder && p.working)?.userId)
   const doctor = people.find((p) => p.userId === lead.doneBy)
-  const { add, saving, problem } = useAddBatch(plan === undefined ? `/patients/${personId}` : `/plans/${plan.id}`, onClose)
+  const { add, saving, problem } = useAddBatch(into === NEW ? `/patients/${personId}` : `/plans/${into}`, onClose)
   const toggle = (code: string) => { setPicked(pickTooth(picked, code, services, open)); setListing(false) }
   const pays = (['PerSession', 'Upfront'] as const).map((m) => ({ value: m, label: t(`pay.${m}`) }))
   const itemName = usePlanForms().itemName
@@ -82,12 +93,20 @@ function AddServiceForm({ personId, plan, tooth, finding, chart, clinical, servi
             options={clinical.teeth.map((x) => ({ value: x.code, label: x.code }))}
           />
         </label>
+        {usual !== undefined && (
+          <Labelled id="add-into" label={t('into', { name: recordName(usual.record.openedAt, chart.records) })}>
+            <Select
+              id="add-into" value={into} onChange={setInto} disabled={saving}
+              options={[...(offered.length === 0 ? [usual] : offered).map((p) => ({ value: p.id, label: p.title })), { value: NEW, label: t('newOne', { title }) }]}
+            />
+          </Labelled>
+        )}
         <ServiceForm
           plan={plan} chart={chart} open={open} services={services} picked={picked} onPick={setPicked} saving={saving} problem={problem} onClose={onClose}
-          needs={plan === undefined && title.trim() === '' && t('needsPlan')}
-          onAdd={(items, doneBy) => void (plan === undefined ? add(items, lead.doneBy, { title, doctorId: doctor?.staffId ?? '', paymentMode }) : add(items, doneBy))}
+          needs={into === NEW && title.trim() === '' && t('needsPlan')} loading={loading}
+          onAdd={(items, doneBy) => void (into === NEW ? add(items, lead.doneBy, { title, doctorId: doctor?.staffId ?? '', paymentMode }, usual !== undefined) : add(items, doneBy))}
         >
-          {plan === undefined && (
+          {into === NEW && (
             <section className="k-newplan" data-testid="new-plan">
               <div className="k-row" style={{ justifyContent: 'space-between' }}>
                 <div>

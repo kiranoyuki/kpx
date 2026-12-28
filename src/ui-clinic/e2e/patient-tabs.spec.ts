@@ -56,7 +56,7 @@ test('booking and a second plan start on their own tabs, not at the top of the p
   await expect(page.getByRole('dialog')).toContainText('Hoàng Văn Tuấn')
 })
 
-test('with two open plans the chart marks the teeth of both, and says which plan new services go into', async ({ page, request }) => {
+test('with two open plans the chart marks the teeth of both, and a service goes into the one chosen', async ({ page, request }) => {
   const post = async (path: string, data: object) => {
     const answer = await request.post(`/api/clinic${path}`, { headers: { 'X-Acting-User': 'u-mgr01' }, data })
     expect(answer.ok(), `${path}: ${await answer.text()}`).toBe(true)
@@ -66,16 +66,45 @@ test('with two open plans the chart marks the teeth of both, and says which plan
   const patient = await post('/patients', { fullName: `Two plans ${stamp}`, phone: `08${stamp}` })
   const first = await post('/plans', { personId: patient.id, doctorId: 'st-doc01', title: 'The first plan', paymentMode: 'PerSession' })
   await post(`/plans/${first.id}/procedures`, { serviceCategoryId: 'sc-03', materialOptionId: 'mo-fill-std', teeth: [{ toothCode: '26', surfaces: 'O' }] })
-  const says = page.getByText('Services added here go into')
+  await post('/plans', { personId: patient.id, doctorId: 'st-doc04', title: 'The second plan', paymentMode: 'PerSession' })
   await page.goto(`/patients/${patient.id}/record`)
-  const marked = page.getByRole('button', { name: 'Tooth 26, has a service' })
-  await expect(marked).toBeVisible()
-  await expect(says).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Tooth 26, has a service' })).toBeVisible()
+  await expect(page.getByTestId('record-plan')).toHaveCount(2)
 
-  await post('/plans', { personId: patient.id, doctorId: 'st-doc01', title: 'The second plan', paymentMode: 'PerSession' })
-  await page.reload()
-  await expect(says).toContainText('The second plan')
-  await expect(marked).toBeVisible()
+  const dialog = page.getByRole('dialog')
+  const into = dialog.getByRole('combobox', { name: /^Into a plan of record/ })
+  const choose = async (name: string) => {
+    await into.click()
+    const list = page.locator('.ant-select-dropdown:visible')
+    // Pressed while it still slides open, a line may not take.
+    await expect(list).not.toHaveClass(/ant-slide-up/)
+    await list.locator('.ant-select-item-option', { hasText: name }).click()
+  }
+  const add = async () => {
+    await dialog.getByRole('searchbox', { name: 'Find a service' }).fill('Consultation')
+    await page.keyboard.press('Enter')
+    await dialog.getByRole('button', { name: 'Add to plan' }).click()
+    await expect(dialog).toBeHidden()
+  }
+  const plan = (name: string) => page.getByTestId('record-plan').filter({ hasText: name })
+  // The doctor proposing it is the chosen plan's.
+  await main(page).getByRole('button', { name: 'Add item' }).click()
+  await choose('The first plan')
+  await dialog.getByRole('searchbox', { name: 'Find a service' }).fill('Consultation')
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByTestId('chosen-service')).toContainText('Trần Văn Minh')
+  await choose('The second plan')
+  await expect(dialog.getByTestId('chosen-service')).toContainText('Lâm Thị Quỳnh')
+  await add()
+  await expect(plan('The second plan')).toContainText('Items: 1')
+
+  // Or into a new one beside them, made when it is saved.
+  await main(page).getByRole('button', { name: 'Add item' }).click()
+  await choose('New plan: ')
+  await expect(dialog.getByTestId('new-plan')).toBeVisible()
+  await add()
+  await expect(page.getByTestId('record-plan')).toHaveCount(3)
+  await expect(plan('The first plan')).toContainText('Items: 1')
 })
 
 test('finished work without an invoice is counted on Payments and listed there', async ({ page, request }) => {

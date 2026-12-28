@@ -87,7 +87,7 @@ test('a new record starts empty, and once it is saved the old one can only be re
   await expect(rows(page)).toHaveCount(1)
   await expect(tooth(page, '36')).toHaveAccessibleName('Tooth 36, Mất răng')
   await expect(main(page)).not.toContainText('The patient is back.')
-  await expect(main(page)).toContainText('This record has no open plan.')
+  await expect(main(page)).toContainText('No plan yet. The record can be used without one.')
 
   await records(page).nth(1).click()
   await expect(page).toHaveURL(/\?record=/)
@@ -99,10 +99,31 @@ test('a new record starts empty, and once it is saved the old one can only be re
   await main(page).getByRole('link', { name: 'Go to the record in use' }).click()
   await expect(button(page, 'Exam')).toBeVisible()
 
-  // The plan made in the old one shows that one.
+  // The plan made in the old one shows that one, and takes nothing new.
   await page.goto(`/plans/${planId}/record`)
   await expect(main(page)).toContainText('You are reading an older record.')
   await expect(rows(page)).toContainText('Nứt răng')
+  await page.getByRole('link', { name: 'Plan', exact: true }).click()
+  await expect(main(page)).toContainText('A plan of an older record takes no new items.')
+  await main(page).getByRole('link', { name: /^Add on record/ }).click()
+  await expect(page).toHaveURL(new RegExp(`/patients/${id}/record$`))
+
+  // A service here goes into a plan of its own, and both plans say which record they belong to.
+  await button(page, 'Add item').click()
+  await expect(dialog(page).getByTestId('new-plan')).toBeVisible()
+  await dialog(page).getByRole('searchbox', { name: 'Find a service' }).fill('Consultation')
+  await page.keyboard.press('Enter')
+  await dialog(page).getByRole('button', { name: 'Add to plan' }).click()
+  await expect(dialog(page)).toBeHidden()
+  await expect(page.getByTestId('record-plan')).toHaveText(/^Treatment \d\d\/\d\d\/\d{4}Items: 1, not done: 1/)
+  await page.getByRole('link', { name: 'Services', exact: true }).click()
+  await expect(page.getByTestId('plan-row')).toHaveCount(2)
+  const old = page.getByTestId('plan-row').filter({ hasText: 'The old plan' }).getByRole('link', { name: /^Record/ })
+  await expect(old).toHaveAttribute('href', /\?record=/)
+  await expect(page.getByTestId('plan-row').filter({ hasText: /Treatment \d/ }).getByRole('link', { name: /^Record/ })).toHaveAttribute('href', `/patients/${id}/record`)
+  await old.click()
+  await expect(main(page)).toContainText('You are reading an older record.')
+  await expect(page.getByTestId('record-plan')).toHaveText(/^The old plan/)
 })
 
 test('a mouth with nothing to record is saved as well, for a new patient and for one who is back', async ({ page }) => {
@@ -140,6 +161,13 @@ test('after years away, writing on the old record is asked about first, once', a
   await tooth(page, '16').click()
   await expect(main(page).getByRole('heading', { name: 'Exam', exact: true })).toBeVisible()
   await expect(dialog(page)).toBeHidden()
+
+  // The same before another plan.
+  await page.goto(`/patients/${id}/services`)
+  await button(page, 'New plan').click()
+  await dialog(page).getByRole('button', { name: /^Write on record/ }).click()
+  await expect(dialog(page)).toContainText(/Belongs to record \d\d\/\d{4}, the one in use\./)
+  await page.keyboard.press('Escape')
 
   // From its plan, it leads to the patient's own page.
   await page.goto(`/plans/${planId}/record`)

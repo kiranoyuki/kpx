@@ -9,12 +9,14 @@ import { Empty, Meter, PatientLink, Status, Who } from '../../shared/desk/parts'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
+import type { ChartRecord } from '../clinical/api'
 import { planMessages } from './messages'
+import { RecordTag } from './RecordPlans'
 
 type Row = PlanEntry & Partial<PlanListEntry>
 
-/** Among everybody's plans the patient leads each row; on one patient's page the plan does, and `under` can say more below it. */
-export function PlanTable({ plans, withPatient = false, under }: { plans: readonly Row[]; withPatient?: boolean; under?: (plan: Row) => ReactNode }) {
+/** Among everybody's plans the patient leads each row; on one patient's page the plan does, with the clinical record it belongs to, and `under` can say more below it. */
+export function PlanTable({ plans, withPatient = false, records, under }: { plans: readonly Row[]; withPatient?: boolean; records?: readonly ChartRecord[] | undefined; under?: (plan: Row) => ReactNode }) {
   const t = useT(planMessages)
   const d = useT(deskMessages)
   const nameOf = useServiceName()
@@ -41,7 +43,7 @@ export function PlanTable({ plans, withPatient = false, under }: { plans: readon
                       <div><Link to={`/plans/${p.id}`}>{p.title}</Link></div>
                       {p.matchedService != null && <div className="k-sub">{t('hasService', { service: nameOf(p.matchedService.name, p.matchedService.nameVi) })}</div>}
                     </>
-                  ) : <Link to={`/plans/${p.id}`}><b>{p.title}</b></Link>}
+                  ) : <div className="k-row" style={{ gap: '4px 10px', marginBottom: 4 }}><Link to={`/plans/${p.id}`}><b>{p.title}</b></Link>{records !== undefined && <RecordTag plan={p} records={records} />}</div>}
                   <div className="k-sub"><Who role="Doctor" name={p.doctorName} /></div>
                 </td>
                 <td><Status of="plan" value={planStage(p)} />{p.isSpecial && <div className="k-sub">{t('hasSpecial')}</div>}</td>

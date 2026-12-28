@@ -25,7 +25,7 @@ async function newPlan(page: Page, personId: string, title: string, services: re
   await save(page, 'Create plan')
   await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
   // None of these is on a tooth: they are added on the record all the same.
-  await page.getByRole('main').locator('.k-empty').getByRole('link', { name: 'Clinical record' }).click()
+  await page.getByRole('main').locator('.k-empty').getByRole('link', { name: /^Add on record/ }).click()
   for (const service of services) {
     await button(page, 'Add item').click()
     await dialog(page).getByRole('searchbox', { name: 'Find a service' }).fill(service)
