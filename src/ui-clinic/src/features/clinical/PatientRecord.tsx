@@ -175,7 +175,7 @@ function RecordBody({ personId, base, tooth, plan, moveOn, chart, options }: Rec
         <SessionsDone chart={chart} planId={plan?.id} forms={forms} />
       </div>
       <aside className="k-stack">
-        <HealthSheet personId={personId} />
+        <HealthSheet personId={personId} link />
         <RecentEntries personId={personId} chart={chart} itemName={forms.fullName} />
       </aside>
     </div>

@@ -20,8 +20,12 @@ from a mockup:
   was closed carries on.
 - **It never holds up a visit.** A first visit with no form says "Chưa khai tiền sử"; "Lên ghế" works as before.
 - **HIV, mental health and addiction (medical 8, 16, 17) are for Bác sĩ and Quản lý.** They also have a third
-  answer, "Nói riêng với bác sĩ". They are never copied to the health record, and no staff screen shows
-  them yet.
+  answer, "Nói riêng với bác sĩ". They are never copied to the health record. On the form, Lễ tân is told
+  that there are three answers it does not see. Until there is a real login this only hides them on the
+  screen, as the role dropdown does with money (2026-12-25).
+- **The doctor reads it on the patient's page.** "Phiếu khai tiền sử" shows the answers worth noticing first,
+  and all of them with the signature on request. "Đã xem với bệnh nhân" records who went through it, once;
+  the form then stays folded.
 
 **What signing does.** It closes the form for good and fills Dị ứng, Thuốc đang dùng and Bệnh nền, so the red
 warning shows at once. What staff had written stays, with the patient's answers after it. The entry in the
@@ -37,8 +41,8 @@ taken before dental treatment.
 Until then whoever has it can read the patient's name, birth date, phone and answers.
 
 **Consequences.** New table `health_survey` (module 14), and `db/upgrades/2026-12-27-health-survey.sql` for a
-database in use. A second unauthenticated write, so `conventions.md` §15 changed. The answers and signature
-are stored, but staff cannot open them yet: that is the next change, then the questions in English.
+database in use. A second unauthenticated write, so `conventions.md` §15 changed. The questions are in
+Vietnamese only; the English wording is the next change.
 
 ---
 

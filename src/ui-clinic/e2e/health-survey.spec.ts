@@ -4,7 +4,8 @@ import { expect, test, type Page } from '@playwright/test'
  * A new patient's health form across both apps (`decisions.md`, 2026-12-27):
  * registered at the desk → the card says nothing has been asked → the code
  * opens the form on the patient's phone → signed there → the allergy is on the
- * card. The form never holds up the visit, so "Seat" is there throughout.
+ * card, and the doctor goes through the form with them. The form never holds
+ * up the visit, so "Seat" is there throughout.
  */
 
 const answerPage = async (page: Page, title: string, but: Record<string, string> = {}) => {
@@ -91,4 +92,29 @@ test('register → the code → eight pages on a phone → signed → the allerg
   await expect(card.getByText(/^Health form signed at /)).toBeVisible({ timeout: 20_000 })
   await expect(card.getByText('Allergy: Penicillin')).toBeVisible()
   await expect(card).not.toContainText('HIV')
+
+  // Reception sees the form without the private answers; the doctor sees that one of them is for the two of them alone.
+  // The list can close under the click while the page behind it is still loading, so pick until it holds.
+  const viewAs = (role: string) => expect(async () => {
+    await page.getByRole('combobox', { name: 'Viewing as' }).click()
+    await page.locator('.ant-select-item-option', { hasText: role }).click({ timeout: 2_000 })
+    await expect(page.getByTestId('role-picker')).toContainText(role, { timeout: 1_000 })
+  }).toPass()
+  await viewAs('Receptionist')
+  await card.getByRole('link', { name: 'See the form' }).click()
+  const form = page.getByTestId('survey')
+  await expect(form).toContainText('Penicillin')
+  await expect(form).toContainText('Questions 8, 16 and 17 are for the doctor and the manager only.')
+  await expect(form).not.toContainText('HIV/AIDS')
+  await viewAs('Manager')
+  await expect(form).toContainText('HIV/AIDS')
+  await expect(form).toContainText('Wants to tell the doctor in person')
+  await form.getByRole('button', { name: 'See all 44 answers and the signature' }).click()
+  await expect(form.getByRole('row')).toHaveCount(45)
+  await expect(form.getByRole('img', { name: 'Signature' })).toBeVisible()
+  await form.getByRole('button', { name: 'Show less' }).click()
+  await form.getByRole('button', { name: 'Gone through with the patient' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Gone through with the patient' }).click()
+  await expect(form).toContainText('went through it with the patient')
+  await expect(form).not.toContainText('HIV/AIDS')
 })

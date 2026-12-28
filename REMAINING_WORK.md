@@ -39,9 +39,10 @@ To deliver them:
 
 | From | Gap | What it would take |
 |---|---|---|
-| Health form (2026-12-27) | Staff cannot open the signed form yet, only what it wrote on the health record. The questions are in Vietnamese only. | The two changes that follow: "Phiếu khai tiền sử" on the patient's page, then the English wording. |
+| Health form (2026-12-27) | The questions are in Vietnamese only. | The English wording, checked by the owner. |
+| Health form (2026-12-27) | HIV, mental health and addiction are hidden from Lễ tân on the screen only: every request is the manager's. | Real login, then the API leaves them out for anyone but a doctor or the manager. |
 | Health form (2026-12-27) | A patient who says their name, birth date or phone is wrong only leaves a note for the desk: a registered patient's details cannot be changed. | A command to correct them, with who did it. |
-| Health form (2026-12-27) | A returning patient is not asked again after some months. "Khai tiền sử" shows only on a first visit. | The owner's word on how often, then the same button on the patient's page. |
+| Health form (2026-12-27) | A patient who has signed once is not asked again after some months. | The owner's word on how often, then "Khai tiền sử" again on the signed form. |
 | Service from the record (2026-12-27) | A plan's name cannot be changed once it is made. The first service makes a plan called "Điều trị" and the day, unless somebody types another name before saving. | A command to rename a plan, and a button for it on the plan. |
 | Tooth conditions (2026-12-26) | The previous program also keeps a note for the whole mouth, test results (Cận lâm sàng) and a diagnosis (Chẩn đoán). KPX records by tooth only. | The owner chose to have it later, as its own change. |
 | Clinic services (2026-12-26) | The 294 services have no price, warranty or chair type yet, and the doctor's own implant commission rate still names the retired service. Work done with them cannot be invoiced until they have a price, and patients see only Khám và tư vấn on the services and booking pages. | The owner's price list (left out for now at their word), then rows in `price_list` and those columns on the services. |

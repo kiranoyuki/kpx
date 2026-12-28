@@ -111,6 +111,38 @@ describe('the health survey', () => {
     expect(await card(t, id)).toMatchObject({ allergies: null, survey: { state: 'Open' } })
   })
 
+  it('the doctor reads it, private answers marked as such, and says once that they went through it', async () => {
+    const t = setup()
+    const id = await arrive(t)
+    expect((await t.get(`/patients/${id}/health-survey`))[1]).toEqual({ state: { state: 'Missing' }, signed: null })
+    const code = await open(t, id)
+    expect((await t.get(`/patients/${id}/health-survey`))[1]).toMatchObject({ state: { state: 'Open' }, signed: null })
+    const inPerson: Answers = { ...PENICILLIN, m8: { choice: 'InPerson', options: [], detail: '' }, m15: { choice: 'Yes', options: [], detail: '' }, d23: { choice: null, options: [], detail: 'Răng trắng hơn' } }
+    await t.patient('POST', `${code}/sign`, signed({ answers: allNo(inPerson), signer: 'Guardian', signerName: 'Lê Văn Bình' }))
+
+    const form = (await t.get(`/patients/${id}/health-survey`))[1].signed
+    expect(form).toMatchObject({ signedDate: '2026-09-04', signedTime: '17:00', signer: 'Guardian', signerName: 'Lê Văn Bình', signature: SIGNATURE, review: null })
+    const line = (number: string, part = 'Medical') => form.lines.find((l: { number: string; part: string }) => l.number === number && l.part === part)
+    expect(line('12')).toMatchObject({ said: 'Có: Penicillin', detail: 'Penicillin', noted: true, isPrivate: false })
+    expect(line('8')).toMatchObject({ said: 'Nói riêng với bác sĩ', noted: true, inPerson: true, isPrivate: true })
+    expect(line('15')).toMatchObject({ said: 'Có', detail: '', noted: true, unclear: true })
+    expect(line('7')).toMatchObject({ said: 'Không', detail: '', noted: false })
+    expect(line('5', 'Dental')).toMatchObject({ detail: 'Chưa từng', noted: true })
+    expect(line('23', 'Dental')).toMatchObject({ said: 'Răng trắng hơn', noted: true })
+
+    expect((await t.post(`/health-surveys/${form.id}/review`, { doneBy: 'u-doc04' }))[0]).toBe(200)
+    expect((await t.get(`/patients/${id}/health-survey`))[1].signed.review).toMatchObject({ date: '2026-09-04', time: '17:00' })
+    expect(t.row('SELECT reviewed_by FROM health_survey WHERE id = ?', form.id)).toEqual({ reviewed_by: 'u-doc04' })
+    expect(await t.post(`/health-surveys/${form.id}/review`)).toMatchObject([409, { error: { code: 'HEALTH_SURVEY_REVIEWED' } }])
+  })
+
+  it('a form that is not signed cannot be gone through', async () => {
+    const t = setup()
+    await open(t, 'u-pat03')
+    const { id } = t.row('SELECT id FROM health_survey LIMIT 1')
+    expect((await t.post(`/health-surveys/${String(id)}/review`))[0]).toBe(404)
+  })
+
   it('asks on the card only on a first visit; nobody who is not a patient gets a form', async () => {
     const t = setup()
     const id = await arrive(t)

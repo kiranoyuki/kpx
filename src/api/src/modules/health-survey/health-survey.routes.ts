@@ -1,5 +1,5 @@
 /**
- * The health survey's two sides: reception opens it, under `/api/clinic`; the
+ * The health survey's two sides: staff open and read it, under `/api/clinic`; the
  * patient fills it in and signs it, under `/api/public`, where the code in the
  * link is what lets them in.
  */
@@ -14,6 +14,8 @@ import { parseRequest } from '../../platform/http/request.js'
 import { getSurveyForm, saveAnswers } from './fill-survey.js'
 import { answersBody, codeParam, signBody, toSignSurveyInput } from './health-survey.http.js'
 import { openSurvey } from './open-survey.js'
+import { readSurvey } from './read-survey.js'
+import { reviewSurvey } from './review-survey.js'
 import { signSurvey } from './sign-survey.js'
 
 export const healthSurveyRoutes = routeGroup('people', async (app) => {
@@ -21,6 +23,11 @@ export const healthSurveyRoutes = routeGroup('people', async (app) => {
     const { id } = parseRequest(idParam, request.params)
     return openSurvey({ personId: id, tx: app.tx, clock: app.clock, ids: app.ids, staffId: attributedTo(request) })
   })
+
+  app.get('/patients/:id/health-survey', async (request) => readSurvey(app.tx, app.clock, parseRequest(idParam, request.params).id))
+
+  app.post('/health-surveys/:id/review', async (request) =>
+    reviewSurvey({ id: parseRequest(idParam, request.params).id, tx: app.tx, clock: app.clock, staffId: attributedTo(request) }))
 })
 
 export async function healthSurveyPublicRoutes(app: FastifyInstance): Promise<void> {
