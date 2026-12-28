@@ -28,7 +28,7 @@ export function useAddBatch(to: AddTo, onAdded: () => void) {
     setProblem(null)
     try {
       const { procedures: made, planId, planCreated } = await send<{ procedures: Array<{ id: string }>; planId?: string; planCreated?: boolean }>(`${to}/procedure-batches`, { doneBy, procedures, newPlan })
-      // The record is about to move into this plan (`PatientRecordPage.tsx`): at hand, it shows at once.
+      // The patient's record goes on in this plan (`PatientTabs.tsx`): at hand, it shows at once.
       if (planId !== undefined) await queryClient.prefetchQuery(clinicQuery(`/plans/${planId}`))
       await queryClient.invalidateQueries()
       void message.success(planCreated === true ? t('addedWithPlan') : made.length > 1 ? t('addedMany', { n: made.length }) : t('addDone'))

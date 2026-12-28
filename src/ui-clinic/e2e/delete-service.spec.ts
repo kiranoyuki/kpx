@@ -101,12 +101,13 @@ test('a cancelled plan still shows the services it had, and the next service ope
   await expect(dialog(page)).toBeHidden()
   await page.getByRole('button', { name: 'Close', exact: true }).click()
 
-  // From then on the old plan's record leads into the new plan.
-  await expect(page).toHaveURL(/\/plans\/[^/]+\/record$/)
+  // From then on the patient's record works in the new plan, also when come to from the old one.
+  await expect(page.getByText('This patient has no open plan.')).toHaveCount(0)
   const fresh = page.url()
-  expect(fresh).not.toContain(planId)
   await page.goto(`/plans/${planId}`)
   await expect(items(page)).toHaveCount(2)
   await page.getByRole('link', { name: 'Clinical record' }).click()
   await expect(page).toHaveURL(fresh)
+  await expect(row).toBeVisible()
+  await expect(page.getByText('This patient has no open plan.')).toHaveCount(0)
 })

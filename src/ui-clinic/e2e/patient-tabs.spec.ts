@@ -1,0 +1,115 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/**
+ * The tabs of a patient's page (`decisions.md`, 2026-12-28), on the seed's
+ * Hoàng Văn Tuấn, whom other specs leave alone.
+ */
+
+const PATIENT = '/patients/u-pat01'
+const tabs = (page: Page) => page.getByRole('navigation', { name: 'Parts of the patient page' }).getByRole('link')
+const open = (page: Page, name: string) => tabs(page).filter({ hasText: name }).click()
+const main = (page: Page) => page.getByRole('main')
+
+test('every part has its tab and its address, and the browser’s Back goes from tab to tab', async ({ page }) => {
+  await page.goto(PATIENT)
+  await expect(tabs(page)).toHaveText(['Overview', 'Medical history', /^Teeth/, 'Services', 'Treatment history', /^Payments/, 'Appointments', 'Entries'])
+  await expect(tabs(page).first()).toHaveAttribute('aria-current', 'page')
+  // The first tab still has everything the page had.
+  for (const name of ['Treatment plans', 'Clinical record', 'Invoices', 'Medical history', 'Appointments', 'Recent entries']) await expect(main(page).getByRole('heading', { name, exact: true })).toBeVisible()
+  await expect(page.getByTestId('figures')).toContainText('Value of services34.900.000 đ')
+  await expect(page.getByTestId('figures')).toContainText('Deposit held5.000.000 đ')
+
+  for (const [name, address, heading] of [
+    ['Medical history', 'health', 'Medical history'], ['Teeth', 'record', 'Tooth chart'], ['Services', 'services', 'Treatment plans'], ['Treatment history', 'sessions', 'Sessions done'],
+    ['Payments', 'payments', 'Invoices'], ['Appointments', 'appointments', 'Appointments'], ['Entries', 'entries', 'Everything recorded'],
+  ] as const) {
+    await open(page, name)
+    await expect(page).toHaveURL(new RegExp(`${PATIENT}/${address}$`))
+    await expect(main(page).getByRole('heading', { name: heading, exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Hoàng Văn Tuấn', level: 1 })).toBeVisible()
+  }
+  await page.goBack()
+  await expect(page).toHaveURL(new RegExp(`${PATIENT}/appointments$`))
+  await expect(page.getByTestId('appointment-row').first()).toContainText('Trần Văn Minh')
+
+  await page.goto(`${PATIENT}/nothing-here`)
+  await expect(page).toHaveURL(new RegExp(`${PATIENT}$`))
+})
+
+test('booking and a second plan start on their own tabs, not at the top of the page', async ({ page }) => {
+  const book = main(page).getByRole('button', { name: 'Book', exact: true })
+  const plan = main(page).getByRole('button', { name: 'New plan', exact: true })
+  await page.goto(PATIENT)
+  await expect(page.getByTestId('finding').first()).toBeVisible()
+  await expect(book).toHaveCount(0)
+  await expect(plan).toHaveCount(0)
+
+  await open(page, 'Services')
+  await expect(page.getByTestId('service').filter({ hasText: 'Dental Implant' })).toContainText('25.000.000 đ')
+  await expect(page.getByTestId('service').getByRole('button', { name: 'Delete' })).toHaveCount(0)
+  await plan.click()
+  await expect(page.getByRole('dialog').getByLabel('Plan name')).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await open(page, 'Appointments')
+  await book.click()
+  await expect(page.getByRole('dialog')).toContainText('Hoàng Văn Tuấn')
+})
+
+test('with two open plans the chart marks the teeth of both, and says which plan new services go into', async ({ page, request }) => {
+  const post = async (path: string, data: object) => {
+    const answer = await request.post(`/api/clinic${path}`, { headers: { 'X-Acting-User': 'u-mgr01' }, data })
+    expect(answer.ok(), `${path}: ${await answer.text()}`).toBe(true)
+    return (await answer.json()) as { id: string }
+  }
+  const stamp = String(Date.now()).slice(-8)
+  const patient = await post('/patients', { fullName: `Two plans ${stamp}`, phone: `08${stamp}` })
+  const first = await post('/plans', { personId: patient.id, doctorId: 'st-doc01', title: 'The first plan', paymentMode: 'PerSession' })
+  await post(`/plans/${first.id}/procedures`, { serviceCategoryId: 'sc-03', materialOptionId: 'mo-fill-std', teeth: [{ toothCode: '26', surfaces: 'O' }] })
+  const says = page.getByText('Services added here go into')
+  await page.goto(`/patients/${patient.id}/record`)
+  const marked = page.getByRole('button', { name: 'Tooth 26, has a service' })
+  await expect(marked).toBeVisible()
+  await expect(says).toHaveCount(0)
+
+  await post('/plans', { personId: patient.id, doctorId: 'st-doc01', title: 'The second plan', paymentMode: 'PerSession' })
+  await page.reload()
+  await expect(says).toContainText('The second plan')
+  await expect(marked).toBeVisible()
+})
+
+test('finished work without an invoice is counted on Payments and listed there', async ({ page, request }) => {
+  const post = async (path: string, data: object) => {
+    const answer = await request.post(`/api/clinic${path}`, { headers: { 'X-Acting-User': 'u-mgr01' }, data })
+    expect(answer.ok(), `${path}: ${await answer.text()}`).toBe(true)
+    return (await answer.json()) as { id: string }
+  }
+  const stamp = String(Date.now()).slice(-8)
+  const patient = await post('/patients', { fullName: `Tabs ${stamp}`, phone: `09${stamp}` })
+  await page.goto(`/patients/${patient.id}`)
+  await expect(tabs(page).filter({ hasText: 'Payments' })).toHaveText('Payments')
+
+  const plan = await post('/plans', { personId: patient.id, doctorId: 'st-doc01', title: 'Only a consultation', paymentMode: 'PerSession' })
+  const service = await post(`/plans/${plan.id}/procedures`, { serviceCategoryId: 'sc-01' })
+  await post(`/plans/${plan.id}/acceptances`, { procedureIds: [service.id] })
+  const session = await post(`/procedures/${service.id}/sessions`, { performedBy: 'st-doc01' })
+  await post(`/sessions/${session.id}/complete`, { progressNote: 'Examined and advised.' })
+  await page.reload()
+  await expect(tabs(page).filter({ hasText: 'Payments' })).toHaveText('Payments 1')
+  await open(page, 'Payments')
+  await expect(main(page).getByRole('heading', { name: 'Not invoiced yet', exact: true })).toBeVisible()
+  await open(page, 'Treatment history')
+  await expect(main(page)).toContainText('Examined and advised.')
+})
+
+test('the doctor has no Payments tab, and its address leads back to the first', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('kpx.viewRole', 'Doctor'))
+  await page.goto(`${PATIENT}/payments`)
+  await expect(page).toHaveURL(new RegExp(`${PATIENT}$`))
+  await expect(tabs(page)).toHaveCount(7)
+  for (const name of ['Overview', 'Services', 'Treatment history', 'Entries']) {
+    await open(page, name)
+    await page.waitForLoadState('networkidle')
+    await expect(main(page)).not.toContainText(/\d\s?đ(?![\p{L}])/u)
+  }
+})

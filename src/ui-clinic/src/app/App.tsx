@@ -11,7 +11,6 @@ import { HealthPage } from '../features/system/HealthPage'
 import { TodayPage } from '../features/today/TodayPage'
 import { PatientsPage } from '../features/people/PatientsPage'
 import { PatientPage } from '../features/people/PatientPage'
-import { PatientRecordPage } from '../features/people/PatientRecordPage'
 import { CalendarPage } from '../features/scheduling/CalendarPage'
 import { CashierPage } from '../features/cashier/CashierPage'
 import { StockPage } from '../features/inventory/StockPage'
@@ -56,8 +55,8 @@ export function App() {
               <Route path="plans/:planId" element={behind('planning', <PlanPage />)} />
               <Route path="plans/:planId/record/:tooth?" element={behind('planning', <PlanPage tab="record" />)} />
               <Route path="patients" element={behind('people', <PatientsPage />)} />
-              <Route path="patients/:personId" element={behind('people', <PatientPage />)} />
-              <Route path="patients/:personId/record/:tooth?" element={behind('clinical', <PatientRecordPage />)} />
+              <Route path="patients/:personId/:tab?" element={behind('people', <PatientPage />)} />
+              <Route path="patients/:personId/record/:tooth?" element={behind('clinical', <PatientPage />)} />
               <Route path="calendar" element={behind('scheduling', <CalendarPage />)} />
               <Route path="cashier" element={behind('billing', <CashierPage />)} />
               <Route path="stock" element={behind('inventory', <StockPage />)} />

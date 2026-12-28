@@ -19,7 +19,7 @@ async function save(page: Page, name: string): Promise<void> {
 
 /** Both patients have a plan under way, so this one is another, opened on their own page. */
 async function newPlan(page: Page, personId: string, title: string, services: readonly string[]): Promise<void> {
-  await page.goto(`/patients/${personId}`)
+  await page.goto(`/patients/${personId}/services`)
   await button(page, 'New plan').click()
   await dialog(page).getByLabel('Plan name').fill(title)
   await save(page, 'Create plan')

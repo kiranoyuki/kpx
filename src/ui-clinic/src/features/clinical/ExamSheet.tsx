@@ -41,6 +41,7 @@ interface ExamProps {
   onLines: (lines: readonly ChartFinding[]) => void
   /** Teeth the open plan works on. */
   planned?: ReadonlySet<string> | undefined
+  anyPlan?: boolean | undefined
   /** The tooth being examined; null while a condition goes on several. */
   tooth: ChartTooth | null
   onTooth: (toothCode: string | null) => void
@@ -51,7 +52,7 @@ interface ExamProps {
   onClose: () => void
 }
 
-export function ExamSheet({ personId, chart, options, plan, lines, onLines, planned, tooth: at, onTooth, milkOn, onMilk, onAdd, onEdit, onClose }: ExamProps) {
+export function ExamSheet({ personId, chart, options, plan, lines, onLines, planned, anyPlan, tooth: at, onTooth, milkOn, onMilk, onAdd, onEdit, onClose }: ExamProps) {
   const t = useT(recordMessages)
   const language = useLanguage()
   const { message, modal } = App.useApp()
@@ -176,7 +177,7 @@ export function ExamSheet({ personId, chart, options, plan, lines, onLines, plan
             )}
           </div>
           <Odontogram
-            chart={drawn} planned={planned} selected={at?.code} milk={milkOn || milkNeeded}
+            chart={drawn} planned={planned} anyPlan={anyPlan} selected={at?.code} milk={milkOn || milkNeeded}
             onPick={(code) => pressed(code, null)} onFace={armed?.type.bySurface === true ? pressed : undefined}
           />
         </div>

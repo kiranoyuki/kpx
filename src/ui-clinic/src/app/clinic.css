@@ -90,6 +90,12 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 .k-tabs { display: flex; gap: 4px; overflow-x: auto; margin-bottom: 14px; padding: 2px; }
 .k-tabs button, .k-tabs a { border: 1px solid transparent; background: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; color: var(--ink-2); white-space: nowrap; font-weight: 500; text-decoration: none; }
 .k-tabs [aria-pressed=true], .k-tabs [aria-current] { background: var(--paper); border-color: var(--line-2); color: var(--ink); }
+/* A patient's card, with the tabs of their page in its foot. */
+.k-patient { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); margin: 8px 0 16px; overflow: hidden; }
+.k-patient > div { display: flex; flex-wrap: wrap; gap: 14px 32px; justify-content: space-between; align-items: center; padding: 16px; }
+.k-patient > .k-tabs { margin: 0; padding: 8px 10px; background: var(--sunk); border-top: 1px solid var(--line); flex-wrap: wrap; }
+.k-figures { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; } .k-figures dt { font-size: 13px; color: var(--ink-3); } .k-figures dd { margin: 0; font-weight: 650; font-size: 15px; }
+.k td .k-list > li { padding-left: 32px; } .k tr.k-under > td { padding: 0; background: var(--sunk); } .k tr.k-under:last-child > td { border-radius: 0 0 var(--r) var(--r); }
 .k-search { width: min(320px, 100%); } .k-search.k-long { width: min(420px, 100%); }
 /* Who is here: the filter beside the search, the label beside a name, and those with no open plan under the list. */
 .k-findrow { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 14px; } .k-oneline { white-space: nowrap; }
@@ -195,6 +201,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 .k-field { display: grid; gap: 6px; min-width: 0; align-content: start; } .k-field .k-opt { font-weight: 400; color: var(--ink-3); margin-left: 6px; } .k-field label { font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .k-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--ink-2); } .k-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .k-legend i { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--line-2); } .k-legend .k-care { background: var(--bad-bg); border-color: var(--bad); } .k-legend .k-watch { background: var(--warn-bg); border-color: #d9a400; } .k-legend .k-fixed { background: #edf3fd; border-color: var(--bs); } .k-legend .k-noted { background: var(--sunk); border-color: #8d98a8; } .k-legend .k-gone { background: var(--sunk); border-style: dashed; } .k-legend .k-planned { height: 3px; border: 0; background: var(--ink); }
+.k-tabs .k-count.k-warn { background: var(--warn-bg); color: var(--warn); }
 .k-tabs .k-count { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 10px; font-size: 12px; font-weight: 600; text-align: center; background: var(--bad-bg); color: var(--bad); }
 .k-check { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 6px; background: var(--warn-bg); color: #5f3f00; }
 
@@ -212,6 +219,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
   .k-me .k-role { width: 240px; }
   .k-me { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
   .k-main { padding: 18px 16px 56px; }
+  .k-patient > .k-tabs { flex-wrap: nowrap; padding-right: 40px; mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
   .k-board, .k-halves { grid-template-columns: minmax(0, 1fr); }
   .k-exam { grid-template-columns: minmax(0, 1fr); } .k-exam .k-conds { border-right: 0; border-bottom: 1px solid var(--line); } .k-condlist { height: 210px; }
 }
