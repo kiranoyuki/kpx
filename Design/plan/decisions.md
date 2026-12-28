@@ -27,7 +27,7 @@ the browser, because Chrome on a PC cannot show one, so the API only ever sees t
 its status; `patient_media_tooth` is new. `db/upgrades/2026-12-28-patient-pictures.sql` brings a database already in
 use there, after the one for the clinical records, and takes the four old rows out. A backup of the database is no
 longer a backup of everything (`deploy/README.md`). As with conditions, what happens to a picture is told on the
-chart ("Ghi nhận gần đây"), not in "Sổ ghi nhận". Two pull requests: the database and API, then the screens.
+chart ("Ghi gần đây trong hồ sơ"), not in "Sổ ghi nhận". Two pull requests: the database and API, then the screens.
 
 ---
 
