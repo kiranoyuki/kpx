@@ -39,6 +39,7 @@ To deliver them:
 
 | From | Gap | What it would take |
 |---|---|---|
+| Several clinical records (2026-12-28) | Two hồ sơ of one patient cannot be laid side by side, and a hồ sơ cannot be printed. | The owner left both out of the first version: a page of its own for each. |
 | Patient tabs (2026-12-28) | The owner wants a tab "Hình ảnh" on the patient's page. KPX keeps no pictures of a patient yet. | Its own design first: where the files are kept, who may see them, which kinds. |
 | Patient tabs (2026-12-28) | The owner wants a tab "Labo". KPX counts lab items in stock, but keeps no lab orders per patient. | Its own design first: what is ordered, from which lab, when it is due and what it costs. |
 | Health form (2026-12-27) | HIV, mental health and addiction are hidden from Lễ tân on the screen only: every request is the manager's. | Real login, then the API leaves them out for anyone but a doctor or the manager. |

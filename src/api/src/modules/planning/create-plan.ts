@@ -1,10 +1,13 @@
 /**
  * Open a treatment plan for a patient, owned by a lead doctor.
  *
+ * It belongs to the patient's clinical record in use, for good, also once a later
+ * record is opened. A patient without one gets their first, with nothing on it.
+ *
  * A plan starts `Draft`: it is a clinical container that procedures are
  * proposed into. It carries no catalogue rule — the only refusals are missing
- * references, named by field. The plan and the first row of its history
- * (`plan_decision`, nothing → Draft) share one `write()`.
+ * references, named by field. The record it opened, the plan and the first row of
+ * its history (`plan_decision`, nothing → Draft) share one `write()`.
  *
  * The client speaks in people (`app_user.id`, what the patient list returns);
  * the plan row holds the `patient_profile` id, resolved here.
@@ -16,6 +19,7 @@ import type { Clock } from '../../shared/clock.js'
 import { unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
 import type { Instant } from '../../shared/time.js'
+import { recordInUseOrFirst } from '../clinical/record-in-use.js'
 import type { PaymentMode } from './domain/quote.js'
 import { insertPlan, insertPlanDecision, patientProfileOf, staffExists } from './planning.repository.js'
 
@@ -63,10 +67,12 @@ export function createWithin(t: Tx, { input, createdAt, ids, actingUserId }: { i
     throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'doctorId')
   }
 
+  const clinicalRecordId = recordInUseOrFirst(t, { patientId: patient.id, actingUserId, at: createdAt, ids })
   const id = ids.next()
   insertPlan(t, {
     id,
     patientId: patient.id,
+    clinicalRecordId,
     doctorId: input.doctorId,
     title: input.title,
     paymentMode: input.paymentMode,

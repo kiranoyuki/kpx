@@ -30,6 +30,53 @@ export function patientOfPerson(tx: Tx, personId: string): PatientRow | undefine
   )
 }
 
+export interface ClinicalRecordRow {
+  id: string
+  patient_id: string
+  number: number
+  opened_at: string
+  opened_by_name: string
+  opened_by_role: string
+}
+
+/** A patient's clinical records, the one in use first. */
+export function clinicalRecordsOf(tx: Tx, patientId: string): ClinicalRecordRow[] {
+  return tx.all<ClinicalRecordRow>(
+    tx.qb
+      .selectFrom('clinical_record as r')
+      .innerJoin('app_user as u', 'u.id', 'r.opened_by')
+      .select(['r.id as id', 'r.patient_id as patient_id', 'r.number as number', 'r.opened_at as opened_at', 'u.full_name as opened_by_name', 'u.role as opened_by_role'])
+      .where('r.patient_id', '=', patientId)
+      .orderBy('r.number', 'desc'),
+  )
+}
+
+export function insertClinicalRecord(tx: Tx, record: { id: string; patientId: string; number: number; openedBy: string; openedAt: string }): void {
+  tx.run(
+    tx.qb.insertInto('clinical_record').values({
+      id: record.id, patient_id: record.patientId, number: record.number, opened_by: record.openedBy, opened_at: record.openedAt,
+    }),
+  )
+}
+
+/** When the clinic had the patient there: they arrived and stayed, or a session of theirs was completed. */
+export function timesHere(tx: Tx, personId: string): string[] {
+  const visits = tx.all<{ at: string }>(
+    tx.qb.selectFrom('visit').select('arrived_at as at').where('person_id', '=', personId).where('status', '!=', 'LeftWithoutBeingSeen'),
+  )
+  const sessions = tx.all<{ at: string | null }>(
+    tx.qb
+      .selectFrom('procedure_session as s')
+      .innerJoin('treatment_procedure as pr', 'pr.id', 's.procedure_id')
+      .innerJoin('treatment_plan as tp', 'tp.id', 'pr.treatment_plan_id')
+      .innerJoin('patient_profile as pp', 'pp.id', 'tp.patient_id')
+      .select('s.completed_at as at')
+      .where('pp.user_id', '=', personId)
+      .where('s.completed_at', 'is not', null),
+  )
+  return [...visits, ...sessions].flatMap((r) => (r.at === null ? [] : [r.at]))
+}
+
 export interface ToothRow {
   code: string
   valid_surfaces: string
@@ -74,6 +121,7 @@ export function getConditionType(tx: Tx, code: string): ConditionType | undefine
 export interface FindingHeadRow {
   id: string
   patient_id: string
+  clinical_record_id: string
   tooth_code: string
   surfaces: string | null
   condition_type: string
@@ -86,7 +134,7 @@ export interface FindingHeadRow {
   observed_at: string
 }
 
-const FINDING = ['id', 'patient_id', 'tooth_code', 'surfaces', 'condition_type', 'status', 'decay_level', 'grade', 'severity', 'note', 'observed_by', 'observed_at'] as const
+const FINDING = ['id', 'patient_id', 'clinical_record_id', 'tooth_code', 'surfaces', 'condition_type', 'status', 'decay_level', 'grade', 'severity', 'note', 'observed_by', 'observed_at'] as const
 
 export function getFinding(tx: Tx, id: string): FindingHeadRow | undefined {
   return tx.get<FindingHeadRow>(
@@ -104,16 +152,16 @@ export function latestVersionOf(tx: Tx, id: string): FindingHeadRow | undefined 
 }
 
 /**
- * This condition on this tooth, if it is on record and still open. One that
+ * This condition on this tooth, if it is on this record and still open. One that
  * finished work was already for is not: found again, it is a new problem.
  */
-export function openFindingOf(tx: Tx, patientId: string, toothCode: string, conditionType: string, besides = ''): FindingHeadRow | undefined {
+export function openFindingOf(tx: Tx, recordId: string, toothCode: string, conditionType: string, besides = ''): FindingHeadRow | undefined {
   return tx.get<FindingHeadRow>(
     tx.qb
       .selectFrom('tooth_condition as c')
       .select(FINDING.map((column) => `c.${column}` as const))
       .where('c.id', '!=', besides)
-      .where('c.patient_id', '=', patientId)
+      .where('c.clinical_record_id', '=', recordId)
       .where('c.tooth_code', '=', toothCode)
       .where('c.condition_type', '=', conditionType)
       .where('c.status', 'in', ['Active', 'Monitoring'])
@@ -139,6 +187,8 @@ export interface ProcedureContextRow {
   plan_status: string
   is_special: number
   patient_id: string
+  /** The record its plan was made in. */
+  clinical_record_id: string
   person_id: string
   /** The plan's doctor: who did the work when nobody else is named. */
   plan_doctor_id: string
@@ -159,6 +209,7 @@ export function procedureContext(tx: Tx, procedureId: string): ProcedureContextR
         'pr.planned_sessions as planned_sessions',
         'tp.status as plan_status',
         'tp.patient_id as patient_id',
+        'tp.clinical_record_id as clinical_record_id',
         'pp.user_id as person_id',
       ])
       .where('pr.id', '=', procedureId),
@@ -257,6 +308,7 @@ export function completedSessionCount(tx: Tx, procedureId: string): number {
 export interface NewFinding {
   id: string
   patientId: string
+  clinicalRecordId: string
   toothCode: string
   surfaces: string | null
   conditionType: string
@@ -281,6 +333,7 @@ export function insertFinding(tx: Tx, finding: NewFinding): void {
     tx.qb.insertInto('tooth_condition').values({
       id: finding.id,
       patient_id: finding.patientId,
+      clinical_record_id: finding.clinicalRecordId,
       tooth_code: finding.toothCode,
       surfaces: finding.surfaces,
       condition_type: finding.conditionType,
@@ -455,14 +508,14 @@ export function teethOfProcedure(
   )
 }
 
-/** What is on one tooth now: active and watched, not treated or mistaken. */
-export function currentFindingsOn(tx: Tx, patientId: string, toothCode: string): Array<FindingHeadRow & { layer: Layer; usual_work: string | null }> {
+/** What is on one tooth now, by this record: active and watched, not treated or mistaken. */
+export function currentFindingsOn(tx: Tx, recordId: string, toothCode: string): Array<FindingHeadRow & { layer: Layer; usual_work: string | null }> {
   return tx.all<FindingHeadRow & { layer: Layer; usual_work: string | null }>(
     tx.qb
       .selectFrom('tooth_condition as c')
       .innerJoin('condition_type as ct', 'ct.code', 'c.condition_type')
       .select(['c.id as id', 'c.patient_id as patient_id', 'c.tooth_code as tooth_code', 'c.surfaces as surfaces', 'c.condition_type as condition_type', 'c.status as status', 'ct.layer as layer', 'ct.usual_work as usual_work'])
-      .where('c.patient_id', '=', patientId)
+      .where('c.clinical_record_id', '=', recordId)
       .where('c.tooth_code', '=', toothCode)
       .where('c.status', 'in', ['Active', 'Monitoring'])
       .orderBy('c.observed_at')
@@ -544,10 +597,12 @@ export interface FindingRow {
   observed_at: string
   resolved_at: string | null
   replaces_id: string | null
+  /** The item whose finished work put it there. */
+  observed_during_procedure_id: string | null
 }
 
-/** Every finding on the patient, mistakes included — the record shows them. */
-export function findingsOf(tx: Tx, patientId: string): FindingRow[] {
+/** Every finding on one record, mistakes included — the record shows them. */
+export function findingsOf(tx: Tx, recordId: string): FindingRow[] {
   return tx.all<FindingRow>(
     tx.qb
       .selectFrom('tooth_condition as c')
@@ -572,8 +627,9 @@ export function findingsOf(tx: Tx, patientId: string): FindingRow[] {
         'c.observed_at as observed_at',
         'c.resolved_at as resolved_at',
         'c.replaces_id as replaces_id',
+        'c.observed_during_procedure_id as observed_during_procedure_id',
       ])
-      .where('c.patient_id', '=', patientId)
+      .where('c.clinical_record_id', '=', recordId)
       .orderBy('c.tooth_code')
       .orderBy('c.observed_at'),
   )
@@ -615,6 +671,7 @@ export function procedureTeethOf(tx: Tx, patientId: string): ProcedureToothRow[]
 export interface PatientProcedureRow {
   id: string
   plan_id: string
+  clinical_record_id: string
   plan_title: string
   plan_status: string
   sequence: number
@@ -640,6 +697,7 @@ export function proceduresOfPatient(tx: Tx, patientId: string): PatientProcedure
       .select([
         'pr.id as id',
         'tp.id as plan_id',
+        'tp.clinical_record_id as clinical_record_id',
         'tp.title as plan_title',
         'tp.status as plan_status',
         'pr.sequence as sequence',

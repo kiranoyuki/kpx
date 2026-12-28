@@ -6,10 +6,13 @@
 
 import { z } from 'zod'
 
-import { blankToUndefined, id, optionalText } from '../../platform/http/fields.js'
+import { blankToUndefined, id, optionalId, optionalText } from '../../platform/http/fields.js'
 
 /** `/procedures/:id/teeth/:linkId`: a procedure and one of its tooth links. */
 export const procedureToothParams = z.object({ id, linkId: id })
+
+/** Which clinical record to look at; the one in use when it is not said. */
+export const chartQuery = z.object({ record: optionalId })
 
 /** Marking a finding as a mistake may say what was wrong. */
 export const markFindingBody = z.object({ reason: optionalText(500) })

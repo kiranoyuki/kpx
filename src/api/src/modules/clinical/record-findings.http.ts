@@ -6,7 +6,7 @@
 import { z } from 'zod'
 
 import { CHARTABLE_STATUSES } from './domain/conditions.js'
-import { optionalText } from '../../platform/http/fields.js'
+import { optionalId, optionalText } from '../../platform/http/fields.js'
 import { optionalSurfaces, toothCode } from './fields.http.js'
 import type { FindingInput, RecordFindingsInput } from './record-findings.js'
 
@@ -25,9 +25,12 @@ export const findingBody = z.object({
   note: optionalText(1000),
 })
 
+/** One exam: several conditions on every one of 52 teeth. */
+export const MOST_FINDINGS = 260
+
 export const recordFindingsBody = z.object({
-  // One exam: several conditions on every one of 52 teeth.
-  findings: z.array(findingBody).min(1).max(260),
+  recordId: optionalId,
+  findings: z.array(findingBody).min(1).max(MOST_FINDINGS),
 })
 
 export function toRecordFindingsInput(
@@ -36,6 +39,7 @@ export function toRecordFindingsInput(
 ): RecordFindingsInput {
   return {
     personId,
+    recordId: body.recordId ?? null,
     findings: body.findings.map(toFindingInput),
   }
 }

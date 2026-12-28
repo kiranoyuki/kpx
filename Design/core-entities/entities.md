@@ -139,7 +139,8 @@ The **care relationship**. Created on arrival — never at online-booking time. 
 - N–1 → `User`
 - 1–1 → `HealthRecord`
 - 1–N → `TreatmentPlan`, `PatientMedia`
-- 1–N → `ToothCondition` — the patient's odontogram is their `Active` conditions
+- 1–N → `ClinicalRecord` — the last one opened is in use
+- 1–N → `ToothCondition` — the patient's odontogram is the `Active` conditions of the record in use
 
 > A `TreatmentPlan` and an `Invoice` reference `PatientProfile`, not `User`: you cannot carry a treatment plan or an invoice until you have arrived and become a patient. Only `Appointment` accepts a provisional person.
 
@@ -320,6 +321,7 @@ The top-level clinical record for a course of treatment.
 |-------|------|-------|
 | id | UUID | PK |
 | patientId | UUID | FK → PatientProfile — a plan requires an arrived, verified patient |
+| clinicalRecordId | UUID | FK → ClinicalRecord — the record in use when the plan was made. It stays with that one |
 | doctorId | UUID | FK → StaffProfile — the doctor **responsible for the case**. Ownership only: this earns nothing. Commission follows whoever actually worked each session |
 | title | string | e.g., "Lower implant — Q3 2026" |
 | status | enum | Draft, PendingApproval, Active, Completed, Cancelled |
@@ -595,13 +597,34 @@ So `46` is the lower-right first molar; `11` is the upper-right central incisor;
 
 ---
 
-### ToothCondition
-A clinical finding on one tooth for one patient: what the dentist observed, when, and whether it has been dealt with. Together, the `Active` rows for a patient **are** their odontogram.
+### ClinicalRecord
+"Hồ sơ lâm sàng": one look at a patient's whole mouth, and the plans made from it. A patient who comes back after years with changed teeth gets a new one. It starts empty; nothing is copied.
 
 | Field | Type | Notes |
 |-------|------|-------|
 | id | UUID | PK |
 | patientId | UUID | FK → PatientProfile |
+| number | integer | 1 for the patient's first; unique per patient. The highest is the one **in use** |
+| openedBy | UUID | FK → User — the doctor who examined, or made the plan it was opened for |
+| openedAt | timestamp | |
+
+**Relationships**
+- N–1 → `PatientProfile`
+- 1–N → `ToothCondition` — none, for a mouth where nothing was found
+- 1–N → `TreatmentPlan` — none, one or several
+
+> Only the record in use is written to. Those before it are read, and their plans are worked on to the end but take no new item. The API sees to it (`RECORD_NOT_IN_USE`); a row itself never changes, so it has no history of its own.
+
+---
+
+### ToothCondition
+A clinical finding on one tooth for one patient: what the dentist observed, when, and whether it has been dealt with. Together, the `Active` rows of the patient's record in use **are** their odontogram.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| patientId | UUID | FK → PatientProfile |
+| clinicalRecordId | UUID | FK → ClinicalRecord — the look at the mouth it is part of |
 | toothCode | string | FK → Tooth |
 | surfaces | string | nullable — canonical-ordered subset of that tooth's `validSurfaces`; null for whole-tooth findings |
 | conditionType | string | FK → ConditionType, the clinic's own list (below) |

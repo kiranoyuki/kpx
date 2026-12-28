@@ -8,6 +8,10 @@
  * | 16   | `FINDING_SURFACES_INVALID`           | `findings.<i>.surfaces`| 422    |
  * | —    | `WHOLE_TOOTH_CONDITION_HAS_SURFACES` | `findings.<i>.surfaces`| 422    |
  * | —    | `DECAY_LEVEL_NOT_DECAY`              | `findings.<i>.decayLevel`| 422  |
+ * | —    | `RECORD_NOT_IN_USE`                  | `recordId`             | 409    |
+ *
+ * They go on the patient's clinical record in use (`record-in-use.ts`); the
+ * first findings of a patient open their first one.
  *
  * Rule 16 is the ported `trg_cond_surfaces_valid`: surfaces must be a
  * canonical subset of that tooth's own valid surfaces (`domain/surfaces.ts`,
@@ -30,8 +34,9 @@
 import type { Transactor, Tx } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
-import { notFound, unprocessable } from '../../shared/errors/AppError.js'
+import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
+import type { Instant } from '../../shared/time.js'
 import { appendClinicalEntry } from './append-clinical-entry.js'
 import {
   getConditionType,
@@ -45,6 +50,7 @@ import {
 } from './clinical.repository.js'
 import { DECAY } from './domain/conditions.js'
 import { isCanonicalSurfaceSet, type ValidSurfaces } from './domain/surfaces.js'
+import { recordInUse, recordInUseOrFirst } from './record-in-use.js'
 
 export interface FindingInput {
   toothCode: string
@@ -62,6 +68,8 @@ export interface FindingInput {
 
 export interface RecordFindingsInput {
   personId: string
+  /** The clinical record they were found for: refused if a later one has been opened since. */
+  recordId?: string | null
   findings: readonly FindingInput[]
 }
 
@@ -77,6 +85,7 @@ export interface RecordFindingsDeps {
 export interface RecordedFinding extends FindingInput {
   id: string
   patientId: string
+  clinicalRecordId: string
   observedBy: string
   observedAt: string
 }
@@ -85,39 +94,54 @@ export function recordFindings({ input, tx, clock, ids, actingUserId }: RecordFi
   return tx.write((t) => {
     const patient = patientOfPerson(t, input.personId)
     if (patient === undefined) throw notFound('NOT_FOUND')
+    if (input.recordId != null && input.recordId !== recordInUse(t, patient.id)) throw conflict('RECORD_NOT_IN_USE', undefined, 'recordId')
 
-    const valid = input.findings.map((finding, i) => checkFinding(t, finding, `findings.${String(i)}.`))
-
-    const observedAt = clock.now()
-    const recorded: RecordedFinding[] = []
-    const written: Array<{ finding: RecordedFinding; was: FindingHeadRow | undefined }> = []
-    input.findings.forEach((said, i) => {
-      const was = openFindingOf(t, patient.id, said.toothCode, said.conditionType)
-      const now = was === undefined ? said : together(was, said, valid[i] ?? '')
-      if (was !== undefined && isSame(was, now)) {
-        recorded.push({ ...now, id: was.id, patientId: patient.id, observedBy: was.observed_by, observedAt: was.observed_at })
-        return
-      }
-      const finding = { ...now, id: ids.next(), patientId: patient.id, observedBy: actingUserId, observedAt }
-      if (was === undefined) insertFinding(t, finding)
-      else takePlaceOf(t, was, finding)
-      recorded.push(finding)
-      written.push({ finding, was })
-    })
-
-    const log = (entityId: string, action: 'Created' | 'Updated', summary: string, change: { before?: string | null; after: string | null }) =>
-      appendClinicalEntry(t, {
-        patientId: patient.id, entityType: 'ToothCondition', entityId, action, recordedBy: actingUserId, at: observedAt, summary,
-        beforeSummary: change.before ?? null, afterSummary: change.after, ids,
-      })
-    for (const { finding, was } of written) {
-      if (was !== undefined) {
-        log(was.id, 'Updated', `Replaced ${describeFinding({ ...finding, surfaces: was.surfaces })}: found again.`, { before: was.status, after: 'Replaced' })
-      }
-      log(finding.id, 'Created', `Charted ${describeFinding(finding)}.`, { before: was?.note ?? null, after: finding.note })
-    }
-    return recorded
+    const at = clock.now()
+    const recordId = recordInUseOrFirst(t, { patientId: patient.id, actingUserId, at, ids })
+    return recordWithin(t, { patientId: patient.id, recordId, findings: input.findings, at, ids, actingUserId })
   })
+}
+
+/** One exam, inside the caller's write. */
+export function recordWithin(t: Tx, { patientId, recordId, findings, at, ids, actingUserId }: {
+  patientId: string
+  recordId: string
+  findings: readonly FindingInput[]
+  at: Instant
+  ids: Ids
+  actingUserId: string
+}): RecordedFinding[] {
+  const valid = findings.map((finding, i) => checkFinding(t, finding, `findings.${String(i)}.`))
+  const on = { patientId, clinicalRecordId: recordId }
+
+  const recorded: RecordedFinding[] = []
+  const written: Array<{ finding: RecordedFinding; was: FindingHeadRow | undefined }> = []
+  findings.forEach((said, i) => {
+    const was = openFindingOf(t, recordId, said.toothCode, said.conditionType)
+    const now = was === undefined ? said : together(was, said, valid[i] ?? '')
+    if (was !== undefined && isSame(was, now)) {
+      recorded.push({ ...now, ...on, id: was.id, observedBy: was.observed_by, observedAt: was.observed_at })
+      return
+    }
+    const finding = { ...now, ...on, id: ids.next(), observedBy: actingUserId, observedAt: at }
+    if (was === undefined) insertFinding(t, finding)
+    else takePlaceOf(t, was, finding)
+    recorded.push(finding)
+    written.push({ finding, was })
+  })
+
+  const log = (entityId: string, action: 'Created' | 'Updated', summary: string, change: { before?: string | null; after: string | null }) =>
+    appendClinicalEntry(t, {
+      patientId, entityType: 'ToothCondition', entityId, action, recordedBy: actingUserId, at, summary,
+      beforeSummary: change.before ?? null, afterSummary: change.after, ids,
+    })
+  for (const { finding, was } of written) {
+    if (was !== undefined) {
+      log(was.id, 'Updated', `Replaced ${describeFinding({ ...finding, surfaces: was.surfaces })}: found again.`, { before: was.status, after: 'Replaced' })
+    }
+    log(finding.id, 'Created', `Charted ${describeFinding(finding)}.`, { before: was?.note ?? null, after: finding.note })
+  }
+  return recorded
 }
 
 /** A finding as typed: the tooth, the condition and what may be said of it. Answers with the tooth's surfaces; `at` leads to its fields. */

@@ -13,7 +13,9 @@
  * in pieces has a quantity (`domain/item-place.ts`: `PROC_AREA_REQUIRED`,
  * `PROC_AREA_INVALID`, `PROC_QUANTITY_INVALID`).
  *
- * A closed plan takes no new work (`PLAN_CLOSED`). A special service
+ * A closed plan takes no new work (`PLAN_CLOSED`), nor does one made in an older
+ * clinical record (`RECORD_NOT_IN_USE`): what it holds is done, or not, as
+ * planned. A special service
  * goes on file as it is added, so it needs the doctor's justification
  * (`PLAN_SPECIAL_JUSTIFICATION_REQUIRED`) unless the plan already carries one.
  *
@@ -88,7 +90,10 @@ export interface ProposedProcedure {
 }
 
 export function proposeProcedure({ input, tx, clock, ids, actingUserId, recordedBy = actingUserId }: ProposeProcedureDeps): ProposedProcedure {
-  return tx.write((t) => proposeWithin(t, { input, proposedAt: clock.now(), ids, actingUserId, recordedBy }))
+  return tx.write((t) => {
+    takesNewItems(t, input.planId)
+    return proposeWithin(t, { input, proposedAt: clock.now(), ids, actingUserId, recordedBy })
+  })
 }
 
 export function proposeProcedures({ inputs, tx, clock, ids, actingUserId, recordedBy = actingUserId }: Omit<ProposeProcedureDeps, 'input'> & {
@@ -96,8 +101,14 @@ export function proposeProcedures({ inputs, tx, clock, ids, actingUserId, record
 }): ProposedProcedure[] {
   return tx.write((t) => {
     const proposedAt = clock.now()
+    for (const planId of new Set(inputs.map((input) => input.planId))) takesNewItems(t, planId)
     return inputs.map((input) => proposeWithin(t, { input, proposedAt, ids, actingUserId, recordedBy }))
   })
+}
+
+/** Not asked of an item that takes the place of another (`move-procedure.ts`): that is the plan's own work, put right. */
+function takesNewItems(t: Tx, planId: string): void {
+  if (getPlan(t, planId)?.record_in_use === 0) throw conflict('RECORD_NOT_IN_USE')
 }
 
 /** One item, inside the caller's write. */

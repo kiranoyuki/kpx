@@ -26,6 +26,8 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE treatment_plan (
     id                 TEXT PRIMARY KEY,
     patient_id         TEXT NOT NULL REFERENCES patient_profile(id) ON DELETE CASCADE,
+    -- the record in use when it was made (0402); it stays with that one
+    clinical_record_id TEXT NOT NULL,
     -- the doctor RESPONSIBLE for the case. Ownership only: this earns nothing.
     -- Commission follows whoever actually worked each session.
     doctor_id          TEXT NOT NULL REFERENCES staff_profile(id),
@@ -44,6 +46,7 @@ CREATE TABLE treatment_plan (
     created_at         TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at         TEXT NOT NULL DEFAULT (datetime('now')),
 
+    FOREIGN KEY (clinical_record_id, patient_id) REFERENCES clinical_record(id, patient_id),
     CONSTRAINT ck_plan_dates CHECK (
         estimated_end_date IS NULL OR start_date IS NULL OR estimated_end_date >= start_date)
 );
@@ -162,6 +165,7 @@ CREATE TABLE special_procedure_proposal (
 
 
 CREATE INDEX idx_plan_patient        ON treatment_plan(patient_id);
+CREATE INDEX idx_plan_record         ON treatment_plan(clinical_record_id);
 CREATE INDEX idx_plan_doctor         ON treatment_plan(doctor_id);
 CREATE INDEX idx_plan_status         ON treatment_plan(status);
 CREATE INDEX idx_instr_category      ON procedure_instruction(service_category_id);

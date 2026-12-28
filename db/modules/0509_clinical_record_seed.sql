@@ -29,37 +29,37 @@ INSERT INTO health_record (id, patient_id, blood_type, allergies, current_medica
 
 -- ---------------------------------------------------------- tooth conditions --
 -- pp-01: the implant case. Baseline exam charted during the consultation pr-01.
-INSERT INTO tooth_condition (id, patient_id, tooth_code, surfaces, condition_type, status, severity, note, observed_during_procedure_id, observed_by, observed_at, resolved_at) VALUES
-('tc-01', 'pp-01', '46', NULL, 'Fracture', 'Resolved', 'Severe', 'Non-restorable vertical root fracture. Extraction indicated.', 'pr-01', 'u-doc01', '2026-08-25 02:20:00', '2026-08-28 07:50:00'),
-('tc-02', 'pp-01', '46', NULL, 'Missing', 'Active', NULL, 'Extracted 2026-08-28, socket preserved for implant.', 'pr-02', 'u-doc01', '2026-08-28 07:50:00', NULL),
-('tc-03', 'pp-01', '16', 'MO', 'Filling', 'Active', NULL, 'Existing amalgam, sound.', 'pr-01', 'u-doc01', '2026-08-25 02:20:00', NULL),
-('tc-04', 'pp-01', '26', 'O', 'Caries', 'Monitoring', 'Mild', 'Early enamel lesion. Watch at next recall.', 'pr-01', 'u-doc01', '2026-08-25 02:20:00', NULL),
+INSERT INTO tooth_condition (id, patient_id, clinical_record_id, tooth_code, surfaces, condition_type, status, severity, note, observed_during_procedure_id, observed_by, observed_at, resolved_at) VALUES
+('tc-01', 'pp-01', 'cr-pp-01', '46', NULL, 'Fracture', 'Resolved', 'Severe', 'Non-restorable vertical root fracture. Extraction indicated.', 'pr-01', 'u-doc01', '2026-08-25 02:20:00', '2026-08-28 07:50:00'),
+('tc-02', 'pp-01', 'cr-pp-01', '46', NULL, 'Missing', 'Active', NULL, 'Extracted 2026-08-28, socket preserved for implant.', 'pr-02', 'u-doc01', '2026-08-28 07:50:00', NULL),
+('tc-03', 'pp-01', 'cr-pp-01', '16', 'MO', 'Filling', 'Active', NULL, 'Existing amalgam, sound.', 'pr-01', 'u-doc01', '2026-08-25 02:20:00', NULL),
+('tc-04', 'pp-01', 'cr-pp-01', '26', 'O', 'Caries', 'Monitoring', 'Mild', 'Early enamel lesion. Watch at next recall.', 'pr-01', 'u-doc01', '2026-08-25 02:20:00', NULL),
 
 -- pp-02: orthodontic assessment, minimal restorative findings
-('tc-05', 'pp-02', '11', NULL, 'Discolouration', 'Monitoring', 'Mild', 'Mild fluorosis, patient unconcerned.', 'pr-05', 'u-doc04', '2026-08-25 03:05:00', NULL),
-('tc-06', 'pp-02', '38', NULL, 'Impacted', 'Active', 'Moderate', 'Mesioangular impaction. Review after appliance therapy.', 'pr-05', 'u-doc04', '2026-08-25 03:05:00', NULL),
+('tc-05', 'pp-02', 'cr-pp-02', '11', NULL, 'Discolouration', 'Monitoring', 'Mild', 'Mild fluorosis, patient unconcerned.', 'pr-05', 'u-doc04', '2026-08-25 03:05:00', NULL),
+('tc-06', 'pp-02', 'cr-pp-02', '38', NULL, 'Impacted', 'Active', 'Moderate', 'Mesioangular impaction. Review after appliance therapy.', 'pr-05', 'u-doc04', '2026-08-25 03:05:00', NULL),
 
 -- pp-03: THE ONE-FINDING-TWO-PROCEDURES CASE.
 -- Deep caries on 36 needs a root canal AND a crown.
-('tc-07', 'pp-03', '36', 'MOD', 'Caries', 'Active', 'Severe', 'Deep caries into the pulp chamber. Needs endodontics, then a crown to protect the remaining structure.', 'pr-07', 'u-doc01', '2026-08-28 02:35:00', NULL),
-('tc-08', 'pp-03', '37', 'MOD', 'Caries', 'Active', 'Moderate', 'Three-surface lesion. Declined at first offer, accepted at review.', 'pr-07', 'u-doc01', '2026-08-28 02:35:00', NULL),
+('tc-07', 'pp-03', 'cr-pp-03', '36', 'MOD', 'Caries', 'Active', 'Severe', 'Deep caries into the pulp chamber. Needs endodontics, then a crown to protect the remaining structure.', 'pr-07', 'u-doc01', '2026-08-28 02:35:00', NULL),
+('tc-08', 'pp-03', 'cr-pp-03', '37', 'MOD', 'Caries', 'Active', 'Moderate', 'Three-surface lesion. Declined at first offer, accepted at review.', 'pr-07', 'u-doc01', '2026-08-28 02:35:00', NULL),
 -- charted MID-TREATMENT, not at an exam: spotted while working on 36
-('tc-09', 'pp-03', '35', NULL, 'Sensitivity', 'Monitoring', 'Mild', 'Reported during the root canal appointment. No caries visible.', 'pr-07', 'u-doc01', '2026-08-28 02:50:00', NULL),
+('tc-09', 'pp-03', 'cr-pp-03', '35', NULL, 'Sensitivity', 'Monitoring', 'Mild', 'Reported during the root canal appointment. No caries visible.', 'pr-07', 'u-doc01', '2026-08-28 02:50:00', NULL),
 -- entered in error: charted on the wrong tooth, corrected by a new row, NOT deleted
-('tc-10', 'pp-03', '34', 'O', 'Caries', 'EnteredInError', NULL, 'Charted on 34 in error; the lesion is on 37. Superseded by tc-08.', 'pr-07', 'u-doc01', '2026-08-28 02:36:00', NULL),
+('tc-10', 'pp-03', 'cr-pp-03', '34', 'O', 'Caries', 'EnteredInError', NULL, 'Charted on 34 in error; the lesion is on 37. Superseded by tc-08.', 'pr-07', 'u-doc01', '2026-08-28 02:36:00', NULL),
 
 -- pp-04: THE ONE-PROCEDURE-MANY-FINDINGS CASE.
 -- Calculus on six teeth, all cleared by a single scaling.
-('tc-11', 'pp-04', '31', NULL, 'Attrition', 'Active', 'Mild', 'Generalised calculus, lower anteriors.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', NULL),
-('tc-12', 'pp-04', '32', NULL, 'Attrition', 'Active', 'Mild', 'Generalised calculus.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', NULL),
-('tc-13', 'pp-04', '41', NULL, 'Attrition', 'Active', 'Mild', 'Generalised calculus.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', NULL),
-('tc-14', 'pp-04', '42', NULL, 'Attrition', 'Active', 'Mild', 'Generalised calculus.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', NULL),
-('tc-15', 'pp-04', '16', NULL, 'Attrition', 'Active', 'Mild', 'Calculus, upper right molar.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', NULL),
-('tc-16', 'pp-04', '26', NULL, 'Attrition', 'Active', 'Mild', 'Calculus, upper left molar.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', NULL),
+('tc-11', 'pp-04', 'cr-pp-04', '31', NULL, 'Attrition', 'Active', 'Mild', 'Generalised calculus, lower anteriors.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', NULL),
+('tc-12', 'pp-04', 'cr-pp-04', '32', NULL, 'Attrition', 'Active', 'Mild', 'Generalised calculus.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', NULL),
+('tc-13', 'pp-04', 'cr-pp-04', '41', NULL, 'Attrition', 'Active', 'Mild', 'Generalised calculus.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', NULL),
+('tc-14', 'pp-04', 'cr-pp-04', '42', NULL, 'Attrition', 'Active', 'Mild', 'Generalised calculus.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', NULL),
+('tc-15', 'pp-04', 'cr-pp-04', '16', NULL, 'Attrition', 'Active', 'Mild', 'Calculus, upper right molar.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', NULL),
+('tc-16', 'pp-04', 'cr-pp-04', '26', NULL, 'Attrition', 'Active', 'Mild', 'Calculus, upper left molar.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', NULL),
 
 -- pp-05 and pp-06: staff patients
-('tc-17', 'pp-05', '11', NULL, 'Discolouration', 'Active', 'Moderate', 'Extrinsic staining, coffee. Whitening requested.', 'pr-11', 'u-doc04', '2026-08-31 10:05:00', NULL),
-('tc-18', 'pp-06', '47', 'MO', 'Filling', 'Active', NULL, 'Existing composite, placed elsewhere. Sound.', NULL, 'u-rec01', '2026-04-11 02:35:00', NULL);
+('tc-17', 'pp-05', 'cr-pp-05', '11', NULL, 'Discolouration', 'Active', 'Moderate', 'Extrinsic staining, coffee. Whitening requested.', 'pr-11', 'u-doc04', '2026-08-31 10:05:00', NULL),
+('tc-18', 'pp-06', 'cr-pp-06', '47', 'MO', 'Filling', 'Active', NULL, 'Existing composite, placed elsewhere. Sound.', NULL, 'u-rec01', '2026-04-11 02:35:00', NULL);
 
 -- --------------------------------------------------------- procedure ↔ tooth --
 INSERT INTO procedure_tooth (id, procedure_id, tooth_code, surfaces, addresses_condition_id, role, note) VALUES

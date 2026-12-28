@@ -31,10 +31,12 @@ import { correctSession } from './correct-session.js'
 import { getClinicalTrail } from './get-clinical-trail.js'
 import { idParam } from '../../platform/http/fields.js'
 import { getClinicalOptions, getPatientChart } from './get-chart.js'
-import { markFindingBody, procedureToothParams } from './fields.http.js'
+import { chartQuery, markFindingBody, procedureToothParams } from './fields.http.js'
 import { linkProcedureTooth } from './link-procedure-tooth.js'
 import { linkProcedureToothBody, toLinkProcedureToothInput } from './link-procedure-tooth.http.js'
 import { markFindingEnteredInError } from './mark-finding-entered-in-error.js'
+import { openRecord } from './open-record.js'
+import { openRecordBody, toOpenRecordInput } from './open-record.http.js'
 import { recordFindings } from './record-findings.js'
 import { unlinkProcedureTooth } from './unlink-procedure-tooth.js'
 import { findingBody, recordFindingsBody, toFindingInput, toRecordFindingsInput } from './record-findings.http.js'
@@ -58,7 +60,8 @@ async function registerClinical(app: FastifyInstance): Promise<void> {
 
   app.get('/patients/:id/chart', async (request) => {
     const { id } = parseRequest(idParam, request.params)
-    const chart = getPatientChart(app.tx, id)
+    const { record } = parseRequest(chartQuery, request.query)
+    const chart = getPatientChart(app.tx, id, record)
     if (chart === undefined) throw notFound('NOT_FOUND')
     return chart
   })
@@ -68,6 +71,13 @@ async function registerClinical(app: FastifyInstance): Promise<void> {
     const trail = getClinicalTrail(app.tx, id)
     if (trail === undefined) throw notFound('NOT_FOUND')
     return trail
+  })
+
+  app.post('/patients/:id/clinical-records', async (request, reply) => {
+    const { id } = parseRequest(idParam, request.params)
+    const body = parseRequest(openRecordBody, request.body)
+    const record = openRecord({ input: toOpenRecordInput(id, body), tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: attributedTo(request) })
+    return reply.status(201).send(record)
   })
 
   app.post('/patients/:id/findings', async (request, reply) => {

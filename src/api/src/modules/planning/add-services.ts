@@ -1,7 +1,8 @@
 /**
  * Add services for a patient from their clinical record, where there may be no
- * plan yet (`decisions.md`, 2026-12-27). They go into the plan that is open;
- * without one, a plan is opened for them.
+ * plan yet (`decisions.md`, 2026-12-27). They go into the plan that is open on the
+ * record in use; without one, a plan is opened for them. A plan of an older record
+ * is worked on to its end but takes nothing new (2026-12-28).
  *
  * It carries no rule of its own: the refusals are those of opening a plan and of
  * adding to one. Which plan is decided inside the write, so a plan opened by
@@ -45,7 +46,7 @@ export interface AddedServices {
 export function addServices({ input, tx, clock, ids, actingUserId, recordedBy }: AddServicesDeps): AddedServices {
   return tx.write((t) => {
     const at = clock.now()
-    const open = openPlanOf(plansForPerson(t, input.personId))
+    const open = openPlanOf(plansForPerson(t, input.personId).filter((p) => p.record_in_use === 1))
     const planId = open?.id ?? createWithin(t, { input: { ...input.newPlan, personId: input.personId, startDate: null, notes: null }, createdAt: at, ids, actingUserId }).id
     const procedures = input.procedures.map((p) => proposeWithin(t, { input: { ...p, planId }, proposedAt: at, ids, actingUserId, recordedBy }))
     return { planId, planCreated: open === undefined, procedures }

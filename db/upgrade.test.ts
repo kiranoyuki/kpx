@@ -35,6 +35,26 @@ afterEach(() => {
 })
 
 const upgrade = (fix = FIX) => spawnSync('bash', [join(import.meta.dirname, 'upgrade.sh'), fix], { env: { ...process.env, DATABASE_PATH: path }, encoding: 'utf8' })
+/** Tables, indexes and views, without comments, quotes, spaces and the order of columns. */
+const plainSchema = () => (db.prepare('SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name').all() as Array<{ name: string; sql: string }>)
+  .map(({ name, sql }) => [name, sql.replace(/--.*$/gm, '').replace(/["\s]/g, '').split(',').sort().join()])
+const RECORDS = '2026-12-28-clinical-records'
+/** As it was with one record for each patient, which was no row of its own. */
+const withoutRecords = () => {
+  db.pragma('foreign_keys = OFF')
+  db.pragma('legacy_alter_table = ON')
+  for (const table of ['treatment_plan', 'tooth_condition']) {
+    const { sql } = db.prepare('SELECT sql FROM sqlite_master WHERE name = ?').get(table) as { sql: string }
+    const columns = (db.pragma(`table_info(${table})`) as Array<{ name: string }>).map((c) => c.name).filter((c) => c !== 'clinical_record_id').join()
+    db.exec(`ALTER TABLE ${table} RENAME TO was; ${sql.replace(/^\s*clinical_record_id .*$/m, '').replace(/^\s*FOREIGN KEY .*$/m, '')};
+      INSERT INTO ${table} (${columns}) SELECT ${columns} FROM was; DROP TABLE was;`)
+  }
+  db.exec(`DROP TABLE clinical_record; DROP VIEW v_tooth_chart; CREATE VIEW v_tooth_chart AS SELECT id FROM tooth_condition;
+    CREATE INDEX idx_plan_patient ON treatment_plan(patient_id); CREATE INDEX idx_plan_doctor ON treatment_plan(doctor_id); CREATE INDEX idx_plan_status ON treatment_plan(status);
+    CREATE INDEX idx_cond_patient ON tooth_condition(patient_id, status); CREATE INDEX idx_cond_tooth ON tooth_condition(tooth_code); CREATE INDEX idx_cond_observed ON tooth_condition(observed_during_procedure_id);`)
+  db.pragma('legacy_alter_table = OFF')
+  db.pragma('foreign_keys = ON')
+}
 const contents = () => TABLES.map((table) => db.prepare(`SELECT * FROM ${table} ORDER BY id`).all())
 
 describe('2026-12-23-patient-decides', () => {
@@ -73,13 +93,12 @@ describe('2026-12-23-patient-decides', () => {
 describe('2026-12-26-tooth-conditions', () => {
   const CONDITIONS = '2026-12-26-tooth-conditions'
   const COLUMNS = 'id, patient_id, tooth_code, surfaces, condition_type, status, severity, note, observed_during_procedure_id, observed_by, observed_at, resolved_at'
-  /** Tables, indexes and views, without the quotes and spaces a rename leaves behind. */
-  const schema = () => db.prepare("SELECT name, replace(replace(sql, '\"', ''), ' ', '') AS sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name").all()
   const findings = () => db.prepare(`SELECT ${COLUMNS} FROM tooth_condition ORDER BY id`).all()
   const links = () => db.prepare('SELECT * FROM procedure_tooth ORDER BY id').all()
 
-  /** The two views and the table as they were before the clinic's list. */
+  /** The two views and the table as they were before the clinic's list, which was before the records. */
   const before = () => {
+    withoutRecords()
     db.pragma('foreign_keys = OFF')
     db.exec(`DROP VIEW v_tooth_chart; DROP VIEW v_finding_treatment;
       CREATE TABLE was (id TEXT PRIMARY KEY, patient_id TEXT NOT NULL REFERENCES patient_profile(id) ON DELETE CASCADE, tooth_code TEXT NOT NULL REFERENCES tooth(code), surfaces TEXT,
@@ -93,16 +112,17 @@ describe('2026-12-26-tooth-conditions', () => {
     db.pragma('foreign_keys = ON')
   }
 
-  it('ends with the schema a fresh build has, every condition as it was, and every plan item still linked to its own', () => {
-    const fresh = schema()
+  it('ends, with the one for the records, with the schema a fresh build has, every condition as it was, and every plan item still linked to its own', () => {
+    const fresh = plainSchema()
     const rows = findings()
     const linked = links()
     expect(linked.filter((l) => (l as { addresses_condition_id: string | null }).addresses_condition_id !== null)).not.toHaveLength(0)
     before()
-    expect(schema()).not.toEqual(fresh)
+    expect(plainSchema()).not.toEqual(fresh)
 
     expect(upgrade(CONDITIONS)).toMatchObject({ status: 0 })
-    expect(schema()).toEqual(fresh)
+    expect(upgrade(RECORDS)).toMatchObject({ status: 0 })
+    expect(plainSchema()).toEqual(fresh)
     expect(findings()).toEqual(rows)
     expect(links()).toEqual(linked)
   })
@@ -111,24 +131,21 @@ describe('2026-12-26-tooth-conditions', () => {
     before()
     db.pragma('ignore_check_constraints = ON')
     db.exec("UPDATE tooth_condition SET condition_type = 'Cavity' WHERE id = 'tc-01'")
-    const was = [schema(), findings(), links()]
+    const was = [plainSchema(), findings(), links()]
     expect(upgrade(CONDITIONS)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
-    expect([schema(), findings(), links()]).toEqual(was)
+    expect([plainSchema(), findings(), links()]).toEqual(was)
 
     db.exec("UPDATE tooth_condition SET condition_type = 'Caries' WHERE id = 'tc-01'")
     expect(upgrade(CONDITIONS).status).toBe(0)
-    const done = [schema(), findings(), links()]
+    const done = [plainSchema(), findings(), links()]
     expect(upgrade(CONDITIONS).status).toBe(1)
-    expect([schema(), findings(), links()]).toEqual(done)
+    expect([plainSchema(), findings(), links()]).toEqual(done)
   })
 })
 
 describe('2026-12-26-clinic-services', () => {
   const SERVICES = '2026-12-26-clinic-services'
   const OLD = 'id, name, description, is_special, tooth_scope, pricing_basis, vat_rate, requires_material_choice, required_chair_type_id, warranty_days, resulting_condition_type, is_active, display_order'
-  /** Without comments, quotes, spaces and the order of columns: one added in place goes last. */
-  const schema = () => (db.prepare('SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name').all() as Array<{ name: string; sql: string }>)
-    .map(({ name, sql }) => [name, sql.replace(/--.*$/gm, '').replace(/["\s]/g, '').split(',').sort().join()])
   const rows = () => ['service_category', 'treatment_procedure', 'material_option', 'price_list', 'commission_rule', 'booking_request', 'procedure_tooth'].map((table) => db.prepare(`SELECT * FROM ${table} ORDER BY id`).all())
 
   /** As it was with KPX's nine services: names unique, and what they leave listed in the table. */
@@ -148,13 +165,13 @@ describe('2026-12-26-clinic-services', () => {
   }
 
   it('ends, with the one for the picker, as a fresh build is; every price, plan item and rule still has its own', () => {
-    const fresh = [schema(), rows()]
+    const fresh = [plainSchema(), rows()]
     before()
-    expect(schema()).not.toEqual(fresh[0])
+    expect(plainSchema()).not.toEqual(fresh[0])
 
     const ran = upgrade(SERVICES)
     expect([ran.status, ran.stderr]).toEqual([0, ''])
-    expect(schema()).toEqual(fresh[0])
+    expect(plainSchema()).toEqual(fresh[0])
     expect(upgrade('2026-12-26-service-picker').status).toBe(0)
     expect(rows()).toEqual(fresh[1])
   })
@@ -164,15 +181,15 @@ describe('2026-12-26-clinic-services', () => {
     db.exec("UPDATE service_category SET resulting_condition_type = 'Denture' WHERE id = 'sc-09'")
     db.pragma('foreign_keys = OFF')
     db.exec("DELETE FROM condition_type WHERE code = 'Denture'")
-    const was = [schema(), rows()]
+    const was = [plainSchema(), rows()]
     expect(upgrade(SERVICES)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
-    expect([schema(), rows()]).toEqual(was)
+    expect([plainSchema(), rows()]).toEqual(was)
   })
 
   it('does nothing twice', () => {
-    const was = [schema(), rows()]
+    const was = [plainSchema(), rows()]
     expect(upgrade(SERVICES).status).toBe(1)
-    expect([schema(), rows()]).toEqual(was)
+    expect([plainSchema(), rows()]).toEqual(was)
   })
 })
 
@@ -192,5 +209,48 @@ describe('2026-12-27-health-survey', () => {
     db.exec("INSERT INTO health_survey (id, patient_id, code, questions_version, opened_by, opened_at, expires_at) VALUES ('hs-1', 'pp-01', 'c', 1, 'u-rec01', '2026-12-27T01:00:00Z', '2026-12-27T17:00:00Z')")
     expect(upgrade(SURVEY)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
     expect(db.prepare('SELECT count(*) FROM health_survey').pluck().get()).toBe(1)
+  })
+})
+
+describe(RECORDS, () => {
+  const rows = (table: string) => db.prepare(`SELECT * FROM ${table} ORDER BY id`).all()
+  const WORK = ['clinical_record', 'treatment_plan', 'tooth_condition', 'procedure_tooth', 'treatment_procedure', 'invoice', 'plan_decision', 'clinical_entry_log']
+
+  it('ends as a fresh build is: one record for each patient, with everything of theirs in it and every link kept', () => {
+    const fresh = [plainSchema(), ...WORK.map(rows)]
+    withoutRecords()
+    expect(plainSchema()).not.toEqual(fresh[0])
+
+    const ran = upgrade(RECORDS)
+    expect([ran.status, ran.stderr]).toEqual([0, ''])
+    expect([plainSchema(), ...WORK.map(rows)]).toEqual(fresh)
+  })
+
+  it('dates the record by the earliest thing in it, however its time is written; without any there is no record', () => {
+    withoutRecords()
+    db.exec(`DELETE FROM tooth_condition WHERE patient_id IN ('pp-04', 'pp-06');
+      UPDATE tooth_condition SET observed_at = '2026-08-25T02:10:00.000Z', observed_by = 'u-ast01' WHERE id = 'tc-03'`)
+    expect(upgrade(RECORDS)).toMatchObject({ status: 0 })
+    const of = (patient: string) => db.prepare('SELECT number, opened_by, opened_at FROM clinical_record WHERE patient_id = ?').all(patient)
+    expect(of('pp-01')).toEqual([{ number: 1, opened_by: 'u-ast01', opened_at: '2026-08-25T02:10:00.000Z' }])
+    // Only a plan: the doctor who leads it.
+    expect(of('pp-04')).toEqual([{ number: 1, opened_by: 'u-doc04', opened_at: '2026-08-30 04:00:00' }])
+    expect(of('pp-06')).toEqual([])
+  })
+
+  it('changes nothing when a row would be lost or point nowhere, or when it has already run', () => {
+    withoutRecords()
+    const was = () => [plainSchema(), ...WORK.slice(1).map(rows)]
+    db.pragma('foreign_keys = OFF')
+    db.exec("UPDATE treatment_plan SET doctor_id = 'st-nobody' WHERE id = 'tp-04'")
+    const before = was()
+    expect(upgrade(RECORDS)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
+    expect(was()).toEqual(before)
+
+    db.exec("UPDATE treatment_plan SET doctor_id = 'st-doc04' WHERE id = 'tp-04'")
+    expect(upgrade(RECORDS).status).toBe(0)
+    const done = was()
+    expect(upgrade(RECORDS).status).toBe(1)
+    expect(was()).toEqual(done)
   })
 })
