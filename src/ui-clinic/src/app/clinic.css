@@ -95,7 +95,10 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 .k-patient > div { display: flex; flex-wrap: wrap; gap: 14px 32px; justify-content: space-between; align-items: center; padding: 16px; }
 .k-patient > .k-tabs { margin: 0; padding: 8px 10px; background: var(--sunk); border-top: 1px solid var(--line); flex-wrap: wrap; }
 .k-figures { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; } .k-figures dt { font-size: 13px; color: var(--ink-3); } .k-figures dd { margin: 0; font-weight: 650; font-size: 15px; }
-.k td .k-list > li { padding-left: 32px; } .k tr.k-under > td { padding: 0; background: var(--sunk); } .k tr.k-under:last-child > td { border-radius: 0 0 var(--r) var(--r); }
+.k tr.k-opens { cursor: pointer; } .k tr.k-opens:hover > td { background: var(--sunk); } .k tr.k-opens > td:first-child { position: relative; padding-left: 48px; }
+.k-arrow { position: absolute; left: 10px; top: 8px; width: 32px; height: 32px; border: 0; border-radius: 6px; background: none; color: var(--ink-2); cursor: pointer; display: grid; place-items: center; } .k-arrow:hover { background: var(--line); }
+.k-arrow::before { content: ''; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateX(-2px) rotate(-45deg); } .k-arrow[aria-expanded=true]::before { transform: translateY(-2px) rotate(45deg); }
+.k td .k-list > li { padding-left: 48px; } .k tr.k-under > td { padding: 0; background: var(--sunk); } .k tr.k-under:last-child > td { border-radius: 0 0 var(--r) var(--r); }
 .k-search { width: min(320px, 100%); } .k-search.k-long { width: min(420px, 100%); }
 /* Who is here: the filter beside the search, the label beside a name, and those with no open plan under the list. */
 .k-findrow { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 14px; } .k-oneline { white-space: nowrap; }

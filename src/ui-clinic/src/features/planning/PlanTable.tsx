@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import type { PlanEntry, PlanListEntry } from '../../shared/desk/api'
@@ -15,12 +15,14 @@ import { RecordTag } from './RecordPlans'
 
 type Row = PlanEntry & Partial<PlanListEntry>
 
-/** Among everybody's plans the patient leads each row; on one patient's page the plan does, with the clinical record it belongs to, and `under` can say more below it. */
+/** Among everybody's plans the patient leads each row; on one patient's page the plan does, with the clinical record it belongs to, and pressing its row opens what `under` says below it. */
 export function PlanTable({ plans, withPatient = false, records, under }: { plans: readonly Row[]; withPatient?: boolean; records?: readonly ChartRecord[] | undefined; under?: (plan: Row) => ReactNode }) {
   const t = useT(planMessages)
   const d = useT(deskMessages)
   const nameOf = useServiceName()
   const seesMoney = useSeesMoney()
+  const [opened, setOpened] = useState<readonly string[]>([])
+  const toggle = (id: string) => setOpened((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
   if (plans.length === 0) return <Empty>{t('none')}</Empty>
   const next = (p: PlanEntry): string => {
     if (p.next === null) return ''
@@ -35,8 +37,10 @@ export function PlanTable({ plans, withPatient = false, records, under }: { plan
         <tbody>
           {plans.map((p) => (
             <Fragment key={p.id}>
-              <tr data-testid="plan-row">
+              {/* The arrow is the button; the rest of the row is a larger place to press, except its links. */}
+              <tr data-testid="plan-row" className={under && 'k-opens'} onClick={under && ((e) => { if ((e.target as Element).closest('a') === null) toggle(p.id) })}>
                 <td>
+                  {under !== undefined && <button type="button" className="k-arrow" aria-expanded={opened.includes(p.id)} aria-label={t('itemsOf', { title: p.title })} />}
                   {withPatient ? (
                     <>
                       <div className="k-oneline"><b><PatientLink id={p.personId} name={p.patientName} /></b> {p.patientPhone !== undefined && <span className="k-sub k-num">{phoneOf(p.patientPhone)}</span>} <HereLabel lane={p.lane} /></div>
@@ -51,7 +55,7 @@ export function PlanTable({ plans, withPatient = false, records, under }: { plan
                 <td>{next(p) || <span className="k-dim">{t('nothing')}</span>}</td>
                 {seesMoney && <td className="k-r k-num">{money(p.valueVnd)}</td>}
               </tr>
-              {under !== undefined && <tr className="k-under"><td colSpan={seesMoney ? 5 : 4}>{under(p)}</td></tr>}
+              {under !== undefined && opened.includes(p.id) && <tr className="k-under"><td colSpan={seesMoney ? 5 : 4}>{under(p)}</td></tr>}
             </Fragment>
           ))}
         </tbody>

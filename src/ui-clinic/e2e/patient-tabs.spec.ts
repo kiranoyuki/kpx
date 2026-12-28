@@ -45,8 +45,16 @@ test('booking and a second plan start on their own tabs, not at the top of the p
   await expect(plan).toHaveCount(0)
 
   await open(page, 'Services')
+  // Closed until its row is pressed, or its arrow.
+  const arrow = page.getByRole('button', { name: 'Items of Lower right molar implant — #46' })
+  await expect(arrow).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByTestId('service')).toHaveCount(0)
+  await arrow.press('Enter')
+  await expect(arrow).toHaveAttribute('aria-expanded', 'true')
   await expect(page.getByTestId('service').filter({ hasText: 'Dental Implant' })).toContainText('25.000.000 đ')
   await expect(page.getByTestId('service').getByRole('button', { name: 'Delete' })).toHaveCount(0)
+  await page.getByTestId('plan-row').filter({ has: arrow }).getByRole('cell').nth(1).click()
+  await expect(page.getByTestId('service')).toHaveCount(0)
   await plan.click()
   await expect(page.getByRole('dialog').getByLabel('Plan name')).toBeVisible()
   await page.keyboard.press('Escape')
@@ -138,6 +146,10 @@ test('the doctor has no Payments tab, and its address leads back to the first', 
   await expect(tabs(page)).toHaveCount(7)
   for (const name of ['Overview', 'Services', 'Treatment history', 'Entries']) {
     await open(page, name)
+    if (name === 'Services') {
+      await page.getByRole('button', { name: 'Items of Lower right molar implant — #46' }).click()
+      await expect(page.getByTestId('service').filter({ hasText: 'Dental Implant' })).toBeVisible()
+    }
     await page.waitForLoadState('networkidle')
     await expect(main(page)).not.toContainText(/\d\s?đ(?![\p{L}])/u)
   }
