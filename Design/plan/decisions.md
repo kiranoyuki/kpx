@@ -63,6 +63,10 @@ Nobody has to press anything for it.
 locked, not when the exam is opened. A hồ sơ is called by its month, or by its day where two share the month. On
 the day one was opened there is no second: "Khám răng" writes on that one.
 
+Services are still added only on the hồ sơ (2026-12-27). The window now lists the open kế hoạch of that hồ sơ and
+a new one, and the usual one stays chosen: the one under way, else the newest. "Kế hoạch mới" on the services tab
+makes one in the hồ sơ in use. Every kế hoạch on the patient's page and on its own page names its hồ sơ.
+
 **Consequences.** New table `clinical_record` (module 4), named by every `tooth_condition` and `treatment_plan`.
 `db/upgrades/2026-12-28-clinical-records.sql` gives each patient of a database already in use one first hồ sơ,
 dated by the earliest thing recorded, with all of their conditions and kế hoạch in it. Comparing two hồ sơ, and

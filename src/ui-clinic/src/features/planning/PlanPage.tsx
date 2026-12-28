@@ -27,6 +27,7 @@ import { LedgerList } from '../ledger/LedgerList'
 import { planMessages } from './messages'
 import { isLive } from './openPlan'
 import { PlanItems } from './PlanItems'
+import { RecordTag } from './RecordPlans'
 import { usePlanForms } from './usePlanForms'
 
 const TRACK = ['Draft', 'Active', 'Completed']
@@ -57,7 +58,7 @@ function Plan({ plan, tab, tooth }: { plan: PlanPageData; tab: 'plan' | 'record'
     <>
       <PageHead
         title={plan.title} back={{ to: '/plans', label: t('all') }}
-        sub={<span className="k-row" style={{ gap: '4px 14px' }}><PatientLink id={plan.personId} name={plan.patientName} /><Who role="Doctor" name={plan.doctorName} /><span>{t.value('pay', plan.paymentMode)}</span></span>}
+        sub={<span className="k-row" style={{ gap: '4px 14px' }}><PatientLink id={plan.personId} name={plan.patientName} /><Who role="Doctor" name={plan.doctorName} /><span>{t.value('pay', plan.paymentMode)}</span>{chart !== undefined && <RecordTag plan={plan} records={chart.records} />}</span>}
       />
       {allergy !== null && <p className="k-notice k-red" style={{ marginBottom: 16 }}>{d('allergy', { what: allergy })}</p>}
       <nav className="k-tabs" aria-label={t('tabs')}>

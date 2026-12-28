@@ -6,9 +6,9 @@
 
 import { useNavigate } from 'react-router-dom'
 
-import { read, send, usePatientList, usePeople, type PlanItem, type PlanPageData, type Removal } from '../../shared/desk/api'
+import { read, send, usePeople, type PlanItem, type PlanPageData, type Removal } from '../../shared/desk/api'
 import { useAsk, type Field, type Values } from '../../shared/desk/entry'
-import { money, todayHere } from '../../shared/desk/format'
+import { fullDate, money, todayHere } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { useItemWords } from '../../shared/desk/useItemWords'
 import { useServiceName } from '../../shared/desk/useServiceName'
@@ -24,7 +24,6 @@ export function usePlanForms() {
   const d = useT(deskMessages)
   const ask = useAsk()
   const navigate = useNavigate()
-  const patients = usePatientList().data?.patients ?? []
   const people = usePeople()
   const nameOf = useServiceName()
   const where = useItemWords()
@@ -61,16 +60,16 @@ export function usePlanForms() {
   return {
     itemName,
 
-    create: (personId: string) => ask({
-      title: t('new'), ok: t('createPlan'), done: t('planCreated'),
+    /** Another plan for this patient, in their record in use (`record`: what it is called). */
+    create: (personId: string, record: string) => ask({
+      title: t('new'), ok: t('createPlan'), done: t('planCreated'), intro: t('belongs', { name: record }),
       fields: [
-        { kind: 'select', name: 'personId', label: t('f.patient'), value: personId, blank: d('dialog.choosePatient'), options: patients.map((p) => ({ value: p.id, label: `${p.fullName}, ${p.phone}` })) },
-        { kind: 'text', name: 'title', label: t('f.title') },
+        { kind: 'text', name: 'title', label: t('f.title'), value: t('planOn', { date: fullDate(todayHere()) }) },
         { kind: 'select', name: 'paymentMode', label: t('f.payment'), value: 'PerSession', options: (['PerSession', 'Upfront'] as const).map((m) => ({ value: m, label: t(`pay.${m}`) })) },
         { kind: 'area', name: 'notes', label: d('dialog.note'), optional: true },
         { kind: 'who', role: 'Doctor', name: 'doctorId', as: 'staff', label: t('f.leadDoctor') },
       ],
-      submit: (v) => send<{ id: string }>('/plans', { ...v, doneBy: userOf(v['doctorId']) }),
+      submit: (v) => send<{ id: string }>('/plans', { ...v, personId, doneBy: userOf(v['doctorId']) }),
       then: (made) => void navigate(`/plans/${(made as { id: string }).id}`),
     }),
 
