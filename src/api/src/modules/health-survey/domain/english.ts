@@ -12,9 +12,8 @@ import { PAGES, type Option, type Page, type Question } from './questions.js'
 type Wording = readonly [text: string, short: string, detail?: string, hint?: string]
 
 export const PAGE_TITLES: Readonly<Record<string, string>> = {
-  'Sức khoẻ chung': 'General health',
-  'Tim mạch, huyết áp, gan': 'Heart, blood pressure, liver',
-  'Bệnh từng mắc': 'Past illnesses',
+  'Sức khoẻ chung và tim mạch': 'General health and heart',
+  'Bệnh đang có hoặc từng mắc': 'Illnesses now or in the past',
   'Thuốc và dị ứng': 'Medicines and allergies',
   'Thói quen và tình trạng hiện tại': 'Habits and how you are now',
   'Chăm sóc răng hằng ngày': 'Daily care of your teeth',

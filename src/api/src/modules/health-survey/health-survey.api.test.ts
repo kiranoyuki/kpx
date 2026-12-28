@@ -144,7 +144,7 @@ describe('the health survey', () => {
     const id = await arrive(t)
     const code = await open(t, id)
     const [, form] = await t.patient('GET', code, undefined, 'en')
-    expect(form.pages[0]).toMatchObject({ title: 'General health', questions: [{ id: 'm1', text: 'Do you feel you are in good health?' }, {}, {}] })
+    expect(form.pages[0]).toMatchObject({ title: 'General health and heart', questions: [{ id: 'm1', text: 'Do you feel you are in good health?' }, {}, {}, {}, {}, {}] })
     const answers = allNo({ ...PENICILLIN, m7: { choice: 'Yes', options: [], detail: 'since 2023' } })
     expect((await t.patient('POST', `${code}/sign`, signed({ answers }), 'en'))[0]).toBe(200)
     expect(t.row("SELECT medical_conditions FROM health_record ORDER BY rowid DESC LIMIT 1")).toEqual({ medical_conditions: 'Cao huyết áp: since 2023' })
