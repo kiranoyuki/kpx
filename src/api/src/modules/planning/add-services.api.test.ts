@@ -46,6 +46,16 @@ describe('adding services from the record', () => {
     expect(itemsIn(t, first.planId)).toHaveLength(3)
   })
 
+  it('opens another beside it when that is what was chosen', async () => {
+    const t = api()
+    const person = await newcomer(t)
+    const [, first] = await add(t, person, [visit])
+    const [status, second] = await add(t, person, [visit], { newPlan: { ...newPlan, title: 'Tẩy trắng' }, another: true })
+    expect([status, second.planCreated]).toEqual([201, true])
+    expect(plansOf(t, person).map((p) => p.title)).toEqual([newPlan.title, 'Tẩy trắng'])
+    expect([itemsIn(t, first.planId).length, itemsIn(t, second.planId).length]).toEqual([1, 1])
+  })
+
   it('the plan under way comes before a newer one the patient has not agreed to', async () => {
     const t = api()
     const person = await newcomer(t)

@@ -18,6 +18,7 @@ import { Empty, Sheet, Waiting, When, Whos } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
 import { HealthSheet } from '../people/HealthSheet'
 import { AddService } from '../planning/AddService'
+import { RecordPlans } from '../planning/RecordPlans'
 import type { ChartFinding, ChartProcedure, ClinicalOptions, ClinicalTrail, ClinicalTrailEntry, PatientChart } from './api'
 import { ByCondition, ByTabs } from './ByCondition'
 import { blank, NO_EXAM, unsaved, type Exam } from './exam'
@@ -27,7 +28,7 @@ import { Odontogram } from './Odontogram'
 import { NewRecordDialog, OnlyToRead, RecordRow } from './RecordHead'
 import { ItemLine, SeenBy } from './RecordParts'
 import { recordMessages } from './recordMessages'
-import { recordName, recordPath, useChart, useWholeChart } from './records'
+import { inUseOf, namesWithNew, recordName, recordPath, startRecord, useChart, useWholeChart } from './records'
 import { SessionsDone } from './SessionsDone'
 import { byPlace, earlier, isCurrent, isMilk, isTreated, itemsFor, itemsOn, teethInPlans, unplanned } from './teeth'
 import { useFindingWords } from './useFindingWords'
@@ -53,7 +54,7 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
   const forms = useRecordForms(chart)
   const navigate = useNavigate()
   const { message } = App.useApp()
-  const inUse = chart.records.find((r) => r.inUse)
+  const inUse = inUseOf(chart)
   const canWrite = chart.record?.inUse !== false
   const [milkOn, setMilkOn] = useState(false)
   const [wrongShown, setWrongShown] = useState(false)
@@ -101,11 +102,10 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
   const goTo = (code: string | null) => void navigate(code === null ? base : `${base}/${code}`, { replace: true })
 
   // A new record is the patient's, not the plan's: it is made on their page, on the empty chart.
-  const now = new Date().toISOString()
-  const names = { now: inUse === undefined ? '' : recordName(inUse.openedAt, [...chart.records, { openedAt: now }]), next: recordName(now, chart.records) }
+  const names = namesWithNew(chart)
   const startNew = () => {
     setAsking(null)
-    change({ lines: [], on: inUse?.id ?? null, isNew: true })
+    change(startRecord(chart))
     void navigate(recordPath(personId), { replace: onPatient })
   }
   const askNew = () => {
@@ -215,6 +215,7 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
             </div>
           )}
         </Sheet>
+        {onPatient && chart.record !== null && <RecordPlans chart={chart} record={chart.record} />}
         {!onPatient && <SessionsDone chart={canWrite ? whole : chart} planId={plan?.id} />}
       </div>
       <aside className="k-stack">

@@ -34,12 +34,14 @@ interface ServiceFormProps {
   saving: boolean
   problem: string | null
   onClose: () => void
+  /** The plan chosen is not here yet. */
+  loading?: boolean
   /** What else is needed first, if anything. */
   needs?: string | false
   children?: ReactNode
 }
 
-export function ServiceForm({ plan, chart, open, services, picked, onPick, onAdd, saving, problem, onClose, needs = false, children }: ServiceFormProps) {
+export function ServiceForm({ plan, chart, open, services, picked, onPick, onAdd, saving, problem, onClose, loading = false, needs = false, children }: ServiceFormProps) {
   const t = useT(planMessages)
   const d = useT(deskMessages)
   const nameOf = useServiceName()
@@ -49,7 +51,9 @@ export function ServiceForm({ plan, chart, open, services, picked, onPick, onAdd
   const [sessions, setSessions] = useState(1)
   const [note, setNote] = useState('')
   const [why, setWhy] = useState('')
-  const [doneBy, setDoneBy] = useState<string | undefined>(plan?.doctorUserId)
+  // The plan's own doctor until another is chosen, also when another plan is.
+  const [chosenBy, setDoneBy] = useState<string>()
+  const doneBy = chosenBy ?? plan?.doctorUserId
 
   const gone = new Set(chart.findings.filter((f) => isCurrent(f) && f.layer === 'Gone').map((f) => f.toothCode))
   const service = services.find((s) => s.id === picked.serviceId)
@@ -110,7 +114,7 @@ export function ServiceForm({ plan, chart, open, services, picked, onPick, onAdd
       <div className="k-row k-addfoot">
         <output className="k-sub">{says}</output>
         <Button disabled={saving} onClick={onClose}>{d('dialog.close')}</Button>
-        <Button type="primary" disabled={lines.length === 0 || (needsWhy && why.trim() === '') || needs !== false} loading={saving} onClick={add}>{lines.length > 1 ? t('addMany', { n: lines.length }) : t('addOk')}</Button>
+        <Button type="primary" disabled={loading || lines.length === 0 || (needsWhy && why.trim() === '') || needs !== false} loading={saving} onClick={add}>{lines.length > 1 ? t('addMany', { n: lines.length }) : t('addOk')}</Button>
       </div>
     </>
   )

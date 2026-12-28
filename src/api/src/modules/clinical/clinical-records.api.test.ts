@@ -144,6 +144,9 @@ describe('an older record is only read', () => {
     expect(plans.map((p: any) => [p.id, p.record.id, p.record.inUse])).toEqual(expect.arrayContaining([[added.planId, record.id, true], ['tp-03', OLD, false]]))
     // The next one joins it, though the older plan is the one under way.
     expect((await t.post('/patients/u-pat03/procedure-batches', { newPlan, procedures: [service] }))[1]).toMatchObject({ planId: added.planId, planCreated: false })
+    // "Hôm nay" leads to it as well.
+    const [, today] = await t.get('/desk/today')
+    expect(today.visits.find((v: any) => v.personId === 'u-pat03').plan.id).toBe(added.planId)
   })
 
   it('a service is for a finding of the record its plan was made in', async () => {

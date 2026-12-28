@@ -9,14 +9,13 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
-import { useClinic, type PlanItem, type PlanPageData } from '../../shared/desk/api'
+import { useClinic, type PlanEntry, type PlanItem, type PlanPageData } from '../../shared/desk/api'
 import { dayOf, money } from '../../shared/desk/format'
 import { Empty, Sheet, Status, Waiting, When } from '../../shared/desk/parts'
 import { ON_TEETH } from '../../shared/desk/useItemWords'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
-import type { PatientChart } from '../clinical/api'
-import { recordMessages } from '../clinical/recordMessages'
+import type { ChartRecord, PatientChart } from '../clinical/api'
 import { isCurrent } from '../clinical/teeth'
 import { useFindingWords } from '../clinical/useFindingWords'
 import { useAppointmentForms } from '../scheduling/useAppointmentForms'
@@ -24,6 +23,7 @@ import { ItemActions } from './ItemActions'
 import { ItemCheck } from './ItemCheck'
 import { planMessages } from './messages'
 import { isLive } from './openPlan'
+import { WhereToAdd } from './RecordPlans'
 import { usePlanForms } from './usePlanForms'
 
 /** The latest first. A deleted one is only in the history. Cancelling a plan closes its items the same way: there they say what it was. */
@@ -43,9 +43,10 @@ export function PlanItems({ plan, chart: query, live }: { plan: PlanPageData; ch
       title={<>{t('inPlan')} <span className="k-dim">{items.length}</span></>}
       extra={live && proposed.length > 1 && <Button onClick={() => forms.accept(plan, proposed)}>{t('acceptAll', { n: proposed.length })}</Button>}
     >
-      {items.length === 0 ? <NoItems plan={plan} /> : (
+      {items.length === 0 ? <NoItems plan={plan} records={chart.records} /> : (
         <ul className="k-list">{items.map((i) => <Item key={i.id} plan={plan} item={i} chart={chart} forms={forms} />)}</ul>
       )}
+      {items.length > 0 && live && !plan.record.inUse && <p className="k-pad k-sub" style={{ borderTop: '1px solid var(--line)' }}><WhereToAdd plan={plan} records={chart.records} /></p>}
       {seesMoney && (
         <div className="k-pad k-row" style={{ borderTop: '1px solid var(--line)', justifyContent: 'space-between' }}>
           <span>{t('value')} <b className="k-num">{money(plan.valueVnd)}</b> <span className="k-dim">{t('beforeVat')}</span></span>
@@ -59,18 +60,17 @@ export function PlanItems({ plan, chart: query, live }: { plan: PlanPageData; ch
   )
 }
 
-function NoItems({ plan }: { plan: PlanPageData }) {
+function NoItems({ plan, records }: { plan: PlanEntry; records: readonly ChartRecord[] }) {
   const t = useT(planMessages)
-  const r = useT(recordMessages)
-  return <Empty>{t('noItems')} {isLive(plan) && <>{t('addIn')} <Link to={`/plans/${plan.id}/record`}>{r('title')}</Link>.</>}</Empty>
+  return <Empty>{t('noItems')} {isLive(plan) && <WhereToAdd plan={plan} records={records} />}</Empty>
 }
 
 /** A plan's items to read, under its line on the patient's page. What is done about one is done on the plan. */
-export function ItemsToRead({ planId }: { planId: string }) {
-  const query = useClinic<PlanPageData>(`/plans/${planId}`)
+export function ItemsToRead({ plan, records }: { plan: PlanEntry; records: readonly ChartRecord[] }) {
+  const query = useClinic<PlanPageData>(`/plans/${plan.id}`)
   if (query.data === undefined) return <div className="k-pad"><Waiting query={query} /></div>
   const items = itemsOf(query.data)
-  if (items.length === 0) return <NoItems plan={query.data} />
+  if (items.length === 0) return <NoItems plan={plan} records={records} />
   return <ul className="k-list">{items.map((i) => <li key={i.id} data-testid="service"><ItemFacts item={i} /></li>)}</ul>
 }
 
