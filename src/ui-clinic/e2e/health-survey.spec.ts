@@ -16,7 +16,7 @@ const answerPage = async (page: Page, title: string, but: Record<string, string>
 }
 const next = (page: Page) => page.getByRole('button', { name: 'Tiếp', exact: true }).click()
 
-test('register → the code → nine pages on a phone → signed → the allergy is on the card', async ({ page, browser }) => {
+test('register → the code → eight pages on a phone → signed → the allergy is on the card', async ({ page, browser }) => {
   const stamp = String(Date.now()).slice(-7)
   const name = `Trần Thị Mai ${stamp}`
 
@@ -49,11 +49,9 @@ test('register → the code → nine pages on a phone → signed → the allergy
   await expect(phone.getByRole('heading', { name: `Xin chào, ${name}!` })).toBeVisible()
   await phone.getByRole('button', { name: 'Bắt đầu' }).click()
   await phone.getByRole('button', { name: 'Đúng rồi, tiếp tục' }).click()
-  await answerPage(phone, 'Sức khoẻ chung', { m1: 'Có' })
+  await answerPage(phone, 'Sức khoẻ chung và tim mạch', { m1: 'Có' })
   await next(phone)
-  await answerPage(phone, 'Tim mạch, huyết áp, gan', { m8: 'Nói riêng với bác sĩ' })
-  await next(phone)
-  await answerPage(phone, 'Bệnh từng mắc')
+  await answerPage(phone, 'Bệnh đang có hoặc từng mắc', { m8: 'Nói riêng với bác sĩ' })
   await next(phone)
 
   // The desk sees how far they are without touching anything, and the phone picks up where it was.
