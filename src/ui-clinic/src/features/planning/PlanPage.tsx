@@ -11,7 +11,7 @@ import { useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 
 import { useClinic, type InvoiceSummary, type LedgerEntry, type PlanPageData, type UnbilledPlan } from '../../shared/desk/api'
-import { allergyOf, dayMonth, money, planStage } from '../../shared/desk/format'
+import { allergyOf, dayOf, money, planStage } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { PageHead, PatientLink, Sheet, Status, Waiting, Who } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
@@ -84,9 +84,9 @@ function Overview({ plan, chart }: { plan: PlanPageData; chart: UseQueryResult<P
   const at = plan.status === 'PendingApproval' ? 0 : TRACK.indexOf(plan.status)
   const stepOf = (status: string) => plan.steps.find((s) => s.status === status)
   const under = (status: string): string => {
-    if (status === 'Draft') return t('created', { date: dayMonth(plan.createdAt) })
+    if (status === 'Draft') return t('created', { date: dayOf(plan.createdAt) })
     const step = stepOf(status)
-    if (step !== undefined && TRACK.indexOf(status) <= at) return dayMonth(step.date)
+    if (step !== undefined && TRACK.indexOf(status) <= at) return dayOf(step.date)
     return status === 'Active' ? t('whenAgreed') : ''
   }
 
@@ -96,7 +96,7 @@ function Overview({ plan, chart }: { plan: PlanPageData; chart: UseQueryResult<P
         <div className="k-stack">
           <Sheet pad>
             {plan.status === 'Cancelled' ? (
-              <div><Status of="plan" value="Cancelled" /> <span className="k-sub">{dayMonth(stepOf('Cancelled')?.date ?? '')}. {stepOf('Cancelled')?.reason}</span></div>
+              <div><Status of="plan" value="Cancelled" /> <span className="k-sub">{dayOf(stepOf('Cancelled')?.date ?? '')}. {stepOf('Cancelled')?.reason}</span></div>
             ) : (
               <ol className="k-track" data-testid="plan-track">
                 {TRACK.map((s, i) => (
