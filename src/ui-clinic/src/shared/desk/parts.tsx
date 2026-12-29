@@ -54,11 +54,11 @@ export function When({ date, time }: { date: string; time: string }) {
 
 export const PatientLink = ({ id, name }: { id: string; name: string }) => <Link to={`/patients/${id}`}>{name}</Link>
 
-/** Back to where the role starts: Treatment plans for the doctor, Today for the others. */
+/** Back to where the role starts: Patients for the doctor, Today for the others. */
 function HomeLink({ className }: { className?: string }) {
   const t = useT(deskMessages)
   const role = useViewRole()
-  return <Link className={className} to={homeOf(role)}>{t(role === 'Doctor' ? 'homePlans' : 'home')}</Link>
+  return <Link className={className} to={homeOf(role)}>{t(role === 'Doctor' ? 'homePatients' : 'home')}</Link>
 }
 
 /** The way back, unless the role does not see where it leads. */
