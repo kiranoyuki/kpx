@@ -21,7 +21,7 @@ const choose = async (page: Page, select: string, option: string) => {
 test('type prices down the column, save them together, and give one a new price later that is taken back', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('link', { name: 'Price list' }).click()
-  await page.getByRole('button', { name: /^Scaling, gums/ }).click()
+  await page.getByRole('button', { name: /^Vôi răng, nha chu/ }).click()
 
   await box(page, 'DV00058').click()
   await page.keyboard.type(String(price(0)))

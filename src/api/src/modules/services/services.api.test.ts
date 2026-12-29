@@ -20,7 +20,7 @@ describe('GET /prices', () => {
   it('lists the clinic’s own services: Khám và tư vấn with its price, the others waiting for one', async () => {
     const t = api()
     const [status, list] = await t.get('/prices')
-    expect([status, list.today, list.services.length]).toEqual([200, TODAY, 293])
+    expect([status, list.today, list.groups.length, list.services.length]).toEqual([200, TODAY, 13, 293])
     expect(list.services[0]).toEqual({
       id: 'sc-01', code: null, name: 'Khám và tư vấn', group: 'Exam', toothScope: 'None', vatRate: 10, unitPriceVnd: 200_000, next: null, hasHistory: true,
     })

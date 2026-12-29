@@ -7,7 +7,7 @@
 import { Alert, Button, Input, InputNumber, Select } from 'antd'
 import { useState, type ReactNode } from 'react'
 
-import { usePeople, type PlanPageData } from '../../shared/desk/api'
+import { type PlanningOptions, type PlanPageData, usePeople } from '../../shared/desk/api'
 import { money } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { useServiceName } from '../../shared/desk/useServiceName'
@@ -27,6 +27,7 @@ interface ServiceFormProps {
   chart: PatientChart
   /** What the record says still waits for a service; of two on one tooth, the first is what it is for. */
   open: readonly ChartFinding[]
+  groups: PlanningOptions['groups']
   services: readonly Service[]
   picked: Picked
   onPick: (picked: Picked) => void
@@ -41,7 +42,7 @@ interface ServiceFormProps {
   children?: ReactNode
 }
 
-export function ServiceForm({ plan, chart, open, services, picked, onPick, onAdd, saving, problem, onClose, loading = false, needs = false, children }: ServiceFormProps) {
+export function ServiceForm({ plan, chart, open, groups, services, picked, onPick, onAdd, saving, problem, onClose, loading = false, needs = false, children }: ServiceFormProps) {
   const t = useT(planMessages)
   const d = useT(deskMessages)
   const nameOf = useServiceName()
@@ -80,7 +81,7 @@ export function ServiceForm({ plan, chart, open, services, picked, onPick, onAdd
 
   return (
     <>
-      <ServicePicker services={services} suggested={hints(services, open, picked.teeth)} picked={picked} onPick={onPick} />
+      <ServicePicker groups={groups} services={services} suggested={hints(services, open, picked.teeth)} picked={picked} onPick={onPick} />
       {service !== undefined && (
         <div className="k-chosen" data-testid="chosen-service">
           <b>{nameOf(service.name, service.nameVi)}</b>

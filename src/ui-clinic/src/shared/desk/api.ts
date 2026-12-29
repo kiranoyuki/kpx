@@ -246,6 +246,8 @@ export interface PlanPageData extends PlanEntry {
 }
 
 export interface PlanningOptions {
+  /** The clinic's own, in its order; one can be empty. */
+  groups: Array<{ id: string; name: string }>
   services: Array<{
     id: string
     /** The clinic's own number, DV00049; null on KPX's consultation. */

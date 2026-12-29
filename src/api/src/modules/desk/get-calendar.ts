@@ -4,7 +4,7 @@ import type { Transactor } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
 import { addDays, clinicDateOf, clinicTimeOf, weekdayOf, type LocalDate } from '../../shared/time.js'
-import { vietnameseName } from '../planning/get-plans.js'
+import { vietnameseName } from '../services/domain/names.js'
 import { appointmentsBetween, chairs, rosterOn, type AppointmentRow } from './desk.repository.js'
 
 export interface AppointmentView {

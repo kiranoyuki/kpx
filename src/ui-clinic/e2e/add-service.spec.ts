@@ -79,7 +79,7 @@ test('several teeth become one item each, and the window says what a tooth alrea
 test('a service on a jaw says which one, and one in pieces how many; each gives way to a tooth', async ({ page }) => {
   await openRecord(page)
   await open(page)
-  await form(page).getByRole('button', { name: /^Dentures/ }).click()
+  await form(page).getByRole('button', { name: /^Hàm giả tháo lắp/ }).click()
   await list(page).getByRole('button', { name: /DV00133/ }).click()
   await expect(form(page).locator('output')).toContainText('Choose where.')
   const place = form(page).getByRole('group', { name: 'Where' })
@@ -133,7 +133,7 @@ test('what suits the condition comes first, and one scaling is for every tooth w
   await expect(waiting).toHaveText('3')
 
   await open(page)
-  await form(page).getByRole('button', { name: /^Scaling, gums/ }).click()
+  await form(page).getByRole('button', { name: /^Vôi răng, nha chu/ }).click()
   await list(page).getByRole('button', { name: /DV00049/ }).click()
   await add(page)
   await expect(waiting).toHaveCount(0)

@@ -20,6 +20,8 @@ export interface PricedService {
 
 export interface PriceList {
   today: string
+  /** In the clinic's order; one can be empty. */
+  groups: Array<{ id: string; name: string }>
   services: PricedService[]
 }
 
