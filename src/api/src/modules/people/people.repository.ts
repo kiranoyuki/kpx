@@ -156,6 +156,16 @@ export function updateStaff(tx: Tx, staff: StaffProfileRow, set: Job & { fullNam
   tx.run(tx.qb.updateTable('staff_profile').set(jobColumns(set)).where('id', '=', staff.id))
 }
 
+/** `end_date` is there exactly when someone has left (`ck_staff_departed_has_end`). */
+export function setEmployment(tx: Tx, id: string, status: string, endDate: string | null): void {
+  tx.run(tx.qb.updateTable('staff_profile').set({ employment_status: status, end_date: endDate }).where('id', '=', id))
+}
+
+/** Their staff profile, wages and weekly hours cascade with them. */
+export function deletePerson(tx: Tx, userId: string): void {
+  tx.run(tx.qb.deleteFrom('app_user').where('id', '=', userId))
+}
+
 /** The wage from this day on; a second change on the same day replaces the first. */
 export function putWage(tx: Tx, w: { id: string; staffId: string; type: string; rateVnd: number; from: string; reason: string | null; setBy: string }): void {
   const set = { wage_type: w.type, rate: w.rateVnd, reason: w.reason, set_by: w.setBy }

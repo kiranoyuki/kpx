@@ -3,8 +3,8 @@
 import { z } from 'zod'
 
 import { blankToUndefined, isCalendarDate, optionalText } from '../../platform/http/fields.js'
-import { EMPLOYMENT, RECORDED_ROLES, type AddStaffInput } from './add-staff.js'
-import type { EditStaffInput } from './edit-staff.js'
+import { RECORDED_ROLES, STARTING, type AddStaffInput } from './add-staff.js'
+import { WORKING_HERE, type EditStaffInput } from './edit-staff.js'
 
 const day = z.string().trim().refine(isCalendarDate, 'must be a real calendar day (YYYY-MM-DD)')
 
@@ -16,14 +16,17 @@ export const addStaffBody = z.object({
   phone: z.string().trim().min(1).max(30),
   email: z.preprocess(blankToUndefined, z.string().trim().pipe(z.email().max(200)).optional()),
   role: z.enum(RECORDED_ROLES),
-  employmentStatus: z.enum(EMPLOYMENT),
+  employmentStatus: z.enum(STARTING),
   joinDate: z.preprocess(blankToUndefined, day.optional()),
   specialty: optionalText(200),
   licenseNumber: optionalText(100),
   wage: wage.nullish(),
 })
 /** A role or a status left out stays as it is: Quản lý's form asks for neither. */
-export const editStaffBody = addStaffBody.omit({ wage: true }).partial({ role: true, employmentStatus: true })
+export const editStaffBody = addStaffBody.omit({ wage: true }).partial({ role: true }).extend({ employmentStatus: z.enum(WORKING_HERE).optional() })
+
+export const leaveBody = z.object({ lastDay: day })
+export const returnBody = z.object({ employmentStatus: z.enum(STARTING) })
 
 const details = (b: z.infer<typeof editStaffBody>) => ({
   fullName: b.fullName, phone: b.phone, email: b.email ?? null, joinDate: b.joinDate ?? null,

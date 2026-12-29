@@ -121,6 +121,7 @@ export function StaffPersonPage() {
   const forms = useStaffForms()
   if (s === undefined) return <Waiting query={query} />
   const twin = sameNumber(everyone, s.phone, s.id)
+  const end = forms.ending(s)
   const line = (key: string, what: ReactNode, amount: number) => <li key={key}><div>{what}</div><span className="k-num">{money(amount)}</span></li>
   const hours = (s.minutes / 60).toLocaleString('vi-VN', { maximumFractionDigits: 2 })
   return (
@@ -129,10 +130,12 @@ export function StaffPersonPage() {
         title={s.fullName} back={{ to: '/staff', label: t('all') }}
         sub={<span className="k-row"><Who role={s.role} name={d.value('role', s.role)} /><Standing status={s.employmentStatus} /></span>}
       >
-        {s.wage?.type === 'Hourly' && <Button onClick={() => forms.shift(s)}>{t('shift')}</Button>}
+        {s.working && s.wage?.type === 'Hourly' && <Button onClick={() => forms.shift(s)}>{t('shift')}</Button>}
         <Button onClick={() => forms.edit(s)}>{t('edit')}</Button>
+        {end !== undefined && <Button danger onClick={end.run}>{end.label}</Button>}
+        {s.employmentStatus === 'Departed' && <Button type="primary" onClick={() => forms.comeBack(s)}>{t('return')}</Button>}
       </PageHead>
-      {twin !== undefined && <p className="k-notice" style={{ marginBottom: 16 }}>{t('twinOf', { who: `${twin.fullName}, ${d.value('role', twin.role)}` })}</p>}
+      {twin !== undefined && <p className="k-notice" style={{ marginBottom: 16 }}>{t('twinOf', { who: `${twin.fullName}, ${d.value('role', twin.role)}` })}{s.canDelete && ` ${t('twinErase')}`}</p>}
       <div className="k-split">
         <div className="k-stack">
         <Facts of={s} />

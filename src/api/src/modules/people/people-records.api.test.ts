@@ -54,7 +54,7 @@ describe('POST /staff', () => {
 
   it('Quản lý can change their own details, and stays Quản lý and working', async () => {
     const t = api()
-    expect((await t.post('/staff/st-mgr01', { fullName: 'Nguyễn Thu Hương', phone: '0900 000 001', role: 'Doctor', employmentStatus: 'Departed' }))[0]).toBe(200)
+    expect((await t.post('/staff/st-mgr01', { fullName: 'Nguyễn Thu Hương', phone: '0900 000 001', role: 'Doctor', employmentStatus: 'OnLeave' }))[0]).toBe(200)
     expect((await t.get('/desk/staff/st-mgr01'))[1]).toMatchObject({ fullName: 'Nguyễn Thu Hương', phone: '0900 000 001', role: 'Manager', employmentStatus: 'Active', joinDate: '2024-06-01' })
   })
 
@@ -63,6 +63,59 @@ describe('POST /staff', () => {
     t.breakWritesTo('wage_rate')
     expect((await t.post('/staff', LAN))[0]).toBe(500)
     expect(t.row("SELECT count(*) AS n FROM app_user WHERE full_name = 'Vũ Ngọc Lan'").n).toBe(0)
+  })
+})
+
+describe('leaving, coming back and deleting', () => {
+  const code = ([status, body]: [number, { error?: { code: string; field?: string } }]) => [status, body.error?.code, body.error?.field]
+  const working = async (t: ReturnType<typeof api>, id: string) => (await t.get('/desk/people'))[1].people.find((p: { staffId: string }) => p.staffId === id)?.working
+
+  it('someone leaves with appointments still booked, and is offered for work again once back', async () => {
+    const t = api()
+    expect((await t.get('/desk/staff/st-doc04'))[1].booked).toEqual([{ id: 'ap-04', date: '2026-09-05', time: '16:00', patient: expect.any(String) }])
+    expect((await t.post('/staff/st-doc04/leave', { lastDay: '2026-09-04' }))[0]).toBe(200)
+    expect((await t.get('/desk/staff/st-doc04'))[1]).toMatchObject({ employmentStatus: 'Departed', endDate: '2026-09-04', booked: [{ id: 'ap-04' }] })
+    expect(await working(t, 'st-doc04')).toBe(false)
+
+    // Changing their details does not bring them back.
+    await t.post('/staff/st-doc04', { fullName: 'Lâm Thị Quỳnh', phone: '0901234508', employmentStatus: 'Active' })
+    expect(await working(t, 'st-doc04')).toBe(false)
+
+    expect((await t.post('/staff/st-doc04/return', { employmentStatus: 'Intern' }))[0]).toBe(200)
+    expect((await t.get('/desk/staff/st-doc04'))[1]).toMatchObject({ employmentStatus: 'Intern', endDate: null })
+    expect(code(await t.post('/staff/st-doc04/return', { employmentStatus: 'Active' }))).toEqual([409, 'STAFF_HAS_NOT_LEFT', undefined])
+  })
+
+  it('the last day is today or before, and not before the first; Quản lý stays', async () => {
+    const t = api()
+    expect(code(await t.post('/staff/st-doc04/leave', { lastDay: '2026-09-05' }))).toEqual([422, 'STAFF_LAST_DAY_AHEAD', 'lastDay'])
+    expect(code(await t.post('/staff/st-doc04/leave', { lastDay: '2025-02-28' }))).toEqual([422, 'STAFF_END_BEFORE_JOIN', 'lastDay'])
+    expect(code(await t.post('/staff/st-mgr01/leave', { lastDay: '2026-09-04' }))).toEqual([422, 'MANAGER_STAYS', undefined])
+    expect(code(await t.del('/staff/st-mgr01'))).toEqual([422, 'MANAGER_STAYS', undefined])
+  })
+
+  it('deletes a name added by mistake, wage and all; their number and email are free again', async () => {
+    const t = api()
+    const again = { ...HUY, wage: { type: 'Monthly', rateVnd: 30_000_000 } }
+    const [, made] = await t.post('/staff', again)
+    expect((await t.get(`/desk/staff/${made.id}`))[1].canDelete).toBe(true)
+    expect((await t.del(`/staff/${made.id}`))[0]).toBe(200)
+    expect((await t.get(`/desk/staff/${made.id}`))[0]).toBe(404)
+    expect(t.row('SELECT count(*) AS n FROM wage_rate WHERE staff_id = ?', made.id)).toEqual({ n: 0 })
+    expect((await t.post('/staff', again))[0]).toBe(201)
+  })
+
+  it('STAFF_HAS_RECORDS: one shift, one payslip or one booking is enough to stay', async () => {
+    const t = api()
+    // Everyone in the seed has something, also the doctor who left.
+    for (const id of ['st-doc01', 'st-doc02', 'st-doc03', 'st-doc04', 'st-ast01', 'st-rec01', 'st-acc01']) {
+      expect([id, ...code(await t.del(`/staff/${id}`))]).toEqual([id, 409, 'STAFF_HAS_RECORDS', undefined])
+    }
+    const [, lan] = await t.post('/staff', LAN)
+    await t.post('/attendance', { staffId: lan.id, date: '2026-09-04', clockIn: '08:00', clockOut: '12:00' })
+    expect((await t.get(`/desk/staff/${lan.id}`))[1].canDelete).toBe(false)
+    expect(code(await t.del(`/staff/${lan.id}`))).toEqual([409, 'STAFF_HAS_RECORDS', undefined])
+    expect(t.row('SELECT count(*) AS n FROM attendance_log WHERE staff_id = ?', lan.id)).toEqual({ n: 1 })
   })
 })
 

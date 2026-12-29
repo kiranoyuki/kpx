@@ -78,3 +78,40 @@ test('Quản lý can change their own details but not their role; nobody else se
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Staff' })).toHaveCount(0)
 })
+
+test('someone added by mistake is deleted; someone with work recorded leaves, and can come back', async ({ page }) => {
+  const stamp = String(Date.now()).slice(-8)
+  const as = { headers: { 'X-Acting-User': 'u-mgr01' } }
+  const add = async (fullName: string): Promise<string> => {
+    const made = await page.request.post('/api/clinic/staff', { ...as, data: { fullName, phone: `08${stamp}`, role: 'Doctor', employmentStatus: 'Active', joinDate: '2026-01-05' } })
+    return ((await made.json()) as { id: string }).id
+  }
+  const real = await add(`Bác Sĩ ${stamp}`)
+  const twin = await add(`Bac Si ${stamp}`)
+
+  await page.goto(`/staff/${twin}`)
+  await expect(page.locator('main')).toContainText('If one was added by mistake, it can be deleted.')
+  await page.getByRole('button', { name: 'Delete' }).click()
+  await dialog(page).getByRole('button', { name: 'Delete' }).click()
+  await expect(page).toHaveURL(/\/staff$/)
+  await page.getByRole('searchbox').fill(stamp)
+  await expect(page.getByTestId('staff-row')).toHaveCount(1)
+  await expect(row(page, `Bác Sĩ ${stamp}`)).not.toContainText('Same phone number')
+
+  // One appointment is enough to keep the name: from now on they can only leave.
+  const { id: personId } = (await (await page.request.post('/api/clinic/patients', { ...as, data: { fullName: `Khách ${stamp}`, phone: `07${stamp}` } })).json()) as { id: string }
+  const booked = await page.request.post('/api/clinic/appointments', { ...as, data: { personId, doctorId: real, date: '2099-01-05', time: '09:00', durationMinutes: 30 } })
+  expect(booked.ok(), await booked.text()).toBe(true)
+  await page.goto(`/staff/${real}`)
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await dialog(page).getByRole('button', { name: 'Mark as left' }).click()
+  await expect(page.getByTestId('still-booked')).toContainText(`05/01/2099 09:00, Khách ${stamp}`)
+  await dialog(page).getByRole('button', { name: 'Mark as left' }).click()
+  await expect(page.getByText('Last day')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Mark as left' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Take back' }).click()
+  await dialog(page).getByRole('button', { name: 'Take back' }).click()
+  await expect(page.getByText('Last day')).toHaveCount(0)
+  await expect(page.locator('main')).toContainText('Working')
+})

@@ -10,10 +10,11 @@ export interface ManagerApi extends TestApi {
   /** Status and body, as the manager. */
   get: (path: string) => Promise<[number, any]>
   post: (path: string, payload?: object, key?: string) => Promise<[number, any]>
+  del: (path: string) => Promise<[number, any]>
   row: (sql: string, ...params: unknown[]) => any
   rows: (sql: string, ...params: unknown[]) => any[]
   /** Everything written to these tables from now on fails, inside the command's own transaction. */
-  breakWritesTo: (table: string, on?: 'INSERT' | 'UPDATE') => void
+  breakWritesTo: (table: string, on?: 'INSERT' | 'UPDATE' | 'DELETE') => void
 }
 
 export function useManagerApi(): (options?: TestApiOptions) => ManagerApi {
@@ -24,7 +25,7 @@ export function useManagerApi(): (options?: TestApiOptions) => ManagerApi {
   return (options = {}) => {
     const t = createTestApi({ ...options, routes: { ...options.routes, clinic: [...CLINIC_ROUTES] } })
     open.push(t)
-    const send = async (method: 'GET' | 'POST', path: string, payload?: object, key?: string): Promise<[number, any]> => {
+    const send = async (method: 'GET' | 'POST' | 'DELETE', path: string, payload?: object, key?: string): Promise<[number, any]> => {
       const r = await t.inject({
         method, url: `/api/clinic${path}`, as: t.staffId, ...(payload === undefined ? {} : { payload }),
         ...(key === undefined ? {} : { headers: { 'idempotency-key': key } }),
@@ -35,6 +36,7 @@ export function useManagerApi(): (options?: TestApiOptions) => ManagerApi {
       ...t,
       get: (path) => send('GET', path),
       post: (path, payload = {}, key) => send('POST', path, payload, key),
+      del: (path) => send('DELETE', path),
       row: (sql, ...params) => t.db.sqlite.prepare(sql).get(...params),
       rows: (sql, ...params) => t.db.sqlite.prepare(sql).all(...params),
       breakWritesTo: (table, on = 'INSERT') => {

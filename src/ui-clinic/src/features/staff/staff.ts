@@ -29,6 +29,9 @@ export interface OnePerson extends StaffEntry {
   /** The newest first. */
   wages: Array<{ type: 'Monthly' | 'Hourly'; rateVnd: number; from: string; reason: string | null; state: 'Next' | 'Now' | 'Past' }>
   wageOpenFrom: string
+  booked: Array<{ id: string; date: string; time: string; patient: string }>
+  /** Nothing is recorded for them. */
+  canDelete: boolean
   commission: Array<{ date: string; patient: string | null; service: string | null; baseVnd: number; amountVnd: number }>
   adjustments: Array<{ reason: string; amountVnd: number }>
 }

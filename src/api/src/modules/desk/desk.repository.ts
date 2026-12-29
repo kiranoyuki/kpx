@@ -143,6 +143,14 @@ export function appointmentsOfPerson(tx: Tx, personId: string): AppointmentRow[]
   return tx.all<AppointmentRow>(appointmentQuery(tx).where('a.person_id', '=', personId).orderBy('a.scheduled_at', 'desc'))
 }
 
+/** Still to come with this person, as the doctor or beside them. */
+export function bookedWith(tx: Tx, staffId: string, from: string): AppointmentRow[] {
+  return tx.all<AppointmentRow>(
+    appointmentQuery(tx).where(sql<boolean>`date(a.scheduled_at) >= ${from}`).where('a.status', 'in', ['Scheduled', 'Confirmed'])
+      .where((eb) => eb.or([eb('a.doctor_id', '=', staffId), eb('a.assistant_id', '=', staffId)])).orderBy('a.scheduled_at'),
+  )
+}
+
 export interface ScheduleRow {
   doctor_id: string
   doctor: string

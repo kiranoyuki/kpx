@@ -29,6 +29,8 @@ export function send<T>(path: string, body: object = {}, key?: string): Promise<
   return apiFetch<T>(`/api/clinic${path}`, { ...init, headers: { ...(init.headers as Record<string, string>), 'Idempotency-Key': key } })
 }
 
+export const remove = <T>(path: string): Promise<T> => apiFetch<T>(`/api/clinic${path}`, { method: 'DELETE' })
+
 export type Role = 'Doctor' | 'Assistant' | 'Receptionist' | 'Accountant' | 'Patient' | 'Manager'
 
 export interface StaffPerson {
