@@ -15,3 +15,10 @@ export function vietnameseName(description: string | null): string | null {
 interface Named { name: string; description: string | null }
 
 export const shownName = (row: Named): string => vietnameseName(row.description) ?? row.name
+
+/** The column to write so that `name` is what is shown. */
+export function withName(row: Named, name: string): Partial<Named> {
+  if (row.description === null || vietnameseName(row.description) === null) return { name }
+  // The dash is what ends the name.
+  return { description: name.replaceAll(DASH, ' - ') + row.description.slice(row.description.indexOf(DASH)) }
+}

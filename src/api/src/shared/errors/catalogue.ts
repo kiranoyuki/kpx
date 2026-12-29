@@ -379,6 +379,22 @@ export const CATALOGUE = {
   /** `inventory_item.name` is unique; compared without case or spacing */
   ITEM_NAME_TAKEN: { rule: null, en: 'the stock list already has an item with this name', vi: 'kho đã có vật tư tên này' },
 
+  // ---- The clinic's services and their groups ("Bảng giá") --------------------
+  /** `service_category.code` is unique, stopped services included */
+  SERVICE_CODE_TAKEN: { rule: null, en: 'another service already has this number', vi: 'mã này đã có dịch vụ khác dùng' },
+  /** A service that has a number keeps one */
+  SERVICE_CODE_REQUIRED: { rule: null, en: 'a service needs its number', vi: 'dịch vụ phải có mã' },
+  /** What a patient has was planned, and may be priced, by how it is counted */
+  SERVICE_CHARGE_LOCKED: { rule: null, en: 'a patient already has this service, so how it is charged cannot change', vi: 'bệnh nhân đã có dịch vụ này nên không đổi cách tính được' },
+  /** One of the clinic's own list, or one a patient has: it is stopped, not removed */
+  SERVICE_NOT_REMOVABLE: { rule: null, en: 'only a service added here that no patient has had can be removed; stop using it instead', vi: 'chỉ xoá được dịch vụ thêm ở đây mà chưa bệnh nhân nào có; hãy ngừng dùng' },
+  /** Chosen on a page that was open when the clinic stopped it */
+  SERVICE_STOPPED: { rule: null, en: 'the clinic no longer uses this service; choose another one', vi: 'phòng khám đã ngừng dùng dịch vụ này; hãy chọn dịch vụ khác' },
+  /** Compared without case, accents or spacing */
+  SERVICE_GROUP_NAME_TAKEN: { rule: null, en: 'there is already a group with this name', vi: 'đã có nhóm này' },
+  /** Stopped services are still in their group */
+  SERVICE_GROUP_NOT_EMPTY: { rule: null, en: 'there are still services in this group, stopped ones included', vi: 'nhóm này vẫn còn dịch vụ, kể cả dịch vụ đã ngừng' },
+
   // ---- Notification rules 73-87 (module 9; slice S16) ------------------------
   /** Rule 73 — kept by structure: `markRead` is the only update, and it touches only the read state */
   NOTIF_CONTENT_IMMUTABLE: { rule: 73, en: 'a sent notification is a record of what was sent: only its read state may change', vi: 'thông báo đã gửi là bản ghi những gì đã gửi: chỉ trạng thái đã đọc được thay đổi' },

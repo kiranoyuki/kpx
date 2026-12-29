@@ -5,9 +5,10 @@ import type { Transactor } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import type { Vnd } from '../../shared/money.js'
 import { clinicDateOf } from '../../shared/time.js'
+import { LEAVES, nextCode } from './domain/charging.js'
 import { shownName } from './domain/names.js'
 import { priceHistory, type PriceState } from './domain/prices.js'
-import { clinicServices, groups, priceEntries, pricesFor, serviceIds } from './services.repository.js'
+import { conditionNames, groups, listedServices, priceEntries, pricesFor, serviceIds, servicesHad } from './services.repository.js'
 
 export interface PricedService {
   id: string
@@ -24,6 +25,16 @@ export interface PricedService {
   /** The first price that will take its place. */
   next: { unitPriceVnd: Vnd; from: string } | null
   hasHistory: boolean
+  /** What finished work leaves on the tooth chart (`condition_type.code`). */
+  leaves: string | null
+  /** Choosing it needs a reason. */
+  isSpecial: boolean
+  /** False once stopped: nobody can choose it any more, and who has it keeps it. */
+  isActive: boolean
+  /** A patient has it, so how it is counted is settled. */
+  isUsed: boolean
+  /** Added here, so it can be taken off again while no patient has it. */
+  isAdded: boolean
 }
 
 export interface PriceList {
@@ -32,16 +43,24 @@ export interface PriceList {
   /** In the clinic's order; one can be empty. */
   groups: Array<{ id: string; name: string }>
   services: PricedService[]
+  /** The number the next service would get. */
+  nextCode: string
+  /** What a service can leave on the tooth chart. */
+  leaves: Array<{ code: string; name: string }>
 }
 
 export function getPriceList(tx: Transactor, clock: Clock): PriceList {
   const today = clinicDateOf(clock.now())
   return tx.read((t) => {
-    const services = clinicServices(t)
+    const services = listedServices(t)
+    const had = servicesHad(t)
+    const left = conditionNames(t, LEAVES)
     const listed = pricesFor(t, services.map((s) => s.id))
     return {
       today,
       groups: groups(t),
+      nextCode: nextCode(services.flatMap((s) => s.code ?? [])),
+      leaves: LEAVES.flatMap((code) => left.find((c) => c.code === code) ?? []),
       services: services.map((s) => {
         const history = priceHistory(listed.filter((p) => p.serviceId === s.id), today)
         const next = history.findLast((p) => p.state === 'Upcoming')
@@ -50,6 +69,7 @@ export function getPriceList(tx: Transactor, clock: Clock): PriceList {
           unitPriceVnd: history.find((p) => p.state === 'Current')?.unitPriceVnd ?? null,
           next: next === undefined ? null : { unitPriceVnd: next.unitPriceVnd, from: next.effectiveFrom },
           hasHistory: history.length > 0,
+          leaves: s.resulting_condition_type, isSpecial: s.is_special === 1, isActive: s.is_active === 1, isUsed: had.has(s.id), isAdded: s.added_at !== null,
         }
       }),
     }

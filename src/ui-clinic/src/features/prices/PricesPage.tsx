@@ -29,12 +29,13 @@ export function PricesPage() {
   )
 }
 
-function Prices({ list: { today, groups, services } }: { list: PriceList }) {
+function Prices({ list: { today, groups, services: listed } }: { list: PriceList }) {
   const t = useT(priceMessages)
   const { message, modal } = App.useApp()
   const queryClient = useQueryClient()
   const [at, setAt] = useState<{ group: string; show: Show; typed: string }>({ group: ALL, show: 'all', typed: '' })
   const drafts = useDrafts()
+  const services = useMemo(() => listed.filter((s) => s.isActive), [listed])
   /** The first day the typed prices count; null is today. */
   const [from, setFrom] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)

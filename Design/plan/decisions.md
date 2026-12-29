@@ -5,6 +5,31 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-28 — The clinic adds and changes its own services and groups
+
+**Was.** The 294 services and their thirteen groups came with KPX. A new one, or another name, was a change of the
+program.
+
+**Now.** Quản lý does it on "Bảng giá", as the owner asked on the mockup:
+
+- **Any service can be changed**, those of the clinic's own list too: its name, number and group, what finished work
+  leaves on the tooth chart, and whether choosing it needs a reason. A plan shows the new name; an invoice keeps the
+  words it was made with.
+- **How a service is counted is settled once a patient has it.** Until then it can change. The clinic chooses one
+  thing, "Tính theo", and what the price is multiplied by follows (`services/domain/charging.ts`).
+- **"Ngừng dùng" takes a service out of the choice, not out of a plan.** It cannot be given to anyone new. Who has it
+  keeps it, and it is invoiced as before, also when the item moves to another tooth. "Dùng lại" puts it back.
+- **"Xoá" is for a mistake**: a service added here that no patient has had, or an empty group. Nothing is erased. It
+  leaves the list and gives up its number, and what it cost and what was changed stay as they were written.
+- **A new service** goes last in its group, has 10% VAT, is not suggested for a condition by itself, and is not on the
+  patients' site. Two services may share a name, two groups may not.
+
+**Consequences.** `service_group` is a table, and `service_change` keeps what was changed on a service or a group, by
+whom and when. Group names come from the API, in Vietnamese only, like the services.
+`db/upgrades/2026-12-28-service-groups.sql` brings a database already in use there, after the one for the price list.
+
+---
+
 ## 2026-12-28 — The clinic keeps its own price list ("Bảng giá")
 
 **Was.** The 293 services in use had no price except Khám và tư vấn, and a price could only be put in by hand in the

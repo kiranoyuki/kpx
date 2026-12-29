@@ -20,13 +20,16 @@ describe('GET /prices', () => {
   it('lists the clinic’s own services: Khám và tư vấn with its price, the others waiting for one', async () => {
     const t = api()
     const [status, list] = await t.get('/prices')
-    expect([status, list.today, list.groups.length, list.services.length]).toEqual([200, TODAY, 13, 293])
+    expect([status, list.today, list.groups.length, list.services.length]).toEqual([200, TODAY, 13, 295])
     expect(list.services[0]).toEqual({
       id: 'sc-01', code: null, name: 'Khám và tư vấn', group: 'Exam', toothScope: 'None', vatRate: 10, unitPriceVnd: 200_000, next: null, hasHistory: true,
+      leaves: null, isSpecial: false, isActive: true, isUsed: true, isAdded: false,
     })
     expect(await listed(t, 'dv00049')).toMatchObject({ code: 'DV00049', group: 'Perio', toothScope: 'FullMouth', unitPriceVnd: null, next: null, hasHistory: false })
-    // Retired: KPX's own examples, and the two the clinic no longer makes.
-    for (const gone of ['sc-06', 'dv00132', 'sv000326']) expect(await listed(t, gone)).toBeUndefined()
+    // The two the clinic no longer makes are there as stopped; KPX's retired examples are not.
+    expect(list.services.filter((s: { isActive: boolean }) => !s.isActive).map((s: { code: string }) => s.code)).toEqual(['DV00132', 'SV000326'])
+    expect(await listed(t, 'sc-06')).toBeUndefined()
+    expect(list.leaves).toContainEqual({ code: 'FilledHere', name: 'Đã trám ở PK' })
   })
 })
 

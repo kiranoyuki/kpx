@@ -30,21 +30,37 @@ export interface ServiceRow {
   description: string | null
   service_group: string
   tooth_scope: string
+  pricing_basis: string
+  resulting_condition_type: string | null
   vat_rate: number
+  is_special: number
+  is_active: number
+  added_at: string | null
 }
 
-/** The clinic's own list, in its order. KPX's retired examples are in no group and not on it. */
-export function clinicServices(tx: Tx): ServiceRow[] {
-  return tx.all<ServiceRow>(
-    tx.qb
-      .selectFrom('service_category')
-      .select(['id', 'code', 'name', 'description', 'service_group', 'tooth_scope', 'vat_rate'])
-      .where('service_group', 'is not', null)
-      .where('is_active', '=', 1)
-      .orderBy('display_order')
-      .orderBy('id'),
-  )
+/** What is in a group is on the clinic's list, stopped or not. KPX's retired examples and what was taken off are in none. */
+const listed = (tx: Tx) =>
+  tx.qb
+    .selectFrom('service_category')
+    .select(['id', 'code', 'name', 'description', 'service_group', 'tooth_scope', 'pricing_basis', 'resulting_condition_type', 'vat_rate', 'is_special', 'is_active', 'added_at'])
+    .where('service_group', 'is not', null)
+
+/** In the clinic's own order. */
+export const listedServices = (tx: Tx): ServiceRow[] => tx.all<ServiceRow>(listed(tx).orderBy('display_order').orderBy('id'))
+
+export const listedService = (tx: Tx, id: string): ServiceRow | undefined => tx.get<ServiceRow>(listed(tx).where('id', '=', id))
+
+/** The services a patient has on a plan, was proposed, or asked for. */
+export function servicesHad(tx: Tx): Set<string> {
+  const from = (table: 'treatment_procedure' | 'special_procedure_proposal' | 'booking_request') =>
+    tx.all<{ id: string | null }>(tx.qb.selectFrom(table).select('service_category_id as id').distinct()).map((r) => r.id)
+  return new Set([...from('treatment_procedure'), ...from('special_procedure_proposal'), ...from('booking_request')].filter((id) => id !== null))
 }
+
+export const hadByPatient = (tx: Tx, id: string): boolean => servicesHad(tx).has(id)
+
+export const codeTaken = (tx: Tx, code: string, self?: string): boolean =>
+  tx.all<{ id: string }>(tx.qb.selectFrom('service_category').select('id').where('code', '=', code)).some((r) => r.id !== self)
 
 export interface GroupRow {
   id: string
@@ -54,6 +70,75 @@ export interface GroupRow {
 /** On the list, in its order. */
 export const groups = (tx: Tx): GroupRow[] =>
   tx.all<GroupRow>(tx.qb.selectFrom('service_group').select(['id', 'name']).where('is_active', '=', 1).orderBy('display_order').orderBy('id'))
+
+export const servicesIn = (tx: Tx, groupId: string): number =>
+  tx.all(tx.qb.selectFrom('service_category').select('id').where('service_group', '=', groupId)).length
+
+/** What finished work can leave, by the clinic's own names for it. */
+export const conditionNames = (tx: Tx, codes: readonly string[]): Array<{ code: string; name: string }> =>
+  tx.all<{ code: string; name: string }>(tx.qb.selectFrom('condition_type').select(['code', 'name_vi as name']).where('code', 'in', [...codes]))
+
+const lastOf = (tx: Tx, table: 'service_category' | 'service_group'): number =>
+  tx.get<{ last: number | null }>(tx.qb.selectFrom(table).select(({ fn }) => fn.max('display_order').as('last')))?.last ?? 0
+
+/** Goes last. */
+export function insertGroup(tx: Tx, g: GroupRow): void {
+  tx.run(tx.qb.insertInto('service_group').values({ ...g, display_order: lastOf(tx, 'service_group') + 1 }))
+}
+
+export type GroupColumns = Partial<{ name: string; is_active: number }>
+export function updateGroup(tx: Tx, id: string, set: GroupColumns): void {
+  tx.run(tx.qb.updateTable('service_group').set(set).where('id', '=', id))
+}
+
+export interface NewService {
+  id: string
+  code: string
+  name: string
+  group: string
+  toothScope: string
+  pricingBasis: string
+  vatRate: number
+  leaves: string | null
+  isSpecial: boolean
+  by: string
+  at: string
+}
+
+/** Goes last. */
+export function insertService(tx: Tx, s: NewService): void {
+  tx.run(
+    tx.qb.insertInto('service_category').values({
+      id: s.id, code: s.code, name: s.name, service_group: s.group, tooth_scope: s.toothScope, pricing_basis: s.pricingBasis, vat_rate: s.vatRate,
+      resulting_condition_type: s.leaves, is_special: s.isSpecial ? 1 : 0, display_order: lastOf(tx, 'service_category') + 1, added_by: s.by, added_at: s.at,
+    }),
+  )
+}
+
+export type ServiceColumns = Partial<{
+  name: string
+  description: string | null
+  code: string | null
+  service_group: string | null
+  tooth_scope: string
+  pricing_basis: string
+  resulting_condition_type: string | null
+  is_special: number
+  is_active: number
+}>
+export function updateService(tx: Tx, id: string, set: ServiceColumns): void {
+  tx.run(tx.qb.updateTable('service_category').set(set).where('id', '=', id))
+}
+
+export type NewServiceChange = ({ serviceId: string } | { groupId: string }) & { id: string; field: string; was: string | null; now: string | null; by: string; at: string }
+export function insertServiceChange(tx: Tx, c: NewServiceChange): void {
+  tx.run(
+    tx.qb.insertInto('service_change').values({
+      id: c.id, service_category_id: 'serviceId' in c ? c.serviceId : null, service_group_id: 'groupId' in c ? c.groupId : null,
+      field: c.field, was: c.was, now: c.now, changed_by: c.by, changed_at: c.at,
+    }),
+  )
+}
 
 export function serviceIds(tx: Tx, ids: readonly string[]): Set<string> {
   return new Set(tx.all<{ id: string }>(tx.qb.selectFrom('service_category').select('id').where('id', 'in', [...ids])).map((r) => r.id))

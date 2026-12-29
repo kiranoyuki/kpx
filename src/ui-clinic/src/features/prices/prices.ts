@@ -16,6 +16,8 @@ export interface PricedService {
   unitPriceVnd: number | null
   next: { unitPriceVnd: number; from: string } | null
   hasHistory: boolean
+  /** False once stopped: it cannot be chosen any more. */
+  isActive: boolean
 }
 
 export interface PriceList {
