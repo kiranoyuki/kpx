@@ -264,12 +264,18 @@ export interface StaffRow {
   phone: string
   role: string
   employment_status: string
+  email: string | null
+  join_date: string
+  end_date: string | null
+  specialty: string | null
+  license_number: string | null
 }
 
 export function allStaff(tx: Tx): StaffRow[] {
   return tx.all<StaffRow>(
     tx.qb.selectFrom('staff_profile as s').innerJoin('app_user as u', 'u.id', 's.user_id')
       .select(['s.id as id', 's.user_id as user_id', 'u.full_name as full_name', 'u.phone as phone', 'u.role as role', 's.employment_status as employment_status'])
+      .select(['u.email as email', 's.join_date as join_date', 's.end_date as end_date', 's.specialty as specialty', 's.license_number as license_number'])
       .orderBy(sql`case u.role when 'Manager' then 0 when 'Doctor' then 1 when 'Assistant' then 2 when 'Receptionist' then 3 else 4 end`)
       .orderBy(sql`case s.employment_status when 'Active' then 0 when 'Intern' then 0 when 'OnLeave' then 1 else 2 end`)
       .orderBy('u.full_name'),

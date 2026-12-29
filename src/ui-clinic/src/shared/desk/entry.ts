@@ -18,6 +18,8 @@ export type Field =
   | (Named & { kind: 'text' | 'area' | 'date' | 'time'; value?: string | null | undefined })
   | (Named & { kind: 'number' | 'money'; value?: number | null | undefined; min?: number; decimals?: number })
   | (Named & { kind: 'select'; options: ReadonlyArray<{ value: string; label: string; /** Other words it is found by. */ search?: string }>; value?: string | null | undefined; blank?: string })
+  /** A few to choose from, all in sight: one press. A role shows its stamp. */
+  | (Named & { kind: 'choice'; label: string; options: ReadonlyArray<{ value: string; label: string; role?: Role }>; value?: string | undefined })
   /** Several of these, kept as `36,37`; `list` takes them apart. */
   | (Named & { kind: 'many'; options: ReadonlyArray<{ value: string; label: string }>; value?: string; blank?: string })
   | (Named & { kind: 'check'; label: string; value?: boolean })

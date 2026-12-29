@@ -1,0 +1,63 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/**
+ * "Nhân sự": Quản lý finds, adds and changes the people work is recorded for.
+ * Each run adds its own person, because the dev DB persists.
+ */
+
+const row = (page: Page, name: string) => page.getByTestId('staff-row').filter({ hasText: name })
+const dialog = (page: Page) => page.getByRole('dialog')
+
+test('someone is added with their job details, found again, and changed', async ({ page }) => {
+  const stamp = String(Date.now()).slice(-8)
+  const name = `Lê Quang Huy ${stamp}`
+  await page.goto('/staff')
+
+  // The list opens on who is working; a search also tells of the others.
+  await expect(row(page, 'Trần Văn Minh')).toBeVisible()
+  await expect(row(page, 'Ngô Bảo Châu')).toHaveCount(0)
+  await page.getByRole('searchbox').fill('ngo bao')
+  await page.getByRole('button', { name: 'Show everyone' }).click()
+  await expect(row(page, 'Ngô Bảo Châu')).toContainText('Left')
+
+  await page.getByRole('button', { name: 'Add staff' }).click()
+  await dialog(page).getByLabel('Full name').fill(name)
+  await dialog(page).getByLabel('Phone number').fill('0901 234 502')
+  await expect(dialog(page)).toContainText('Already on the list with this number: Trần Văn Minh, Doctor.')
+  await dialog(page).getByLabel('Phone number').fill(`09${stamp}`)
+  await expect(dialog(page)).not.toContainText('Already on the list')
+  await dialog(page).getByRole('button', { name: 'Receptionist' }).click()
+  await expect(dialog(page).getByLabel('Licence number')).toHaveCount(0)
+  await dialog(page).getByRole('button', { name: 'Doctor' }).click()
+  await dialog(page).getByLabel('Licence number').fill(`VN-${stamp}`)
+  await dialog(page).getByLabel('Email').fill('bs.minh@kpx.vn')
+  await dialog(page).getByRole('button', { name: 'Save' }).click()
+  await expect(dialog(page)).toContainText('Someone else already has this email address')
+  await dialog(page).getByLabel('Email').fill(`huy.${stamp}@kpx.vn`)
+  await dialog(page).getByRole('button', { name: 'Save' }).click()
+
+  await page.getByRole('searchbox').fill(stamp)
+  await row(page, name).getByRole('link', { name }).click()
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
+  await expect(page.getByText(`VN-${stamp}`)).toBeVisible()
+
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await dialog(page).getByLabel('Specialty').fill('Endodontics')
+  await dialog(page).getByRole('button', { name: 'On probation' }).click()
+  await dialog(page).getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Endodontics')).toBeVisible()
+  await expect(page.locator('main')).toContainText('On probation')
+})
+
+test('Quản lý can change their own details but not their role; nobody else sees the page', async ({ page }) => {
+  await page.goto('/staff')
+  await row(page, 'Nguyễn Thị Hương').getByRole('button', { name: /^Edit/ }).click()
+  await expect(dialog(page).getByLabel('Full name')).toHaveValue('Nguyễn Thị Hương')
+  await expect(dialog(page).getByRole('group', { name: 'Role' })).toHaveCount(0)
+  await dialog(page).getByRole('button', { name: 'Close' }).first().click()
+
+  await page.evaluate(() => sessionStorage.setItem('kpx.viewRole', 'Receptionist'))
+  await page.goto('/staff/st-doc01')
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Staff' })).toHaveCount(0)
+})

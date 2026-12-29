@@ -124,6 +124,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
       case 'many': return <Many options={[...f.options]} placeholder={f.blank} />
       case 'who': return <Select options={choices(people, f, t('dialog.manager'))} allowClear placeholder={f.required === true ? undefined : t('dialog.none')} />
       case 'check': return <Checkbox>{f.label}</Checkbox>
+      case 'choice': return <Choice label={f.label} options={f.options} />
       case 'quick': return <Quick label={f.label} options={f.options} />
       default: return <Input autoComplete="off" />
     }
@@ -191,6 +192,14 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
         <button type="submit" hidden />
       </Form>
     </Modal>
+  )
+}
+
+function Choice({ label, options, value, onChange }: { label: string; options: Extract<Field, { kind: 'choice' }>['options']; value?: string; onChange?: (value: string) => void }) {
+  return (
+    <div className="k-seg" role="group" aria-label={label}>
+      {options.map((o) => <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange?.(o.value)}>{o.role !== undefined && <Stamp role={o.role} />}{o.label}</button>)}
+    </div>
   )
 }
 

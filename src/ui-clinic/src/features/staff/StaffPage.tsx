@@ -1,42 +1,74 @@
 /** "Nhân sự": the people work is recorded for. A name here is bookkeeping, not a login. */
 
-import { Button } from 'antd'
-import { Link, useParams } from 'react-router-dom'
+import { Button, Input, Select } from 'antd'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useState, type ReactNode } from 'react'
 
-import { useClinic, type LedgerEntry } from '../../shared/desk/api'
-import { money } from '../../shared/desk/format'
+import { useClinic, type LedgerEntry, type Role } from '../../shared/desk/api'
+import { fullDate, money, phoneOf } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
-import { PageHead, Sheet, Stamp, Waiting, Who } from '../../shared/desk/parts'
+import { Empty, PageHead, Sheet, Waiting, Who } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
 import { LedgerList } from '../ledger/LedgerList'
 import { staffMessages } from './messages'
-import { useStaffForms, type StaffEntry } from './useStaffForms'
+import { findStaff, sameNumber, SHOW, SHOWS, type OnePerson, type StaffEntry } from './staff'
+import { useStaffForms } from './useStaffForms'
 
 const monthOf = (month: string): string => String(Number(month.slice(5)))
+const ROLES: readonly Role[] = ['Manager', 'Doctor', 'Assistant', 'Receptionist', 'Accountant']
+
+function Standing({ status }: { status: string }) {
+  const d = useT(deskMessages)
+  return <span className={`k-st k-on-${status}`}>{d.value('staff', status)}</span>
+}
 
 export function StaffPage() {
   const t = useT(staffMessages)
   const d = useT(deskMessages)
   const query = useClinic<{ month: string; staff: StaffEntry[] }>('/desk/staff')
   const forms = useStaffForms()
+  const [typed, setTyped] = useState('')
+  // Who is shown is in the address, so Back from a person returns to the same list.
+  const [params, setParams] = useSearchParams()
+  const show = SHOWS.find((x) => x === params.get('show')) ?? 'working'
+  const role = ROLES.find((r) => r === params.get('role')) ?? null
+  const choose = (next: { show?: string; role?: string | null }) => {
+    const to = { show, role, ...next }
+    setParams({ ...(to.show === 'working' ? {} : { show: to.show }), ...(to.role === null ? {} : { role: to.role }) }, { replace: true })
+  }
   const m = monthOf(query.data?.month ?? '')
+  const staff = query.data?.staff ?? []
+  const found = findStaff(staff, typed, role)
+  const shown = found.filter(SHOW[show])
+  const elsewhere = typed.trim() === '' ? 0 : found.length - shown.length
   return (
     <>
       <PageHead title={t('title')} sub={t('sub')}><Button type="primary" onClick={() => forms.edit()}>{t('add')}</Button></PageHead>
+      <div className="k-findrow">
+        <Input className="k-search" type="search" aria-label={t('find')} placeholder={t('find')} value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <div className="k-whoshow" role="group" aria-label={t('show')}>
+          {SHOWS.map((x) => <button key={x} type="button" aria-pressed={x === show} onClick={() => choose({ show: x })}>{t(`show.${x}`)} <span className="k-num">{query.data && staff.filter(SHOW[x]).length}</span></button>)}
+        </div>
+        <Select aria-label={t('role')} value={role ?? ''} onChange={(r) => choose({ role: r === '' ? null : r })} style={{ minWidth: 140 }} options={[{ value: '', label: t('anyRole') }, ...ROLES.map((r) => ({ value: r, label: d.value('role', r) }))]} />
+      </div>
       {query.data === undefined ? <Waiting query={query} /> : (
         <Sheet scroll>
-          <table>
-            <thead><tr><th>{t('col.name')}</th><th>{t('col.role')}</th><th>{t('col.status')}</th><th className="k-r">{t('col.entries', { m })}</th><th className="k-r">{t('col.commission', { m })}</th><th className="k-r">{t('col.pay')}</th></tr></thead>
-            <tbody>
-              {query.data.staff.map((s) => (
-                <tr key={s.id} className={s.working ? '' : 'k-off'} data-testid="staff-row">
-                  <td><Link to={`/staff/${s.id}`}><b>{s.fullName}</b></Link></td><td><Who role={s.role} name={d.value('role', s.role)} /></td><td>{d.value('staff', s.employmentStatus)}</td>
-                  <td className="k-r k-num">{s.entries}</td><td className="k-r k-num">{money(s.commissionVnd)}</td><td className="k-r k-num">{money(s.payVnd)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {shown.length === 0 ? <Empty>{t('nobody')}</Empty> : (
+            <table className="k-stafftable">
+              <thead><tr><th>{t('col.name')}</th><th>{t('col.role')}</th><th>{t('col.status')}</th><th className="k-r">{t('col.entries', { m })}</th><th className="k-r">{t('col.commission', { m })}</th><th className="k-r">{t('col.pay')}</th><th><span className="k-sr">{t('edit')}</span></th></tr></thead>
+              <tbody>
+                {shown.map((s) => (
+                  <tr key={s.id} className={s.working ? '' : 'k-off'} data-testid="staff-row">
+                    <td><Link to={`/staff/${s.id}`}><b>{s.fullName}</b></Link> {sameNumber(staff, s.phone, s.id) !== undefined && <span className="k-flag">{t('sameNumber')}</span>}<div className="k-sub k-num">{phoneOf(s.phone)}</div></td>
+                    <td><Who role={s.role} name={d.value('role', s.role)} /></td><td><Standing status={s.employmentStatus} /></td>
+                    <td className="k-r k-num">{s.entries}</td><td className="k-r k-num">{money(s.commissionVnd)}</td><td className="k-r k-num">{money(s.payVnd)}</td>
+                    <td className="k-r"><button type="button" className="k-link k-sub" aria-label={`${t('edit')} ${s.fullName}`} onClick={() => forms.editById(s.id)}>{t('edit')}</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {elsewhere > 0 && <p className="k-pad k-sub">{t('elsewhere', { n: elsewhere, show: t(`show.${show}`) })} <button type="button" className="k-link" onClick={() => choose({ show: 'all' })}>{t('showAll')}</button></p>}
         </Sheet>
       )}
       <p className="k-sub k-row" style={{ marginTop: 12 }}><Link to="/attendance">{t('attendance')}</Link><Link to="/commission">{t('commissions')}</Link><Link to="/payroll">{t('payroll')}</Link></p>
@@ -44,10 +76,18 @@ export function StaffPage() {
   )
 }
 
-interface OnePerson extends StaffEntry {
-  month: string
-  commission: Array<{ date: string; patient: string | null; service: string | null; baseVnd: number; amountVnd: number }>
-  adjustments: Array<{ reason: string; amountVnd: number }>
+function Facts({ of: s }: { of: OnePerson }) {
+  const t = useT(staffMessages)
+  const fact = (name: string, value: string | null) => <div key={name}><dt>{name}</dt><dd className={value === null ? 'k-dim' : undefined}>{value ?? t('unknown')}</dd></div>
+  return (
+    <Sheet title={t('about')}>
+      <dl className="k-facts">
+        {fact(t('phone'), phoneOf(s.phone))}{fact(t('email'), s.email)}{fact(t('since'), fullDate(s.joinDate))}
+        {s.endDate !== null && fact(t('lastDay'), fullDate(s.endDate))}
+        {s.role === 'Doctor' && <>{fact(t('specialty'), s.specialty)}{fact(t('licence'), s.licenseNumber)}</>}
+      </dl>
+    </Sheet>
+  )
 }
 
 export function StaffPersonPage() {
@@ -58,24 +98,30 @@ export function StaffPersonPage() {
   const query = useClinic<OnePerson>(`/desk/staff/${staffId}`)
   const s = query.data
   const work = useClinic<{ entries: LedgerEntry[]; total: number }>(s === undefined ? null : `/ledger?byUserId=${s.userId}&limit=${String(limit)}`)
+  const everyone = useClinic<{ staff: StaffEntry[] }>('/desk/staff').data?.staff ?? []
   const forms = useStaffForms()
   if (s === undefined) return <Waiting query={query} />
+  const twin = sameNumber(everyone, s.phone, s.id)
   const line = (key: string, what: ReactNode, amount: number) => <li key={key}><div>{what}</div><span className="k-num">{money(amount)}</span></li>
   const hours = (s.minutes / 60).toLocaleString('vi-VN', { maximumFractionDigits: 2 })
   return (
     <>
       <PageHead
         title={s.fullName} back={{ to: '/staff', label: t('all') }}
-        sub={<span className="k-who"><Stamp role={s.role} />{d.value('role', s.role)}, {d.value('staff', s.employmentStatus).toLowerCase()}</span>}
+        sub={<span className="k-row"><Who role={s.role} name={d.value('role', s.role)} /><Standing status={s.employmentStatus} /></span>}
       >
         {s.wage?.type === 'Hourly' && <Button onClick={() => forms.shift(s)}>{t('shift')}</Button>}
-        {s.role !== 'Manager' && <Button onClick={() => forms.edit(s)}>{t('edit')}</Button>}
+        <Button onClick={() => forms.edit(s)}>{t('edit')}</Button>
       </PageHead>
+      {twin !== undefined && <p className="k-notice" style={{ marginBottom: 16 }}>{t('twinOf', { who: `${twin.fullName}, ${d.value('role', twin.role)}` })}</p>}
       <div className="k-split">
+        <div className="k-stack">
+        <Facts of={s} />
         <Sheet title={t('work')} extra={<span className="k-sub k-num">{work.data?.total}</span>}>
           {work.data === undefined ? <div className="k-pad"><Waiting query={work} /></div> : <LedgerList entries={work.data.entries} none={t('noWork')} />}
           {work.data !== undefined && work.data.total > work.data.entries.length && <div className="k-pad"><button type="button" className="k-link" onClick={() => setLimit(1000)}>{t('more', { n: work.data.total })}</button></div>}
         </Sheet>
+        </div>
         <aside>
           <Sheet title={t('payOf', { m: monthOf(s.month) })}>
             <ul className="k-list k-pay">

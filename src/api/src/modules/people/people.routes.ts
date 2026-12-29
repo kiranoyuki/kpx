@@ -13,6 +13,8 @@ import { attributedTo, loginOf } from '../../platform/auth/attribution.js'
 import { routeGroup } from '../../platform/auth/permissions.js'
 import { idParam } from '../../platform/http/fields.js'
 import { parseRequest } from '../../platform/http/request.js'
+import { addStaff } from './add-staff.js'
+import { editStaff } from './edit-staff.js'
 import { getPatients } from './get-patients.js'
 import { getPatientsQuery, toGetPatientsDeps } from './get-patients.http.js'
 import {
@@ -20,9 +22,8 @@ import {
   toRegisterPatientInput,
 } from './register-patient.http.js'
 import { registerPatient } from './register-patient.js'
-import { healthBody, staffBody, toSaveStaffInput } from './people-records.http.js'
+import { addStaffBody, editStaffBody, healthBody, toAddStaffInput, toEditStaffInput } from './people-records.http.js'
 import { saveHealth } from './save-health.js'
-import { saveStaff } from './save-staff.js'
 
 /** Behind the people group's role guard (`platform/auth/permissions.ts`, slice S14). */
 export const peopleRoutes = routeGroup('people', registerPeople)
@@ -57,13 +58,13 @@ async function registerPeople(app: FastifyInstance): Promise<void> {
   })
 
   app.post('/staff', async (request, reply) => {
-    const body = parseRequest(staffBody, request.body)
-    return reply.status(201).send(saveStaff({ input: toSaveStaffInput(null, body), tx: app.tx, clock: app.clock, ids: app.ids, staffId: loginOf(request) }))
+    const body = parseRequest(addStaffBody, request.body)
+    return reply.status(201).send(addStaff({ input: toAddStaffInput(body), tx: app.tx, clock: app.clock, ids: app.ids, staffId: loginOf(request) }))
   })
 
   app.post('/staff/:id', async (request) => {
     const { id } = parseRequest(idParam, request.params)
-    const body = parseRequest(staffBody, request.body)
-    return saveStaff({ input: toSaveStaffInput(id, body), tx: app.tx, clock: app.clock, ids: app.ids, staffId: loginOf(request) })
+    const body = parseRequest(editStaffBody, request.body)
+    return editStaff({ input: toEditStaffInput(id, body), tx: app.tx, clock: app.clock, ids: app.ids, staffId: loginOf(request) })
   })
 }

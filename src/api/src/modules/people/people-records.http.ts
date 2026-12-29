@@ -2,20 +2,33 @@
 
 import { z } from 'zod'
 
-import { optionalText } from '../../platform/http/fields.js'
-import { EMPLOYMENT, RECORDED_ROLES, type SaveStaffInput } from './save-staff.js'
+import { blankToUndefined, isCalendarDate, optionalText } from '../../platform/http/fields.js'
+import { EMPLOYMENT, RECORDED_ROLES, type AddStaffInput } from './add-staff.js'
+import type { EditStaffInput } from './edit-staff.js'
 
-export const staffBody = z.object({
+const day = z.string().trim().refine(isCalendarDate, 'must be a real calendar day (YYYY-MM-DD)')
+
+export const addStaffBody = z.object({
   fullName: z.string().trim().min(1).max(200),
   phone: z.string().trim().min(1).max(30),
+  email: z.preprocess(blankToUndefined, z.string().trim().pipe(z.email().max(200)).optional()),
   role: z.enum(RECORDED_ROLES),
   employmentStatus: z.enum(EMPLOYMENT),
+  joinDate: z.preprocess(blankToUndefined, day.optional()),
+  specialty: optionalText(200),
+  licenseNumber: optionalText(100),
   wage: z.object({ type: z.enum(['Monthly', 'Hourly']), rateVnd: z.number().int().nonnegative() }).nullish(),
 })
+/** A role or a status left out stays as it is: Quản lý's form asks for neither. */
+export const editStaffBody = addStaffBody.partial({ role: true, employmentStatus: true })
 
-export function toSaveStaffInput(staffId: string | null, b: z.infer<typeof staffBody>): SaveStaffInput {
-  return { staffId, fullName: b.fullName, phone: b.phone, role: b.role, employmentStatus: b.employmentStatus, wage: b.wage ?? null }
-}
+const details = (b: z.infer<typeof editStaffBody>) => ({
+  fullName: b.fullName, phone: b.phone, email: b.email ?? null, joinDate: b.joinDate ?? null,
+  specialty: b.specialty ?? null, licenseNumber: b.licenseNumber ?? null, wage: b.wage ?? null,
+})
+export const toAddStaffInput = (b: z.infer<typeof addStaffBody>): AddStaffInput => ({ ...details(b), role: b.role, employmentStatus: b.employmentStatus })
+export const toEditStaffInput = (staffId: string, b: z.infer<typeof editStaffBody>): EditStaffInput =>
+  ({ ...details(b), staffId, role: b.role ?? null, employmentStatus: b.employmentStatus ?? null })
 
 /** Roomy: a form the patient signed adds its answers to what staff wrote, and that has to stay editable. */
 export const healthBody = z.object({ allergies: optionalText(8000), medications: optionalText(8000), conditions: optionalText(8000) })
