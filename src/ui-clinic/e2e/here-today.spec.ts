@@ -33,7 +33,7 @@ test('both lists show who is in the clinic, until the visit is finished', async 
   const { id: firstVisit } = await post(page, '/visits', { personId: unplanned, reason: 'Toothache' })
 
   const only = page.getByRole('button', { name: /^In the clinic \d+$/ })
-  const everyone = page.getByRole('button', { name: 'Everyone' })
+  const everyone = page.getByRole('button', { name: 'Everyone', exact: true })
   const plan = page.getByTestId('plan-row').filter({ hasText: withPlan })
   const patient = (name: string) => page.getByTestId('patient-row').filter({ hasText: name })
 
@@ -54,9 +54,14 @@ test('both lists show who is in the clinic, until the visit is finished', async 
   await page.getByTestId('here-without-plan').filter({ hasText: newcomer }).getByRole('link', { name: 'Clinical record' }).click()
   await expect(page).toHaveURL(new RegExp(`/patients/${unplanned}/record`))
 
+  // The list of patients opens on who is here, also when it is pressed again.
   await seat(page, visit)
   await page.goto('/patients')
-  await only.click()
+  await expect(only).toHaveAttribute('aria-pressed', 'true')
+  await everyone.click()
+  await expect(everyone).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Patients' }).click()
+  await expect(only).toHaveAttribute('aria-pressed', 'true')
   await expect(patient(withPlan)).toContainText('In the chair')
   await expect(patient(newcomer)).toContainText('Waiting')
   await patient(newcomer).getByRole('link', { name: newcomer }).click()
@@ -68,10 +73,29 @@ test('both lists show who is in the clinic, until the visit is finished', async 
   await page.reload()
   await expect(patient(newcomer)).toHaveCount(1)
   await expect(patient(withPlan)).toHaveCount(0)
-  await everyone.click()
+
+  // Someone who has left is still found from here, and is never offered to be registered again.
+  await page.getByRole('searchbox').fill(`07${stamp}`)
+  await expect(page.getByText('Not in the clinic now. Found among all patients: 1.')).toBeVisible()
+  await expect(page.getByText('No patient found.')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Show everyone' }).click()
+  await expect(everyone).toHaveAttribute('aria-pressed', 'true')
   await expect(patient(withPlan)).toHaveCount(1)
   await expect(patient(withPlan)).not.toContainText('In the chair')
 
   await seat(page, firstVisit)
   await finish(page, firstVisit)
 })
+
+for (const role of ['Manager', 'Doctor']) {
+  test(`${role}: patients opens on who is here, and "All patients" on everyone`, async ({ page }) => {
+    await page.addInitScript((r) => { sessionStorage.setItem('kpx.viewRole', r) }, role)
+    await page.goto('/patients')
+    await expect(page.getByRole('button', { name: /^In the clinic \d+$/ })).toHaveAttribute('aria-pressed', 'true')
+
+    await page.goto('/patients/u-pat02')
+    await page.getByRole('link', { name: 'All patients' }).click()
+    await expect(page.getByRole('heading', { name: 'Patients', level: 1 })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Everyone', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  })
+}

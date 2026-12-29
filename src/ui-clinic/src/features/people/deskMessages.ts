@@ -3,6 +3,7 @@ import { defineMessages } from '../../shared/i18n/messages'
 export const patientMessages = defineMessages({
   en: {
     title: 'Patients', register: 'Register a patient', search: 'Name or phone number', none: 'No patient found. Check the phone number or register them.', all: 'All patients',
+    elsewhere: 'Not in the clinic now. Found among all patients: {n}.', showAll: 'Show everyone',
     'col.patient': 'Patient', 'col.plans': 'Open plans', 'col.next': 'Next appointment', 'col.owed': 'Owed', nothing: 'None', notBooked: 'Not booked',
     born: 'born {year}', source: 'heard of us through {source}', here: 'In the clinic', book: 'Book', newPlan: 'New plan', plans: 'Treatment plans',
     invoices: 'Invoices', owes: 'Owes', holding: 'Deposit held', deposit: 'Take a deposit', unbilled: 'Not invoiced yet', history: 'Medical history', edit: 'Edit', allergy: 'Allergies', medication: 'Medication', conditions: 'Conditions', notRecorded: 'None recorded',
@@ -14,6 +15,7 @@ export const patientMessages = defineMessages({
   },
   vi: {
     title: 'Bệnh nhân', register: 'Đăng ký bệnh nhân', search: 'Tên hoặc số điện thoại', none: 'Không tìm thấy bệnh nhân. Kiểm tra lại số điện thoại hoặc đăng ký mới.', all: 'Tất cả bệnh nhân',
+    elsewhere: 'Hiện không ở phòng khám. Tìm thấy {n} trong mọi bệnh nhân.', showAll: 'Xem mọi bệnh nhân',
     'col.patient': 'Bệnh nhân', 'col.plans': 'Dịch vụ đang mở', 'col.next': 'Lịch hẹn tới', 'col.owed': 'Còn nợ', nothing: 'Không có', notBooked: 'Chưa hẹn',
     born: 'sinh năm {year}', source: 'biết đến qua {source}', here: 'Đang ở phòng khám', book: 'Đặt lịch', newPlan: 'Kế hoạch mới', plans: 'Dịch vụ điều trị',
     invoices: 'Hoá đơn', owes: 'Còn nợ', holding: 'Tiền cọc đang giữ', deposit: 'Nhận cọc', unbilled: 'Chưa lập hoá đơn', history: 'Tiền sử bệnh', edit: 'Sửa', allergy: 'Dị ứng', medication: 'Thuốc đang dùng', conditions: 'Bệnh nền', notRecorded: 'Không ghi nhận',

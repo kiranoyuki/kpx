@@ -25,7 +25,7 @@ const BEHIND: Readonly<Record<string, string>> = {
 export const homeOf = (role: ViewRole): string => (role === 'Doctor' ? '/patients' : '/')
 
 export function canOpen(role: ViewRole, path: string): boolean {
-  const [first = '', id = ''] = path.split('/').slice(1)
+  const [first = '', id = ''] = path.replace(/\?.*/, '').split('/').slice(1)
   if (role === 'Manager' || first === 'health') return true
   if (PLACES[role].includes(BEHIND[first] ?? `/${first}`)) return true
   // One patient or one plan still opens from a page that links to it, such as a card on Today; the list stays hidden.

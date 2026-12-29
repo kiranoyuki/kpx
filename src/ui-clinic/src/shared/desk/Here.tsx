@@ -4,8 +4,9 @@ import type { Lane } from './api'
 import { deskMessages } from './messages'
 import { useT } from '../i18n/messages'
 
-/** The filter's word in the address, so Back returns to the list as it was. */
+/** The filter's word in the address, so Back returns to the list as it was: plans open on everyone, patients on who is here. */
 export const HERE = 'here'
+export const EVERYONE = 'all'
 
 /** `count` is of patients, as on "Hôm nay"; it is left out until it is known. */
 export function HereFilter({ on, count, onChange }: { on: boolean; count: number | undefined; onChange: (on: boolean) => void }) {

@@ -26,6 +26,7 @@ test('patients: labels, validation and the empty search in Vietnamese', async ({
 
   await page.getByRole('main').getByRole('searchbox').fill('zzz-không-có-ai')
   await expect(page.getByTestId('patient-row')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Mọi bệnh nhân' }).click()
   await page.getByRole('main').getByRole('searchbox').fill('lan anh')
   await expect(page.getByTestId('patient-row').first()).toContainText('Nguyễn Thị Lan Anh')
 })
