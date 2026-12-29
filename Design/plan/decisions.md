@@ -26,6 +26,9 @@ number was never shown. Quản lý could not change their own details.
 - **Deleting is only for a name nothing is recorded for**, added twice or by mistake. Every column pointing at a staff
   member is checked, because several would otherwise be deleted with them without a word. Everyone else is marked as
   left, so their work keeps their name.
+- **A doctor's weekly hours are set on their page.** No screen wrote them before, so a doctor added here never showed as
+  working in Lịch hẹn, and a booking was always offered tomorrow at 09:00. A day can have a midday break. One-off
+  days already recorded, like a holiday, stay as they are and have no screen yet.
 
 **Consequences.** `saveStaff` is now `addStaff` and `editStaff`. Every column already existed, so no database upgrade.
 

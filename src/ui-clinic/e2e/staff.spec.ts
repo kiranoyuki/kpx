@@ -115,3 +115,27 @@ test('someone added by mistake is deleted; someone with work recorded leaves, an
   await expect(page.getByText('Last day')).toHaveCount(0)
   await expect(page.locator('main')).toContainText('Working')
 })
+
+test('a new doctor gets weekly hours, and Appointments shows them working', async ({ page }) => {
+  const stamp = String(Date.now()).slice(-8)
+  const name = `Bác Sĩ Giờ ${stamp}`
+  const made = await page.request.post('/api/clinic/staff', { headers: { 'X-Acting-User': 'u-mgr01' }, data: { fullName: name, phone: `05${stamp}`, role: 'Doctor', employmentStatus: 'Active' } })
+  const { id } = (await made.json()) as { id: string }
+
+  await page.goto(`/staff/${id}`)
+  await expect(page.locator('main')).toContainText('No hours yet')
+  await page.getByRole('button', { name: 'Set the hours' }).click()
+  const monday = dialog(page).getByRole('group', { name: 'Monday' })
+  await monday.getByRole('checkbox').check()
+  await monday.getByRole('button', { name: 'Add a midday break' }).click()
+  await monday.getByLabel('Monday, until 2').fill('16:30')
+  await monday.getByLabel('Monday, until 2').press('Tab')
+  await dialog(page).getByRole('group', { name: 'Sunday' }).getByRole('checkbox').check()
+  await dialog(page).getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByTestId('week')).toContainText('Monday08:00–12:00, 13:00–16:30')
+  await expect(page.getByTestId('week')).toContainText('Sunday08:00–17:00')
+
+  // 2099-01-05 is a Monday.
+  await page.goto('/calendar?date=2099-01-05')
+  await expect(page.locator('main')).toContainText(`${name} 13:00–16:30`)
+})

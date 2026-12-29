@@ -72,3 +72,13 @@ To deliver them:
 | S20.3 | "Booked from a follow-up" is the desk's word, a flag at booking, not a link to the follow-up task or contact attempt. A receptionist cannot see their own KPI. | A booking link on `contact_attempt` (module 12 is open); a KPI read for the receptionist. |
 | S20.3 | The API never sets an appointment to Completed, so bounties count a **closed visit** instead. | Set the appointment's status when its visit closes, if the status should mean "attended". |
 | Staging | The staging server (`deploy/`) runs the seed with stub auth: anyone with the URL is any staff member. Before real data: real login, a production database that is not the seed (and a way to apply schema changes without a rebuild), backups (Litestream to Cloud Storage), and a ruling on where patient data may live (Decree 13/2023). | The auth step; a migration path for `db/modules`; a backup sidecar in `deploy/compose.yml`. |
+
+## "Nhân sự": what the page leaves out (deferred 2026-12-29)
+
+- **A password for the page.** It is hidden from Lễ tân and Bác sĩ, not locked: the role picker only hides pages
+  (`decisions.md`, 2026-12-25). The owner wants the password later.
+- **A last day still to come.** `staff_profile` marks someone as left at once, so the last day is recorded on the day
+  or after. A day ahead needs something that acts when it comes.
+- **Holidays and one-off changes to a doctor's hours.** `doctor_schedule` holds them and Lịch hẹn respects them, but no
+  screen writes them.
+- **A staff member who is also a patient** is two names unless they were one from the start; nothing links them.

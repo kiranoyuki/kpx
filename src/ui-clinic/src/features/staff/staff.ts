@@ -19,6 +19,14 @@ export interface StaffEntry {
   baseVnd: number
 }
 
+/** Hours worked every week on one day; a day with a break has two. */
+export interface Stretch {
+  /** 0 is Sunday. */
+  weekday: number
+  from: string
+  until: string
+}
+
 export interface OnePerson extends StaffEntry {
   month: string
   email: string | null
@@ -29,6 +37,7 @@ export interface OnePerson extends StaffEntry {
   /** The newest first. */
   wages: Array<{ type: 'Monthly' | 'Hourly'; rateVnd: number; from: string; reason: string | null; state: 'Next' | 'Now' | 'Past' }>
   wageOpenFrom: string
+  hours: Stretch[]
   booked: Array<{ id: string; date: string; time: string; patient: string }>
   /** Nothing is recorded for them. */
   canDelete: boolean
@@ -65,3 +74,12 @@ export function sameNumber<S extends Pick<StaffEntry, 'id' | 'phone'>>(staff: re
   const number = digits(phone ?? '')
   return number === '' ? undefined : staff.find((s) => s.id !== but && digits(s.phone) === number)
 }
+
+/** Monday first. */
+export const WEEK = [1, 2, 3, 4, 5, 6, 0] as const
+export const stretchesOf = (value: unknown): Stretch[] => (typeof value === 'string' && value !== '' ? (JSON.parse(value) as Stretch[]) : [])
+
+/** A day worked straight through midday can have a break in it. */
+export const hasMidday = ([first, second]: readonly Stretch[]): boolean => first !== undefined && second === undefined && first.from < '12:00' && first.until > '13:00'
+export const withBreak = (day: readonly Stretch[]): Stretch[] => day.flatMap((h) => [{ ...h, until: '12:00' }, { ...h, from: '13:00' }])
+export const withoutBreak = (day: readonly Stretch[]): Stretch[] => day.slice(0, 1).map((h) => ({ ...h, until: day.at(-1)?.until ?? h.until }))

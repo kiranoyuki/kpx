@@ -185,6 +185,25 @@ export function shiftsPaidFrom(tx: Tx, staffId: string, from: string): boolean {
   return tx.get(shifts.limit(1)) !== undefined
 }
 
+// ---- weekly hours -----------------------------------------------------------
+
+/** The hours repeated every week, Monday first. One-off days are not among them. */
+export function weeklyHours(tx: Tx, staffId: string): Array<{ id: string; weekday: number; from: string; until: string }> {
+  return tx.all<{ id: string; weekday: number; from: string; until: string }>(
+    tx.qb.selectFrom('doctor_schedule').select(['id', 'day_of_week as weekday', 'start_time as from', 'end_time as until'])
+      .where('doctor_id', '=', staffId).where('day_of_week', 'is not', null).where('is_available', '=', 1)
+      .orderBy(sql`(day_of_week + 6) % 7`).orderBy('start_time'),
+  )
+}
+
+export function deleteHours(tx: Tx, id: string): void {
+  tx.run(tx.qb.deleteFrom('doctor_schedule').where('id', '=', id))
+}
+
+export function insertHours(tx: Tx, h: { id: string; doctorId: string; weekday: number; from: string; until: string }): void {
+  tx.run(tx.qb.insertInto('doctor_schedule').values({ id: h.id, doctor_id: h.doctorId, day_of_week: h.weekday, start_time: h.from, end_time: h.until }))
+}
+
 // ---- health -----------------------------------------------------------------
 
 export function patientProfileId(tx: Tx, personId: string): string | undefined {

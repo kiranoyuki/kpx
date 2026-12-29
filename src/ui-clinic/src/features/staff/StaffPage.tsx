@@ -5,13 +5,14 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useState, type ReactNode } from 'react'
 
 import { useClinic, type LedgerEntry, type Role } from '../../shared/desk/api'
-import { fullDate, money, phoneOf } from '../../shared/desk/format'
+import { fullDate, money, phoneOf, weekdayName } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { Empty, PageHead, Sheet, Waiting, Who } from '../../shared/desk/parts'
+import { useLanguage } from '../../shared/i18n/language'
 import { useT } from '../../shared/i18n/messages'
 import { LedgerList } from '../ledger/LedgerList'
 import { staffMessages } from './messages'
-import { findStaff, sameNumber, SHOW, SHOWS, type OnePerson, type StaffEntry } from './staff'
+import { findStaff, sameNumber, SHOW, SHOWS, WEEK, type OnePerson, type StaffEntry } from './staff'
 import { useStaffForms } from './useStaffForms'
 
 const monthOf = (month: string): string => String(Number(month.slice(5)))
@@ -109,6 +110,22 @@ function Wages({ of: s, change }: { of: OnePerson; change: () => void }) {
   )
 }
 
+function Hours({ of: s, change }: { of: OnePerson; change: () => void }) {
+  const t = useT(staffMessages)
+  const language = useLanguage()
+  return (
+    <Sheet title={t('week')} extra={<button type="button" className="k-link k-sub" onClick={change}>{t(s.hours.length > 0 ? 'changeWeek' : 'setWeek')}</button>}>
+      {s.hours.length === 0 ? <Empty>{t('noWeek')}</Empty> : (
+        <ul className="k-list k-pay" data-testid="week">
+          {WEEK.map((day) => ({ day, stretches: s.hours.filter((h) => h.weekday === day) })).filter((x) => x.stretches.length > 0).map((x) => (
+            <li key={x.day}><div>{weekdayName(x.day, language)}</div><span className="k-num">{x.stretches.map((h) => `${h.from}–${h.until}`).join(', ')}</span></li>
+          ))}
+        </ul>
+      )}
+    </Sheet>
+  )
+}
+
 export function StaffPersonPage() {
   const { staffId = '' } = useParams()
   const t = useT(staffMessages)
@@ -154,6 +171,7 @@ export function StaffPersonPage() {
             </ul>
           </Sheet>
           <Wages of={s} change={() => forms.wage(s)} />
+          {s.role === 'Doctor' && s.employmentStatus !== 'Departed' && <Hours of={s} change={() => forms.hours(s)} />}
         </aside>
       </div>
     </>

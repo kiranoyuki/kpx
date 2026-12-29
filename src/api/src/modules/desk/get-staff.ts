@@ -9,6 +9,7 @@ import type { Transactor, Tx } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import { addDays, clinicDateOf, instantOfStored, toLocalDate } from '../../shared/time.js'
 import { entriesPerPerson } from '../ledger/ledger.repository.js'
+import { weeklyHours } from '../people/people.repository.js'
 import { hasRecords } from '../people/staff-records.js'
 import { lastApprovedDay } from '../payroll/payroll.repository.js'
 import { monthOf, spanOf } from './clinic-day.js'
@@ -43,6 +44,8 @@ export interface StaffPage extends StaffEntry {
   wages: Array<{ type: 'Monthly' | 'Hourly'; rateVnd: number; from: string; reason: string | null; state: 'Next' | 'Now' | 'Past' }>
   /** The first day a new wage can start: the job's first, or the day after the last approved pay. */
   wageOpenFrom: string
+  /** A doctor's hours every week, Monday first; 0 is Sunday. */
+  hours: Array<{ weekday: number; from: string; until: string }>
   /** Appointments still to come with them, for the manager to move when they leave. */
   booked: Array<{ id: string; date: string; time: string; patient: string }>
   /** Nothing is recorded for them, so the name can still be deleted. */
@@ -105,6 +108,7 @@ export function getStaffPage(tx: Transactor, clock: Clock, staffId: string): Sta
         type: w.wage_type, rateVnd: Number(w.rate), from: w.effective_from, reason: w.reason, state: w.effective_from > today ? 'Next' : w === inForce ? 'Now' : 'Past',
       })),
       wageOpenFrom: afterApproved > s.join_date ? afterApproved : s.join_date,
+      hours: weeklyHours(t, s.id).map(({ weekday, from, until }) => ({ weekday, from, until })),
       booked: bookedWith(t, s.id, today).map((a) => ({ id: a.id, date: a.scheduled_at.slice(0, 10), time: a.scheduled_at.slice(11, 16), patient: a.patient })),
       canDelete: s.role !== 'Manager' && !hasRecords(t, s),
       commission: m.commission.filter((c) => c.staff_id === s.id).map((c) => ({

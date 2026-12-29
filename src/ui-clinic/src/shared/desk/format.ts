@@ -27,7 +27,9 @@ const WEEKDAYS: Record<Language, readonly string[]> = {
   en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
   vi: ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'],
 }
-export const weekday = (date: string, language: Language): string => WEEKDAYS[language][dayjs(date).day()] ?? ''
+/** 0 is Sunday. */
+export const weekdayName = (day: number, language: Language): string => WEEKDAYS[language][day] ?? ''
+export const weekday = (date: string, language: Language): string => weekdayName(dayjs(date).day(), language)
 export const longDay = (date: string, language: Language): string => `${weekday(date, language)} ${dayMonth(date)}`
 
 export const minutesOf = (time: string): number => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
