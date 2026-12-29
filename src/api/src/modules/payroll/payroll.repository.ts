@@ -33,6 +33,18 @@ export const draftPeriodCovering = (tx: Tx, staffId: string, date: string): PayP
       .where('staff_id', '=', staffId).where('status', '=', 'Draft').where('period_start', '<=', date).where('period_end', '>=', date),
   )
 
+/** The last day whose pay is approved or paid, and so never changes (rule 70). */
+export const lastApprovedDay = (tx: Tx, staffId: string): string | null =>
+  tx.get<{ day: string | null }>(
+    tx.qb.selectFrom('payroll_record').select((s) => s.fn.max<string | null>('period_end').as('day')).where('staff_id', '=', staffId).where('status', '!=', 'Draft'),
+  )?.day ?? null
+
+/** Drafts that a wage starting on `day` can change. */
+export const draftsFrom = (tx: Tx, staffId: string, day: string): string[] =>
+  tx.all<{ id: string }>(
+    tx.qb.selectFrom('payroll_record').select('id').where('staff_id', '=', staffId).where('status', '=', 'Draft').where('period_end', '>=', day),
+  ).map((r) => r.id)
+
 export const periodsOf = (tx: Tx, staffId: string): PayPeriod[] =>
   tx.all<PayPeriod>(tx.qb.selectFrom('payroll_record').select(['id', 'staff_id', 'period_start', 'period_end']).where('staff_id', '=', staffId))
 

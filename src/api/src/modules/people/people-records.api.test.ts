@@ -58,23 +58,63 @@ describe('POST /staff', () => {
     expect((await t.get('/desk/staff/st-mgr01'))[1]).toMatchObject({ fullName: 'Nguyễn Thu Hương', phone: '0900 000 001', role: 'Manager', employmentStatus: 'Active', joinDate: '2024-06-01' })
   })
 
-  it('a new wage is a new row; the same wage writes nothing', async () => {
-    const t = api()
-    const wages = () => t.rows("SELECT wage_type, rate FROM wage_rate WHERE staff_id = 'st-doc04' ORDER BY effective_from")
-    const [, was] = await t.get('/desk/staff/st-doc04')
-    const same = { fullName: was.fullName, phone: was.phone, role: 'Doctor', employmentStatus: 'Active', wage: { type: was.wage.type, rateVnd: was.wage.rateVnd } }
-    const before = wages()
-    expect((await t.post('/staff/st-doc04', same))[0]).toBe(200)
-    expect(wages()).toEqual(before)
-    await t.post('/staff/st-doc04', { ...same, wage: { ...same.wage, rateVnd: 31_000_000 } })
-    expect(wages()).toEqual([...before, { wage_type: was.wage.type, rate: 31_000_000 }])
-  })
-
   it('rolls back: a wage that cannot be written leaves nobody added', async () => {
     const t = api()
     t.breakWritesTo('wage_rate')
     expect((await t.post('/staff', LAN))[0]).toBe(500)
     expect(t.row("SELECT count(*) AS n FROM app_user WHERE full_name = 'Vũ Ngọc Lan'").n).toBe(0)
+  })
+})
+
+describe('POST /staff/:id/wage', () => {
+  const wages = (t: ReturnType<typeof api>, id: string) => t.rows('SELECT wage_type, rate, effective_from, reason FROM wage_rate WHERE staff_id = ? ORDER BY effective_from', id)
+
+  it('is a new row with its first day and reason; the same first day replaces it', async () => {
+    const t = api()
+    const before = wages(t, 'st-doc04')
+    expect((await t.post('/staff/st-doc04/wage', { type: 'Monthly', rateVnd: 36_000_000, from: '2026-10-01', reason: 'Tăng lương hằng năm' }))[0]).toBe(200)
+    await t.post('/staff/st-doc04/wage', { type: 'Monthly', rateVnd: 37_000_000, from: '2026-10-01', reason: 'Sửa lại' })
+    expect(wages(t, 'st-doc04')).toEqual([...before, { wage_type: 'Monthly', rate: 37_000_000, effective_from: '2026-10-01', reason: 'Sửa lại' }])
+
+    // Not in force until its day comes.
+    const [, page] = await t.get('/desk/staff/st-doc04')
+    expect(page.wages.map((w: { rateVnd: number; state: string }) => [w.rateVnd, w.state])).toEqual([[37_000_000, 'Next'], [32_000_000, 'Now']])
+    expect([page.wage.rateVnd, page.wageOpenFrom]).toEqual([32_000_000, '2026-09-01'])
+  })
+
+  it('cannot start before the job, nor in a month whose pay is approved', async () => {
+    const t = api()
+    const [, made] = await t.post('/staff', HUY)
+    const refused = async (id: string, from: string) => {
+      const [status, { error }] = await t.post(`/staff/${id}/wage`, { type: 'Monthly', rateVnd: 1_000_000, from })
+      return [status, error.code, error.field]
+    }
+    expect(await refused(made.id, '2026-08-02')).toEqual([422, 'WAGE_BEFORE_START', 'from'])
+    expect(await refused('st-doc01', '2026-08-31')).toEqual([409, 'WAGE_MONTH_APPROVED', 'from'])
+    expect((await t.post('/staff/st-doc01/wage', { type: 'Monthly', rateVnd: 41_000_000, from: '2026-09-01' }))[0]).toBe(200)
+  })
+
+  it('a monthly wage starts after the shifts recorded by the hour', async () => {
+    const t = api()
+    const monthly = (from: string) => t.post('/staff/st-ast01/wage', { type: 'Monthly', rateVnd: 9_000_000, from })
+    const [status, { error }] = await monthly('2026-09-02')
+    expect([status, error.code, error.field]).toEqual([409, 'WAGE_SHIFTS_RECORDED', 'from'])
+    expect((await t.post('/staff/st-ast01/wage', { type: 'Hourly', rateVnd: 60_000, from: '2026-09-02' }))[0]).toBe(200)
+    expect((await monthly('2026-09-04'))[0]).toBe(200)
+  })
+
+  it('a pay run in draft follows it at once, and rolls back with it', async () => {
+    const t = api()
+    const [status, run] = await t.post('/payroll/runs', { staffId: 'st-doc01', month: '2026-09' })
+    expect(status).toBe(201)
+    const base = () => t.row('SELECT base_pay FROM payroll_record WHERE id = ?', run.id).base_pay
+    await t.post('/staff/st-doc01/wage', { type: 'Monthly', rateVnd: 42_000_000, from: '2026-09-15' })
+    expect(base()).toBe(42_000_000)
+
+    const before = wages(t, 'st-doc01')
+    t.breakWritesTo('payroll_record', 'UPDATE')
+    expect((await t.post('/staff/st-doc01/wage', { type: 'Monthly', rateVnd: 50_000_000, from: '2026-09-20' }))[0]).toBeGreaterThanOrEqual(400)
+    expect(wages(t, 'st-doc01')).toEqual(before)
   })
 })
 

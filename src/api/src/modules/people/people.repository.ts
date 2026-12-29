@@ -156,20 +156,23 @@ export function updateStaff(tx: Tx, staff: StaffProfileRow, set: Job & { fullNam
   tx.run(tx.qb.updateTable('staff_profile').set(jobColumns(set)).where('id', '=', staff.id))
 }
 
-export function currentWage(tx: Tx, staffId: string, today: string): { wage_type: string; rate: number } | undefined {
-  return tx.get<{ wage_type: string; rate: number }>(
-    tx.qb.selectFrom('wage_rate').select(['wage_type', 'rate']).where('staff_id', '=', staffId).where('effective_from', '<=', today)
-      .orderBy('effective_from', 'desc').limit(1),
+/** The wage from this day on; a second change on the same day replaces the first. */
+export function putWage(tx: Tx, w: { id: string; staffId: string; type: string; rateVnd: number; from: string; reason: string | null; setBy: string }): void {
+  const set = { wage_type: w.type, rate: w.rateVnd, reason: w.reason, set_by: w.setBy }
+  tx.run(
+    tx.qb.insertInto('wage_rate').values({ id: w.id, staff_id: w.staffId, effective_from: w.from, ...set })
+      .onConflict((oc) => oc.columns(['staff_id', 'effective_from']).doUpdateSet(set)),
   )
 }
 
-/** The wage from this day on; a second change on the same day replaces the first. */
-export function putWage(tx: Tx, w: { id: string; staffId: string; type: string; rateVnd: number; from: string; setBy: string }): void {
-  tx.run(
-    tx.qb.insertInto('wage_rate')
-      .values({ id: w.id, staff_id: w.staffId, wage_type: w.type, rate: w.rateVnd, effective_from: w.from, set_by: w.setBy })
-      .onConflict((oc) => oc.columns(['staff_id', 'effective_from']).doUpdateSet({ wage_type: w.type, rate: w.rateVnd, set_by: w.setBy })),
-  )
+/** Is a shift recorded on a day that a wage starting on `from` would pay? The next wage after it ends its reach. */
+export function shiftsPaidFrom(tx: Tx, staffId: string, from: string): boolean {
+  const next = tx.get<{ day: string }>(
+    tx.qb.selectFrom('wage_rate').select('effective_from as day').where('staff_id', '=', staffId).where('effective_from', '>', from).orderBy('effective_from').limit(1),
+  )?.day
+  let shifts = tx.qb.selectFrom('attendance_log').select('id').where('staff_id', '=', staffId).where('date', '>=', from)
+  if (next !== undefined) shifts = shifts.where('date', '<', next)
+  return tx.get(shifts.limit(1)) !== undefined
 }
 
 // ---- health -----------------------------------------------------------------

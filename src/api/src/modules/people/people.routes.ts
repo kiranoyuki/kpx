@@ -22,8 +22,9 @@ import {
   toRegisterPatientInput,
 } from './register-patient.http.js'
 import { registerPatient } from './register-patient.js'
-import { addStaffBody, editStaffBody, healthBody, toAddStaffInput, toEditStaffInput } from './people-records.http.js'
+import { addStaffBody, editStaffBody, healthBody, toAddStaffInput, toEditStaffInput, wageBody } from './people-records.http.js'
 import { saveHealth } from './save-health.js'
+import { setWage } from './set-wage.js'
 
 /** Behind the people group's role guard (`platform/auth/permissions.ts`, slice S14). */
 export const peopleRoutes = routeGroup('people', registerPeople)
@@ -65,6 +66,12 @@ async function registerPeople(app: FastifyInstance): Promise<void> {
   app.post('/staff/:id', async (request) => {
     const { id } = parseRequest(idParam, request.params)
     const body = parseRequest(editStaffBody, request.body)
-    return editStaff({ input: toEditStaffInput(id, body), tx: app.tx, clock: app.clock, ids: app.ids, staffId: loginOf(request) })
+    return editStaff({ input: toEditStaffInput(id, body), tx: app.tx, clock: app.clock })
+  })
+
+  app.post('/staff/:id/wage', async (request) => {
+    const { id } = parseRequest(idParam, request.params)
+    const { reason, ...b } = parseRequest(wageBody, request.body)
+    return setWage({ input: { ...b, staffId: id, reason: reason ?? null }, tx: app.tx, ids: app.ids, staffId: loginOf(request) })
   })
 }

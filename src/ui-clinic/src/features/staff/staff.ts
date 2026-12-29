@@ -26,6 +26,9 @@ export interface OnePerson extends StaffEntry {
   endDate: string | null
   specialty: string | null
   licenseNumber: string | null
+  /** The newest first. */
+  wages: Array<{ type: 'Monthly' | 'Hourly'; rateVnd: number; from: string; reason: string | null; state: 'Next' | 'Now' | 'Past' }>
+  wageOpenFrom: string
   commission: Array<{ date: string; patient: string | null; service: string | null; baseVnd: number; amountVnd: number }>
   adjustments: Array<{ reason: string; amountVnd: number }>
 }

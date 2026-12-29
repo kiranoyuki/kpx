@@ -90,6 +90,25 @@ function Facts({ of: s }: { of: OnePerson }) {
   )
 }
 
+function Wages({ of: s, change }: { of: OnePerson; change: () => void }) {
+  const t = useT(staffMessages)
+  const left = s.employmentStatus === 'Departed'
+  return (
+    <Sheet title={t('wages')} extra={!left && <button type="button" className="k-link k-sub" onClick={change}>{t(s.wages.length > 0 ? 'changeWage' : 'setWage')}</button>}>
+      {s.wages.length === 0 ? <Empty>{t('noWage')}</Empty> : (
+        <ul className="k-list k-pay">
+          {s.wages.map((w) => (
+            <li key={w.from} className={w.state === 'Past' ? 'k-dim' : undefined} data-testid="wage-row">
+              <div>{t('startsOn', { from: fullDate(w.from) })}<div className="k-sub">{[w.state === 'Past' || left ? '' : t(`state.${w.state}`), w.reason ?? ''].filter(Boolean).join(' · ')}</div></div>
+              <span className="k-num">{money(w.rateVnd)} / {t(`unit.${w.type}`).toLowerCase()}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Sheet>
+  )
+}
+
 export function StaffPersonPage() {
   const { staffId = '' } = useParams()
   const t = useT(staffMessages)
@@ -122,7 +141,7 @@ export function StaffPersonPage() {
           {work.data !== undefined && work.data.total > work.data.entries.length && <div className="k-pad"><button type="button" className="k-link" onClick={() => setLimit(1000)}>{t('more', { n: work.data.total })}</button></div>}
         </Sheet>
         </div>
-        <aside>
+        <aside className="k-stack">
           <Sheet title={t('payOf', { m: monthOf(s.month) })}>
             <ul className="k-list k-pay">
               {line('base', s.wage === null ? t('noWage') : s.wage.type === 'Hourly' ? t('hours', { h: hours, rate: money(s.wage.rateVnd) }) : t('monthly'), s.baseVnd)}
@@ -131,6 +150,7 @@ export function StaffPersonPage() {
               <li><div><b>{t('total')}</b></div><b className="k-num">{money(s.payVnd)}</b></li>
             </ul>
           </Sheet>
+          <Wages of={s} change={() => forms.wage(s)} />
         </aside>
       </div>
     </>

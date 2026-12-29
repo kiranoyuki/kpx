@@ -47,6 +47,23 @@ test('someone is added with their job details, found again, and changed', async 
   await dialog(page).getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Endodontics')).toBeVisible()
   await expect(page.locator('main')).toContainText('On probation')
+
+  // Every wage stays on the page: the one in force, and the one to come.
+  const wages = page.getByTestId('wage-row')
+  await page.getByRole('button', { name: 'Set the wage' }).click()
+  await dialog(page).getByLabel('Wage (đ)').fill('30000000')
+  await dialog(page).getByRole('button', { name: 'Save' }).click()
+  await expect(wages).toContainText('In force')
+  await page.getByRole('button', { name: 'Change the wage' }).click()
+  await expect(dialog(page)).toContainText('Now 30.000.000 đ per month')
+  await dialog(page).getByLabel('Wage (đ)').fill('35000000')
+  await dialog(page).getByLabel('Starts on').fill('01/01/2099')
+  await dialog(page).getByLabel('Starts on').press('Tab')
+  await dialog(page).getByRole('button', { name: 'End of probation' }).click()
+  await dialog(page).getByRole('button', { name: 'Save' }).click()
+  await expect(wages).toHaveCount(2)
+  await expect(wages.first()).toContainText('Not started yet · End of probation')
+  await expect(wages.last()).toContainText('30.000.000 đ / month')
 })
 
 test('Quản lý can change their own details but not their role; nobody else sees the page', async ({ page }) => {
