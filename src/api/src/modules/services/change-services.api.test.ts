@@ -41,7 +41,7 @@ describe('POST /services', () => {
     const id = await add(t, { unitPriceVnd: 900_000 })
     expect(await listed(t, id)).toEqual({
       id, code: 'SV000351', name: NEW.name, group: 'Perio', toothScope: 'SingleTooth', vatRate: 10, unitPriceVnd: 900_000, next: null, hasHistory: true,
-      leaves: null, isSpecial: false, isActive: true, isUsed: false, isAdded: true,
+      leaves: null, isSpecial: false, isActive: true, isUsed: false, isAdded: true, onPatientSite: false,
     })
     const [, list] = await t.get('/prices')
     expect([list.services.at(-1).id, list.nextCode]).toEqual([id, 'SV000352'])

@@ -12,6 +12,9 @@ interface Named {
   optional?: boolean
   /** Half the dialog's width. */
   half?: boolean
+  /** A sentence under the field; `warns` when it asks for a second look. */
+  hint?: string | undefined
+  warns?: boolean
 }
 
 export type Field =
@@ -21,6 +24,8 @@ export type Field =
   /** Several of these, kept as `36,37`; `list` takes them apart. */
   | (Named & { kind: 'many'; options: ReadonlyArray<{ value: string; label: string }>; value?: string; blank?: string })
   | (Named & { kind: 'check'; label: string; value?: boolean })
+  /** One of a few, all in sight. */
+  | (Named & { kind: 'pick'; label: string; options: ReadonlyArray<{ value: string; label: string }>; value: string; disabled?: boolean })
   /** A sentence that is most often one of these: one press each, and another to type it. */
   | (Named & { kind: 'quick'; label: string; options: readonly string[]; value?: string | undefined })
   /**
@@ -47,8 +52,8 @@ export interface EntrySpec {
   /** After saving, with what the API answered. */
   then?: (result: unknown) => void
   onChange?: (changed: Values, values: Values, set: (patch: Values) => void) => void
-  /** Other things to do instead, opened from this dialog. */
-  others?: ReadonlyArray<{ label: string; run: () => void }>
+  /** Other things to do instead, opened from this dialog. In red, unless said otherwise. */
+  others?: ReadonlyArray<{ label: string; run: () => void; danger?: boolean }>
 }
 type Maybe<T> = T | false | null | undefined
 
