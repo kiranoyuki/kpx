@@ -62,13 +62,13 @@ test('the receptionist sees Today and Appointments, and opens a patient and thei
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
 })
 
-test('the doctor sees four places and no money on any of them', async ({ page }) => {
+test('the doctor sees three places and no money on any of them', async ({ page }) => {
   await page.goto('/cashier')
   await viewAs(page, 'Doctor')
-  await expect(page.getByRole('heading', { name: 'Treatment plans', level: 1 })).toBeVisible()
-  await expect(places(page)).toHaveText([/^Treatment plans/, /^Patients/, /^Appointments/, /^Record book/])
+  await expect(page.getByRole('heading', { name: 'Patients', level: 1 })).toBeVisible()
+  await expect(places(page)).toHaveText([/^Patients/, /^Appointments/, /^Record book/])
 
-  for (const path of ['/plans', '/plans/tp-01', '/plans/tp-02', '/plans/tp-02/record', '/plans/tp-03', '/patients', '/patients/u-pat02', '/patients/u-pat03', '/calendar', '/ledger']) {
+  for (const path of ['/plans/tp-01', '/plans/tp-02', '/plans/tp-02/record', '/plans/tp-03', '/patients', '/patients/u-pat02', '/patients/u-pat03', '/calendar', '/ledger']) {
     await page.goto(path)
     await expect(page.locator('.k-main h1')).toBeVisible()
     await page.waitForLoadState('networkidle')
@@ -93,4 +93,17 @@ test('the doctor sees four places and no money on any of them', async ({ page })
   await page.keyboard.press('Enter')
   await expect(form.getByTestId('chosen-service')).toContainText('Consultation')
   await expect(page.locator('body')).not.toContainText(MONEY)
+})
+
+test('the doctor opens a plan from the patient, and the way back is Patients', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('kpx.viewRole', 'Doctor'))
+  // The list is hidden, by its address too.
+  await page.goto('/plans')
+  await expect(page).toHaveURL(/\/patients$/)
+
+  await page.getByTestId('patient-row').locator('a[href="/plans/tp-02"]').click()
+  await expect(page).toHaveURL(/\/plans\/tp-02$/)
+  await expect(page.getByTestId('plan-track')).toBeVisible()
+  await page.locator('.k-main').getByRole('link', { name: 'Back to Patients' }).click()
+  await expect(page.getByRole('heading', { name: 'Patients', level: 1 })).toBeVisible()
 })

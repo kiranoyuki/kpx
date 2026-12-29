@@ -12,24 +12,24 @@ export type ViewRole = (typeof VIEW_ROLES)[number]
 /** The places in the navigation each role sees; the manager sees them all. */
 const PLACES: Readonly<Record<Exclude<ViewRole, 'Manager'>, readonly string[]>> = {
   Receptionist: ['/', '/calendar'],
-  Doctor: ['/plans', '/patients', '/calendar', '/ledger'],
+  Doctor: ['/patients', '/calendar', '/ledger'],
 }
 
 /** The detailed pages behind a place go with the place that links to them. */
 const BEHIND: Readonly<Record<string, string>> = {
   reception: '/', chairs: '/', collect: '/', checkout: '/', 'follow-ups': '/', 'end-of-shift': '/',
-  appointments: '/calendar', requests: '/calendar', chart: '/plans',
+  appointments: '/calendar', requests: '/calendar', chart: '/patients',
 }
 
 /** Where a role starts, and where it is sent from a page it does not see. */
-export const homeOf = (role: ViewRole): string => (role === 'Doctor' ? '/plans' : '/')
+export const homeOf = (role: ViewRole): string => (role === 'Doctor' ? '/patients' : '/')
 
 export function canOpen(role: ViewRole, path: string): boolean {
   const [first = '', id = ''] = path.replace(/\?.*/, '').split('/').slice(1)
   if (role === 'Manager' || first === 'health') return true
   if (PLACES[role].includes(BEHIND[first] ?? `/${first}`)) return true
-  // Reception opens one patient or one plan from a card on Today; the lists stay hidden.
-  return role === 'Receptionist' && id !== '' && (first === 'patients' || first === 'plans')
+  // One patient or one plan still opens from a page that links to it, such as a card on Today; the list stays hidden.
+  return id !== '' && (first === 'patients' || first === 'plans')
 }
 
 const STORAGE_KEY = 'kpx.viewRole'

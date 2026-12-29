@@ -84,14 +84,14 @@ describe('App', () => {
     for (const [, init] of vi.mocked(fetch).mock.calls) expect(new Headers(init?.headers).get('X-Acting-User') ?? 'u-mgr01').toBe('u-mgr01')
   })
 
-  it('takes the doctor from a hidden page to Treatment plans', async () => {
+  it('takes the doctor from a hidden page to Patients, with no Treatment plans in the menu', async () => {
     api()
     render(<App />)
     await screen.findByRole('heading', { name: 'Today' })
     await pick('Doctor')
 
-    expect(places()).toEqual(['/plans', '/patients', '/calendar', '/ledger'])
-    expect(window.location.pathname).toBe('/plans')
+    expect(places()).toEqual(['/patients', '/calendar', '/ledger'])
+    expect(window.location.pathname).toBe('/patients')
   })
 
   it('signs out to a choice of role or the patient site, and back in', async () => {

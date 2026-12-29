@@ -15,7 +15,7 @@ export const deskMessages = defineMessages({
     'dialog.manager': 'Manager did it', 'dialog.choosePatient': 'Choose a patient', 'dialog.note': 'Note', 'dialog.reason': 'Reason', 'dialog.other': 'Other', 'dialog.otherWhat': 'Say why', 'dialog.minutes': 'Minutes', 'dialog.date': 'Date', 'dialog.time': 'Time', 'dialog.chair': 'Chair',
     pieces: '{n} pieces', 'part.Abutment': 'abutment', 'part.Pontic': 'pontic', 'area.Upper': 'upper jaw', 'area.Lower': 'lower jaw',
     'area.Sextant1': 'sextant 1 (18–14)', 'area.Sextant2': 'sextant 2 (13–23)', 'area.Sextant3': 'sextant 3 (24–28)', 'area.Sextant4': 'sextant 4 (38–34)', 'area.Sextant5': 'sextant 5 (33–43)', 'area.Sextant6': 'sextant 6 (44–48)',
-    'who.nobody': 'Nobody recorded', today: 'Today', loading: 'Loading…', retry: 'Try again', notFound: 'This page was not found', home: 'Back to Today', homePlans: 'Back to Treatment plans', allergy: 'Allergy: {what}', save: 'Save',
+    'who.nobody': 'Nobody recorded', today: 'Today', loading: 'Loading…', retry: 'Try again', notFound: 'This page was not found', home: 'Back to Today', homePatients: 'Back to Patients', allergy: 'Allergy: {what}', save: 'Save',
   },
   vi: {
     'role.Doctor': 'Bác sĩ', 'role.Assistant': 'Điều dưỡng', 'role.Receptionist': 'Lễ tân', 'role.Accountant': 'Thu ngân', 'role.Patient': 'Bệnh nhân', 'role.Manager': 'Quản lý',
@@ -30,6 +30,6 @@ export const deskMessages = defineMessages({
     'dialog.manager': 'Quản lý tự làm', 'dialog.choosePatient': 'Chọn bệnh nhân', 'dialog.note': 'Ghi chú', 'dialog.reason': 'Lý do', 'dialog.other': 'Khác', 'dialog.otherWhat': 'Ghi lý do', 'dialog.minutes': 'Số phút', 'dialog.date': 'Ngày', 'dialog.time': 'Giờ', 'dialog.chair': 'Ghế',
     pieces: '{n} cái', 'part.Abutment': 'trụ', 'part.Pontic': 'nhịp', 'area.Upper': 'hàm trên', 'area.Lower': 'hàm dưới',
     'area.Sextant1': 'vùng 1 (18–14)', 'area.Sextant2': 'vùng 2 (13–23)', 'area.Sextant3': 'vùng 3 (24–28)', 'area.Sextant4': 'vùng 4 (38–34)', 'area.Sextant5': 'vùng 5 (33–43)', 'area.Sextant6': 'vùng 6 (44–48)',
-    'who.nobody': 'Chưa ghi ai', today: 'Hôm nay', loading: 'Đang tải…', retry: 'Thử lại', notFound: 'Không tìm thấy trang này', home: 'Về Hôm nay', homePlans: 'Về Dịch vụ điều trị', allergy: 'Dị ứng: {what}', save: 'Lưu',
+    'who.nobody': 'Chưa ghi ai', today: 'Hôm nay', loading: 'Đang tải…', retry: 'Thử lại', notFound: 'Không tìm thấy trang này', home: 'Về Hôm nay', homePatients: 'Về Bệnh nhân', allergy: 'Dị ứng: {what}', save: 'Lưu',
   },
 })
