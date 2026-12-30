@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 /**
  * The tabs of a patient's page (`decisions.md`, 2026-12-28), on the seed's
- * Hoàng Văn Tuấn, whom other specs leave alone.
+ * Hoàng Văn Tuấn. Other specs book this patient too, on days that depend on the
+ * clock, so which booking comes first is not known here: the seed's own is.
  */
 
 const PATIENT = '/patients/u-pat01'
@@ -30,7 +31,7 @@ test('every part has its tab and its address, and the browser’s Back goes from
   }
   await page.goBack()
   await expect(page).toHaveURL(new RegExp(`${PATIENT}/appointments$`))
-  await expect(page.getByTestId('appointment-row').first()).toContainText('Trần Văn Minh')
+  await expect(page.getByTestId('appointment-row').filter({ hasText: '25/08' }).filter({ hasText: 'Trần Văn Minh' }).first()).toBeVisible()
 
   await page.goto(`${PATIENT}/nothing-here`)
   await expect(page).toHaveURL(new RegExp(`${PATIENT}$`))
