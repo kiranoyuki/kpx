@@ -23,6 +23,9 @@ import { recordMessages } from '../clinical/recordMessages'
 import { useChart, useWholeChart } from '../clinical/records'
 import { isCurrent, isTreated, unplanned } from '../clinical/teeth'
 import { useFindingWords } from '../clinical/useFindingWords'
+import { useLabOrders, type LabOrder } from '../lab/api'
+import { labMessages } from '../lab/messages'
+import { PatientLab } from '../lab/PatientLab'
 import { LedgerList } from '../ledger/LedgerList'
 import { PicturesTab } from '../pictures/PicturesTab'
 import { PlanTable } from '../planning/PlanTable'
@@ -45,7 +48,7 @@ interface Patient extends PatientPageData {
 }
 
 /** The word in the address; the first tab has none. */
-const TABS = ['all', 'health', 'record', 'services', 'sessions', 'payments', 'pictures', 'appointments', 'entries'] as const
+const TABS = ['all', 'health', 'record', 'services', 'sessions', 'payments', 'pictures', 'labo', 'appointments', 'entries'] as const
 type Tab = (typeof TABS)[number]
 
 export function PatientPage() {
@@ -61,6 +64,7 @@ function OnePatient({ personId }: { personId: string }) {
   const plans = useClinic<{ plans: PlanEntry[] }>(`/patients/${personId}/plans`)
   const chart = useChart(personId)
   const whole = useWholeChart(personId)
+  const orders = useLabOrders({ personId })
   const seesMoney = useSeesMoney()
   const tabs = TABS.filter((x) => x !== 'payments' || seesMoney)
   const tab = at === '' ? 'all' : tabs.find((x) => x === at && x !== 'all')
@@ -71,7 +75,7 @@ function OnePatient({ personId }: { personId: string }) {
   const allergy = allergyOf(p.allergies)
   return (
     <>
-      <Card patient={p} plans={plans} chart={chart.data} tabs={tabs} tab={tab} />
+      <Card patient={p} plans={plans} chart={chart.data} orders={orders.data?.orders ?? []} tabs={tabs} tab={tab} />
       {allergy !== null && <p className="k-notice k-red" style={{ marginBottom: 16 }}>{d('allergy', { what: allergy })}</p>}
       {tab === 'all' && <Overview patient={p} plans={plans} chart={chart} />}
       {tab === 'health' && <div className="k-stack"><HealthSheet personId={p.id} /><SurveySheet personId={p.id} /></div>}
@@ -80,15 +84,17 @@ function OnePatient({ personId }: { personId: string }) {
       {tab === 'sessions' && <SessionsTab chart={whole} />}
       {tab === 'payments' && <div className="k-stack"><Money patient={p} /></div>}
       {tab === 'pictures' && <PicturesTab personId={p.id} chart={chart} />}
+      {tab === 'labo' && <PatientLab person={p} plans={plans} orders={orders} records={chart.data?.records} />}
       {tab === 'appointments' && <AppointmentsTab personId={p.id} patient={p.fullName} appointments={p.appointments} />}
       {tab === 'entries' && <EntriesTab personId={p.id} />}
     </>
   )
 }
 
-function Card({ patient: p, plans, chart, tabs, tab }: { patient: Patient; plans: Plans; chart: PatientChart | undefined; tabs: readonly Tab[]; tab: Tab }) {
+function Card({ patient: p, plans, chart, orders, tabs, tab }: { patient: Patient; plans: Plans; chart: PatientChart | undefined; orders: readonly LabOrder[]; tabs: readonly Tab[]; tab: Tab }) {
   const t = useT(patientMessages)
   const r = useT(recordMessages)
+  const l = useT(labMessages)
   const seesMoney = useSeesMoney()
   useEffect(() => { document.title = `${p.fullName} · KPX` }, [p.fullName])
   // On a phone the row of tabs is wider than the screen: the open one is brought into view.
@@ -105,6 +111,7 @@ function Card({ patient: p, plans, chart, tabs, tab }: { patient: Patient; plans
   const waiting: Partial<Record<Tab, { n: number; what: string; look: string }>> = {
     record: { n: chart === undefined ? 0 : unplanned(chart).length, what: r('unplanned'), look: 'k-count' },
     payments: { n: p.unbilled.length, what: t('unbilled'), look: 'k-count k-warn' },
+    labo: { n: orders.filter((o) => o.state === 'Late' || o.state === 'Back').length, what: l('needs'), look: orders.some((o) => o.state === 'Late') ? 'k-count' : 'k-count k-warn' },
   }
   return (
     <>

@@ -94,6 +94,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 .k-patient { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); margin: 8px 0 16px; overflow: hidden; }
 .k-patient > div { display: flex; flex-wrap: wrap; gap: 14px 32px; justify-content: space-between; align-items: center; padding: 16px; }
 .k-patient > .k-tabs { margin: 0; padding: 8px 10px; background: var(--sunk); border-top: 1px solid var(--line); flex-wrap: wrap; }
+.k-patient > .k-tabs a { padding-inline: 8px; }
 .k-figures { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; } .k-figures dt { font-size: 13px; color: var(--ink-3); } .k-figures dd { margin: 0; font-weight: 650; font-size: 15px; }
 .k tr.k-opens { cursor: pointer; } .k tr.k-opens:hover > td { background: var(--sunk); } .k tr.k-opens > td:first-child { position: relative; padding-left: 48px; }
 .k-arrow { position: absolute; left: 10px; top: 8px; width: 32px; height: 32px; border: 0; border-radius: 6px; background: none; color: var(--ink-2); cursor: pointer; display: grid; place-items: center; } .k-arrow:hover { background: var(--line); }
@@ -332,6 +333,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 .k-st.k-labOut::before { background: linear-gradient(90deg, var(--bs) 50%, #fff 50%); border-color: var(--bs); } .k-st.k-labBack::before { background: var(--bs); border-color: var(--bs); } .k-st.k-labFitted::before { background: var(--good); border-color: var(--good); } .k-st.k-labCancelled::before { background: var(--line-2); border-color: var(--line-2); }
 .k-st.k-labLate { color: var(--bad); font-weight: 600; } .k-st.k-labLate::before { background: var(--bad); border-color: var(--bad); }
 .k-boxes { display: grid; gap: 8px; border: 1px solid var(--line-2); border-radius: 6px; padding: 10px 12px; } .k-boxes small { display: block; color: var(--ink-3); }
+.k-planorders > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 16px; padding: 11px 16px; background: var(--sunk); border-block: 1px solid var(--line); } .k-sheet > header + .k-planorders > header { border-top: 0; }
 .k-boxes:empty { display: none; }
 .k-labtable { table-layout: fixed; min-width: 740px; } .k-labtable .k-c-lab { width: 142px; } .k-labtable .k-c-due { width: 108px; } .k-labtable .k-c-next { width: 126px; } .k-labtable .k-c-cost { width: 112px; } .k-labtable .k-c-act { width: 214px; }
 .k .k-labtable :is(th, td) { padding-inline: 8px; } .k .k-labtable :is(th, td):first-child { padding-left: 16px; } .k .k-labtable :is(th, td):last-child { padding-right: 16px; } .k .k-labtable td .k-row { gap: 6px; justify-content: flex-end; } .k-labtable .k-link { padding: 0; } .k-labtable .k-flag { margin-top: 3px; }

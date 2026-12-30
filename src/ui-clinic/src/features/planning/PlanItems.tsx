@@ -18,6 +18,8 @@ import { useSeesMoney } from '../../shared/role/viewRole'
 import type { ChartRecord, PatientChart } from '../clinical/api'
 import { isCurrent } from '../clinical/teeth'
 import { useFindingWords } from '../clinical/useFindingWords'
+import { useLabOrders, type LabOrder } from '../lab/api'
+import { WhereAtLab } from '../lab/WhereAtLab'
 import { useAppointmentForms } from '../scheduling/useAppointmentForms'
 import { ItemActions } from './ItemActions'
 import { ItemCheck } from './ItemCheck'
@@ -33,6 +35,7 @@ export function PlanItems({ plan, chart: query, live }: { plan: PlanPageData; ch
   const t = useT(planMessages)
   const forms = usePlanForms()
   const seesMoney = useSeesMoney()
+  const orders = useLabOrders({ planId: plan.id }).data?.orders ?? []
   const chart = query.data
   if (chart === undefined) return <Sheet title={t('inPlan')} pad><Waiting query={query} /></Sheet>
   const items = itemsOf(plan)
@@ -44,7 +47,7 @@ export function PlanItems({ plan, chart: query, live }: { plan: PlanPageData; ch
       extra={live && proposed.length > 1 && <Button onClick={() => forms.accept(plan, proposed)}>{t('acceptAll', { n: proposed.length })}</Button>}
     >
       {items.length === 0 ? <NoItems plan={plan} records={chart.records} /> : (
-        <ul className="k-list">{items.map((i) => <Item key={i.id} plan={plan} item={i} chart={chart} forms={forms} />)}</ul>
+        <ul className="k-list">{items.map((i) => <Item key={i.id} plan={plan} item={i} chart={chart} forms={forms} orders={orders} />)}</ul>
       )}
       {items.length > 0 && live && !plan.record.inUse && <p className="k-pad k-sub" style={{ borderTop: '1px solid var(--line)' }}><WhereToAdd plan={plan} records={chart.records} /></p>}
       {seesMoney && (
@@ -68,13 +71,14 @@ function NoItems({ plan, records }: { plan: PlanEntry; records: readonly ChartRe
 /** A plan's items to read, under its line on the patient's page. What is done about one is done on the plan. */
 export function ItemsToRead({ plan, records }: { plan: PlanEntry; records: readonly ChartRecord[] }) {
   const query = useClinic<PlanPageData>(`/plans/${plan.id}`)
+  const orders = useLabOrders({ planId: plan.id }).data?.orders ?? []
   if (query.data === undefined) return <div className="k-pad"><Waiting query={query} /></div>
   const items = itemsOf(query.data)
   if (items.length === 0) return <NoItems plan={plan} records={records} />
-  return <ul className="k-list">{items.map((i) => <li key={i.id} data-testid="service"><ItemFacts item={i} /></li>)}</ul>
+  return <ul className="k-list">{items.map((i) => <li key={i.id} data-testid="service"><ItemFacts item={i} orders={orders} /></li>)}</ul>
 }
 
-function ItemFacts({ item, children }: { item: PlanItem; children?: ReactNode }) {
+function ItemFacts({ item, orders, children }: { item: PlanItem; orders: readonly LabOrder[]; children?: ReactNode }) {
   const t = useT(planMessages)
   const appointments = useAppointmentForms()
   const seesMoney = useSeesMoney()
@@ -89,6 +93,7 @@ function ItemFacts({ item, children }: { item: PlanItem; children?: ReactNode })
         {item.plannedSessions > 1 && <span className="k-num">{t('sessions', { done: item.sessionsDone, total: item.plannedSessions })}</span>}
         {seesMoney && <span className="k-num">{item.isFree ? t('free') : item.priceVnd === null ? t('noPrice') : money(item.priceVnd)}{item.vatAddedVnd > 0 && ` ${t('vatAdded', { amount: money(item.vatAddedVnd) })}`}</span>}
         {visit !== null && <button type="button" className="k-link k-sub" onClick={() => void appointments.openOn(visit.date, visit.id)}><When date={visit.date} time={visit.time} /></button>}
+        <WhereAtLab procedureId={item.id} orders={orders} />
       </div>
       {item.doctorNote !== null && item.doctorNote !== '' && <div className="k-sub">{item.doctorNote}</div>}
       {item.teeth.length > 0 && !ON_TEETH.includes(item.toothScope) && <div className="k-sub">{t('forTeeth', { codes: item.teeth.map((x) => x.toothCode).join(', ') })}</div>}
@@ -97,12 +102,12 @@ function ItemFacts({ item, children }: { item: PlanItem; children?: ReactNode })
   )
 }
 
-function Item({ plan, item, chart, forms }: { plan: PlanPageData; item: PlanItem; chart: PatientChart; forms: ReturnType<typeof usePlanForms> }) {
+function Item({ plan, item, chart, forms, orders }: { plan: PlanPageData; item: PlanItem; chart: PatientChart; forms: ReturnType<typeof usePlanForms>; orders: readonly LabOrder[] }) {
   const t = useT(planMessages)
   const words = useFindingWords()
   return (
     <li data-testid="plan-item">
-      <ItemFacts item={item}>
+      <ItemFacts item={item} orders={orders}>
         {ON_TEETH.includes(item.toothScope) && (
           <div className="k-row k-sub" style={{ gap: '2px 14px' }}>
             {item.teeth.map(({ toothCode }) => {

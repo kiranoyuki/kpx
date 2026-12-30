@@ -28,6 +28,7 @@ export const labRoutes = routeGroup('lab', async (app: FastifyInstance) => {
   app.post('/labs/:id', async (request) => changeLab({ input: { id: idOf(request), ...parseRequest(labBody, request.body) }, tx: app.tx }))
   app.get('/lab-orders', async (request) => findOrders(app.tx, app.clock, parseRequest(findOrdersQuery, request.query)))
   app.get('/plans/:id/lab-orders', async (request) => getLabOrders(app.tx, app.clock, { planId: idOf(request) }))
+  app.get('/patients/:id/lab-orders', async (request) => getLabOrders(app.tx, app.clock, { personId: idOf(request) }))
 
   app.post('/lab-orders', async (request, reply) => reply.status(201).send(sendWork({ input: toSendWork(parseRequest(sendWorkBody, request.body)), ...deps(request) })))
   app.post('/lab-orders/:id/receive', async (request) => receiveWork({ input: { orderId: idOf(request), ...parseRequest(receiveBody, request.body) }, ...deps(request) }))

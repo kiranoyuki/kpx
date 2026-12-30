@@ -42,7 +42,6 @@ To deliver them:
 | Several clinical records (2026-12-28) | Two hồ sơ of one patient cannot be laid side by side, and a hồ sơ cannot be printed. | The owner left both out of the first version: a page of its own for each. |
 | Pictures (2026-12-28) | The pictures are in a folder on the clinic's one server, and the backup made before an upgrade holds only the database. | Before real patients' pictures: a daily copy of the folder somewhere else, or a private cloud store, and real login. |
 | Pictures (2026-12-28) | DICOM films and 3D scans are refused, and patients do not see their pictures on their own site. | The owner's word: they chose pictures only for now. |
-| Patient tabs (2026-12-28) | The owner wants a tab "Labo". KPX counts lab items in stock, but keeps no lab orders per patient. | Its own design first: what is ordered, from which lab, when it is due and what it costs. |
 | Health form (2026-12-27) | HIV, mental health and addiction are hidden from Lễ tân on the screen only: every request is the manager's. | Real login, then the API leaves them out for anyone but a doctor or the manager. |
 | Health form (2026-12-27) | A patient who says their name, birth date or phone is wrong only leaves a note for the desk: a registered patient's details cannot be changed. | A command to correct them, with who did it. |
 | Health form (2026-12-27) | A patient who has signed once is not asked again after some months. | The owner's word on how often, then "Khai tiền sử" again on the signed form. |
