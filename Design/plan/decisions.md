@@ -25,6 +25,8 @@ giao". A labo's fee was a running cost the manager typed in as a whole (2026-12-
   hidden on the screen.
 - **KPX warns and never blocks.** Work that is late, or still at the labo when its patient is due, is shown. The visit,
   and finishing or cancelling the kế hoạch, go on as the clinic decides.
+- **A patient's page has a tab "Labo"**: their orders under the kế hoạch each belongs to. Beside a dịch vụ stands the
+  labo its work is at. This is the tab asked for on 2026-12-28.
 - **"Labo chưa giao"** is said of the patient's next visit when the labo is late already, or named that day or a later
   one. A visit booked for some other dịch vụ is passed over.
 

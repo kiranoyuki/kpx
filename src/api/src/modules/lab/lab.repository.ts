@@ -39,13 +39,14 @@ export interface OrderRow {
 export interface OrderFilter {
   orderId?: string
   planId?: string
+  personId?: string
   labId?: string
   /** True: still to be dealt with. False: fitted or cancelled. */
   open?: boolean
 }
 
 /** The orders a filter leaves, the newest first. */
-export function ordersWhere(tx: Tx, { orderId, planId, labId, open }: OrderFilter): OrderRow[] {
+export function ordersWhere(tx: Tx, { orderId, planId, personId, labId, open }: OrderFilter): OrderRow[] {
   let q = tx.qb
     .selectFrom('lab_order as o')
     .innerJoin('lab as l', 'l.id', 'o.lab_id')
@@ -58,6 +59,7 @@ export function ordersWhere(tx: Tx, { orderId, planId, labId, open }: OrderFilte
     .select(['o.fitted_on as fitted_on', 'o.cancelled_at as cancelled_at', 'o.cancel_reason as cancel_reason'])
   if (orderId !== undefined) q = q.where('o.id', '=', orderId)
   if (planId !== undefined) q = q.where('o.treatment_plan_id', '=', planId)
+  if (personId !== undefined) q = q.where('pp.user_id', '=', personId)
   if (labId !== undefined) q = q.where('o.lab_id', '=', labId)
   if (open === true) q = q.where('o.fitted_on', 'is', null).where('o.cancelled_at', 'is', null)
   if (open === false) q = q.where((eb) => eb.or([eb('o.fitted_on', 'is not', null), eb('o.cancelled_at', 'is not', null)]))

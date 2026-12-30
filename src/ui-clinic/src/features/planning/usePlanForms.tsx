@@ -16,6 +16,7 @@ import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
 import type { ChartFinding, PatientChart } from '../clinical/api'
 import { waitsAgain } from '../clinical/teeth'
+import { LabWorkLeft } from '../lab/WhereAtLab'
 import { useBooking } from '../scheduling/useBooking'
 import { planMessages } from './messages'
 
@@ -74,12 +75,12 @@ export function usePlanForms() {
     }),
 
     complete: (p: PlanPageData) => ask({
-      title: t('complete'), ok: t('completeOk'), done: t('completeDone'), intro: t('completeIntro'), fields: [note, doctor(p)], submit: (v) => send(`/plans/${p.id}/complete`, v),
+      title: t('complete'), ok: t('completeOk'), done: t('completeDone'), intro: <>{t('completeIntro')}<LabWorkLeft planId={p.id} /></>, fields: [note, doctor(p)], submit: (v) => send(`/plans/${p.id}/complete`, v),
     }),
     cancel: async (p: PlanPageData) => {
       const credits = await removal(p)
       ask({
-        title: t('cancel'), ok: t('cancel'), danger: true, done: t('cancelDone'), intro: <>{t('cancelIntro')}{credits}</>,
+        title: t('cancel'), ok: t('cancel'), danger: true, done: t('cancelDone'), intro: <>{t('cancelIntro')}{credits}<LabWorkLeft planId={p.id} /></>,
         fields: [reason(), {
           kind: 'select', name: 'doneBy', label: t('cancelBy'), value: p.personId, optional: true,
           options: [{ value: p.personId, label: t('by.patient') }, { value: p.doctorUserId, label: t('by.doctor') }, { value: 'manager', label: t('by.manager') }],

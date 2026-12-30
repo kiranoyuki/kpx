@@ -71,9 +71,9 @@ export function useLabForms() {
       })
     },
 
-    /** From the page of every order: whose work it is, then which plan it belongs to. */
-    sendFor: async () => {
-      const [{ labs }, { patients }] = await Promise.all([read<{ labs: Lab[] }>('/labs'), read<{ patients: PatientEntry[] }>('/desk/patients')])
+    /** From a patient's page, or from the page of every order: whose work it is, then which plan it belongs to. */
+    sendFor: async (person?: { id: string; fullName: string }) => {
+      const [{ labs }, { patients }] = await Promise.all([read<{ labs: Lab[] }>('/labs'), person === undefined ? read<{ patients: PatientEntry[] }>('/desk/patients') : { patients: [] }])
       let plans: PlanEntry[] | undefined
       let items: ReturnType<typeof toSend> | undefined
       /** The last thing asked for: an answer about an earlier choice comes too late. */
@@ -98,11 +98,12 @@ export function useLabForms() {
         plans = all
         await choosePlan(all.length === 1 ? all[0]?.id : undefined, set)
       }
+      if (person !== undefined) await choosePerson(person.id, () => undefined)
       ask({
-        title: t('send'), ok: t('sendOk'), done: t('sent'),
+        title: t('send'), ok: t('sendOk'), done: t('sent'), intro: person && <b>{person.fullName}</b>,
         fields: (v) => [
-          { kind: 'select', name: 'personId', label: t('patient'), blank: t('choosePatient'), options: patients.map((p) => ({ value: p.id, label: `${p.fullName}, ${p.phone}` })) },
-          text(v['personId']) !== undefined && { kind: 'select', name: 'planId', label: t('plan'), blank: t('choosePlan'), options: (plans ?? []).map((p) => ({ value: p.id, label: p.title })), hint: plans?.length === 0 ? t('noPlan') : undefined, warns: true },
+          person === undefined && { kind: 'select', name: 'personId', label: t('patient'), blank: t('choosePatient'), options: patients.map((p) => ({ value: p.id, label: `${p.fullName}, ${p.phone}` })) },
+          (person !== undefined || text(v['personId']) !== undefined) && { kind: 'select', name: 'planId', label: t('plan'), blank: t('choosePlan'), value: plans?.length === 1 ? plans[0]?.id : undefined, options: (plans ?? []).map((p) => ({ value: p.id, label: p.title })), hint: plans?.length === 0 ? t('noPlan') : undefined, warns: true },
           items?.field,
           ...tripFields(labs, v),
         ],

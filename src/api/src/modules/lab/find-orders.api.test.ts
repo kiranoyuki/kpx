@@ -100,3 +100,15 @@ describe('when the patient comes next', () => {
     expect(await next(t)).toEqual(['2026-09-12T09:00', false])
   })
 })
+
+it("a patient's own orders, from every plan of theirs, those still open first", async () => {
+  const t = api()
+  const done = await send(t, 'tp-03', 'pr-08', '2026-08-25')
+  await t.post(`/lab-orders/${done}/receive`, { returnedOn: '2026-08-25' })
+  await t.post(`/lab-orders/${done}/fit`, { fittedOn: '2026-08-26' })
+  const labId = t.row('SELECT id FROM lab').id
+  const open = await send(t, 'tp-03', 'pr-07', '2026-09-20', { labId })
+  await send(t, 'tp-02', 'pr-06', '2026-09-20', { labId })
+  const person = t.row("SELECT pp.user_id AS id FROM treatment_plan p JOIN patient_profile pp ON pp.id = p.patient_id WHERE p.id = 'tp-03'").id
+  expect(ids((await t.get(`/patients/${person}/lab-orders`))[1])).toEqual([open, done])
+})

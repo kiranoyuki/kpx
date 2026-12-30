@@ -82,8 +82,8 @@ export function toLabOrders(t: Tx, rows: readonly OrderRow[], today: string): La
   })
 }
 
-/** One plan's orders: those still open first, then by the day they last went to the labo, the latest first. */
-export function getLabOrders(tx: Transactor, clock: Clock, of: { planId: string }): { orders: LabOrder[] } {
+/** One plan's orders, or one patient's: those still open first, then by the day they last went to the labo, the latest first. */
+export function getLabOrders(tx: Transactor, clock: Clock, of: { planId: string } | { personId: string }): { orders: LabOrder[] } {
   return tx.read((t) => {
     const sentLast = (o: LabOrder) => o.trips.at(-1)?.sentOn ?? ''
     const orders = toLabOrders(t, ordersWhere(t, of), clinicDateOf(clock.now()))

@@ -10,7 +10,7 @@ import { labMessages } from './messages'
 export function useLabWords() {
   const t = useT(labMessages)
   const nameOf = useServiceName()
-  const where = useItemWords()
+  const placesOf = useItemWords()
 
   /** "Mão sứ full Zirconia, #11, 12": a service named once, with every place it is done on. */
   const itemsWords = (items: readonly LabOrderItem[]): string => {
@@ -21,13 +21,18 @@ export function useLabWords() {
     }
     return [...byName].map(([name, same]) => {
       const [first] = same
-      const together = first !== undefined && ON_TEETH.includes(first.toothScope) ? where({ ...first, teeth: same.flatMap((i) => i.teeth) }) : same.flatMap(where)
+      const together = first !== undefined && ON_TEETH.includes(first.toothScope) ? placesOf({ ...first, teeth: same.flatMap((i) => i.teeth) }) : same.flatMap(placesOf)
       return [name, ...new Set(together)].join(', ')
     }).join('; ')
   }
 
+  /** "Đang ở Labo An Phú, hẹn giao 26/12, trễ 4 ngày". For an order that is still open. */
+  const where = (o: LabOrder): string =>
+    t(o.state === 'Back' ? 'backFrom' : o.state === 'Late' ? 'atLabLate' : 'atLab', { lab: o.lab.name, date: dayOf(lastTrip(o).dueOn), n: o.daysLate })
+
   return {
     itemsWords,
+    where,
     work: (o: LabOrder): string => itemsWords(o.items),
     state: (o: LabOrder): string =>
       t(o.state === 'Out' && lastTrip(o).dueOn === todayHere() ? 'state.OutToday' : `state.${o.state}`, { n: o.daysLate, date: o.fittedOn === null ? '' : dayOf(o.fittedOn) }),

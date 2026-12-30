@@ -78,7 +78,9 @@ export interface LabCosts extends Lab {
   trips: Array<{ orderId: string; planId: string; personId: string; patient: string; items: LabOrderItem[]; number: number; reason: string; sentOn: string; costVnd: number | null }>
 }
 
-export const useLabOrders = ({ planId }: { planId: string }) => useClinic<{ orders: LabOrder[] }>(`/plans/${planId}/lab-orders`)
+/** One plan's, or one patient's. */
+export const useLabOrders = (of: { planId: string } | { personId: string }) =>
+  useClinic<{ orders: LabOrder[] }>('planId' in of ? `/plans/${of.planId}/lab-orders` : `/patients/${of.personId}/lab-orders`)
 export const useLabs = () => useClinic<{ labs: Lab[] }>('/labs')
 
 export const isOpenOrder = (o: LabOrder): boolean => ['Late', 'Out', 'Back'].includes(o.state)

@@ -20,6 +20,7 @@ export const labMessages = defineMessages({
     parts: 'Parts of this page', 'part.orders': 'Lab orders', 'part.costs': 'Labs and costs', spans: 'Which days', 'span.thisMonth': 'This month', 'span.lastMonth': 'Last month', 'span.threeMonths': '3 months', 'span.thisYear': 'This year', from: 'From', to: 'to', reversed: 'The first day is after the last.',
     'span.month': 'in {from}', 'span.both': 'from {from} to {to}', 'span.from': 'from {from}', 'span.to': 'up to {to}', 'span.all': 'so far', labs: 'Labs', costsSub: 'Costs and redone work {when}, by the day it was sent.', noLabs: 'No lab yet. Add one here, or while sending the first work.',
     held: 'Has now', lateCol: 'Late', redone: "Redone, the lab's mistake", notWritten: '{n} without a cost', tripsOf: 'What was sent to {lab}', nothingSent: 'Nothing was sent {when}.', total: 'Total {when}',
+    atLab: 'At {lab}, due {date}', atLabLate: 'At {lab}, due {date}, {n} days late', backFrom: 'Back from {lab}, not fitted yet', leftAt: 'Still at the lab: {work}. {where}.', leftBack: 'Not fitted yet: {work}. {where}.', never: 'Nothing has been sent to a lab.', noOpenPlan: 'No plan is open to send more.', needs: 'Late, or back and not fitted', openPlan: 'Open the plan',
     addLab: 'Add a lab', editLab: 'Change a lab', editLabOf: 'Change {lab}', nameOfLab: 'Name of the lab', labSaved: 'Lab saved.',
   },
   vi: {
@@ -41,6 +42,7 @@ export const labMessages = defineMessages({
     parts: 'Phần của trang Labo', 'part.orders': 'Phiếu labo', 'part.costs': 'Các labo và chi phí', spans: 'Khoảng thời gian', 'span.thisMonth': 'Tháng này', 'span.lastMonth': 'Tháng trước', 'span.threeMonths': '3 tháng', 'span.thisYear': 'Năm nay', from: 'Từ', to: 'đến', reversed: 'Ngày bắt đầu đang sau ngày kết thúc.',
     'span.month': 'tháng {from}', 'span.both': 'từ {from} đến {to}', 'span.from': 'từ {from}', 'span.to': 'đến {to}', 'span.all': 'từ trước đến nay', labs: 'Các labo', costsSub: 'Chi phí và số lần làm lại {when}, tính theo ngày gửi.', noLabs: 'Chưa có labo nào. Thêm ở đây, hoặc khi gửi việc lần đầu.',
     held: 'Đang giữ', lateCol: 'Trễ hẹn', redone: 'Labo phải làm lại', notWritten: '{n} chưa ghi chi phí', tripsOf: 'Đã gửi gì cho {lab}', nothingSent: 'Không gửi gì {when}.', total: 'Cộng {when}',
+    atLab: 'Đang ở {lab}, hẹn giao {date}', atLabLate: 'Đang ở {lab}, hẹn giao {date}, trễ {n} ngày', backFrom: 'Đã về từ {lab}, chưa gắn', leftAt: 'Labo chưa giao: {work}. {where}.', leftBack: 'Chưa gắn: {work}. {where}.', never: 'Chưa gửi labo lần nào.', noOpenPlan: 'Không có kế hoạch nào đang mở để gửi thêm.', needs: 'Trễ hẹn, hoặc đã về mà chưa gắn', openPlan: 'Mở kế hoạch',
     addLab: 'Thêm labo', editLab: 'Sửa labo', editLabOf: 'Sửa {lab}', nameOfLab: 'Tên labo', labSaved: 'Đã lưu labo.',
   },
 })

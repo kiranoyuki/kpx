@@ -229,3 +229,47 @@ test('the doctor has no way to what the labos cost', async ({ page }) => {
   await expect(page).toHaveURL(/\/labo$/)
   await expect(page.getByRole('link', { name: 'Labs and costs' })).toHaveCount(0)
 })
+
+test("a patient's own work at the labos: on their tab, beside each service, and warned about before the plan is cancelled", async ({ page }) => {
+  const { planId, personId, patient, stamp } = await planWithCrowns(page)
+  const lab = `Labo ${stamp}`
+  await page.goto(`/patients/${personId}/labo`)
+  await expect(page.getByRole('main')).toContainText('Nothing has been sent to a lab.')
+  // The patient is known and has one plan: only the work is asked for.
+  await page.getByRole('main').getByRole('button', { name: 'Send to a lab' }).click()
+  await expect(dialog(page)).toContainText(patient)
+  await expect(dialog(page).getByRole('combobox', { name: 'Patient' })).toHaveCount(0)
+  await dialog(page).getByRole('checkbox', { name: /#11/ }).check()
+  await dialog(page).getByRole('combobox', { name: 'Lab' }).click()
+  await expect(page.locator('.ant-select-dropdown:visible')).not.toHaveClass(/slide/)
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').getByText('Add a new lab…', { exact: true }).click()
+  await dialog(page).getByLabel('Name of the new lab').fill(lab)
+  await setDay(page, 'Sent on', -6)
+  await setDay(page, 'The lab delivers on', -2)
+  await dialog(page).getByRole('button', { name: 'Record as sent' }).click()
+
+  const plan = page.getByRole('region', { name: `Răng sứ ${stamp}` })
+  await expect(plan.getByTestId('lab-order')).toContainText('2 days late')
+  const tab = page.getByRole('navigation', { name: 'Parts of the patient page' }).getByRole('link', { name: /^Lab/ })
+  await expect(tab).toHaveText('Lab 1')
+
+  await page.getByRole('navigation', { name: 'Parts of the patient page' }).getByRole('link', { name: 'Services' }).click()
+  await page.getByRole('button', { name: `Items of Răng sứ ${stamp}` }).click()
+  await expect(page.getByTestId('service').filter({ hasText: '#11' })).toContainText(`At ${lab}, due`)
+  await expect(page.getByTestId('service').filter({ hasText: '#12' })).not.toContainText(lab)
+
+  // Finishing or cancelling the plan says what is still out, and goes on.
+  await page.goto(`/plans/${planId}`)
+  await expect(page.getByTestId('plan-item').filter({ hasText: '#11' })).toContainText(`At ${lab}, due`)
+  await page.getByRole('button', { name: 'Cancel plan' }).click()
+  await expect(dialog(page).getByTestId('lab-work-left')).toContainText(/Still at the lab: .*#11/)
+  await dialog(page).getByLabel('Reason').fill('Bệnh nhân đổi ý')
+  await dialog(page).getByRole('button', { name: 'Cancel plan' }).click()
+  await expect(page.getByRole('main')).toContainText('Bệnh nhân đổi ý')
+
+  await page.goto(`/patients/${personId}/labo`)
+  await expect(page.getByRole('main')).toContainText('No plan is open to send more.')
+  await plan.getByRole('button', { name: 'Received' }).click()
+  await dialog(page).getByRole('button', { name: 'Record as received' }).click()
+  await expect(plan.getByTestId('lab-order')).toContainText('Back, not fitted yet')
+})
