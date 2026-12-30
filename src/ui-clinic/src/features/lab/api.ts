@@ -67,6 +67,17 @@ export interface LabOrderList {
   late: number
 }
 
+export interface LabCosts extends Lab {
+  /** Orders there now, whatever the span; `late` is part of `held`. */
+  held: number
+  late: number
+  /** Trips in the span that were its own mistake. */
+  redone: number
+  costVnd: number
+  notWritten: number
+  trips: Array<{ orderId: string; planId: string; personId: string; patient: string; items: LabOrderItem[]; number: number; reason: string; sentOn: string; costVnd: number | null }>
+}
+
 export const useLabOrders = ({ planId }: { planId: string }) => useClinic<{ orders: LabOrder[] }>(`/plans/${planId}/lab-orders`)
 export const useLabs = () => useClinic<{ labs: Lab[] }>('/labs')
 

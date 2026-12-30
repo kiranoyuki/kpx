@@ -1,13 +1,15 @@
-/** "Labo": every piece of work at an outside labo, what is late, and what came back and waits for its patient. */
+/** "Labo": every piece of work at an outside labo, what is late, and what came back and waits for its patient. Beside it, what each labo costs. */
 
 import { Button, Pagination, Select } from 'antd'
-import { useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 
 import { useClinic } from '../../shared/desk/api'
 import { Empty, PageHead, Sheet, Waiting } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
+import { useSeesMoney } from '../../shared/role/viewRole'
 import { PlanSearch } from '../planning/PlanSearch'
 import { useLabs, type LabOrderList } from './api'
+import { LabCostsView } from './LabCostsView'
 import { labMessages } from './messages'
 import { OrderTable } from './OrderTable'
 import { useLabForms } from './useLabForms'
@@ -21,9 +23,30 @@ const listAt = (params: URLSearchParams) => ({
   page: /^[1-9]\d{0,5}$/.test(params.get('page') ?? '') ? Number(params.get('page')) : 1,
 })
 
-export function LabPage() {
+export function LabPage({ costs = false }: { costs?: boolean }) {
   const t = useT(labMessages)
   const forms = useLabForms()
+  const seesMoney = useSeesMoney()
+  const now = useClinic<LabOrderList>('/lab-orders').data
+  if (costs && !seesMoney) return <Navigate replace to="/labo" />
+  return (
+    <>
+      <PageHead title={t('title')} sub={now && t(now.late > 0 ? 'summaryLate' : 'summary', { n: now.open, late: now.late })}>
+        <Button type="primary" onClick={() => void forms.sendFor()}>{t('send')}</Button>
+      </PageHead>
+      {seesMoney && (
+        <nav className="k-tabs" aria-label={t('parts')}>
+          <Link to="/labo" aria-current={costs ? undefined : 'page'}>{t('part.orders')}</Link>
+          <Link to="/labo/costs" aria-current={costs ? 'page' : undefined}>{t('part.costs')}</Link>
+        </nav>
+      )}
+      {costs ? <LabCostsView /> : <LabOrders />}
+    </>
+  )
+}
+
+function LabOrders() {
+  const t = useT(labMessages)
   const [params, setParams] = useSearchParams()
   const { show, search, labId, page } = listAt(params)
   const labs = useLabs().data?.labs ?? []
@@ -38,9 +61,6 @@ export function LabPage() {
   }
   return (
     <>
-      <PageHead title={t('title')} sub={list && t(list.late > 0 ? 'summaryLate' : 'summary', { n: list.open, late: list.late })}>
-        <Button type="primary" onClick={() => void forms.sendFor()}>{t('send')}</Button>
-      </PageHead>
       <div className="k-findrow">
         <PlanSearch label={t('search')} value={search} onSearch={(text) => go({ search: text }, true)} />
         <Select aria-label={t('byLab')} value={labId} style={{ width: 190 }} onChange={(id: string) => go({ labId: id })} options={[{ value: '', label: t('everyLab') }, ...labs.map((l) => ({ value: l.id, label: l.name }))]} />

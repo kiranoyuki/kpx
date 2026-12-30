@@ -182,3 +182,50 @@ test('a patient with no open plan has nothing to send yet', async ({ page }) => 
   await dialog(page).getByRole('button', { name: 'Record as sent' }).click()
   await expect(dialog(page)).toBeVisible()
 })
+
+test('what each labo costs, over any days, counted on the day the work was sent; and a labo is added and named again', async ({ page }) => {
+  const { planId, patient, items: [first, second], stamp } = await planWithCrowns(page)
+  const lab = `Labo ${stamp}`
+  await page.goto('/labo')
+  await page.getByRole('navigation', { name: 'Parts of this page' }).getByRole('link', { name: 'Labs and costs' }).click()
+  await page.getByRole('button', { name: 'Add a lab' }).click()
+  await dialog(page).getByLabel('Name of the lab').fill(lab)
+  await dialog(page).getByRole('button', { name: 'Save' }).click()
+  const row = page.getByTestId('lab-costs').filter({ hasText: lab })
+  await expect(row).toContainText('0 đ')
+
+  const { labs } = (await (await page.request.get('/api/clinic/labs', { headers: AS })).json()) as { labs: Array<{ id: string; name: string }> }
+  const labId = labs.find((l) => l.name === lab)?.id
+  await post(page, '/lab-orders', { planId, procedureIds: [first], labId, sentOn: '2025-03-31', dueOn: '2025-04-04', costVnd: 700_000 })
+  await post(page, '/lab-orders', { planId, procedureIds: [second], labId, sentOn: '2025-04-01', dueOn: '2025-04-04' })
+  // From one day to another: only the first was sent by then.
+  await page.goto('/labo/costs?from=2025-03-01&to=2025-03-31')
+  await expect(page.getByRole('main')).toContainText('Costs and redone work in 03/2025, by the day it was sent.')
+  await expect(row).toContainText('700.000 đ')
+  await expect(row).not.toContainText('without a cost')
+  const to = page.getByRole('textbox', { name: 'to', exact: true })
+  await to.click()
+  await to.fill('01/04/2025')
+  await to.press('Enter')
+  await expect(page).toHaveURL(/from=2025-03-01&to=2025-04-01/)
+  await expect(row).toContainText('1 without a cost')
+  await page.getByRole('button', { name: `What was sent to ${lab}` }).click()
+  await expect(page.locator('.k-under li').filter({ hasText: patient })).toHaveCount(2)
+
+  await page.goto('/labo/costs?from=2025-04-02&to=2025-04-01')
+  await expect(page.getByRole('main')).toContainText('The first day is after the last.')
+  await page.getByRole('button', { name: 'This month' }).click()
+  await expect(page.getByRole('button', { name: 'This month' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(row).toContainText('0 đ')
+  await row.getByRole('button', { name: `Change ${lab}` }).click()
+  await dialog(page).getByLabel('Name of the lab').fill(`${lab} mới`)
+  await dialog(page).getByRole('button', { name: 'Save' }).click()
+  await expect(row).toContainText(`${lab} mới`)
+})
+
+test('the doctor has no way to what the labos cost', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('kpx.viewRole', 'Doctor'))
+  await page.goto('/labo/costs')
+  await expect(page).toHaveURL(/\/labo$/)
+  await expect(page.getByRole('link', { name: 'Labs and costs' })).toHaveCount(0)
+})

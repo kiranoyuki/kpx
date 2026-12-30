@@ -14,6 +14,10 @@ export function insertLab(tx: Tx, l: LabRow & { by: string; at: string }): void 
   tx.run(tx.qb.insertInto('lab').values({ id: l.id, name: l.name, phone: l.phone, added_by: l.by, added_at: l.at }))
 }
 
+export function updateLab(tx: Tx, { id, name, phone }: LabRow): void {
+  tx.run(tx.qb.updateTable('lab').set({ name, phone }).where('id', '=', id))
+}
+
 export interface OrderRow {
   id: string
   plan_id: string
@@ -189,4 +193,41 @@ export function insertOrderEvent(tx: Tx, e: NewOrderEvent): void {
     id: e.id, lab_order_id: e.orderId, event: e.event, trip_number: e.tripNumber, lab_id: e.labId, was: e.was ?? null, now: e.now ?? null,
     done_by: e.doneBy, recorded_by: e.recordedBy, recorded_at: e.at,
   }))
+}
+
+export interface SentTripRow {
+  lab_id: string
+  lab_order_id: string
+  plan_id: string
+  person_id: string
+  patient: string
+  number: number
+  reason: string
+  sent_on: string
+  cost_vnd: number | null
+}
+
+/** Every trip sent on a day in this span, first to last. A side left out has no limit. Cancelled orders are not in it. */
+export function tripsSent(tx: Tx, { from, to }: { from: string | null; to: string | null }): SentTripRow[] {
+  let q = tx.qb.selectFrom('lab_trip as t')
+    .innerJoin('lab_order as o', 'o.id', 't.lab_order_id')
+    .innerJoin('treatment_plan as tp', 'tp.id', 'o.treatment_plan_id')
+    .innerJoin('patient_profile as pp', 'pp.id', 'tp.patient_id')
+    .innerJoin('app_user as pu', 'pu.id', 'pp.user_id')
+    .select(['o.lab_id as lab_id', 'o.id as lab_order_id', 'tp.id as plan_id', 'pp.user_id as person_id', 'pu.full_name as patient'])
+    .select(['t.number as number', 't.reason as reason', 't.sent_on as sent_on', 't.cost_vnd as cost_vnd'])
+    .where('o.cancelled_at', 'is', null)
+  if (from !== null) q = q.where('t.sent_on', '>=', from)
+  if (to !== null) q = q.where('t.sent_on', '<=', to)
+  return tx.all<SentTripRow>(q.orderBy('t.sent_on').orderBy('pu.full_name').orderBy('t.number'))
+}
+
+/** How many orders each labo has now, and how many of them are past the day it named. */
+export function heldByLabs(tx: Tx, today: string): Map<string, { held: number; late: number }> {
+  const rows = tx.all<{ lab_id: string; held: number; late: number }>(
+    tx.qb.selectFrom('lab_trip as t').innerJoin('lab_order as o', 'o.id', 't.lab_order_id')
+      .select((eb) => ['o.lab_id as lab_id', eb.fn.countAll<number>().as('held'), sql<number>`sum(t.due_on < ${today})`.as('late')])
+      .where('t.returned_on', 'is', null).where('o.cancelled_at', 'is', null).groupBy('o.lab_id'),
+  )
+  return new Map(rows.map(({ lab_id, held, late }) => [lab_id, { held, late }]))
 }
