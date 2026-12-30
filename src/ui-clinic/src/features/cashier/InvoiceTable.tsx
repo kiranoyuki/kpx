@@ -14,7 +14,7 @@ export function InvoiceTable({ invoices, own = false }: { invoices: readonly Inv
   if (invoices.length === 0) return <Empty>{t('none')}</Empty>
   return (
     <div className="k-scroll">
-      <table className={own ? 'k-tight' : undefined}>
+      <table className={own ? 'k-cards k-tight' : 'k-cards'}>
         <thead><tr><th>{t('col.invoice')}</th><th>{t('col.what')}</th><th className="k-r">{t('col.total')}</th><th className="k-r">{t('col.paid')}</th><th className="k-r">{t('col.left')}</th><th /></tr></thead>
         <tbody>
           {invoices.map((i) => (
@@ -24,9 +24,9 @@ export function InvoiceTable({ invoices, own = false }: { invoices: readonly Inv
                 {i.lines.map((l, n) => <div key={n}>{l.amountVnd < 0 ? t('credit', { what: l.description.replace(/^Credit — /, '') }) : l.description} <span className="k-dim k-num">{money(l.amountVnd)}</span></div>)}
                 <div className="k-sub">{[i.discountVnd > 0 && t('off', { amount: money(i.discountVnd) }), i.vatVnd > 0 && t('vat', { amount: money(i.vatVnd) })].filter(Boolean).join(', ')}</div>
               </td>
-              <td className="k-r k-num">{money(i.totalVnd)}</td>
-              <td className="k-r k-num">{money(i.paidVnd)}</td>
-              <td className="k-r k-num"><b>{i.leftVnd === 0 ? t('settled') : money(i.leftVnd)}</b></td>
+              <td className="k-r k-num" data-label={t('col.total')}>{money(i.totalVnd)}</td>
+              <td className="k-r k-num" data-label={t('col.paid')}>{money(i.paidVnd)}</td>
+              <td className="k-r k-num" data-label={t('col.left')}><b>{i.leftVnd === 0 ? t('settled') : money(i.leftVnd)}</b></td>
               <td className="k-r">
                 {i.leftVnd > 0 && <Button type="primary" onClick={() => void forms.collect(i)}>{t('collect')}</Button>}
                 {i.leftVnd < 0 && <Button onClick={() => forms.refund(i)}>{t('refund')}</Button>}

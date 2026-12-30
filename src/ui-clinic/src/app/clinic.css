@@ -23,8 +23,9 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k h1:focus { outline: none; }
 .k h2 { font-size: 14.5px; font-weight: 650; }
 .k h3 { font-size: 13.5px; font-weight: 600; }
-.k a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--line-2); }
-.k a:hover { text-decoration-color: currentColor; }
+/* A link is blue; a name leading a row or a card is black, and tells it is a link under the pointer. */
+:where(.k, .k-dialog) a { color: var(--ac-2); text-decoration: none; text-underline-offset: 3px; } :where(.k, .k-dialog) a:where(:hover) { text-decoration: underline; }
+:where(.k) :is(b, h1, h2, h3) > a, :where(.k) a:has(> b) { color: inherit; }
 .k :focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
 .k-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .k-dim { color: var(--ink-3); } .k-sub { color: var(--ink-2); font-size: 13px; } .k-bad { color: var(--bad); } .k-strike { text-decoration: line-through; color: var(--ink-3); }
@@ -65,7 +66,9 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-main { padding: 16px 20px 56px; min-width: 0; max-width: 1480px; width: 100%; }
 .k-head { display: flex; flex-wrap: wrap; gap: 12px 20px; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
 .k-head > div:first-child { min-width: 0; }
-.k-back { display: inline-block; font-size: 13px; color: var(--ink-2); margin-bottom: 4px; }
+.k-back { display: inline-flex; align-items: center; gap: 7px; font-weight: 550; margin-bottom: 4px; } .k-back::before { content: ''; width: 7px; height: 7px; margin-left: 3px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(45deg); }
+.k-face { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--soft); color: var(--ac-2); font-size: 11.5px; font-style: normal; font-weight: 650; } .k-face::before { content: attr(data-letters); }
+.k-named { display: flex; align-items: center; gap: 11px; min-width: 0; } .k-named > div { min-width: 0; }
 .k-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .k-stack { display: grid; gap: 12px; min-width: 0; }
 .k-split { display: grid; grid-template-columns: minmax(0, 1fr) 336px; gap: 12px; align-items: start; }
@@ -80,14 +83,14 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-list > li + li { border-top: 1px solid var(--line); }
 .k-list > li > div:first-child { flex: 1 1 220px; min-width: 0; }
 
-.k-btn { border: 1px solid var(--line-2); background: var(--paper); border-radius: 6px; padding: 6px 11px; font-weight: 550; cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-block; line-height: 18px; min-height: 32px; }
+.k-btn { border: 1px solid var(--line-2); background: var(--paper); border-radius: 6px; padding: 6px 11px; font-weight: 550; cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-block; line-height: 18px; min-height: 32px; color: inherit; } .k-btn:hover { text-decoration: none; }
 .k-btn:hover { border-color: var(--ink-3); background: var(--sunk); }
 .k-btn.k-main { background: var(--ac); border-color: var(--ac); color: #fff; }
 .k-btn.k-main:hover { background: var(--ac-2); }
 .k-btn.k-danger { color: var(--bad); }
 .k-btn[disabled] { opacity: .5; cursor: not-allowed; }
-.k-link { border: 0; background: none; padding: 4px 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; color: var(--ink-2); }
-.k-link:hover { color: var(--ink); text-decoration-color: currentColor; } .k-link.k-bad { color: var(--bad); }
+.k-link { border: 0; background: none; padding: 4px 0; cursor: pointer; text-underline-offset: 3px; color: var(--ac-2); }
+.k-link:hover { text-decoration: underline; } .k-link.k-bad { color: var(--bad); }
 
 .k-who { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .k-stamp { font-style: normal; font-size: 11px; font-weight: 700; line-height: 1; width: 24px; height: 20px; display: inline-grid; place-items: center; border-radius: 4px; border: 1.5px solid currentColor; flex: none; }
@@ -114,14 +117,15 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-meter { display: flex; gap: 2px; width: 92px; margin-top: 6px; }
 .k-meter i { height: 6px; flex: 1; background: var(--line); border-radius: 1px; } .k-meter i.k-on { background: var(--good); } .k-meter i.k-now { background: var(--bs); }
 
-.k-tabs { display: flex; gap: 4px; overflow-x: auto; margin-bottom: 14px; padding: 2px; }
-.k-tabs button, .k-tabs a { border: 1px solid transparent; background: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; color: var(--ink-2); white-space: nowrap; font-weight: 500; text-decoration: none; }
-.k-tabs [aria-pressed=true], .k-tabs [aria-current] { background: var(--paper); border-color: var(--line-2); color: var(--ink); }
+.k-tabs, .k-whoshow { display: flex; gap: 2px; width: fit-content; max-width: 100%; overflow-x: auto; padding: 3px; border-radius: 8px; background: #eceef2; } .k-tabs { margin-bottom: 12px; }
+:is(.k-tabs, .k-whoshow) :is(button, a) { border: 0; background: none; font: inherit; font-weight: 550; line-height: 20px; padding: 3px 11px; border-radius: 6px; cursor: pointer; color: var(--ink-2); white-space: nowrap; text-decoration: none; } :is(.k-tabs, .k-whoshow) :is(button, a):hover { color: var(--ink); text-decoration: none; }
+:is(.k-tabs, .k-whoshow) :is([aria-pressed=true], [aria-current]) { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgb(20 25 40 / .16); }
 /* A patient's card, with the tabs of their page in its foot. */
-.k-patient { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); margin: 8px 0 16px; overflow: hidden; }
-.k-patient > div { display: flex; flex-wrap: wrap; gap: 14px 32px; justify-content: space-between; align-items: center; padding: var(--x); }
-.k-patient > .k-tabs { margin: 0; padding: 8px 10px; background: var(--sunk); border-top: 1px solid var(--line); flex-wrap: wrap; }
-.k-patient > .k-tabs a { padding-inline: 8px; }
+.k-patient { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); margin: 8px 0 12px; overflow: hidden; } .k-patient .k-face { width: 42px; height: 42px; font-size: 15px; } .k-allergy { white-space: normal; }
+.k-patient > div { display: flex; flex-wrap: wrap; gap: 14px 32px; justify-content: space-between; align-items: center; padding: 11px var(--x); }
+/* These are a page each, so they look like tabs of the card, not like a choice beside a list. */
+.k-patient > .k-tabs { width: auto; margin: 0; padding: 0 5px; gap: 0 4px; border-radius: 0; background: none; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.k-patient > .k-tabs a { padding: 8px 9px 6px; border-radius: 0; border-bottom: 3px solid transparent; } .k-patient > .k-tabs a:hover { border-color: var(--line-2); } .k-patient > .k-tabs [aria-current], .k-patient > .k-tabs [aria-current]:hover { background: none; box-shadow: none; color: var(--ac-2); border-color: var(--ac); }
 .k-figures { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; } .k-figures dt { font-size: 13px; color: var(--ink-3); } .k-figures dd { margin: 0; font-weight: 650; font-size: 15px; }
 .k tr.k-opens { cursor: pointer; } .k tr.k-opens:hover > td { background: var(--sunk); } .k tr.k-opens > td:first-child { position: relative; padding-left: 48px; }
 .k-arrow { position: absolute; left: 10px; top: 8px; width: 32px; height: 32px; border: 0; border-radius: 6px; background: none; color: var(--ink-2); cursor: pointer; display: grid; place-items: center; } .k-arrow:hover { background: var(--line); }
@@ -130,9 +134,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-search { width: min(320px, 100%); } .k-search.k-long { width: min(420px, 100%); }
 /* Who is here: the filter beside the search, the label beside a name, and those with no open plan under the list. */
 .k-findrow { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 14px; } .k-oneline { white-space: nowrap; }
-.k-whoshow { display: inline-flex; border: 1px solid var(--line-2); border-radius: 8px; background: var(--paper); padding: 2px; }
-.k-whoshow button { border: 0; background: none; color: var(--ink-2); font: inherit; font-weight: 500; padding: 4px 11px; border-radius: 6px; cursor: pointer; white-space: nowrap; } .k-whoshow button:hover { background: var(--sunk); color: var(--ink); } .k-whoshow button[aria-pressed=true] { background: var(--ac); color: #fff; }
-.k-wherenow { display: inline-block; border: 1px solid var(--ink-3); border-radius: 4px; padding: 0 7px; margin-left: 4px; font-size: 12px; line-height: 19px; font-weight: 600; white-space: nowrap; }
+.k-wherenow { display: inline-block; border-radius: 5px; padding: 0 7px; margin-left: 4px; font-size: 12px; line-height: 20px; font-weight: 600; white-space: nowrap; background: var(--good-bg); color: var(--good); } .k-at-Waiting { background: var(--warn-bg); color: var(--warn); } .k-at-InChair { background: var(--soft); color: var(--ac-2); } .k-row > .k-wherenow { margin: 0; } a + .k-st { margin-left: 6px; }
 .k-alsohere { border-top: 1px solid var(--line); background: var(--sunk); border-radius: 0 0 var(--r) var(--r); } .k-alsohere > p { padding: 12px var(--x) 0; font-size: 13px; font-weight: 550; color: var(--ink-2); } .k-alsohere .k-list > li { padding: 9px var(--x); }
 .k-pages { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; min-height: 52px; padding: 9px var(--x); border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
 
@@ -158,7 +160,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-led time { font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 
 .k-days { display: grid; grid-template-columns: repeat(7, minmax(76px, 1fr)); gap: 6px; margin-bottom: 14px; overflow-x: auto; padding: 2px; }
-.k-days a { text-decoration: none; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.k-days a { color: inherit; text-decoration: none; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
 .k-days a[aria-current] { background: var(--ac); color: #fff; border-color: var(--ac); } .k-days a[aria-current] .k-dim { color: #dfe6fb; }
 .k-cal { display: grid; grid-template-columns: 48px repeat(4, minmax(150px, 1fr)); min-width: 700px; }
 .k-cal .k-top { padding: 10px; font-weight: 600; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); } .k-cal .k-top small { display: block; font-weight: 400; color: var(--ink-3); }
@@ -310,7 +312,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 
 /* Pictures: tiles, the window that adds them, and one of them large. */
 .k-piccount { color: var(--ink-3); font-weight: 500; margin-left: 2px; }
-.k-tabs.k-picfilter { margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.k-tabs.k-picfilter { margin: 10px var(--x) 0; }
 .k-picrecord { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 12px var(--x); background: var(--sunk); border-bottom: 1px solid var(--line); } section + section > .k-picrecord { border-top: 1px solid var(--line); }
 .k .k-picrecord h3 { font-size: 15px; font-weight: 650; } .k-picrecord em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--ink-2); } .k-picrecord span, .k-picrecord a { font-size: 13px; color: var(--ink-3); } .k .k-picrecord a { margin-left: auto; color: var(--ink-2); }
 .k-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 16px 14px; padding: var(--x); }
@@ -410,3 +412,11 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 }
 /* Last, so that they hold over the edges set above. */
 @media (max-width: 760px) { .k-main { padding: 14px 14px 40px; } .k-savebar { margin: 16px -14px -40px; padding: 12px 14px; } }
+/* On a phone a row of a list is a card: who or what on top, then each figure beside its name. */
+@media (max-width: 760px) {
+  .k .k-cards, .k .k-cards :is(tbody, tr, td) { display: block; } .k .k-cards thead { display: none; } .k .k-cards tr { padding: 10px var(--x); } .k .k-cards tr + tr, .k .k-cards tbody + tbody { border-top: 1px solid var(--line); }
+  .k .k-cards td { border: 0; padding: 3px 0; text-align: left; } .k .k-cards td:empty { display: none; } .k .k-cards td.k-r > .k-row { justify-content: flex-start !important; } .k .k-cards .k-oneline { white-space: normal; }
+  .k .k-cards td[data-label] { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 6px; text-align: right; } .k .k-cards td[data-label]::before { content: attr(data-label); flex: 1 0 auto; margin-right: 8px; text-align: left; color: var(--ink-3); font-size: 13px; }
+  .k .k-cards tr.k-opens { position: relative; padding-left: 48px; } .k .k-cards tr.k-opens > td:first-child { position: static; padding-left: 0; } .k .k-cards tr.k-under { padding: 0; }
+  .k-head .k-row { width: 100%; } .k-head .k-row > .ant-btn { flex: 1; } .k-findrow > .k-search { width: 100%; }
+}

@@ -52,6 +52,12 @@ export function When({ date, time }: { date: string; time: string }) {
   return <span className="k-num">{date === todayHere() ? t('today') : dayOf(date)} {time}</span>
 }
 
+/** Two letters of a name, "LA" for Nguyễn Thị Lan Anh, to find a row by eye. Only drawn: the name beside it is what is read. */
+export function Face({ name }: { name: string }) {
+  const letters = name.trim().split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(-2).map((w) => w.charAt(0).toUpperCase()).join('')
+  return <i className="k-face" data-letters={letters} aria-hidden="true" />
+}
+
 export const PatientLink = ({ id, name }: { id: string; name: string }) => <Link to={`/patients/${id}`}>{name}</Link>
 
 /** Back to where the role starts: Patients for the doctor, Today for the others. */

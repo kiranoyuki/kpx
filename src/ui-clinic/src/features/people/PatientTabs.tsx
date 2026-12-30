@@ -82,7 +82,7 @@ export function AppointmentsTab({ personId, patient, appointments }: { personId:
     <Sheet title={t('appointments')} extra={<Button type="primary" onClick={() => void book({ personId, patient })}>{t('book')}</Button>}>
       {appointments.length === 0 ? <Empty>{t('noAppointments')}</Empty> : (
         <div className="k-scroll">
-          <table>
+          <table className="k-cards">
             <thead><tr><th>{t('col.time')}</th><th>{t('col.service')}</th><th>{t('col.people')}</th><th>{t('col.chair')}</th><th>{t('col.status')}</th></tr></thead>
             <tbody>
               {appointments.map((a) => {

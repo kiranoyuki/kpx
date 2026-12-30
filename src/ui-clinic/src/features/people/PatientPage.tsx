@@ -12,7 +12,7 @@ import { useClinic, type Appointment, type InvoiceSummary, type LedgerEntry, typ
 import { allergyOf, money } from '../../shared/desk/format'
 import { EVERYONE } from '../../shared/desk/Here'
 import { deskMessages } from '../../shared/desk/messages'
-import { BackLink, Empty, Sheet, Waiting, When } from '../../shared/desk/parts'
+import { BackLink, Empty, Face, Sheet, Waiting, When } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
 import { InvoiceTable } from '../cashier/InvoiceTable'
@@ -60,7 +60,6 @@ export function PatientPage() {
 function OnePatient({ personId }: { personId: string }) {
   const { tooth } = useParams()
   const at = useLocation().pathname.split('/')[3] ?? ''
-  const d = useT(deskMessages)
   const query = useClinic<Patient>(`/desk/patients/${personId}`)
   const plans = useClinic<{ plans: PlanEntry[] }>(`/patients/${personId}/plans`)
   const chart = useChart(personId)
@@ -73,11 +72,9 @@ function OnePatient({ personId }: { personId: string }) {
   if (query.data === undefined) return <Waiting query={query} />
 
   const p = query.data
-  const allergy = allergyOf(p.allergies)
   return (
     <>
       <Card patient={p} plans={plans} chart={chart.data} orders={orders.data?.orders ?? []} tabs={tabs} tab={tab} />
-      {allergy !== null && <p className="k-notice k-red" style={{ marginBottom: 16 }}>{d('allergy', { what: allergy })}</p>}
       {tab === 'all' && <Overview patient={p} plans={plans} chart={chart} />}
       {tab === 'health' && <div className="k-stack"><HealthSheet personId={p.id} /><SurveySheet personId={p.id} /></div>}
       {tab === 'record' && <TeethTab personId={p.id} plans={plans} tooth={tooth} />}
@@ -96,6 +93,8 @@ function Card({ patient: p, plans, chart, orders, tabs, tab }: { patient: Patien
   const t = useT(patientMessages)
   const r = useT(recordMessages)
   const l = useT(labMessages)
+  const d = useT(deskMessages)
+  const allergy = allergyOf(p.allergies)
   const seesMoney = useSeesMoney()
   useEffect(() => { document.title = `${p.fullName} · KPX` }, [p.fullName])
   // On a phone the row of tabs is wider than the screen: the open one is brought into view.
@@ -119,10 +118,10 @@ function Card({ patient: p, plans, chart, orders, tabs, tab }: { patient: Patien
       <BackLink to={`/patients?${EVERYONE}=1`} label={t('all')} />
       <section className="k-patient">
         <div>
-          <div>
-            <div className="k-row"><h1>{p.fullName}</h1>{p.inClinic && <span className="k-wherenow">{t('here')}</span>}</div>
+          <div className="k-named"><Face name={p.fullName} /><div>
+            <div className="k-row"><h1>{p.fullName}</h1>{p.inClinic && <span className="k-wherenow k-at-here">{t('here')}</span>}{allergy !== null && <span className="k-flag k-red k-allergy">{d('allergy', { what: allergy })}</span>}</div>
             <div className="k-sub"><a href={`tel:${p.phone}`}>{p.phone}</a>{p.dateOfBirth !== null && `, ${t('born', { year: p.dateOfBirth.slice(0, 4) })}`}{p.referralSource !== null && `, ${t('source', { source: p.referralSource })}`}</div>
-          </div>
+          </div></div>
           {seesMoney && (
             <dl className="k-figures" data-testid="figures">
               {figures.map(([label, n]) => <div key={label}><dt>{label}</dt><dd className={label === t('owes') && p.owedVnd > 0 ? 'k-num k-bad' : 'k-num'}>{n === undefined ? '…' : money(n)}</dd></div>)}
