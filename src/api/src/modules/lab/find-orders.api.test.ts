@@ -96,6 +96,10 @@ describe('when the patient comes next', () => {
     expect(await next(t)).toEqual([null, false])
     book(t, 'a-2', '2026-09-12T09:00', 'pr-08')
     expect(await next(t)).toEqual(['2026-09-12T09:00', true])
+    expect((await list(t)).orders[0].nextVisitId).toBe('a-2')
+    // What a new order is held against: every visit ahead, with what it was booked for.
+    const person = t.row("SELECT pp.user_id AS id FROM treatment_plan p JOIN patient_profile pp ON pp.id = p.patient_id WHERE p.id = 'tp-03'").id
+    expect((await t.get(`/patients/${person}/lab-orders`))[1]).toMatchObject({ visits: [{ at: '2026-09-08T09:00', procedureId: 'pr-07' }, { at: '2026-09-12T09:00', procedureId: 'pr-08' }] })
     await t.post(`/lab-orders/${id}/receive`, { returnedOn: '2026-09-04' })
     expect(await next(t)).toEqual(['2026-09-12T09:00', false])
   })

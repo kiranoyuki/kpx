@@ -42,6 +42,7 @@ export interface LabOrder {
   cancelReason: string | null
   /** While it is open: when the patient comes next, unless that was booked for some other service. Clinic time. */
   nextVisit: string | null
+  nextVisitId: string | null
   /** They come before the labo delivers. */
   missesVisit: boolean
 }
@@ -77,18 +78,28 @@ export function toLabOrders(t: Tx, rows: readonly OrderRow[], today: string): La
       trips: own.map((x) => ({ number: x.number, reason: x.reason, instructions: x.instructions, sentOn: x.sent_on, dueOn: x.due_on, returnedOn: x.returned_on, costVnd: x.cost_vnd })),
       costVnd: own.reduce((sum, x) => sum + (x.cost_vnd ?? 0), 0), costMissing: own.some((x) => x.cost_vnd === null),
       fittedOn: row.fitted_on, cancelReason: row.cancel_reason,
-      nextVisit: next?.scheduled_at ?? null, missesVisit: next !== undefined && missesVisit(state, last, next.scheduled_at.slice(0, 10)),
+      nextVisit: next?.scheduled_at ?? null, nextVisitId: next?.id ?? null, missesVisit: next !== undefined && missesVisit(state, last, next.scheduled_at.slice(0, 10)),
     }]
   })
 }
 
-/** One plan's orders, or one patient's: those still open first, then by the day they last went to the labo, the latest first. */
-export function getLabOrders(tx: Transactor, clock: Clock, of: { planId: string } | { personId: string }): { orders: LabOrder[] } {
-  return tx.read((t) => {
-    const sentLast = (o: LabOrder) => o.trips.at(-1)?.sentOn ?? ''
-    const orders = toLabOrders(t, ordersWhere(t, of), clinicDateOf(clock.now()))
-    return { orders: orders.sort((a, b) => Number(isOpenOrder(b.state)) - Number(isOpenOrder(a.state)) || sentLast(b).localeCompare(sentLast(a))) }
-  })
+/** Those still open first, then by the day they last went to the labo, the latest first. */
+function ordersOf(t: Tx, of: { planId: string } | { personId: string }, today: string): LabOrder[] {
+  const sentLast = (o: LabOrder) => o.trips.at(-1)?.sentOn ?? ''
+  return toLabOrders(t, ordersWhere(t, of), today)
+    .sort((a, b) => Number(isOpenOrder(b.state)) - Number(isOpenOrder(a.state)) || sentLast(b).localeCompare(sentLast(a)))
+}
+
+export const getPlanLabOrders = (tx: Transactor, clock: Clock, planId: string): { orders: LabOrder[] } =>
+  tx.read((t) => ({ orders: ordersOf(t, { planId }, clinicDateOf(clock.now())) }))
+
+/** One patient's orders, and their visits ahead with the service each was booked for: work sent now should be back by then. */
+export function getPatientLabOrders(tx: Transactor, clock: Clock, personId: string): { orders: LabOrder[]; visits: Array<{ at: string; procedureId: string | null }> } {
+  const today = clinicDateOf(clock.now())
+  return tx.read((t) => ({
+    orders: ordersOf(t, { personId }, today),
+    visits: visitsAhead(t, [personId], today).map((v) => ({ at: v.scheduled_at, procedureId: v.procedure_id })),
+  }))
 }
 
 export const getLabs = (tx: Transactor): { labs: LabRow[] } => tx.read((t) => ({ labs: labs(t) }))

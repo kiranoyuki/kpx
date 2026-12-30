@@ -10,6 +10,7 @@ import { Status } from '../../shared/desk/parts'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useLanguage } from '../../shared/i18n/language'
 import { useT } from '../../shared/i18n/messages'
+import { LabAtVisit } from '../lab/LabAtVisit'
 import { calendarMessages } from './deskMessages'
 import { useBooking } from './useBooking'
 
@@ -54,6 +55,7 @@ export function useAppointmentForms() {
           <div>{aboutOf(a)}</div>
           <div>{longDay(a.date, language)}, {a.time}–{timeOf(minutesOf(a.time) + a.durationMinutes)}, {a.chair ?? t('noChair')}, {a.doctor}</div>
           <div><Status of="appt" value={a.status} />{a.planId !== null && <> <Link to={`/plans/${a.planId}`}>{t('seePlan')}</Link></>}</div>
+          <LabAtVisit visitId={a.id} />
         </>
       ),
       fields: movable ? [

@@ -15,6 +15,7 @@ import { PatientRecord } from '../clinical/PatientRecord'
 import { NewRecordDialog } from '../clinical/RecordHead'
 import { inUseOf, namesWithNew, recordName, recordPath, startRecord } from '../clinical/records'
 import { SessionsDone } from '../clinical/SessionsDone'
+import { LabAtVisit } from '../lab/LabAtVisit'
 import { LedgerList } from '../ledger/LedgerList'
 import { ledgerMessages } from '../ledger/messages'
 import { isLive, openPlanOf } from '../planning/openPlan'
@@ -89,7 +90,7 @@ export function AppointmentsTab({ personId, patient, appointments }: { personId:
                 return (
                   <tr key={a.id} data-testid="appointment-row">
                     <td><button type="button" className="k-link" style={{ padding: 0 }} onClick={() => void forms.openOn(a.date, a.id)}><When date={a.date} time={a.time} /></button><div className="k-sub">{t('minutes', { n: a.durationMinutes })}</div></td>
-                    <td>{about}{a.notes !== null && a.notes !== about && <div className="k-sub">{a.notes}</div>}</td>
+                    <td>{about}{a.notes !== null && a.notes !== about && <div className="k-sub">{a.notes}</div>}<LabAtVisit visitId={a.id} /></td>
                     <td><Whos people={[{ role: 'Doctor', name: a.doctor }, ...(a.assistant === null ? [] : [{ role: 'Assistant' as const, name: a.assistant }])]} /></td>
                     <td>{a.chair ?? <span className="k-dim">{t('noChair')}</span>}</td>
                     <td><Status of="appt" value={a.status} /></td>

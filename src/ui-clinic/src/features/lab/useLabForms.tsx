@@ -6,7 +6,7 @@ import { dayOf, todayHere } from '../../shared/desk/format'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
 import { isLive } from '../planning/openPlan'
-import { isOpenOrder, lastTrip, mayCost, type Lab, type LabOrder } from './api'
+import { isOpenOrder, lastTrip, mayCost, type Lab, type LabOrder, type VisitAhead } from './api'
 import { labMessages } from './messages'
 import { useLabWords } from './useLabWords'
 
@@ -49,10 +49,19 @@ export function useLabForms() {
     const only = free.length === 1 ? free[0]?.value : undefined
     return { only, field: { kind: 'boxes', name: 'procedureIds', label: t('services'), options, value: only, hint: options.length === 0 ? t('noServices') : undefined, warns: true } }
   }
-  const tripFields = (labs: readonly Lab[], v: Values): (Field | false)[] => [
+  const visitsOf = async (personId: string) => (await read<{ visits: VisitAhead[] }>(`/patients/${personId}/lab-orders`)).visits
+  /** The day typed is not before the patient's next visit. One booked for some other service is passed over, as the API does. */
+  const clash = (visits: readonly VisitAhead[], v: Values, items: readonly string[]): Field | false => {
+    const due = text(v['dueOn'])
+    const next = visits.find((x) => x.procedureId === null || items.includes(x.procedureId))
+    if (due === undefined || next === undefined || due < next.at.slice(0, 10)) return false
+    return { kind: 'node', node: <p className="k-notice" role="status">{t('clash', { visit: `${dayOf(next.at)} ${next.at.slice(11, 16)}`, due: dayOf(due) })}</p> }
+  }
+  const tripFields = (labs: readonly Lab[], v: Values, visits: readonly VisitAhead[]): (Field | false)[] => [
     ...labFields(labs, text(v['labId'])),
     { kind: 'date', name: 'sentOn', label: t('sentOn'), half: true, value: todayHere(), to: todayHere() },
     { kind: 'date', name: 'dueOn', label: t('dueOn'), half: true, from: text(v['sentOn']) },
+    clash(visits, v, list(v['procedureIds'])),
     { kind: 'area', name: 'instructions', label: t('instructions'), optional: true },
     seesMoney && { kind: 'money', name: 'costVnd', label: t('cost'), half: true, optional: true, hint: t('costLater') },
     { kind: 'who', role: 'Assistant', name: 'doneBy', label: t('doneBy') },
@@ -62,11 +71,11 @@ export function useLabForms() {
   return {
     /** `orders`: the plan's, so a service already on one is not offered again. */
     send: async (plan: PlanPageData, orders: readonly LabOrder[]) => {
-      const { labs } = await read<{ labs: Lab[] }>('/labs')
+      const [{ labs }, visits] = await Promise.all([read<{ labs: Lab[] }>('/labs'), visitsOf(plan.personId)])
       const items = toSend({ plan, orders })
       ask({
         title: t('send'), ok: t('sendOk'), done: t('sent'), intro: <><b>{plan.patientName}</b>, {plan.title}</>,
-        fields: (v) => [items.field, ...tripFields(labs, v)],
+        fields: (v) => [items.field, ...tripFields(labs, v, visits)],
         submit: (v) => sendOne(plan.id, v),
       })
     },
@@ -76,6 +85,7 @@ export function useLabForms() {
       const [{ labs }, { patients }] = await Promise.all([read<{ labs: Lab[] }>('/labs'), person === undefined ? read<{ patients: PatientEntry[] }>('/desk/patients') : { patients: [] }])
       let plans: PlanEntry[] | undefined
       let items: ReturnType<typeof toSend> | undefined
+      let visits: VisitAhead[] = []
       /** The last thing asked for: an answer about an earlier choice comes too late. */
       let latest: string | undefined
       const choosePlan = async (id: string | undefined, set: (patch: Values) => void) => {
@@ -92,10 +102,13 @@ export function useLabForms() {
         latest = id
         plans = undefined
         items = undefined
+        visits = []
         set({ planId: undefined, procedureIds: undefined })
-        const all = (await read<{ plans: PlanEntry[] }>(`/patients/${id}/plans`)).plans.filter(isLive)
+        const [{ plans: every }, ahead] = await Promise.all([read<{ plans: PlanEntry[] }>(`/patients/${id}/plans`), visitsOf(id)])
         if (latest !== id) return
+        const all = every.filter(isLive)
         plans = all
+        visits = ahead
         await choosePlan(all.length === 1 ? all[0]?.id : undefined, set)
       }
       if (person !== undefined) await choosePerson(person.id, () => undefined)
@@ -105,7 +118,7 @@ export function useLabForms() {
           person === undefined && { kind: 'select', name: 'personId', label: t('patient'), blank: t('choosePatient'), options: patients.map((p) => ({ value: p.id, label: `${p.fullName}, ${p.phone}` })) },
           (person !== undefined || text(v['personId']) !== undefined) && { kind: 'select', name: 'planId', label: t('plan'), blank: t('choosePlan'), value: plans?.length === 1 ? plans[0]?.id : undefined, options: (plans ?? []).map((p) => ({ value: p.id, label: p.title })), hint: plans?.length === 0 ? t('noPlan') : undefined, warns: true },
           items?.field,
-          ...tripFields(labs, v),
+          ...tripFields(labs, v, visits),
         ],
         onChange: (changed, _, set) => {
           const [person, plan] = [text(changed['personId']), text(changed['planId'])]
@@ -130,8 +143,9 @@ export function useLabForms() {
       })
     },
 
-    sendAgain: (o: LabOrder) => {
+    sendAgain: async (o: LabOrder) => {
       const trip = lastTrip(o)
+      const visits = await visitsOf(o.personId)
       ask({
         title: t('againTitle'), ok: t('againOk'), done: t('againDone'), intro: <>{about(o)}<br />{t('againIntro', { lab: o.lab.name, n: o.trips.length })}</>,
         fields: (v) => [
@@ -139,6 +153,7 @@ export function useLabForms() {
           { kind: 'area', name: 'instructions', label: t('againWhat') },
           { kind: 'date', name: 'sentOn', label: t('sentOn'), half: true, value: todayHere(), from: o.fittedOn ?? trip.returnedOn ?? trip.sentOn, to: todayHere() },
           { kind: 'date', name: 'dueOn', label: t('dueOn'), half: true, from: text(v['sentOn']) },
+          clash(visits, v, o.items.map((i) => i.id)),
           seesMoney && v['reason'] === 'ClinicFault' && { kind: 'money', name: 'costVnd', label: t('extraCost'), half: true, optional: true, hint: t('extraHint') },
           { kind: 'who', role: 'Assistant', name: 'doneBy', label: t('doneBy') },
         ],

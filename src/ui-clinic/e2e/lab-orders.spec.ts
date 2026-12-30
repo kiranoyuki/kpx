@@ -273,3 +273,48 @@ test("a patient's own work at the labos: on their tab, beside each service, and 
   await dialog(page).getByRole('button', { name: 'Record as received' }).click()
   await expect(plan.getByTestId('lab-order')).toContainText('Back, not fitted yet')
 })
+
+test('a visit that comes before its work says so everywhere, and Today says which labo to call', async ({ page }) => {
+  const { planId, personId, patient, items, stamp } = await planWithCrowns(page)
+  const lab = `Labo ${stamp}`
+  const slot = (await (await page.request.get(`/api/clinic/desk/free-slot?doctorId=st-doc04&durationMinutes=30&from=${clinicDay(3)}&personId=${personId}`, { headers: AS })).json()) as { date: string; time: string }
+  await post(page, '/appointments', { personId, doctorId: 'st-doc04', durationMinutes: 30, date: slot.date, time: slot.time, notes: `Gắn răng ${stamp}` })
+  const comes = Math.round((Date.parse(slot.date) - Date.parse(clinicDay(0))) / 86_400_000)
+
+  // Sending: due before the visit there is nothing to say, due that day it may be too late.
+  await page.goto(`/plans/${planId}`)
+  await page.getByRole('button', { name: 'Send to a lab' }).click()
+  await setDay(page, 'The lab delivers on', comes - 1)
+  await expect(dialog(page)).not.toContainText('may not be there in time')
+  await setDay(page, 'The lab delivers on', comes)
+  await expect(dialog(page).getByRole('status')).toContainText(`${slot.time}. Delivered on`)
+  await dialog(page).getByRole('button', { name: 'Close' }).last().click()
+
+  const { id } = await post(page, '/lab-orders', { planId, procedureIds: items, labName: lab, labPhone: `028${stamp}`, sentOn: clinicDay(-9), dueOn: clinicDay(-2) })
+  await page.goto(`/patients/${personId}/appointments`)
+  await expect(page.getByTestId('lab-missing')).toContainText(`Lab not delivered ${lab}, due`)
+  await page.goto(`/calendar?date=${slot.date}`)
+  const booked = page.getByRole('button', { name: patient })
+  await expect(booked).toContainText('Awaiting lab')
+  await booked.click()
+  await expect(dialog(page).getByTestId('lab-missing')).toContainText(lab)
+
+  await page.goto('/')
+  const todo = page.getByTestId('todo').filter({ hasText: lab })
+  await expect(todo).toContainText(`Call ${lab}, 028${stamp}: 2 days late`)
+  await expect(todo).toContainText(patient)
+  await todo.getByRole('button', { name: 'Received' }).click()
+  await dialog(page).getByRole('button', { name: 'Record as received' }).click()
+  await expect(todo).toHaveCount(0)
+
+  // Back for the visit; sent again, it may be too late again.
+  await page.goto(`/patients/${personId}/appointments`)
+  await expect(page.getByTestId('appointment-row')).toContainText(`Back from ${lab}`)
+  await expect(page.getByTestId('lab-missing')).toHaveCount(0)
+  await page.goto(`/plans/${planId}`)
+  await page.getByRole('button', { name: 'Send again' }).click()
+  await setDay(page, 'The lab delivers on', comes + 1)
+  await expect(dialog(page).getByRole('status')).toContainText('may not be there in time')
+  await dialog(page).getByRole('button', { name: 'Close' }).last().click()
+  await post(page, `/lab-orders/${id}/fit`, { fittedOn: clinicDay(0) })
+})

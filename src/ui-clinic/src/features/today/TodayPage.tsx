@@ -5,13 +5,18 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useToday, type Today, type VisitCard } from '../../shared/desk/api'
-import { allergyOf, longDay, money } from '../../shared/desk/format'
+import { allergyOf, dayOf, longDay, money } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { Empty, PageHead, PatientLink, Sheet, Waiting, Who, Whos } from '../../shared/desk/parts'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useLanguage } from '../../shared/i18n/language'
 import { useT } from '../../shared/i18n/messages'
 import { useMoneyForms } from '../cashier/useMoneyForms'
+import { useOpenOrders } from '../lab/api'
+import { LabAtVisit } from '../lab/LabAtVisit'
+import { labMessages } from '../lab/messages'
+import { useLabForms } from '../lab/useLabForms'
+import { useLabWords } from '../lab/useLabWords'
 import { SurveyLine } from '../people/SurveyLine'
 import { calendarMessages } from '../scheduling/deskMessages'
 import { useAppointmentForms } from '../scheduling/useAppointmentForms'
@@ -23,12 +28,16 @@ import { useVisitForms } from './useVisitForms'
 export function TodayPage() {
   const t = useT(todayMessages)
   const c = useT(calendarMessages)
+  const l = useT(labMessages)
   const language = useLanguage()
   const query = useToday()
   const visits = useVisitForms()
   const appointments = useAppointmentForms()
   const stock = useStockForms()
   const book = useBooking()
+  const lab = useLabForms()
+  const labWords = useLabWords()
+  const late = (useOpenOrders().data?.orders ?? []).filter((o) => o.state === 'Late')
   const nameOf = useServiceName()
   if (query.data === undefined) return <><PageHead title={t('title')} /><Waiting query={query} /></>
   const day = query.data
@@ -43,6 +52,10 @@ export function TodayPage() {
     )
   }
   const todo: Array<[string, ReactNode, ReactNode, ReactNode]> = [
+    ...late.map((o): [string, ReactNode, ReactNode, ReactNode] => [
+      o.id, <>{l(o.lab.phone === null ? 'callNoPhone' : 'call', { lab: o.lab.name, phone: o.lab.phone ?? '' })} <b className="k-bad">{l('lateBy', { n: o.daysLate })}</b></>,
+      <><PatientLink id={o.personId} name={o.patient} />, {labWords.work(o)}{o.nextVisit !== null && `. ${l('visitOn', { visit: `${dayOf(o.nextVisit)} ${o.nextVisit.slice(11, 16)}` })}`}</>, <Button onClick={() => lab.receive(o)}>{l('receive')}</Button>,
+    ]),
     ...day.requests.map((r): [string, ReactNode, ReactNode, ReactNode] => [r.id, t('request', { what: nameOf(r.service, r.serviceVi) || r.note || c('consultation') }), `${r.fullName}, ${longDay(r.preferredDate, language)}, ${c.value('period', r.preferredPeriod)}`, <Button onClick={() => appointments.bookRequest(r)}>{t('book')}</Button>]),
     ...day.followUps.map((f): [string, ReactNode, ReactNode, ReactNode] => [f.id, f.title, <PatientLink id={f.personId} name={f.patient} />, <Button onClick={() => visits.called(f, day.today)}>{t('logCall')}</Button>]),
     ...day.lowStock.map((i): [string, ReactNode, ReactNode, ReactNode] => [i.id, t(i.onHand > 0 ? 'low' : 'out', { name: i.name }), t('stockLeft', { n: i.onHand, unit: i.unit, min: i.reorderAt }), <Button onClick={() => stock.receive(i)}>{stock.receiveLabel}</Button>]),
@@ -64,7 +77,7 @@ export function TodayPage() {
             <ul className="k-list">
               {day.upcoming.map((a) => (
                 <li key={a.id} data-testid="upcoming">
-                  <div><b className="k-num">{a.time}</b> <PatientLink id={a.personId} name={a.patient} /><div className="k-sub">{[appointments.aboutOf(a), a.chair].filter(Boolean).join(', ')}</div></div>
+                  <div><b className="k-num">{a.time}</b> <PatientLink id={a.personId} name={a.patient} /><div className="k-sub">{[appointments.aboutOf(a), a.chair].filter(Boolean).join(', ')}</div><LabAtVisit visitId={a.id} /></div>
                   <div className="k-row">{a.time < day.now && <Button onClick={() => appointments.missed(a)}>{t('missed')}</Button>}<Button onClick={() => visits.came(a)}>{t('came')}</Button></div>
                 </li>
               ))}
