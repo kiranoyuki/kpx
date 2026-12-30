@@ -21,6 +21,11 @@ number was never shown. Quản lý could not change their own details.
 - **A wage is changed apart from the details**, with the day it starts and why, and every wage stays on the page. It
   cannot start before the job, nor in a month whose pay is approved. A monthly wage starts after the shifts already
   recorded by the hour, which it could not pay. A pay run in draft follows it at once.
+- **Leaving is its own button**, with the last day: today or before. Appointments still booked with them are listed and
+  never stop it; the manager moves them. "Nhận lại" brings someone back. Quản lý can do neither.
+- **Deleting is only for a name nothing is recorded for**, added twice or by mistake. Every column pointing at a staff
+  member is checked, because several would otherwise be deleted with them without a word. Everyone else is marked as
+  left, so their work keeps their name.
 
 **Consequences.** `saveStaff` is now `addStaff` and `editStaff`. Every column already existed, so no database upgrade.
 

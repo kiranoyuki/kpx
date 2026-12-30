@@ -1,8 +1,9 @@
 import { App } from 'antd'
+import { Link, useNavigate } from 'react-router-dom'
 
-import { read, send, useClinic } from '../../shared/desk/api'
+import { read, remove, send, useClinic } from '../../shared/desk/api'
 import { text, useAsk } from '../../shared/desk/entry'
-import { fullDate, money, monthYear, phoneOf, todayHere } from '../../shared/desk/format'
+import { dayOf, fullDate, money, monthYear, phoneOf, todayHere } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { errorText } from '../../shared/forms/fieldErrors'
 import { useT } from '../../shared/i18n/messages'
@@ -10,21 +11,55 @@ import { staffMessages } from './messages'
 import { oddLength, sameNumber, type OnePerson, type StaffEntry } from './staff'
 
 const ROLES = ['Doctor', 'Assistant', 'Receptionist', 'Accountant'] as const
-const STATUSES = ['Active', 'Intern', 'OnLeave', 'Departed'] as const
+const STATUSES = ['Active', 'Intern', 'OnLeave'] as const
 
 export function useStaffForms() {
   const t = useT(staffMessages)
   const d = useT(deskMessages)
   const ask = useAsk()
   const { message } = App.useApp()
+  const navigate = useNavigate()
   const everyone = useClinic<{ staff: StaffEntry[] }>('/desk/staff').data?.staff ?? []
 
   const per = (value: 'Monthly' | 'Hourly') => ({ kind: 'pick', name: 'type', label: t('unit'), half: true, value, options: (['Monthly', 'Hourly'] as const).map((u) => ({ value: u, label: t(`unit.${u}`) })) }) as const
 
+  const leave = (s: OnePerson) => ask({
+    title: `${t('leave')}: ${s.fullName}`, ok: t('leave'), danger: true, done: t('leftNow', { name: s.fullName }), intro: t('leaveIntro'),
+    fields: [
+      { kind: 'date', name: 'lastDay', label: t('lastDay'), half: true, value: todayHere(), from: s.joinDate, to: todayHere() },
+      s.booked.length > 0 && {
+        kind: 'node',
+        node: (
+          <div className="k-notice" data-testid="still-booked">
+            <b>{t('booked', { n: s.booked.length, name: s.fullName })}</b>
+            <ul>{s.booked.slice(0, 5).map((a) => <li key={a.id}>{dayOf(a.date)} {a.time}, {a.patient}</li>)}{s.booked.length > 5 && <li>{t('bookedMore', { n: s.booked.length - 5 })}</li>}</ul>
+            {t('bookedStay')} <Link to="/calendar" target="_blank">{t('openCalendar')}</Link>
+          </div>
+        ),
+      },
+    ],
+    submit: (v) => send(`/staff/${s.id}/leave`, v),
+  })
+  const comeBack = (s: OnePerson) => ask({
+    title: `${t('return')}: ${s.fullName}`, ok: t('return'), done: t('returned', { name: s.fullName }), intro: t('returnIntro'),
+    fields: [{ kind: 'pick', name: 'employmentStatus', label: t('status'), value: 'Active', options: STATUSES.slice(0, 2).map((x) => ({ value: x, label: d(`staff.${x}`) })) }],
+    submit: (v) => send(`/staff/${s.id}/return`, v),
+  })
+  const erase = (s: OnePerson) => ask({
+    title: t('eraseAsk', { name: s.fullName }), ok: t('erase'), danger: true, done: t('erased', { name: s.fullName }), intro: t('eraseIntro'), fields: [],
+    // Away from their page before everything on screen is read again: it is no longer there.
+    submit: async () => { await remove(`/staff/${s.id}`); await navigate('/staff') },
+  })
+  /** Leaving or deleting, whichever this person can: never both, and never Quản lý. */
+  const ending = (s: OnePerson): { label: string; run: () => void } | undefined =>
+    s.role === 'Manager' || s.employmentStatus === 'Departed' ? undefined
+      : s.canDelete ? { label: t('erase'), run: () => erase(s) } : { label: t('leave'), run: () => leave(s) }
+
   const edit = (s?: OnePerson) => {
+    const end = s && ending(s)
     const manager = s?.role === 'Manager'
     ask({
-      title: s === undefined ? t('add') : `${t('edit')}: ${s.fullName}`, ok: t('save'), done: t('saved'), intro: t(manager ? 'managerIntro' : 'intro'),
+      title: s === undefined ? t('add') : `${t('edit')}: ${s.fullName}`, ok: t('save'), done: t('saved'), intro: t(manager ? 'managerIntro' : 'intro'), others: end === undefined ? [] : [end],
       fields: (v) => {
         const twin = sameNumber(everyone, text(v['phone']), s?.id)
         const odd = oddLength(text(v['phone']))
@@ -33,7 +68,7 @@ export function useStaffForms() {
           { kind: 'text', name: 'fullName', label: t('name'), value: s?.fullName, half: true }, { kind: 'text', name: 'phone', label: t('phone'), value: s && phoneOf(s.phone), half: true },
           about !== undefined && { kind: 'node', node: <p className="k-notice" style={{ marginBottom: 14 }}>{about}</p> },
           !manager && { kind: 'pick', name: 'role', label: t('role'), value: s?.role ?? 'Doctor', options: ROLES.map((r) => ({ value: r, label: d(`role.${r}`), role: r })) },
-          !manager && { kind: 'pick', name: 'employmentStatus', label: t('status'), value: s?.employmentStatus ?? 'Active', options: (s === undefined ? STATUSES.slice(0, 2) : STATUSES).map((x) => ({ value: x, label: d(`staff.${x}`) })) },
+          !manager && s?.employmentStatus !== 'Departed' && { kind: 'pick', name: 'employmentStatus', label: t('status'), value: s?.employmentStatus ?? 'Active', options: (s === undefined ? STATUSES.slice(0, 2) : STATUSES).map((x) => ({ value: x, label: d(`staff.${x}`) })) },
           { kind: 'date', name: 'joinDate', label: t('since'), half: true, value: s?.joinDate ?? todayHere() }, { kind: 'text', name: 'email', label: t('email'), half: true, optional: true, value: s?.email },
           v['role'] === 'Doctor' && { kind: 'text', name: 'specialty', label: t('specialty'), half: true, optional: true, value: s?.specialty },
           v['role'] === 'Doctor' && { kind: 'text', name: 'licenseNumber', label: t('licence'), half: true, optional: true, value: s?.licenseNumber },
@@ -64,6 +99,8 @@ export function useStaffForms() {
   return {
     edit,
     wage,
+    ending,
+    comeBack,
     /** From the list, which does not have all of someone's details. */
     editById: (id: string) => { read<OnePerson>(`/desk/staff/${id}`).then(edit, (error: unknown) => void message.error(errorText(error))) },
     shift: (s: StaffEntry) => ask({

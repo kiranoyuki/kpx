@@ -9,9 +9,10 @@ import type { Transactor, Tx } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import { addDays, clinicDateOf, instantOfStored, toLocalDate } from '../../shared/time.js'
 import { entriesPerPerson } from '../ledger/ledger.repository.js'
+import { hasRecords } from '../people/staff-records.js'
 import { lastApprovedDay } from '../payroll/payroll.repository.js'
 import { monthOf, spanOf } from './clinic-day.js'
-import { adjustmentsBetween, allStaff, commissionBetween, hoursBetween, wagesOf, wagesOn, type StaffRow } from './desk.repository.js'
+import { adjustmentsBetween, allStaff, bookedWith, commissionBetween, hoursBetween, wagesOf, wagesOn, type StaffRow } from './desk.repository.js'
 
 export interface StaffEntry {
   id: string
@@ -42,6 +43,10 @@ export interface StaffPage extends StaffEntry {
   wages: Array<{ type: 'Monthly' | 'Hourly'; rateVnd: number; from: string; reason: string | null; state: 'Next' | 'Now' | 'Past' }>
   /** The first day a new wage can start: the job's first, or the day after the last approved pay. */
   wageOpenFrom: string
+  /** Appointments still to come with them, for the manager to move when they leave. */
+  booked: Array<{ id: string; date: string; time: string; patient: string }>
+  /** Nothing is recorded for them, so the name can still be deleted. */
+  canDelete: boolean
   commission: Array<{ date: string; patient: string | null; service: string | null; baseVnd: number; amountVnd: number }>
   adjustments: Array<{ reason: string; amountVnd: number }>
 }
@@ -100,6 +105,8 @@ export function getStaffPage(tx: Transactor, clock: Clock, staffId: string): Sta
         type: w.wage_type, rateVnd: Number(w.rate), from: w.effective_from, reason: w.reason, state: w.effective_from > today ? 'Next' : w === inForce ? 'Now' : 'Past',
       })),
       wageOpenFrom: afterApproved > s.join_date ? afterApproved : s.join_date,
+      booked: bookedWith(t, s.id, today).map((a) => ({ id: a.id, date: a.scheduled_at.slice(0, 10), time: a.scheduled_at.slice(11, 16), patient: a.patient })),
+      canDelete: s.role !== 'Manager' && !hasRecords(t, s),
       commission: m.commission.filter((c) => c.staff_id === s.id).map((c) => ({
         date: clinicDateOf(instantOfStored(c.earned_at)), patient: c.patient, service: c.service, baseVnd: Number(c.commission_base), amountVnd: Number(c.amount),
       })),

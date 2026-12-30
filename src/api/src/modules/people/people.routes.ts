@@ -14,6 +14,7 @@ import { routeGroup } from '../../platform/auth/permissions.js'
 import { idParam } from '../../platform/http/fields.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { addStaff } from './add-staff.js'
+import { deleteStaff } from './delete-staff.js'
 import { editStaff } from './edit-staff.js'
 import { getPatients } from './get-patients.js'
 import { getPatientsQuery, toGetPatientsDeps } from './get-patients.http.js'
@@ -22,7 +23,8 @@ import {
   toRegisterPatientInput,
 } from './register-patient.http.js'
 import { registerPatient } from './register-patient.js'
-import { addStaffBody, editStaffBody, healthBody, toAddStaffInput, toEditStaffInput, wageBody } from './people-records.http.js'
+import { addStaffBody, editStaffBody, healthBody, toAddStaffInput, toEditStaffInput, leaveBody, returnBody, wageBody } from './people-records.http.js'
+import { leaveStaff, returnStaff } from './leave-staff.js'
 import { saveHealth } from './save-health.js'
 import { setWage } from './set-wage.js'
 
@@ -66,8 +68,20 @@ async function registerPeople(app: FastifyInstance): Promise<void> {
   app.post('/staff/:id', async (request) => {
     const { id } = parseRequest(idParam, request.params)
     const body = parseRequest(editStaffBody, request.body)
-    return editStaff({ input: toEditStaffInput(id, body), tx: app.tx, clock: app.clock })
+    return editStaff({ input: toEditStaffInput(id, body), tx: app.tx })
   })
+
+  app.post('/staff/:id/leave', async (request) => {
+    const { id } = parseRequest(idParam, request.params)
+    return leaveStaff({ input: { staffId: id, ...parseRequest(leaveBody, request.body) }, tx: app.tx, clock: app.clock })
+  })
+
+  app.post('/staff/:id/return', async (request) => {
+    const { id } = parseRequest(idParam, request.params)
+    return returnStaff({ input: { staffId: id, ...parseRequest(returnBody, request.body) }, tx: app.tx })
+  })
+
+  app.delete('/staff/:id', async (request) => deleteStaff({ staffId: parseRequest(idParam, request.params).id, tx: app.tx }))
 
   app.post('/staff/:id/wage', async (request) => {
     const { id } = parseRequest(idParam, request.params)

@@ -13,7 +13,8 @@ import type { Ids } from '../../shared/ids.js'
 import { clinicDateOf } from '../../shared/time.js'
 import { insertStaffProfile, insertStaffUser, personWithEmail, putWage } from './people.repository.js'
 
-export const EMPLOYMENT = ['Active', 'Intern', 'OnLeave', 'Departed'] as const
+/** Nobody is added as having left: that has its own command (`leave-staff.ts`). */
+export const STARTING = ['Active', 'Intern'] as const
 /** The roles work is recorded for. Nobody is made Quản lý here. */
 export const RECORDED_ROLES = ['Doctor', 'Assistant', 'Receptionist', 'Accountant'] as const
 
@@ -28,7 +29,7 @@ export interface StaffDetails {
 
 export interface AddStaffInput extends StaffDetails {
   role: (typeof RECORDED_ROLES)[number]
-  employmentStatus: (typeof EMPLOYMENT)[number]
+  employmentStatus: (typeof STARTING)[number]
   /** Null: today. */
   joinDate: string | null
   wage: { type: 'Monthly' | 'Hourly'; rateVnd: number } | null
@@ -45,15 +46,14 @@ export interface AddStaffDeps {
 export function addStaff({ input, tx, clock, ids, staffId: actingUserId }: AddStaffDeps): { id: string; userId: string } {
   return tx.write((t) => {
     const now = clock.now()
-    const today = clinicDateOf(now)
-    const joinDate = input.joinDate ?? today
+    const joinDate = input.joinDate ?? clinicDateOf(now)
     if (input.email !== null && personWithEmail(t, input.email) !== undefined) throw conflict('EMAIL_TAKEN', undefined, 'email')
     const id = ids.next()
     const userId = ids.next()
     const doctor = input.role === 'Doctor'
     insertStaffUser(t, { id: userId, fullName: input.fullName, phone: input.phone, email: input.email, role: input.role, verifiedBy: actingUserId, at: now })
     insertStaffProfile(t, {
-      id, userId, joinDate, employmentStatus: input.employmentStatus, endDate: input.employmentStatus === 'Departed' ? today : null,
+      id, userId, joinDate, employmentStatus: input.employmentStatus, endDate: null,
       specialty: doctor ? input.specialty : null, licenseNumber: doctor ? input.licenseNumber : null,
     })
     // The first wage starts with the job, so days worked before it was typed in are priced too.

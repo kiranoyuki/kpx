@@ -485,6 +485,11 @@ export const CATALOGUE = {
   /** Reception passes the reason on, so a decline without one is refused (slice S17) */
   BOOKING_REQUEST_DECLINE_NEEDS_REASON: { rule: null, en: 'a declined request needs a reason', vi: 'yêu cầu bị từ chối cần có lý do' },
 
+  /** Leaving, coming back and deleting (`people/leave-staff.ts`, `delete-staff.ts`) */
+  MANAGER_STAYS: { rule: null, en: 'the manager is the one login: they cannot leave or be deleted', vi: 'quản lý là tài khoản đăng nhập duy nhất nên không thể cho nghỉ hay xoá' },
+  STAFF_LAST_DAY_AHEAD: { rule: null, en: 'the last day cannot be after today; record it when it comes', vi: 'ngày làm cuối không thể sau hôm nay; hãy ghi khi đến ngày' },
+  STAFF_HAS_NOT_LEFT: { rule: null, en: 'this person still works here', vi: 'người này vẫn đang làm việc' },
+  STAFF_HAS_RECORDS: { rule: null, en: 'something is recorded for this person, so they can only be marked as left', vi: 'đã có việc ghi cho người này, nên chỉ có thể cho nghỉ việc' },
   /** Changing a wage (`people/set-wage.ts`): rules 48 and 70 are what the last two keep true */
   WAGE_BEFORE_START: { rule: null, en: 'a wage cannot start before the day they started here', vi: 'mức lương không thể áp dụng trước ngày vào làm' },
   WAGE_MONTH_APPROVED: { rule: null, en: 'pay for that day is already approved; choose a later first day', vi: 'lương của ngày này đã duyệt; hãy chọn ngày áp dụng muộn hơn' },
