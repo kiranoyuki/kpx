@@ -48,7 +48,8 @@ export function App() {
     <ConfigProvider locale={ANTD_LOCALES[language]} theme={CLINIC_THEME}>
       <QueryClientProvider client={queryClient}>
         <AntApp component={false} message={{ maxCount: 1 }}>
-        <BrowserRouter>
+        {/* A press on a tooth is an address. Shown late, as the router does by itself, the next press still counted for the tooth before. */}
+        <BrowserRouter useTransitions={false}>
           <Routes>
             <Route element={<AppLayout />}>
               <Route index element={behind('desk', <TodayPage />)} />
