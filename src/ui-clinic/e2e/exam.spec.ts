@@ -283,6 +283,23 @@ test('every marked tooth is a row to change and save where it stands', async ({ 
   await expect(lines(page)).toHaveCount(0)
 })
 
+test('a condition pressed right after a tooth goes on that tooth', async ({ page }) => {
+  await openRecord(page)
+  await tooth(page, '11').click()
+  await page.getByRole('searchbox', { name: 'Find a condition' }).fill('Lung lay')
+  const condition = page.getByRole('group', { name: 'Condition', exact: true }).getByRole('button', { name: /Lung lay$/ })
+  await expect(condition).toBeVisible()
+  // Both presses from inside the page: faster than any hand, on any computer.
+  const [next, lungLay] = [await tooth(page, '36').elementHandle(), await condition.elementHandle()]
+  await page.evaluate(async ([a, b]) => {
+    a?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    await new Promise((done) => setTimeout(done, 0))
+    b?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+  }, [next, lungLay])
+  await expect(lines(page)).toHaveCount(1)
+  await expect(rowsOf(page, '36').getByTestId('exam-line')).toHaveCount(1)
+})
+
 test('a row that is refused says why, and the others are saved', async ({ page }) => {
   await openRecord(page, [{ toothCode: '16', conditionType: 'Crack' }, { toothCode: '26', conditionType: 'Crack' }])
   await tooth(page, '16').click()
