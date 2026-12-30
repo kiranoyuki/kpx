@@ -5,9 +5,9 @@ import type { Transactor } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import type { Vnd } from '../../shared/money.js'
 import { clinicDateOf } from '../../shared/time.js'
-import { vietnameseName } from '../planning/get-plans.js'
+import { shownName } from './domain/names.js'
 import { priceHistory, type PriceState } from './domain/prices.js'
-import { clinicServices, priceEntries, pricesFor, serviceIds } from './services.repository.js'
+import { clinicServices, groups, priceEntries, pricesFor, serviceIds } from './services.repository.js'
 
 export interface PricedService {
   id: string
@@ -29,6 +29,8 @@ export interface PricedService {
 export interface PriceList {
   /** The clinic's day: a price may start from here on. */
   today: string
+  /** In the clinic's order; one can be empty. */
+  groups: Array<{ id: string; name: string }>
   services: PricedService[]
 }
 
@@ -39,11 +41,12 @@ export function getPriceList(tx: Transactor, clock: Clock): PriceList {
     const listed = pricesFor(t, services.map((s) => s.id))
     return {
       today,
+      groups: groups(t),
       services: services.map((s) => {
         const history = priceHistory(listed.filter((p) => p.serviceId === s.id), today)
         const next = history.findLast((p) => p.state === 'Upcoming')
         return {
-          id: s.id, code: s.code, name: vietnameseName(s.description) ?? s.name, group: s.service_group, toothScope: s.tooth_scope, vatRate: s.vat_rate,
+          id: s.id, code: s.code, name: shownName(s), group: s.service_group, toothScope: s.tooth_scope, vatRate: s.vat_rate,
           unitPriceVnd: history.find((p) => p.state === 'Current')?.unitPriceVnd ?? null,
           next: next === undefined ? null : { unitPriceVnd: next.unitPriceVnd, from: next.effectiveFrom },
           hasHistory: history.length > 0,

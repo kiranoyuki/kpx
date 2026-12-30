@@ -3,7 +3,7 @@
 import type { Transactor } from '@kpx/db'
 
 import { canonicalStamp } from '../planning/domain/decision-chain.js'
-import { vietnameseName } from '../planning/get-plans.js'
+import { vietnameseName } from '../services/domain/names.js'
 import { showReference } from './domain/request.js'
 import { requestsIn } from './waitlist.repository.js'
 

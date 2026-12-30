@@ -6,22 +6,22 @@
 import { Checkbox, Input } from 'antd'
 import { useState } from 'react'
 
+import type { PlanningOptions } from '../../shared/desk/api'
 import { plain } from '../../shared/desk/format'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
-import { GROUPS } from './groups'
 import { planMessages } from './messages'
 import { byTooth, type Picked } from './pick'
 import { fits, type Service } from './suggest'
 
-export function ServicePicker({ services, suggested, picked, onPick }: { services: readonly Service[]; suggested: readonly Service[]; picked: Picked; onPick: (picked: Picked) => void }) {
+export function ServicePicker({ groups: filed, services, suggested, picked, onPick }: { groups: PlanningOptions['groups']; services: readonly Service[]; suggested: readonly Service[]; picked: Picked; onPick: (picked: Picked) => void }) {
   const t = useT(planMessages)
   const nameOf = useServiceName()
   const [typed, setTyped] = useState('')
   const [all, setAll] = useState(false)
 
   const usable = services.filter((s) => picked.teeth.length === 0 || all || (byTooth(s) && picked.teeth.every((code) => fits(s, code))))
-  const groups = [{ key: 'Suggested', list: suggested }, ...GROUPS.map((key) => ({ key, list: usable.filter((s) => s.group === key) }))].filter((g) => g.list.length > 0)
+  const groups = [{ key: 'Suggested', name: t('suggested'), list: suggested }, ...filed.map(({ id, name }) => ({ key: id, name, list: usable.filter((s) => s.group === id) }))].filter((g) => g.list.length > 0)
   const words = plain(typed).split(/\s+/).filter(Boolean)
   const group = groups.find((g) => g.key === picked.group) ?? (suggested.length > 0 ? groups[0] : groups.find((g) => g.key === 'Filling') ?? groups[0])
   const list = words.length === 0 ? group?.list ?? [] : usable.filter((s) => { const text = plain(`${s.code ?? ''} ${s.name} ${s.nameVi ?? ''}`); return words.every((w) => text.includes(w)) })
@@ -30,8 +30,8 @@ export function ServicePicker({ services, suggested, picked, onPick }: { service
   return (
     <div className="k-svc">
       <div className="k-svcgroups" role="group" aria-label={t('groups')}>
-        {groups.map(({ key, list: { length } }) => (
-          <button key={key} type="button" aria-pressed={words.length === 0 && key === group?.key} onClick={() => { setTyped(''); onPick({ ...picked, group: key }) }}>{t.value('group', key)} <small>{length}</small></button>
+        {groups.map(({ key, name, list: { length } }) => (
+          <button key={key} type="button" aria-pressed={words.length === 0 && key === group?.key} onClick={() => { setTyped(''); onPick({ ...picked, group: key }) }}>{name} <small>{length}</small></button>
         ))}
       </div>
       <div className="k-svclist">

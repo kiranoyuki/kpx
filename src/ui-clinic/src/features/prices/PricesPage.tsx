@@ -11,8 +11,6 @@ import { useLeaveGuard } from '../../shared/desk/leaving'
 import { Empty, PageHead, Waiting } from '../../shared/desk/parts'
 import { refusalText } from '../../shared/forms/fieldErrors'
 import { useT } from '../../shared/i18n/messages'
-import { GROUPS } from '../planning/groups'
-import { planMessages } from '../planning/messages'
 import { priceMessages } from './messages'
 import { PriceHistory } from './PriceHistory'
 import { PriceRow } from './PriceRow'
@@ -31,9 +29,8 @@ export function PricesPage() {
   )
 }
 
-function Prices({ list: { today, services } }: { list: PriceList }) {
+function Prices({ list: { today, groups, services } }: { list: PriceList }) {
   const t = useT(priceMessages)
-  const names = useT(planMessages)
   const { message, modal } = App.useApp()
   const queryClient = useQueryClient()
   const [at, setAt] = useState<{ group: string; show: Show; typed: string }>({ group: ALL, show: 'all', typed: '' })
@@ -71,8 +68,9 @@ function Prices({ list: { today, services } }: { list: PriceList }) {
   const leave = (go: () => void) => { setAsked(null); go() }
 
   const same = useMemo(() => sameNames(services), [services])
+  const nameOf = (group: string) => groups.find((g) => g.id === group)?.name ?? ''
   const searching = at.typed.trim() !== ''
-  const shown = shownOf(services, GROUPS, at)
+  const shown = shownOf(services, groups.map((g) => g.id), at)
   const counts = countOf(services)
   const many = searching || at.group === ALL
   const none = searching ? t('noMatch', { typed: at.typed.trim() }) : at.show === 'none' ? t('nothingNone') : at.show === 'has' ? t('nothingHas') : t('nothing')
@@ -94,17 +92,17 @@ function Prices({ list: { today, services } }: { list: PriceList }) {
         <div className="k-svcgroups" role="group" aria-label={t('groups')}>
           {groupButton(ALL, t('all'), services)}
           <hr />
-          {GROUPS.map((group) => groupButton(group, names.value('group', group), services.filter((s) => s.group === group)))}
+          {groups.map(({ id, name }) => groupButton(id, name, services.filter((s) => s.group === id)))}
         </div>
         <section className="k-sheet">
-          {!many && <header><h2>{names.value('group', at.group)}</h2></header>}
+          {!many && <header><h2>{nameOf(at.group)}</h2></header>}
           {shown.length === 0 ? <Empty>{none}</Empty> : (
             <table className="k-pricetable">
               <thead><tr><th>{t('col.service')}</th><th>{t('col.per')}</th><th className="k-r">{t('col.price')}</th><th className="k-r">{t('col.vat')}</th><th><span className="k-sr">{t('col.more')}</span></th></tr></thead>
               <tbody>
                 {shown.map((s, i) => (
                   <Fragment key={s.id}>
-                    {many && s.group !== shown[i - 1]?.group && <tr className="k-pricegroup"><th colSpan={5} scope="rowgroup">{names.value('group', s.group)}</th></tr>}
+                    {many && s.group !== shown[i - 1]?.group && <tr className="k-pricegroup"><th colSpan={5} scope="rowgroup">{nameOf(s.group)}</th></tr>}
                     <PriceRow service={s} typed={drafts[s.id]} sameAs={same.get(s.id)} onHistory={setHistory} />
                   </Fragment>
                 ))}

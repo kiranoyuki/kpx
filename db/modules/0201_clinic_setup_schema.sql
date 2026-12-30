@@ -94,10 +94,8 @@ CREATE TABLE service_category (
     name                      TEXT NOT NULL,
     description               TEXT,                       -- patient-facing
     is_special                INTEGER NOT NULL DEFAULT 0 CHECK (is_special IN (0,1)),
-    -- where the clinic's list files it
-    service_group             TEXT CHECK (service_group IS NULL OR service_group IN (
-                                  'Exam','Perio','Filling','Endodontic','Extraction','Child','Crown','Implant',
-                                  'Denture','Orthodontic','Bite','Whitening','Imaging')),
+    -- where the clinic files it. NULL: on no list any more, only in the plans that have it
+    service_group             TEXT REFERENCES service_group(id),
     -- Bridge: several teeth, each an abutment or a pontic · Arch, Sextant, Area
     -- (either of the two): a place, no teeth · Quantity: pieces, no teeth
     tooth_scope               TEXT NOT NULL DEFAULT 'None' CHECK (tooth_scope IN (
@@ -122,12 +120,31 @@ CREATE TABLE service_category (
     display_order             INTEGER NOT NULL DEFAULT 0,
     -- on the patients' own site: what they can read about and ask for
     shown_to_patients         INTEGER NOT NULL DEFAULT 0 CHECK (shown_to_patients IN (0,1)),
+    -- who added it on "Bảng giá"; NULL on what came with the clinic's own list
+    added_by                  TEXT REFERENCES app_user(id),
+    added_at                  TEXT,
 
     -- a service that touches no teeth cannot be priced per tooth or per surface
     CONSTRAINT ck_service_scope_vs_basis CHECK (
         tooth_scope <> 'None' OR pricing_basis IN ('PerProcedure','PerQuadrant')),
     CONSTRAINT ck_service_none_leaves_nothing CHECK (
         tooth_scope <> 'None' OR resulting_condition_type IS NULL)
+);
+
+
+-- What was changed on a service or on a group, by whom and when: a row for each
+-- thing changed, never rewritten. `Active` to 0 is "Ngừng dùng"; with `Group` and
+-- `Code` to NULL it was taken off the list altogether.
+CREATE TABLE service_change (
+    id                   TEXT PRIMARY KEY,
+    service_category_id  TEXT REFERENCES service_category(id),
+    service_group_id     TEXT REFERENCES service_group(id),
+    field                TEXT NOT NULL CHECK (field IN ('Name','Code','Group','ToothScope','Leaves','Special','Active')),
+    was                  TEXT,
+    now                  TEXT CHECK (now IS NOT was),
+    changed_by           TEXT NOT NULL REFERENCES app_user(id),
+    changed_at           TEXT NOT NULL,
+    CHECK ((service_category_id IS NULL) <> (service_group_id IS NULL))
 );
 
 
@@ -201,6 +218,7 @@ CREATE INDEX idx_tooth_dentition   ON tooth(dentition, quadrant, position);
 CREATE INDEX idx_chair_type        ON chair(chair_type_id);
 CREATE INDEX idx_chair_status      ON chair(status);
 CREATE INDEX idx_service_chairtype ON service_category(required_chair_type_id);
+CREATE INDEX idx_service_change    ON service_change(service_category_id, changed_at);
 CREATE INDEX idx_material_service  ON material_option(service_category_id);
 CREATE INDEX idx_price_lookup      ON price_list(service_category_id, effective_from DESC);
 CREATE INDEX idx_price_setter      ON price_list(set_by);

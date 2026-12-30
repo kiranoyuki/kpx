@@ -192,7 +192,7 @@ test('the first service makes the plan, and the next ones join it', async ({ pag
   await row('16').getByRole('button', { name: 'Add to plan' }).click()
   await expect(plan).toHaveCount(0)
   await dialog(page).getByRole('checkbox', { name: /^Show services/ }).check()
-  await dialog(page).getByRole('button', { name: /^X-rays/ }).click()
+  await dialog(page).getByRole('button', { name: /^X-quang/ }).click()
   await dialog(page).getByRole('group', { name: 'Service', exact: true }).getByRole('button').first().click()
   await expect(dialog(page)).toContainText('This service does not treat “')
   await save(page, 'Add to plan')

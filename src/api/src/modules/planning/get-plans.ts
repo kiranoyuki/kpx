@@ -12,8 +12,9 @@ import type { Transactor, Tx } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import { multiply, type Vnd } from '../../shared/money.js'
 import { clinicDateOf, instantOfStored } from '../../shared/time.js'
+import { vietnameseName } from '../services/domain/names.js'
 import { resolveUnitPrice } from '../services/domain/prices.js'
-import { pricesFor } from '../services/services.repository.js'
+import { groups, pricesFor } from '../services/services.repository.js'
 import { canonicalStamp, nextStatuses, type ProcedureStatus } from './domain/decision-chain.js'
 import { nextPlanStatuses, type PlanStatus } from './domain/plan-chain.js'
 import { nextStep, progressOf, standing, type NextStep, type PlanProgress, type SummaryItem } from './domain/plan-summary.js'
@@ -110,12 +111,6 @@ function pricedItems(t: Tx, planIds: readonly string[], today: string): Map<stri
     })
   }
   return byPlan
-}
-
-/** The clinic's own Vietnamese name for a service opens its description: "Niềng răng — …". */
-export function vietnameseName(description: string | null): string | null {
-  const name = description?.split(' — ')[0]?.trim()
-  return name === undefined || name === '' || name === description ? null : name
 }
 
 function toBoard(plan: PlanRow, items: readonly PricedItem[]): PlanBoardEntry {
@@ -229,6 +224,8 @@ export function getPlanDetail(tx: Transactor, clock: Clock, planId: string): Pla
 }
 
 export interface PlanningOptions {
+  /** In the clinic's order; one can be empty. */
+  groups: Array<{ id: string; name: string }>
   services: Array<{
     id: string
     name: string
@@ -238,6 +235,7 @@ export interface PlanningOptions {
     isSpecial: boolean
     /** The clinic's number for it; null on KPX's own. */
     code: string | null
+    /** Which of the groups it is filed in. */
     group: string | null
     /** What it is usually for (`condition_type.usual_work`), the cavity a filling is for, and the only teeth it suits. */
     usualWork: string | null
@@ -267,6 +265,7 @@ export function getPlanningOptions(tx: Transactor, clock: Clock): PlanningOption
     const priceOf = (serviceId: string, materialId: string | null): number | null =>
       resolveUnitPrice(prices.filter((p) => p.serviceId === serviceId), materialId, today) ?? null
     return {
+    groups: groups(t),
     services: services.map((row) => ({
       nameVi: vietnameseName(row.description),
       unitPriceVnd: priceOf(row.id, null),

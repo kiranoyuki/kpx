@@ -62,6 +62,16 @@ const withoutPriceList = () => db.exec(`DROP VIEW v_current_price; DROP INDEX uq
   CREATE UNIQUE INDEX uq_price_base ON price_list(service_category_id, effective_from) WHERE material_option_id IS NULL;
   CREATE UNIQUE INDEX uq_price_material ON price_list(service_category_id, material_option_id, effective_from) WHERE material_option_id IS NOT NULL;
   CREATE VIEW v_current_price AS SELECT id AS service_category_id FROM service_category;`)
+const GROUPS = '2026-12-28-service-groups'
+/** As it was with the thirteen groups in a CHECK, and nothing said about what was changed. */
+const withoutGroups = () => {
+  db.pragma('foreign_keys = OFF')
+  db.exec(`DROP TABLE service_change; ALTER TABLE service_category DROP COLUMN added_by; ALTER TABLE service_category DROP COLUMN added_at;
+    ALTER TABLE service_category ADD COLUMN was TEXT CHECK (was IS NULL OR was IN ('Exam','Perio','Filling','Endodontic','Extraction','Child','Crown','Implant','Denture','Orthodontic','Bite','Whitening','Imaging'));
+    UPDATE service_category SET was = service_group; ALTER TABLE service_category DROP COLUMN service_group; ALTER TABLE service_category RENAME COLUMN was TO service_group;
+    DROP TABLE service_group;`)
+  db.pragma('foreign_keys = ON')
+}
 const contents = () => TABLES.map((table) => db.prepare(`SELECT * FROM ${table} ORDER BY id`).all())
 
 describe('2026-12-23-patient-decides', () => {
@@ -157,6 +167,7 @@ describe('2026-12-26-clinic-services', () => {
 
   /** As it was with KPX's nine services: names unique, and what they leave listed in the table. */
   const before = () => {
+    withoutGroups()
     withoutPriceList()
     db.pragma('foreign_keys = OFF')
     db.pragma('legacy_alter_table = ON')
@@ -181,6 +192,7 @@ describe('2026-12-26-clinic-services', () => {
     expect([ran.status, ran.stderr]).toEqual([0, ''])
     expect(upgrade('2026-12-26-service-picker').status).toBe(0)
     expect(upgrade(PRICE_LIST).status).toBe(0)
+    expect(upgrade(GROUPS).status).toBe(0)
     expect(plainSchema()).toEqual(fresh[0])
     expect(rows()).toEqual(fresh[1])
   })
@@ -392,6 +404,27 @@ describe(PRICE_LIST, () => {
     db.exec("INSERT INTO price_list (id, service_category_id, unit_price, effective_from, set_by, set_at) VALUES ('p-1', 'dv00049', 300000, '2026-12-28', 'u-mgr01', '2026-12-28T03:00:00.000Z')")
     const was = [plainSchema(), rows()]
     expect(upgrade(PRICE_LIST)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
+    expect([plainSchema(), rows()]).toEqual(was)
+  })
+})
+
+describe(GROUPS, () => {
+  // By name: a column that takes another's place goes last.
+  const rows = () => ['service_category', 'service_group', 'service_change', 'price_list'].map((table) =>
+    (db.prepare(`SELECT * FROM ${table} ORDER BY id`).all() as object[]).map((row) => Object.fromEntries(Object.entries(row).sort(([a], [b]) => a.localeCompare(b)))))
+
+  it('ends as a fresh build is: every service in its group, the groups with their names; run again it changes nothing', () => {
+    const fresh = [plainSchema(), rows()]
+    withoutGroups()
+    expect(plainSchema()).not.toEqual(fresh[0])
+    expect(() => db.exec("UPDATE service_category SET service_group = 'Other' WHERE id = 'dv00049'")).toThrow(/CHECK/)
+    const ran = upgrade(GROUPS)
+    expect([ran.status, ran.stderr]).toEqual([0, ''])
+    expect([plainSchema(), rows()]).toEqual(fresh)
+
+    db.exec("INSERT INTO service_group (id, name, display_order) VALUES ('g-1', 'Phục hình trên Implant', 14); UPDATE service_category SET service_group = 'g-1' WHERE id = 'dv00049'")
+    const was = [plainSchema(), rows()]
+    expect(upgrade(GROUPS)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
     expect([plainSchema(), rows()]).toEqual(was)
   })
 })

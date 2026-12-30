@@ -746,7 +746,7 @@ The catalog of dental services/procedures the clinic offers.
 | id | UUID | PK |
 | code | string | nullable, unique — the clinic's own number, "DV00049"; null on KPX's own services |
 | name | string | e.g., "Mão sứ titan". **Not unique**: DV00190 to DV00193 share one name |
-| serviceGroup | enum | nullable — where the clinic's list files it: Exam, Perio, Filling, Endodontic, Extraction, Child, Crown, Implant, Denture, Orthodontic, Bite, Whitening, Imaging |
+| serviceGroup | string | FK → ServiceGroup; nullable — where the clinic files it. Null: on no list any more, only in the plans that have it |
 | description | text | visible to patients on the public service list |
 | isSpecial | bool | true = needs the doctor's written justification to include in a plan |
 | toothScope | enum | **None, SingleTooth, MultiTooth, Bridge, Quadrant, Arch, Sextant, Area, FullMouth, Quantity** — Arch, Sextant and Area (either) are done at a place the procedure names in `area`; Quantity is counted in pieces; for the others, how many teeth this service applies to, and therefore how many `ProcedureTooth` rows a procedure of this type must carry |
@@ -757,9 +757,10 @@ The catalog of dental services/procedures the clinic offers.
 | warrantyDays | int | nullable — the window within which failure is presumed worth investigating. **Advisory only**: it flags a claim as in or out of window, it never decides fault |
 | resultingConditionType | string | FK → ConditionType; nullable — the `ToothCondition` this service leaves behind when completed (FilledHere, Crown, Implant, Extracted …), so the chart updates itself rather than being re-drawn by hand. A Bridge leaves an abutment or a pontic, by each tooth's role |
 | usualWork, cavityClass, meantFor | enum | nullable — what it is usually for, in `ConditionType.usualWork`'s words; the cavity (I to V) a filling is for; the only teeth it makes sense on (milk, wisdom). The plan suggests by them, nothing is refused by them |
-| isActive | bool | |
-| displayOrder | int | the clinic's own order |
+| isActive | bool | false: stopped. It cannot be chosen any more, and who has it keeps it |
+| displayOrder | int | the clinic's own order; a new one goes last |
 | shownToPatients | bool | whether patients can read about it and ask for it on their own site. A price alone does not put it there |
+| addedBy, addedAt | UUID, timestamp | FK → User; who added it on "Bảng giá". Null on what came with the clinic's own list |
 
 **Tooth scope and pricing**
 
@@ -783,6 +784,33 @@ The catalog of dental services/procedures the clinic offers.
 - 1–N → `PriceList`
 - 1–N → `TreatmentProcedure`
 - 1–N → `ProcedureInstruction`
+- N–1 → `ServiceGroup`
+- 1–N → `ServiceChange`
+
+---
+
+### ServiceGroup
+Where the clinic files its services: thirteen of its own, and those it adds. Nothing may lean on a group's name, which the clinic changes as it likes.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | string | PK — a word on the first thirteen (`Perio`), a UUID on the others |
+| name | string | in Vietnamese; no two the same, however typed |
+| displayOrder | int | a new one goes last |
+| isActive | bool | false: taken off the list, when it was empty |
+
+---
+
+### ServiceChange
+What was changed on a service or a group. Append-only: one row for each thing changed.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| serviceCategoryId, serviceGroupId | UUID | exactly one of the two |
+| field | enum | Name, Code, Group, ToothScope, Leaves, Special, Active |
+| was, now | string | nullable; never the same |
+| changedBy, changedAt | UUID, timestamp | FK → User |
 
 ---
 

@@ -46,6 +46,15 @@ export function clinicServices(tx: Tx): ServiceRow[] {
   )
 }
 
+export interface GroupRow {
+  id: string
+  name: string
+}
+
+/** On the list, in its order. */
+export const groups = (tx: Tx): GroupRow[] =>
+  tx.all<GroupRow>(tx.qb.selectFrom('service_group').select(['id', 'name']).where('is_active', '=', 1).orderBy('display_order').orderBy('id'))
+
 export function serviceIds(tx: Tx, ids: readonly string[]): Set<string> {
   return new Set(tx.all<{ id: string }>(tx.qb.selectFrom('service_category').select('id').where('id', 'in', [...ids])).map((r) => r.id))
 }

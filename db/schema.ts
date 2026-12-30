@@ -647,6 +647,8 @@ export interface ReceptionistPerformanceLog {
 }
 
 export interface ServiceCategory {
+  added_at: string | null;
+  added_by: string | null;
   cavity_class: string | null;
   code: string | null;
   description: string | null;
@@ -666,6 +668,24 @@ export interface ServiceCategory {
   usual_work: string | null;
   vat_rate: Generated<number>;
   warranty_days: number | null;
+}
+
+export interface ServiceChange {
+  changed_at: string;
+  changed_by: string;
+  field: string;
+  id: string | null;
+  now: string | null;
+  service_category_id: string | null;
+  service_group_id: string | null;
+  was: string | null;
+}
+
+export interface ServiceGroup {
+  display_order: number;
+  id: string | null;
+  is_active: Generated<number>;
+  name: string;
 }
 
 export interface SpecialProcedureProposal {
@@ -1496,6 +1516,8 @@ export interface DB {
   promotion: Promotion;
   receptionist_performance_log: ReceptionistPerformanceLog;
   service_category: ServiceCategory;
+  service_change: ServiceChange;
+  service_group: ServiceGroup;
   special_procedure_proposal: SpecialProcedureProposal;
   staff_profile: StaffProfile;
   surface_combination: SurfaceCombination;
