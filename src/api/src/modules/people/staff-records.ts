@@ -35,6 +35,7 @@ export const TO_USER: Columns = {
   notification: ['recipient_id', 'sender_id'], patient_media: ['taken_by', 'uploaded_by'], patient_profile: ['created_by', 'user_id'],
   payment: ['received_by'], payment_allocation: ['allocated_by'], payroll_adjustment: ['created_by'], payroll_record: ['approved_by'],
   plan_decision: ['decided_by'], price_list: ['set_by'], procedure_decision: ['decided_by'], promotion: ['created_by'],
+  service_category: ['added_by'], service_change: ['changed_by'],
   special_procedure_proposal: ['proposed_by', 'reviewed_by'], tooth_condition: ['observed_by'], treatment_failure: ['determined_by', 'examined_by'],
   visit: ['closed_by', 'opened_by', 'person_id'], visit_handover: ['accepted_by', 'from_user_id', 'open_task_owner_id', 'to_user_id'],
   visit_staff_change: ['requested_by'], visit_wait: ['owner_id', 'resolved_by'], wage_rate: ['set_by'],

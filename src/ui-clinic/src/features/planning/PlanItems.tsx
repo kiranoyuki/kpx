@@ -49,7 +49,7 @@ export function PlanItems({ plan, chart: query, live }: { plan: PlanPageData; ch
       {items.length > 0 && live && !plan.record.inUse && <p className="k-pad k-sub" style={{ borderTop: '1px solid var(--line)' }}><WhereToAdd plan={plan} records={chart.records} /></p>}
       {seesMoney && (
         <div className="k-pad k-row" style={{ borderTop: '1px solid var(--line)', justifyContent: 'space-between' }}>
-          <span>{t('value')} <b className="k-num">{money(plan.valueVnd)}</b> <span className="k-dim">{t('beforeVat')}</span></span>
+          <span>{t('value')} <b className="k-num">{money(plan.valueVnd)}</b> <span className="k-dim">{t('withVat')}</span></span>
           <span className="k-row">
             {plan.discount !== null && <span className="k-flag">{t('discounted', { percent: plan.discount.percent, date: dayOf(plan.discount.expiresOn) })}</span>}
             {live && <button type="button" className="k-link k-sub" onClick={() => forms.discount(plan)}>{plan.discount === null ? t('discount') : t('editDiscount')}</button>}
@@ -87,7 +87,7 @@ function ItemFacts({ item, children }: { item: PlanItem; children?: ReactNode })
         <Status of="proc" value={item.status} />
         {item.serviceCode !== null && <span className="k-num">{item.serviceCode}</span>}
         {item.plannedSessions > 1 && <span className="k-num">{t('sessions', { done: item.sessionsDone, total: item.plannedSessions })}</span>}
-        {seesMoney && <span className="k-num">{item.isFree ? t('free') : item.priceVnd === null ? t('noPrice') : money(item.priceVnd)}</span>}
+        {seesMoney && <span className="k-num">{item.isFree ? t('free') : item.priceVnd === null ? t('noPrice') : money(item.priceVnd)}{item.vatAddedVnd > 0 && ` ${t('vatAdded', { amount: money(item.vatAddedVnd) })}`}</span>}
         {visit !== null && <button type="button" className="k-link k-sub" onClick={() => void appointments.openOn(visit.date, visit.id)}><When date={visit.date} time={visit.time} /></button>}
       </div>
       {item.doctorNote !== null && item.doctorNote !== '' && <div className="k-sub">{item.doctorNote}</div>}

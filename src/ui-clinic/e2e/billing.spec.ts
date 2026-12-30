@@ -39,7 +39,7 @@ async function consultationDone(request: APIRequestContext, tag: string): Promis
   return { planId: plan.id, title }
 }
 
-test('a completed consultation goes onto a draft invoice, priced with VAT, and comes off again', async ({ page, request }) => {
+test('a completed consultation goes onto a draft invoice, priced with the VAT in it, and comes off again', async ({ page, request }) => {
   const { planId } = await consultationDone(request, String(Date.now()))
 
   await page.goto(`/billing?person=u-pat03&plan=${planId}`)
@@ -48,15 +48,15 @@ test('a completed consultation goes onto a draft invoice, priced with VAT, and c
   await expect(ready).toBeVisible({ timeout: 20_000 })
   const consultation = ready.getByRole('row', { name: /Consultation/ })
   await expect(consultation).toContainText('200.000 ₫')
-  await expect(consultation).toContainText('220.000 ₫')
+  await expect(consultation).toContainText('18.182 ₫')
 
   await page.getByRole('button', { name: 'Open draft invoice' }).click()
   await expect(page.getByText('Draft invoice opened')).toBeVisible()
 
   await consultation.getByRole('button', { name: 'Add Consultation' }).click()
   const draft = card(page, 'Draft invoice')
-  await expect(draft.getByRole('row', { name: /Consultation/ })).toContainText('10% · 20.000 ₫')
-  await expect(draft.getByLabel('Invoice totals')).toContainText('Total220.000 ₫')
+  await expect(draft.getByRole('row', { name: /Consultation/ })).toContainText('10% · 18.182 ₫')
+  await expect(draft.getByLabel('Invoice totals')).toContainText('Total200.000 ₫')
   await expect(ready).toContainText('Nothing waiting to be billed')
 
   // A wrong line comes off a draft, and the work is offered again.
@@ -80,12 +80,12 @@ test('issue a draft: an ended voucher is explained, then issuing stamps a legal 
   // A plan with no approved discount and no voucher: nothing is taken off.
   const issuing = page.getByRole('region', { name: 'Issue invoice' })
   await expect(issuing.getByLabel('Totals if issued now')).toContainText('None')
-  await expect(issuing.getByLabel('Totals if issued now')).toContainText('Total to pay220.000 ₫')
+  await expect(issuing.getByLabel('Totals if issued now')).toContainText('Total to pay200.000 ₫')
 
   // The same preview in Vietnamese, then back.
   await page.getByTestId('language-switcher').getByText('Tiếng Việt').click()
   const phatHanh = page.getByRole('region', { name: 'Phát hành hoá đơn' })
-  await expect(phatHanh.getByLabel('Tổng tiền nếu phát hành ngay')).toContainText('Tổng phải trả220.000 ₫')
+  await expect(phatHanh.getByLabel('Tổng tiền nếu phát hành ngay')).toContainText('Tổng phải trả200.000 ₫')
   await expect(phatHanh.getByRole('button', { name: 'Phát hành hoá đơn' })).toBeVisible()
   await page.getByTestId('language-switcher').getByText('English').click()
 
@@ -100,14 +100,14 @@ test('issue a draft: an ended voucher is explained, then issuing stamps a legal 
   await issuing.getByRole('button', { name: 'Issue invoice' }).click()
   await page.getByRole('button', { name: 'Issue', exact: true }).click()
 
-  await expect(page.getByText(/^Issued 1C\d{2}TAA-\d{7} — total 220\.000 ₫$/)).toBeVisible()
+  await expect(page.getByText(/^Issued 1C\d{2}TAA-\d{7} — total 200\.000 ₫$/)).toBeVisible()
   const issued = card(page, /^Invoice 1C\d{2}TAA-\d{7}/)
   await expect(issued).toContainText('Issued')
   await expect(issued.getByRole('button', { name: /Remove/ })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Issue invoice' })).toHaveCount(0)
 })
 
-/** A new plan's consultation on an issued invoice (220.000 ₫), through the API. Returns the plan and invoice ids. */
+/** A new plan's consultation on an issued invoice (200.000 ₫), through the API. Returns the plan and invoice ids. */
 async function issuedConsultation(request: APIRequestContext, tag: string): Promise<{ planId: string; invoiceId: string }> {
   const { planId } = await consultationDone(request, tag)
   const draft = await call<{ id: string }>(request, `/api/clinic/plans/${planId}/invoices`, {})
@@ -128,16 +128,16 @@ test('pay an issued invoice in two parts: PartiallyPaid, then Paid in full', asy
 
   await page.goto(`/billing?person=u-pat03&plan=${planId}&invoice=${invoiceId}`)
   const payments = page.getByRole('region', { name: 'Payments' })
-  await expect(payments.getByLabel('Balance')).toContainText('Balance due220.000 ₫', { timeout: 20_000 })
+  await expect(payments.getByLabel('Balance')).toContainText('Balance due200.000 ₫', { timeout: 20_000 })
 
-  await payments.getByLabel('Amount').fill('100000')
+  await payments.getByLabel('Amount').fill('80000')
   await payments.getByRole('button', { name: 'Record payment' }).click()
-  await expect(page.getByText('Recorded 100.000 ₫ by cash — invoice PartiallyPaid')).toBeVisible()
+  await expect(page.getByText('Recorded 80.000 ₫ by cash — invoice PartiallyPaid')).toBeVisible()
   await expect(payments.getByLabel('Balance')).toContainText('Balance due120.000 ₫')
 
   // The notice is worded when shown, so it follows the toggle; so does the panel.
   await page.getByTestId('language-switcher').getByText('Tiếng Việt').click()
-  await expect(page.getByText('Đã ghi nhận 100.000 ₫ bằng tiền mặt — hoá đơn Đã trả một phần')).toBeVisible()
+  await expect(page.getByText('Đã ghi nhận 80.000 ₫ bằng tiền mặt — hoá đơn Đã trả một phần')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Thanh toán' }).getByLabel('Số dư')).toContainText('Còn phải trả120.000 ₫')
   await page.getByTestId('language-switcher').getByText('English').click()
 
@@ -156,7 +156,7 @@ test('credit a paid line: the patient is owed the money back, then refunded once
   const { planId, invoiceId } = await issuedConsultation(request, `credit ${String(Date.now())}`)
   const paid = await request.post(`/api/clinic/invoices/${invoiceId}/payments`, {
     headers: { ...DESK, 'Idempotency-Key': `e2e-pay-${planId}` },
-    data: { amountVnd: 220_000, method: 'Cash', timing: 'PostChair' },
+    data: { amountVnd: 200_000, method: 'Cash', timing: 'PostChair' },
   })
   expect(paid.ok()).toBe(true)
 
@@ -166,29 +166,29 @@ test('credit a paid line: the patient is owed the money back, then refunded once
 
   await page.getByRole('button', { name: /^Credit Consultation/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Credit this line?' })
-  await expect(dialog).toContainText('a credit of 220.000 ₫')
+  await expect(dialog).toContainText('a credit of 200.000 ₫')
   await dialog.getByLabel('Reason for the credit').fill('Seen by mistake')
   await dialog.getByRole('button', { name: 'Credit line' }).click()
-  await expect(page.getByText(/^Credited Consultation.* — 220\.000 ₫ now owed to the patient$/)).toBeVisible()
+  await expect(page.getByText(/^Credited Consultation.* — 200\.000 ₫ now owed to the patient$/)).toBeVisible()
 
   // The issued line stays; a credit line reverses it, and it cannot be credited again.
   const lines = page.getByRole('table').filter({ hasText: 'Unit price' })
-  await expect(lines.getByRole('row', { name: /Seen by mistake/ })).toContainText('-220.000 ₫')
+  await expect(lines.getByRole('row', { name: /Seen by mistake/ })).toContainText('-200.000 ₫')
   await expect(lines.getByText('credited')).toBeVisible()
-  await expect(payments.getByLabel('Balance')).toContainText('Owed to patient220.000 ₫')
+  await expect(payments.getByLabel('Balance')).toContainText('Owed to patient200.000 ₫')
 
   // In Vietnamese: the credited line, what is owed, and the refund form.
   await page.getByTestId('language-switcher').getByText('Tiếng Việt').click()
-  await expect(page.getByText(/^Đã ghi giảm Consultation.* — phòng khám còn nợ bệnh nhân 220\.000 ₫$/)).toBeVisible()
+  await expect(page.getByText(/^Đã ghi giảm Consultation.* — phòng khám còn nợ bệnh nhân 200\.000 ₫$/)).toBeVisible()
   const thanhToan = page.getByRole('region', { name: 'Thanh toán' })
-  await expect(thanhToan.getByLabel('Số dư')).toContainText('Còn nợ bệnh nhân220.000 ₫')
+  await expect(thanhToan.getByLabel('Số dư')).toContainText('Còn nợ bệnh nhân200.000 ₫')
   await expect(thanhToan.getByRole('button', { name: 'Hoàn tiền' })).toBeVisible()
   await page.getByTestId('language-switcher').getByText('English').click()
 
   await payments.getByLabel('Reference').fill('VCB-REFUND-E2E')
   await payments.getByRole('button', { name: 'Refund' }).click()
-  await expect(page.getByText('Refunded 220.000 ₫ by bank transfer — invoice Paid')).toBeVisible()
-  await expect(payments.getByRole('row', { name: /VCB-REFUND-E2E/ })).toContainText('-220.000 ₫')
+  await expect(page.getByText('Refunded 200.000 ₫ by bank transfer — invoice Paid')).toBeVisible()
+  await expect(payments.getByRole('row', { name: /VCB-REFUND-E2E/ })).toContainText('-200.000 ₫')
   await expect(payments.getByRole('button', { name: 'Refund' })).toHaveCount(0)
 })
 

@@ -88,7 +88,8 @@ export function issueTerms(t: Tx, invoice: InvoiceRow, voucherCode: string | nul
       id: l.id,
       lineTotalVnd: l.line_total,
       discountVnd,
-      vatVnd: lineVat(l.line_total, discountVnd, percentToBasisPoints(l.vat_rate)),
+      vatVnd: lineVat(l.line_total, discountVnd, percentToBasisPoints(l.vat_rate), l.vat_included === 1),
+      vatIncluded: l.vat_included === 1,
     }
   })
 

@@ -88,7 +88,7 @@ export function writeCredit(t: Tx, { invoice, line, procedureId, netVnd, reason,
   at: Instant
   ids: Ids
 }): void {
-  const credit = creditOf(netVnd, 0, percentToBasisPoints(line.vat_rate))
+  const credit = creditOf(netVnd, 0, percentToBasisPoints(line.vat_rate), line.vat_included === 1)
   insertLine(t, {
     id: ids.next(),
     invoiceId: invoice.id,
@@ -101,6 +101,7 @@ export function writeCredit(t: Tx, { invoice, line, procedureId, netVnd, reason,
     quantity: 1,
     vatRate: line.vat_rate,
     vatVnd: credit.vatVnd,
+    vatIncluded: credit.vatIncluded,
     lineTotalVnd: credit.lineTotalVnd,
     visitId: null,
     at,

@@ -105,16 +105,16 @@ test('removing an invoiced item takes it off the invoice, and says so first', as
   await page.goto(`/plans/${plan.id}`)
   await button(page, 'Create invoice').click()
   await save(page, 'Create invoice')
-  await expect(page.getByTestId('invoice-row')).toContainText('770.000')
+  await expect(page.getByTestId('invoice-row')).toContainText('700.000')
   await button(page, 'Collect').click()
   await save(page, 'Collect')
 
   await page.getByTestId('plan-item').filter({ hasText: 'Scaling' }).getByRole('button', { name: 'Delete' }).click()
-  await expect(page.getByTestId('removal')).toContainText('To give back to the patient: 550.000')
+  await expect(page.getByTestId('removal')).toContainText('To give back to the patient: 500.000')
   await dialog(page).getByRole('button', { name: 'The patient changed their mind' }).click()
   await save(page, 'Delete')
-  await expect(page.getByTestId('invoice-row')).toContainText('220.000')
-  await expect(page.getByTestId('invoice-row')).toContainText('-550.000')
+  await expect(page.getByTestId('invoice-row')).toContainText('200.000')
+  await expect(page.getByTestId('invoice-row')).toContainText('-500.000')
 
   // The button at the end of the row is not cut off by the edge of its table.
   const refund = await button(page, 'Refund').boundingBox()

@@ -6,7 +6,7 @@ import { setSignedOut } from '../src/shared/api/actingUser'
 import { getLanguage, setLanguage } from '../src/shared/i18n/language'
 import { setViewRole } from '../src/shared/role/viewRole'
 
-const ALL_GROUPS = ['people', 'scheduling', 'visits', 'followUps', 'planning', 'clinical', 'billing', 'inventory', 'notifications', 'attendance', 'payroll', 'ledger', 'desk']
+const ALL_GROUPS = ['people', 'scheduling', 'visits', 'followUps', 'planning', 'services', 'clinical', 'billing', 'inventory', 'notifications', 'attendance', 'payroll', 'ledger', 'desk']
 const manager = { id: 'u-mgr01', name: 'Nguyễn Thị Hương', role: 'Manager', groups: ALL_GROUPS }
 const quietDay = { today: '2026-09-04', now: '10:00', collectedVnd: 1_500_000, visits: [], upcoming: [], chairs: [], requests: [], followUps: [], lowStock: [] }
 
@@ -47,13 +47,13 @@ afterEach(() => {
 })
 
 describe('App', () => {
-  it('opens on Today with the eight places the manager works in', async () => {
+  it('opens on Today with the nine places the manager works in', async () => {
     api()
     render(<App />)
 
     expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument()
     const links = screen.getByRole('navigation', { name: 'Main' }).querySelectorAll('a')
-    expect([...links].map((a) => a.getAttribute('href'))).toEqual(['/', '/plans', '/patients', '/calendar', '/cashier', '/stock', '/staff', '/ledger'])
+    expect([...links].map((a) => a.getAttribute('href'))).toEqual(['/', '/plans', '/patients', '/calendar', '/cashier', '/stock', '/prices', '/staff', '/ledger'])
     expect(await screen.findByText(/1\.500\.000 đ collected/)).toBeInTheDocument()
   })
 

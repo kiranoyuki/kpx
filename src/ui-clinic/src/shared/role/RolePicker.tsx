@@ -1,5 +1,6 @@
 import { Select } from 'antd'
 
+import { leaving } from '../desk/leaving'
 import { deskMessages } from '../desk/messages'
 import { Stamp } from '../desk/parts'
 import { useT } from '../i18n/messages'
@@ -14,7 +15,7 @@ export function RolePicker({ label, size = 'middle' }: { label: string; size?: '
       <span aria-hidden="true">{label}</span>
       <div>
         <Stamp role={role} />
-        <Select<ViewRole> aria-label={label} data-testid="role-picker" size={size} value={role} onChange={setViewRole} options={VIEW_ROLES.map((r) => ({ value: r, label: d.value('role', r) }))} />
+        <Select<ViewRole> aria-label={label} data-testid="role-picker" size={size} value={role} onChange={(next) => leaving(() => setViewRole(next))} options={VIEW_ROLES.map((r) => ({ value: r, label: d.value('role', r) }))} />
       </div>
     </div>
   )

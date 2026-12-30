@@ -26,8 +26,8 @@
  * price binds (rule 29), the session learns what its work was worth (rule 32;
  * an Upfront line spreads the charge over the planned sessions, rule 29), and
  * the invoice's totals are derived again from its lines (rule 25). VAT on a
- * draft line is on the gross; a discount, if any, is applied when the invoice
- * is issued.
+ * draft line is that of the whole price; a discount, if any, is applied when
+ * the invoice is issued.
  */
 
 import type { Transactor, Tx } from '@kpx/db'
@@ -59,6 +59,7 @@ import {
   procedureCharge,
   sessionCharge,
   spreadOverSessions,
+  workValue,
 } from './domain/line-pricing.js'
 import { deferredToday } from './domain/deferred-work.js'
 import { getInvoiceDetail, retotal, type InvoiceDetail } from './get-invoice.js'
@@ -127,6 +128,7 @@ export function addLineWithin(t: Tx, { input, at, ids }: { input: AddLineInput; 
   if (charge === undefined) throw unprocessable('LINE_SESSION_BEYOND_PLAN', undefined, field)
 
   const lineTotalVnd = multiply(charge.unitPriceVnd, charge.quantity)
+  const vatIncluded = invoice.vat_included === 1
   const plan = planForBilling(t, invoice.treatment_plan_id)
   const id = ids.next()
   insertLine(t, {
@@ -140,7 +142,8 @@ export function addLineWithin(t: Tx, { input, at, ids }: { input: AddLineInput; 
     unitPriceVnd: charge.unitPriceVnd,
     quantity: charge.quantity,
     vatRate: priced.vatRate,
-    vatVnd: lineVat(lineTotalVnd, 0, priced.vatBasisPoints),
+    vatVnd: lineVat(lineTotalVnd, 0, priced.vatBasisPoints, vatIncluded),
+    vatIncluded,
     lineTotalVnd,
     visitId: session !== undefined ? session.visit_id : plan === undefined ? null : (openVisitOf(t, plan.person_id) ?? null),
     at,
@@ -148,12 +151,13 @@ export function addLineWithin(t: Tx, { input, at, ids }: { input: AddLineInput; 
 
   // Rule 29 — the price binds the first time the work is charged.
   bindProcedurePrice(t, work.procedure_id, priced.unitPriceVnd)
+  const worthVnd = workValue(lineTotalVnd, priced.vatBasisPoints)
   if (session !== undefined) {
     // Rule 32 — the session now knows what its work was worth.
-    setSessionWorth(t, session.id, lineTotalVnd)
+    setSessionWorth(t, session.id, worthVnd)
   } else {
     // Rule 29, Upfront — spread over the planned sessions.
-    const shares = spreadOverSessions(lineTotalVnd, work.planned_sessions)
+    const shares = spreadOverSessions(worthVnd, work.planned_sessions)
     for (const s of sessionIdsOf(t, work.procedure_id)) {
       const share = shares[s.session_number - 1]
       if (share !== undefined) setSessionWorth(t, s.id, share)

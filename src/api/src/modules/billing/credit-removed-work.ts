@@ -28,7 +28,7 @@ import {
   creditsOn, doneSessionNumbers, getInvoice, linesOf, planForBilling, proceduresOfPlan, procedureWork, wholeCharge, type InvoiceRow, type LineRow,
 } from './billing.repository.js'
 import { CREDITABLE, writeCredit } from './credit-line.js'
-import { creditOf, spreadOverSessions } from './domain/line-pricing.js'
+import { creditOf, lineCharge, spreadOverSessions } from './domain/line-pricing.js'
 import { balanceDue } from './domain/settlement.js'
 import { legalNumber, settlementFor } from './get-invoice.js'
 import { removeLineWithin } from './remove-line.js'
@@ -36,7 +36,7 @@ import { removeLineWithin } from './remove-line.js'
 interface ChargedWork {
   invoice: InvoiceRow
   line: LineRow
-  /** Before VAT: what comes off. */
+  /** The part of the line, after its discount, that comes off. */
   netVnd: number
 }
 
@@ -85,9 +85,9 @@ export function getRemoval(tx: Transactor, { planId, procedureId }: { planId: st
       const charged = chargedWork(t, work.procedure_id)
       if (charged === undefined || !CREDITABLE.has(charged.invoice.status)) continue
       const { invoice, line, netVnd } = charged
-      const credit = creditOf(netVnd, 0, percentToBasisPoints(line.vat_rate))
+      const credit = creditOf(netVnd, 0, percentToBasisPoints(line.vat_rate), line.vat_included === 1)
       const before = credits.get(invoice.id)?.creditVnd ?? 0
-      credits.set(invoice.id, { invoice, creditVnd: before - credit.lineTotalVnd - credit.vatVnd })
+      credits.set(invoice.id, { invoice, creditVnd: before - lineCharge(credit) })
     }
     return {
       invoices: [...credits.values()].map(({ invoice, creditVnd }) => {
