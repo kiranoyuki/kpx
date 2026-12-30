@@ -21,6 +21,7 @@ export interface OrderRow {
   plan_status: string
   person_id: string
   patient: string
+  phone: string
   doctor_user_id: string
   lab_id: string
   lab: string
@@ -34,10 +35,13 @@ export interface OrderRow {
 export interface OrderFilter {
   orderId?: string
   planId?: string
+  labId?: string
+  /** True: still to be dealt with. False: fitted or cancelled. */
+  open?: boolean
 }
 
 /** The orders a filter leaves, the newest first. */
-export function ordersWhere(tx: Tx, { orderId, planId }: OrderFilter): OrderRow[] {
+export function ordersWhere(tx: Tx, { orderId, planId, labId, open }: OrderFilter): OrderRow[] {
   let q = tx.qb
     .selectFrom('lab_order as o')
     .innerJoin('lab as l', 'l.id', 'o.lab_id')
@@ -45,12 +49,46 @@ export function ordersWhere(tx: Tx, { orderId, planId }: OrderFilter): OrderRow[
     .innerJoin('patient_profile as pp', 'pp.id', 'tp.patient_id')
     .innerJoin('app_user as pu', 'pu.id', 'pp.user_id')
     .innerJoin('staff_profile as sd', 'sd.id', 'tp.doctor_id')
-    .select(['o.id as id', 'tp.id as plan_id', 'tp.title as plan', 'tp.status as plan_status', 'pp.user_id as person_id', 'pu.full_name as patient', 'sd.user_id as doctor_user_id'])
+    .select(['o.id as id', 'tp.id as plan_id', 'tp.title as plan', 'tp.status as plan_status', 'pp.user_id as person_id', 'pu.full_name as patient', 'pu.phone as phone', 'sd.user_id as doctor_user_id'])
     .select(['l.id as lab_id', 'l.name as lab', 'l.phone as lab_phone', 'o.shade as shade'])
     .select(['o.fitted_on as fitted_on', 'o.cancelled_at as cancelled_at', 'o.cancel_reason as cancel_reason'])
   if (orderId !== undefined) q = q.where('o.id', '=', orderId)
   if (planId !== undefined) q = q.where('o.treatment_plan_id', '=', planId)
+  if (labId !== undefined) q = q.where('o.lab_id', '=', labId)
+  if (open === true) q = q.where('o.fitted_on', 'is', null).where('o.cancelled_at', 'is', null)
+  if (open === false) q = q.where((eb) => eb.or([eb('o.fitted_on', 'is not', null), eb('o.cancelled_at', 'is not', null)]))
   return tx.all<OrderRow>(q.orderBy(sql`o.rowid`, 'desc'))
+}
+
+/** How many orders are not fitted yet, and of how many the labo is past the day it named. */
+export function openCounts(tx: Tx, today: string): { open: number; late: number } {
+  const row = tx.get<{ open: number; late: number | null }>(
+    tx.qb.selectFrom('lab_order as o')
+      .leftJoin('lab_trip as t', (join) => join.onRef('t.lab_order_id', '=', 'o.id').on('t.returned_on', 'is', null))
+      .select((eb) => [eb.fn.countAll<number>().as('open'), sql<number | null>`sum(t.due_on < ${today})`.as('late')])
+      .where('o.fitted_on', 'is', null).where('o.cancelled_at', 'is', null),
+  )
+  return { open: row?.open ?? 0, late: row?.late ?? 0 }
+}
+
+export interface VisitAheadRow {
+  person_id: string
+  scheduled_at: string
+  /** The service it was booked for, when it was booked for one. */
+  procedure_id: string | null
+}
+
+/** These people's bookings from today on that nobody has come for yet, soonest first. */
+export function visitsAhead(tx: Tx, personIds: readonly string[], today: string): VisitAheadRow[] {
+  if (personIds.length === 0) return []
+  return tx.all<VisitAheadRow>(
+    tx.qb.selectFrom('appointment as a')
+      .leftJoin('appointment_procedure as ap', 'ap.appointment_id', 'a.id')
+      .leftJoin('visit as v', 'v.appointment_id', 'a.id')
+      .select(['a.person_id as person_id', 'a.scheduled_at as scheduled_at', 'ap.procedure_id as procedure_id'])
+      .where('a.person_id', 'in', [...personIds]).where('a.status', 'in', ['Scheduled', 'Confirmed']).where('v.id', 'is', null).where('a.scheduled_at', '>=', today)
+      .orderBy('a.scheduled_at'),
+  )
 }
 
 export interface TripRow {

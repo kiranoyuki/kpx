@@ -49,7 +49,7 @@ const places = (page: Page) => page.getByRole('navigation', { name: 'Main' }).ge
 test('the receptionist sees Today and Appointments, and opens a patient and their invoices from a card', async ({ page }) => {
   await page.goto('/')
   await viewAs(page, 'Receptionist')
-  await expect(places(page)).toHaveText([/^Today/, /^Appointments/])
+  await expect(places(page)).toHaveText([/^Today/, /^Appointments/, /^Lab/])
 
   await page.getByTestId('visit-card').getByRole('link', { name: 'Phạm Thị Ngọc' }).click()
   await expect(page.getByRole('heading', { name: 'Phạm Thị Ngọc', level: 1 })).toBeVisible()
@@ -62,13 +62,13 @@ test('the receptionist sees Today and Appointments, and opens a patient and thei
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
 })
 
-test('the doctor sees three places and no money on any of them', async ({ page }) => {
+test('the doctor sees four places and no money on any of them', async ({ page }) => {
   await page.goto('/cashier')
   await viewAs(page, 'Doctor')
   await expect(page.getByRole('heading', { name: 'Patients', level: 1 })).toBeVisible()
-  await expect(places(page)).toHaveText([/^Patients/, /^Appointments/, /^Record book/])
+  await expect(places(page)).toHaveText([/^Patients/, /^Appointments/, /^Lab/, /^Record book/])
 
-  for (const path of ['/plans/tp-01', '/plans/tp-02', '/plans/tp-02/record', '/plans/tp-03', '/patients', '/patients/u-pat02', '/patients/u-pat03', '/calendar', '/ledger']) {
+  for (const path of ['/plans/tp-01', '/plans/tp-02', '/plans/tp-02/record', '/plans/tp-03', '/patients', '/patients/u-pat02', '/patients/u-pat03', '/calendar', '/labo', '/ledger']) {
     await page.goto(path)
     await expect(page.locator('.k-main h1')).toBeVisible()
     await page.waitForLoadState('networkidle')

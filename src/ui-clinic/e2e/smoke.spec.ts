@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
  * only fill when the proxy, the API and the database build all work.
  */
 
-const PLACES = ['Today', 'Treatment plans', 'Patients', 'Appointments', 'Cashier', 'Stock', 'Price list', 'Staff', 'Record book']
+const PLACES = ['Today', 'Treatment plans', 'Patients', 'Appointments', 'Lab', 'Cashier', 'Stock', 'Price list', 'Staff', 'Record book']
 
 test('every place in the navigation opens for the manager, and nothing is refused', async ({ page }) => {
   const refused: string[] = []

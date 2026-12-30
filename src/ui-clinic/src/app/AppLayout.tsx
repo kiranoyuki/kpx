@@ -19,6 +19,7 @@ import { shellMessages } from './messages'
 interface Badges {
   pendingRequests: number
   lowStock: number
+  lateLabOrders: number
 }
 
 const NAV: ReadonlyArray<{ to: string; label: keyof typeof shellMessages.en; badge?: keyof Badges }> = [
@@ -26,6 +27,7 @@ const NAV: ReadonlyArray<{ to: string; label: keyof typeof shellMessages.en; bad
   { to: '/plans', label: 'nav.plans' },
   { to: '/patients', label: 'nav.patients' },
   { to: '/calendar', label: 'nav.calendar', badge: 'pendingRequests' },
+  { to: '/labo', label: 'nav.labo', badge: 'lateLabOrders' },
   { to: '/cashier', label: 'nav.cashier' },
   { to: '/stock', label: 'nav.stock', badge: 'lowStock' },
   { to: '/prices', label: 'nav.prices' },

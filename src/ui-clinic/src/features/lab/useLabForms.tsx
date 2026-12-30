@@ -1,10 +1,11 @@
 /** What can be recorded about work at a labo. Each opens the entry dialog and posts one command. */
 
-import { read, send, type PlanPageData } from '../../shared/desk/api'
+import { read, send, type PatientEntry, type PlanEntry, type PlanPageData } from '../../shared/desk/api'
 import { list, text, useAsk, type Field, type Values } from '../../shared/desk/entry'
 import { dayOf, todayHere } from '../../shared/desk/format'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
+import { isLive } from '../planning/openPlan'
 import { isOpenOrder, lastTrip, mayCost, type Lab, type LabOrder } from './api'
 import { labMessages } from './messages'
 import { useLabWords } from './useLabWords'
@@ -38,30 +39,79 @@ export function useLabForms() {
     submit: (v) => send(`/lab-orders/${o.id}/cancel`, v),
   })
 
+  /** The services of a plan to choose from; `only`, when there is no choice to make. */
+  const toSend = ({ plan, orders }: { plan: PlanPageData; orders: readonly LabOrder[] }): { field: Field; only: string | undefined } => {
+    const options = plan.procedures.filter((i) => !DONE.includes(i.status)).map((i) => {
+      const at = orders.find((o) => isOpenOrder(o) && o.items.some((x) => x.id === i.id))
+      return { value: i.id, label: words.itemsWords([i]), ...(at === undefined ? {} : { disabled: true, note: t('alreadyAt', { lab: at.lab.name }) }) }
+    })
+    const free = options.filter((i) => i.disabled !== true)
+    const only = free.length === 1 ? free[0]?.value : undefined
+    return { only, field: { kind: 'boxes', name: 'procedureIds', label: t('services'), options, value: only, hint: options.length === 0 ? t('noServices') : undefined, warns: true } }
+  }
+  const tripFields = (labs: readonly Lab[], v: Values): (Field | false)[] => [
+    ...labFields(labs, text(v['labId'])),
+    { kind: 'date', name: 'sentOn', label: t('sentOn'), half: true, value: todayHere(), to: todayHere() },
+    { kind: 'date', name: 'dueOn', label: t('dueOn'), half: true, from: text(v['sentOn']) },
+    { kind: 'area', name: 'instructions', label: t('instructions'), optional: true },
+    seesMoney && { kind: 'money', name: 'costVnd', label: t('cost'), half: true, optional: true, hint: t('costLater') },
+    { kind: 'who', role: 'Assistant', name: 'doneBy', label: t('doneBy') },
+  ]
+  const sendOne = (planId: string, { procedureIds, ...v }: Values) => send('/lab-orders', { ...withLab(v), planId, procedureIds: list(procedureIds) })
+
   return {
     /** `orders`: the plan's, so a service already on one is not offered again. */
     send: async (plan: PlanPageData, orders: readonly LabOrder[]) => {
       const { labs } = await read<{ labs: Lab[] }>('/labs')
-      const items = plan.procedures.filter((i) => !DONE.includes(i.status)).map((i) => {
-        const at = orders.find((o) => isOpenOrder(o) && o.items.some((x) => x.id === i.id))
-        return { value: i.id, label: words.itemsWords([i]), ...(at === undefined ? {} : { disabled: true, note: t('alreadyAt', { lab: at.lab.name }) }) }
-      })
-      const free = items.filter((i) => i.disabled !== true)
+      const items = toSend({ plan, orders })
       ask({
         title: t('send'), ok: t('sendOk'), done: t('sent'), intro: <><b>{plan.patientName}</b>, {plan.title}</>,
+        fields: (v) => [items.field, ...tripFields(labs, v)],
+        submit: (v) => sendOne(plan.id, v),
+      })
+    },
+
+    /** From the page of every order: whose work it is, then which plan it belongs to. */
+    sendFor: async () => {
+      const [{ labs }, { patients }] = await Promise.all([read<{ labs: Lab[] }>('/labs'), read<{ patients: PatientEntry[] }>('/desk/patients')])
+      let plans: PlanEntry[] | undefined
+      let items: ReturnType<typeof toSend> | undefined
+      /** The last thing asked for: an answer about an earlier choice comes too late. */
+      let latest: string | undefined
+      const choosePlan = async (id: string | undefined, set: (patch: Values) => void) => {
+        latest = id
+        items = undefined
+        set({ planId: id, procedureIds: undefined })
+        if (id === undefined) return
+        const [plan, { orders }] = await Promise.all([read<PlanPageData>(`/plans/${id}`), read<{ orders: LabOrder[] }>(`/plans/${id}/lab-orders`)])
+        if (latest !== id) return
+        items = toSend({ plan, orders })
+        set({ procedureIds: items.only })
+      }
+      const choosePerson = async (id: string, set: (patch: Values) => void) => {
+        latest = id
+        plans = undefined
+        items = undefined
+        set({ planId: undefined, procedureIds: undefined })
+        const all = (await read<{ plans: PlanEntry[] }>(`/patients/${id}/plans`)).plans.filter(isLive)
+        if (latest !== id) return
+        plans = all
+        await choosePlan(all.length === 1 ? all[0]?.id : undefined, set)
+      }
+      ask({
+        title: t('send'), ok: t('sendOk'), done: t('sent'),
         fields: (v) => [
-          items.length === 0 ? { kind: 'node', node: <p className="k-notice" style={{ marginBottom: 14 }}>{t('noServices')}</p> }
-            : { kind: 'boxes', name: 'procedureIds', label: t('services'), options: items, value: free.length === 1 ? free[0]?.value : undefined },
-          ...labFields(labs, text(v['labId'])),
-          { kind: 'date', name: 'sentOn', label: t('sentOn'), half: true, value: todayHere(), to: todayHere() },
-          { kind: 'date', name: 'dueOn', label: t('dueOn'), half: true, from: text(v['sentOn']) },
-          { kind: 'area', name: 'instructions', label: t('instructions'), optional: true },
-          seesMoney && { kind: 'money', name: 'costVnd', label: t('cost'), half: true, optional: true, hint: t('costLater') },
-          { kind: 'who', role: 'Assistant', name: 'doneBy', label: t('doneBy') },
+          { kind: 'select', name: 'personId', label: t('patient'), blank: t('choosePatient'), options: patients.map((p) => ({ value: p.id, label: `${p.fullName}, ${p.phone}` })) },
+          text(v['personId']) !== undefined && { kind: 'select', name: 'planId', label: t('plan'), blank: t('choosePlan'), options: (plans ?? []).map((p) => ({ value: p.id, label: p.title })), hint: plans?.length === 0 ? t('noPlan') : undefined, warns: true },
+          items?.field,
+          ...tripFields(labs, v),
         ],
-        ...(items.length === 0 ? {} : {
-          submit: ({ procedureIds, ...v }) => send('/lab-orders', { ...withLab(v), planId: plan.id, procedureIds: list(procedureIds) }),
-        }),
+        onChange: (changed, _, set) => {
+          const [person, plan] = [text(changed['personId']), text(changed['planId'])]
+          if (person !== undefined) void choosePerson(person, set)
+          else if (plan !== undefined) void choosePlan(plan, set)
+        },
+        submit: ({ planId, ...v }) => sendOne(String(planId), v),
       })
     },
 

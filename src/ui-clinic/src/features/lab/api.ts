@@ -50,6 +50,21 @@ export interface LabOrder {
   costMissing: boolean
   fittedOn: string | null
   cancelReason: string | null
+  /** While it is open: when the patient comes next, clinic time. */
+  nextVisit: string | null
+  /** They come before the labo delivers. */
+  missesVisit: boolean
+}
+
+export interface LabOrderList {
+  orders: LabOrder[]
+  page: number
+  perPage: number
+  total: number
+  /** What the search leaves in each; `open` and `late` are of all orders. */
+  counts: { open: number; done: number }
+  open: number
+  late: number
 }
 
 export const useLabOrders = ({ planId }: { planId: string }) => useClinic<{ orders: LabOrder[] }>(`/plans/${planId}/lab-orders`)

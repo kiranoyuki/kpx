@@ -32,7 +32,7 @@ const planListQuery = z.object({
 export const deskRoutes = routeGroup('desk', registerDesk)
 
 async function registerDesk(app: FastifyInstance): Promise<void> {
-  app.get('/desk/badges', async () => getBadges(app.tx))
+  app.get('/desk/badges', async () => getBadges(app.tx, app.clock))
   app.get('/desk/today', async () => getToday(app.tx, app.clock))
   app.get('/desk/people', async () => ({ people: getPeople(app.tx) }))
   app.get('/desk/cashier', async () => getCashier(app.tx, app.clock))

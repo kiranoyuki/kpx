@@ -2,7 +2,7 @@ import { defineMessages } from '../../shared/i18n/messages'
 
 export const labMessages = defineMessages({
   en: {
-    title: 'Lab', noneOnPlan: 'Nothing on this plan has been sent to a lab.', totalCost: 'Total cost', shade: 'Shade {shade}', cost: 'Cost', costIs: 'Cost {amount}', noCost: 'Cost not written',
+    title: 'Lab', noneOnPlan: 'Nothing on this plan has been sent to a lab.', totalCost: 'Total cost', shade: 'Shade {shade}', cost: 'Cost', costIs: 'Cost {amount}', noCost: 'Cost not written', noCostShort: 'Not written',
     'state.Late': '{n} days late', 'state.Out': 'At the lab', 'state.OutToday': 'Due today', 'state.Back': 'Back, not fitted yet', 'state.Fitted': 'Fitted {date}', 'state.Cancelled': 'Cancelled',
     'why.First': 'First time', 'why.TryIn': 'Tried in, carry on', 'why.LabFault': "Redo, the lab's mistake", 'why.ClinicFault': "Redo, the clinic's mistake",
     'col.trip': 'Trip', 'col.why': 'Why it was sent', 'col.sent': 'Sent', 'col.due': 'Due', 'col.back': 'Received', notYet: 'Not yet', lateBy: '{n} days late',
@@ -14,9 +14,12 @@ export const labMessages = defineMessages({
     fit: 'Fitted', fitTitle: 'Fitted for the patient', fitOk: 'Record as fitted', fitted: 'Recorded. The order is done.', fittedOn: 'Fitted on', fittedBy: 'Fitted by',
     change: 'Change', changeOf: 'Change the order: {work}', changeTitle: 'Change the lab order', changed: 'Lab order changed.', onTrip: 'Trip {n}', costOfTrip: 'Cost of trip {n}',
     cancel: 'Cancel the order', cancelTitle: 'Cancel the lab order', cancelled: 'Lab order cancelled.', cancelWhy: 'Reason', cancelledFor: 'Cancelled because: {reason}', onlyAgain: 'The plan is completed: work can only be sent again.',
+    summary: '{n} open.', summaryLate: '{n} open, {late} late.', search: 'Find a patient or a service', byLab: 'Filter by lab', everyLab: 'Every lab', which: 'Which orders', open: 'Open', done: 'Done', none: 'No orders.', noMatch: 'No orders match.', pages: 'Pages',
+    'group.Late': 'Late', 'group.Out': 'At the lab', 'group.Back': 'Back, not fitted yet', 'col.who': 'Patient and plan', 'col.visit': 'Next visit', 'col.fitted': 'Fitted', 'col.next': 'What to do', sentAt: 'Sent {date}', backAt: 'Received {date}', today: 'Today', trip: 'Trip {n}: {why}', inShade: 'shade {shade}',
+    noVisit: 'Not booked', book: 'Book', visitFor: 'Fit {work}', misses: 'Lab not delivered', patient: 'Patient', choosePatient: 'Choose a patient', plan: 'Treatment plan', choosePlan: 'Choose a plan', noPlan: 'No plan is open. Add the service on the clinical record first.',
   },
   vi: {
-    title: 'Labo', noneOnPlan: 'Kế hoạch này chưa gửi labo lần nào.', totalCost: 'Tổng chi phí', shade: 'Màu {shade}', cost: 'Chi phí', costIs: 'Chi phí {amount}', noCost: 'Chưa ghi chi phí',
+    title: 'Labo', noneOnPlan: 'Kế hoạch này chưa gửi labo lần nào.', totalCost: 'Tổng chi phí', shade: 'Màu {shade}', cost: 'Chi phí', costIs: 'Chi phí {amount}', noCost: 'Chưa ghi chi phí', noCostShort: 'Chưa ghi',
     'state.Late': 'Trễ {n} ngày', 'state.Out': 'Đang ở labo', 'state.OutToday': 'Hẹn giao hôm nay', 'state.Back': 'Đã về, chưa gắn', 'state.Fitted': 'Đã gắn {date}', 'state.Cancelled': 'Đã huỷ phiếu',
     'why.First': 'Gửi lần đầu', 'why.TryIn': 'Thử xong, làm tiếp', 'why.LabFault': 'Làm lại, lỗi của labo', 'why.ClinicFault': 'Làm lại, lỗi của phòng khám',
     'col.trip': 'Lần', 'col.why': 'Vì sao gửi', 'col.sent': 'Gửi', 'col.due': 'Hẹn giao', 'col.back': 'Nhận', notYet: 'Chưa', lateBy: 'trễ {n} ngày',
@@ -28,5 +31,8 @@ export const labMessages = defineMessages({
     fit: 'Đã gắn', fitTitle: 'Đã gắn cho bệnh nhân', fitOk: 'Ghi đã gắn', fitted: 'Đã ghi. Phiếu này đã xong.', fittedOn: 'Ngày gắn', fittedBy: 'Người gắn',
     change: 'Sửa', changeOf: 'Sửa phiếu: {work}', changeTitle: 'Sửa phiếu labo', changed: 'Đã sửa phiếu labo.', onTrip: 'Lần {n}', costOfTrip: 'Chi phí lần {n}',
     cancel: 'Huỷ phiếu', cancelTitle: 'Huỷ phiếu labo', cancelled: 'Đã huỷ phiếu labo.', cancelWhy: 'Lý do', cancelledFor: 'Lý do huỷ: {reason}', onlyAgain: 'Kế hoạch đã hoàn tất, chỉ gửi làm lại.',
+    summary: '{n} phiếu đang mở.', summaryLate: '{n} phiếu đang mở, {late} trễ hẹn.', search: 'Tìm bệnh nhân hoặc dịch vụ', byLab: 'Lọc theo labo', everyLab: 'Mọi labo', which: 'Phiếu nào', open: 'Đang mở', done: 'Đã xong', none: 'Không có phiếu nào.', noMatch: 'Không có phiếu nào khớp.', pages: 'Trang',
+    'group.Late': 'Trễ hẹn', 'group.Out': 'Đang ở labo', 'group.Back': 'Đã về, chưa gắn', 'col.who': 'Bệnh nhân và kế hoạch', 'col.visit': 'Hẹn tới', 'col.fitted': 'Đã gắn', 'col.next': 'Việc cần làm', sentAt: 'Gửi {date}', backAt: 'Nhận {date}', today: 'Hôm nay', trip: 'Lần {n}: {why}', inShade: 'màu {shade}',
+    noVisit: 'Chưa hẹn', book: 'Đặt lịch', visitFor: 'Gắn {work}', misses: 'Labo chưa giao', patient: 'Bệnh nhân', choosePatient: 'Chọn bệnh nhân', plan: 'Kế hoạch', choosePlan: 'Chọn kế hoạch', noPlan: 'Không có kế hoạch nào đang mở. Thêm dịch vụ ở hồ sơ lâm sàng trước.',
   },
 })

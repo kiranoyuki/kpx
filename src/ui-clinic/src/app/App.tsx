@@ -29,6 +29,7 @@ import { PlanPage } from '../features/planning/PlanPage'
 import { ClinicalRecordPage } from '../features/clinical/ClinicalRecordPage'
 import { BillingPage } from '../features/billing/BillingPage'
 import { InventoryPage } from '../features/inventory/InventoryPage'
+import { LabPage } from '../features/lab/LabPage'
 import { InboxPage } from '../features/notifications/InboxPage'
 import { RequestsPage } from '../features/requests/RequestsPage'
 import { AttendancePage } from '../features/attendance/AttendancePage'
@@ -60,13 +61,14 @@ export function App() {
               <Route path="patients/:personId/:tab?" element={behind('people', <PatientPage />)} />
               <Route path="patients/:personId/record/:tooth?" element={behind('clinical', <PatientPage />)} />
               <Route path="calendar" element={behind('scheduling', <CalendarPage />)} />
+              <Route path="labo" element={behind('lab', <LabPage />)} />
               <Route path="cashier" element={behind('billing', <CashierPage />)} />
               <Route path="stock" element={behind('inventory', <StockPage />)} />
               <Route path="prices" element={behind('services', <PricesPage />)} />
               <Route path="staff" element={behind('people', <StaffPage />)} />
               <Route path="staff/:staffId" element={behind('people', <StaffPersonPage />)} />
               <Route path="ledger" element={behind('ledger', <LedgerPage />)} />
-              {/* The detailed pages behind the eight: linked from them, not in the navigation. */}
+              {/* The detailed pages behind those: linked from them, not in the navigation. */}
               <Route element={<OlderPage />}>
                 <Route path="appointments" element={behind('scheduling', <AppointmentsPage />)} />
                 <Route path="reception" element={behind('visits', <ReceptionPage />)} />
