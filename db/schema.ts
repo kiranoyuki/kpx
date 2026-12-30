@@ -404,6 +404,7 @@ export interface Invoice {
   tax_authority_code: string | null;
   total: Generated<number>;
   treatment_plan_id: string;
+  vat_included: Generated<number>;
   vat_total: Generated<number>;
 }
 
@@ -422,6 +423,7 @@ export interface InvoiceLine {
   tooth_codes: string | null;
   unit_price: number;
   vat_amount: Generated<number>;
+  vat_included: Generated<number>;
   vat_rate: Generated<number>;
   visit_id: string | null;
 }
@@ -557,7 +559,9 @@ export interface PriceList {
   material_option_id: string | null;
   notes: string | null;
   service_category_id: string;
+  set_at: string | null;
   set_by: string;
+  taken_back: Generated<number>;
   unit_price: number;
 }
 
@@ -643,6 +647,8 @@ export interface ReceptionistPerformanceLog {
 }
 
 export interface ServiceCategory {
+  added_at: string | null;
+  added_by: string | null;
   cavity_class: string | null;
   code: string | null;
   description: string | null;
@@ -657,10 +663,29 @@ export interface ServiceCategory {
   requires_material_choice: Generated<number>;
   resulting_condition_type: string | null;
   service_group: string | null;
+  shown_to_patients: Generated<number>;
   tooth_scope: Generated<string>;
   usual_work: string | null;
   vat_rate: Generated<number>;
   warranty_days: number | null;
+}
+
+export interface ServiceChange {
+  changed_at: string;
+  changed_by: string;
+  field: string;
+  id: string | null;
+  now: string | null;
+  service_category_id: string | null;
+  service_group_id: string | null;
+  was: string | null;
+}
+
+export interface ServiceGroup {
+  display_order: number;
+  id: string | null;
+  is_active: Generated<number>;
+  name: string;
 }
 
 export interface SpecialProcedureProposal {
@@ -1491,6 +1516,8 @@ export interface DB {
   promotion: Promotion;
   receptionist_performance_log: ReceptionistPerformanceLog;
   service_category: ServiceCategory;
+  service_change: ServiceChange;
+  service_group: ServiceGroup;
   special_procedure_proposal: SpecialProcedureProposal;
   staff_profile: StaffProfile;
   surface_combination: SurfaceCombination;

@@ -24,7 +24,7 @@ import { addDays, clinicDateOf, type LocalDate } from '../../shared/time.js'
 import { recordNotification } from '../notifications/record-notification.js'
 import { HORIZON_DAYS, showReference, type Period } from './domain/request.js'
 import { referenceFor } from './reference.js'
-import { insertRequest, openRequestFor, referenceTaken, serviceIsActive } from './waitlist.repository.js'
+import { insertRequest, openRequestFor, referenceTaken, serviceIsForPatients } from './waitlist.repository.js'
 
 export interface SubmitRequestInput {
   fullName: string
@@ -54,7 +54,7 @@ export function submitRequest({ input, tx, clock, ids }: {
   }
 
   return tx.write((t) => {
-    if (input.serviceCategoryId !== null && !serviceIsActive(t, input.serviceCategoryId)) {
+    if (input.serviceCategoryId !== null && !serviceIsForPatients(t, input.serviceCategoryId)) {
       throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'serviceCategoryId')
     }
     // Rule 139.

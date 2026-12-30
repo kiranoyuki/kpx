@@ -8,13 +8,13 @@ import type { Transactor } from '@kpx/db'
 
 import { notFound } from '../../shared/errors/AppError.js'
 import { readReference, showReference } from './domain/request.js'
-import { activeServices, statusByReference } from './waitlist.repository.js'
+import { servicesForPatients, statusByReference } from './waitlist.repository.js'
 
 export interface PublicService { id: string; name: string; description: string | null; fromPriceVnd: number | null }
 
 export function getServices(tx: Transactor): { services: PublicService[] } {
   return tx.read((t) => ({
-    services: activeServices(t).map((s) => ({ id: s.id, name: s.name, description: s.description, fromPriceVnd: s.from_price })),
+    services: servicesForPatients(t).map((s) => ({ id: s.id, name: s.name, description: s.description, fromPriceVnd: s.from_price })),
   }))
 }
 

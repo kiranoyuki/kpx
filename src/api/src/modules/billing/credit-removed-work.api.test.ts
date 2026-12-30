@@ -3,7 +3,7 @@
  * Regression: the invoice kept charging for work that was no longer planned,
  * and nothing said the patient was owed money.
  *
- * Prices on the test clock, before VAT at 10%: consultation (`sc-01`) 200,000,
+ * Prices on the test clock, VAT included: consultation (`sc-01`) 200,000,
  * scaling (`sc-02`) 500,000.
  */
 
@@ -37,23 +37,23 @@ describe('removing an invoiced item', () => {
   it('not paid yet: the invoice asks only for the work that stays, and the original line is kept', async () => {
     const t = api()
     const b = await billed(t)
-    expect(await onPlan(t, b)).toEqual({ totalVnd: 770_000, paidVnd: 0, leftVnd: 770_000, status: 'Issued', lines: 2 })
+    expect(await onPlan(t, b)).toEqual({ totalVnd: 700_000, paidVnd: 0, leftVnd: 700_000, status: 'Issued', lines: 2 })
 
     expect((await skip(t, b.items[1]))[0]).toBe(201)
-    expect(await onPlan(t, b)).toEqual({ totalVnd: 220_000, paidVnd: 0, leftVnd: 220_000, status: 'Issued', lines: 3 })
-    expect((await collect(t, b.invoice, 220_001))[1].error.code).toBe('PAYMENT_EXCEEDS_BALANCE')
+    expect(await onPlan(t, b)).toEqual({ totalVnd: 200_000, paidVnd: 0, leftVnd: 200_000, status: 'Issued', lines: 3 })
+    expect((await collect(t, b.invoice, 200_001))[1].error.code).toBe('PAYMENT_EXCEEDS_BALANCE')
   })
 
   it('already paid: the difference is owed to the patient and can be refunded, no more', async () => {
     const t = api()
     const b = await billed(t)
-    await collect(t, b.invoice, 770_000)
+    await collect(t, b.invoice, 700_000)
     await skip(t, b.items[1])
-    expect(await onPlan(t, b)).toMatchObject({ totalVnd: 220_000, paidVnd: 770_000, leftVnd: -550_000, status: 'Paid' })
+    expect(await onPlan(t, b)).toMatchObject({ totalVnd: 200_000, paidVnd: 700_000, leftVnd: -500_000, status: 'Paid' })
 
-    expect((await t.post(`/invoices/${b.invoice}/refunds`, { amountVnd: 550_001, method: 'Cash' }, 'r1'))[1].error.code).toBe('REFUND_EXCEEDS_OWED')
-    expect((await t.post(`/invoices/${b.invoice}/refunds`, { amountVnd: 550_000, method: 'Cash' }, 'r2'))[0]).toBe(201)
-    expect(await onPlan(t, b)).toMatchObject({ paidVnd: 220_000, leftVnd: 0, status: 'Paid' })
+    expect((await t.post(`/invoices/${b.invoice}/refunds`, { amountVnd: 500_001, method: 'Cash' }, 'r1'))[1].error.code).toBe('REFUND_EXCEEDS_OWED')
+    expect((await t.post(`/invoices/${b.invoice}/refunds`, { amountVnd: 500_000, method: 'Cash' }, 'r2'))[0]).toBe(201)
+    expect(await onPlan(t, b)).toMatchObject({ paidVnd: 200_000, leftVnd: 0, status: 'Paid' })
   })
 
   it('part paid: what was paid counts towards the new total', async () => {
@@ -61,7 +61,7 @@ describe('removing an invoiced item', () => {
     const b = await billed(t)
     await collect(t, b.invoice, 100_000)
     await skip(t, b.items[1])
-    expect(await onPlan(t, b)).toMatchObject({ totalVnd: 220_000, leftVnd: 120_000, status: 'PartiallyPaid' })
+    expect(await onPlan(t, b)).toMatchObject({ totalVnd: 200_000, leftVnd: 100_000, status: 'PartiallyPaid' })
   })
 
   it.each([0, 1])('money taken afterwards goes to the item that stays (item %i removed)', async (removed) => {
@@ -78,9 +78,9 @@ describe('removing an invoiced item', () => {
   it('a discount is credited with the item: the patient gets back what they were charged, not the list price', async () => {
     const t = api()
     const b = await billed(t, { discount: 10 })
-    expect(await onPlan(t, b)).toMatchObject({ totalVnd: 693_000 })
+    expect(await onPlan(t, b)).toMatchObject({ totalVnd: 630_000 })
     await skip(t, b.items[1])
-    expect(await onPlan(t, b)).toMatchObject({ totalVnd: 198_000 })
+    expect(await onPlan(t, b)).toMatchObject({ totalVnd: 180_000 })
   })
 
   it('a session already done stays charged; only the ones that will not happen come off', async () => {
@@ -88,15 +88,15 @@ describe('removing an invoiced item', () => {
     const b = await billed(t, { sessions: 2, services: ['sc-02'] })
     expect((await t.post(`/procedures/${b.items[0] ?? ''}/session-records`, { performedBy: 'st-doc01' }))[0]).toBe(201)
     expect((await skip(t, b.items[0], 'InProgress'))[0]).toBe(201)
-    expect(await onPlan(t, b)).toMatchObject({ totalVnd: 275_000, leftVnd: 275_000 })
+    expect(await onPlan(t, b)).toMatchObject({ totalVnd: 250_000, leftVnd: 250_000 })
   })
 
   it('cancelling the plan credits everything not done', async () => {
     const t = api()
     const b = await billed(t)
-    await collect(t, b.invoice, 770_000)
+    await collect(t, b.invoice, 700_000)
     expect((await t.post(`/plans/${b.plan}/cancel`, { reason: 'Moving away' }))[0]).toBe(200)
-    expect(await onPlan(t, b)).toMatchObject({ totalVnd: 0, leftVnd: -770_000 })
+    expect(await onPlan(t, b)).toMatchObject({ totalVnd: 0, leftVnd: -700_000 })
   })
 
   it('an item somebody already credited by hand is not credited twice', async () => {
@@ -105,7 +105,7 @@ describe('removing an invoiced item', () => {
     const line = t.row('SELECT id FROM invoice_line WHERE procedure_id = ?', b.items[1]).id
     expect((await t.post(`/invoices/${b.invoice}/credits`, { lineId: line, reason: 'By hand' }))[0]).toBe(201)
     expect((await skip(t, b.items[1]))[0]).toBe(201)
-    expect(await onPlan(t, b)).toMatchObject({ totalVnd: 220_000, lines: 3 })
+    expect(await onPlan(t, b)).toMatchObject({ totalVnd: 200_000, lines: 3 })
   })
 
   it('on a draft the line is taken off, with no credit', async () => {
@@ -132,7 +132,7 @@ describe('removing an invoiced item', () => {
     t.breakWritesTo('invoice_line')
     expect((await skip(t, b.items[1]))[0]).toBe(500)
     expect(t.row('SELECT status FROM treatment_procedure WHERE id = ?', b.items[1])).toEqual({ status: 'Accepted' })
-    expect(await onPlan(t, b)).toMatchObject({ totalVnd: 770_000, lines: 2 })
+    expect(await onPlan(t, b)).toMatchObject({ totalVnd: 700_000, lines: 2 })
   })
 })
 

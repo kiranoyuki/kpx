@@ -43,7 +43,7 @@ describe('a completed session goes onto a draft invoice', () => {
     expect((await post(t, '/api/clinic/sessions/ps-05/complete')).statusCode).toBe(200)
 
     const billing = (await get(t, '/api/clinic/plans/tp-03/billing')).json<{ billable: Array<{ sessionId: string; amountVnd: number }> }>()
-    expect(billing.billable).toEqual([expect.objectContaining({ sessionId: 'ps-05', amountVnd: 3_850_000 })])
+    expect(billing.billable).toEqual([expect.objectContaining({ sessionId: 'ps-05', amountVnd: 3_500_000 })])
 
     const opened = await post(t, '/api/clinic/plans/tp-03/invoices')
     expect(opened.statusCode).toBe(201)
@@ -51,11 +51,11 @@ describe('a completed session goes onto a draft invoice', () => {
 
     const added = await post(t, `/api/clinic/invoices/${id}/lines`, { sessionId: 'ps-05' })
     expect(added.statusCode).toBe(201)
-    expect(added.json<Invoice>()).toMatchObject({ status: 'Draft', legalNumber: null, totalVnd: 3_850_000 })
+    expect(added.json<Invoice>()).toMatchObject({ status: 'Draft', legalNumber: null, totalVnd: 3_500_000 })
 
     const invoice = (await get(t, `/api/clinic/invoices/${id}`)).json<Invoice>()
     const lineId = invoice.lines[0]?.id ?? ''
-    expect(invoice.lines).toEqual([expect.objectContaining({ sessionId: 'ps-05', amountVnd: 3_850_000 })])
+    expect(invoice.lines).toEqual([expect.objectContaining({ sessionId: 'ps-05', amountVnd: 3_500_000 })])
 
     const removed = await del(t, `/api/clinic/invoices/${id}/lines/${lineId}`)
     expect(removed.statusCode).toBe(200)
@@ -89,13 +89,13 @@ describe('issuing: preview the discount, then issue once', () => {
     expect(preview.json()).toMatchObject({
       chosen: { kind: 'approved', id: 'dp-01', discountVnd: 350_000 },
       discountVnd: 350_000,
-      vatVnd: 315_000,
-      totalVnd: 3_465_000,
+      vatVnd: 286_364,
+      totalVnd: 3_150_000,
     })
 
     const issued = await issue(t, id, { discountVnd: 350_000 }, 'k-1')
     expect(issued.statusCode).toBe(200)
-    expect(issued.json<Invoice>()).toMatchObject({ status: 'Issued', legalNumber: '1C26TAA-0000006', totalVnd: 3_465_000 })
+    expect(issued.json<Invoice>()).toMatchObject({ status: 'Issued', legalNumber: '1C26TAA-0000006', totalVnd: 3_150_000 })
 
     const again = await issue(t, id, { discountVnd: 350_000 }, 'k-1')
     expect(again.statusCode).toBe(200)

@@ -15,7 +15,8 @@
  *
  * A closed plan takes no new work (`PLAN_CLOSED`), nor does one made in an older
  * clinical record (`RECORD_NOT_IN_USE`): what it holds is done, or not, as
- * planned. A special service
+ * planned. A service the clinic has stopped is not given to anyone any more
+ * (`SERVICE_STOPPED`, `serviceCategoryId`). A special service
  * goes on file as it is added, so it needs the doctor's justification
  * (`PLAN_SPECIAL_JUSTIFICATION_REQUIRED`) unless the plan already carries one.
  *
@@ -43,8 +44,10 @@ import {
   getService,
   insertDecision,
   insertProcedure,
+  lastJustificationOf,
   nextSequence,
   proceduresOf,
+  type ServiceRow,
 } from './planning.repository.js'
 import { fileSpecialServices } from './special-services.js'
 
@@ -111,13 +114,18 @@ function takesNewItems(t: Tx, planId: string): void {
   if (getPlan(t, planId)?.record_in_use === 0) throw conflict('RECORD_NOT_IN_USE')
 }
 
+/** By the clinic. KPX's own old examples are off the list too, in no group and added by nobody: the plans made with them go on. */
+const isStopped = (s: ServiceRow): boolean => s.is_active === 0 && (s.service_group !== null || s.added_by !== null)
+
 /** One item, inside the caller's write. */
-export function proposeWithin(t: Tx, { input, proposedAt, ids, actingUserId, recordedBy }: {
+export function proposeWithin(t: Tx, { input, proposedAt, ids, actingUserId, recordedBy, replaces = false }: {
   input: ProposeProcedureInput
   proposedAt: Instant
   ids: Ids
   actingUserId: string
   recordedBy: string
+  /** Takes the place of an item the patient has (`move-procedure.ts`): what the clinic has since decided about the service does not stop it. */
+  replaces?: boolean
 }): ProposedProcedure {
   const plan = getPlan(t, input.planId)
   if (plan === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'planId')
@@ -126,6 +134,7 @@ export function proposeWithin(t: Tx, { input, proposedAt, ids, actingUserId, rec
   if (service === undefined) {
     throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'serviceCategoryId')
   }
+  if (!replaces && isStopped(service)) throw conflict('SERVICE_STOPPED', undefined, 'serviceCategoryId')
   const material =
     input.materialOptionId === null ? undefined : getMaterial(t, input.materialOptionId)
   if (input.materialOptionId !== null && material === undefined) {
@@ -168,7 +177,8 @@ export function proposeWithin(t: Tx, { input, proposedAt, ids, actingUserId, rec
     })
   }
 
-  if (service.is_special === 1) {
+  // Special only since the patient got it, a replaced item has no justification: the patient's yes asks for it (`special-services.ts`).
+  if (service.is_special === 1 && !(replaces && lastJustificationOf(t, plan.id) === undefined)) {
     fileSpecialServices(t, {
       plan, procedures: proceduresOf(t, plan.id), justification: input.clinicalJustification ?? null, ids,
       recorded: { by: recordedBy, at: proposedAt },

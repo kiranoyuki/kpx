@@ -9,6 +9,7 @@ import { setSignedOut, useSignedOut } from '../shared/api/actingUser'
 import { LanguageSwitcher } from '../shared/components/LanguageSwitcher'
 import { useClinic } from '../shared/desk/api'
 import { EntryDialogs } from '../shared/desk/EntryDialog'
+import { leaving } from '../shared/desk/leaving'
 import { useT } from '../shared/i18n/messages'
 import { patientSite } from '../shared/patientSite'
 import { RolePicker } from '../shared/role/RolePicker'
@@ -27,6 +28,7 @@ const NAV: ReadonlyArray<{ to: string; label: keyof typeof shellMessages.en; bad
   { to: '/calendar', label: 'nav.calendar', badge: 'pendingRequests' },
   { to: '/cashier', label: 'nav.cashier' },
   { to: '/stock', label: 'nav.stock', badge: 'lowStock' },
+  { to: '/prices', label: 'nav.prices' },
   { to: '/staff', label: 'nav.staff' },
   { to: '/ledger', label: 'nav.ledger' },
 ]
@@ -65,7 +67,7 @@ export function AppLayout() {
           <div className="k-me">
             <RolePicker label={t('viewingAs')} />
             {role === 'Manager' && <><a href={patientSite()} target="_blank" rel="noopener">{t('patientSite')}</a><InboxBadge /></>}
-            <button type="button" className="k-link" onClick={() => setSignedOut(true)}>{t('signOut')}</button>
+            <button type="button" className="k-link" onClick={() => leaving(() => setSignedOut(true))}>{t('signOut')}</button>
             <LanguageSwitcher />
             <HealthWidget />
           </div>

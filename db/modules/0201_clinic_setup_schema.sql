@@ -94,10 +94,8 @@ CREATE TABLE service_category (
     name                      TEXT NOT NULL,
     description               TEXT,                       -- patient-facing
     is_special                INTEGER NOT NULL DEFAULT 0 CHECK (is_special IN (0,1)),
-    -- where the clinic's list files it
-    service_group             TEXT CHECK (service_group IS NULL OR service_group IN (
-                                  'Exam','Perio','Filling','Endodontic','Extraction','Child','Crown','Implant',
-                                  'Denture','Orthodontic','Bite','Whitening','Imaging')),
+    -- where the clinic files it. NULL: on no list any more, only in the plans that have it
+    service_group             TEXT REFERENCES service_group(id),
     -- Bridge: several teeth, each an abutment or a pontic · Arch, Sextant, Area
     -- (either of the two): a place, no teeth · Quantity: pieces, no teeth
     tooth_scope               TEXT NOT NULL DEFAULT 'None' CHECK (tooth_scope IN (
@@ -120,12 +118,33 @@ CREATE TABLE service_category (
     meant_for                 TEXT CHECK (meant_for IS NULL OR meant_for IN ('Milk','Wisdom','UpperWisdom','LowerWisdom')),
     is_active                 INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0,1)),
     display_order             INTEGER NOT NULL DEFAULT 0,
+    -- on the patients' own site: what they can read about and ask for
+    shown_to_patients         INTEGER NOT NULL DEFAULT 0 CHECK (shown_to_patients IN (0,1)),
+    -- who added it on "Bảng giá"; NULL on what came with the clinic's own list
+    added_by                  TEXT REFERENCES app_user(id),
+    added_at                  TEXT,
 
     -- a service that touches no teeth cannot be priced per tooth or per surface
     CONSTRAINT ck_service_scope_vs_basis CHECK (
         tooth_scope <> 'None' OR pricing_basis IN ('PerProcedure','PerQuadrant')),
     CONSTRAINT ck_service_none_leaves_nothing CHECK (
         tooth_scope <> 'None' OR resulting_condition_type IS NULL)
+);
+
+
+-- What was changed on a service or on a group, by whom and when: a row for each
+-- thing changed, never rewritten. `Active` to 0 is "Ngừng dùng"; with `Group` and
+-- `Code` to NULL it was taken off the list altogether.
+CREATE TABLE service_change (
+    id                   TEXT PRIMARY KEY,
+    service_category_id  TEXT REFERENCES service_category(id),
+    service_group_id     TEXT REFERENCES service_group(id),
+    field                TEXT NOT NULL CHECK (field IN ('Name','Code','Group','ToothScope','Leaves','Special','Active')),
+    was                  TEXT,
+    now                  TEXT CHECK (now IS NOT was),
+    changed_by           TEXT NOT NULL REFERENCES app_user(id),
+    changed_at           TEXT NOT NULL,
+    CHECK ((service_category_id IS NULL) <> (service_group_id IS NULL))
 );
 
 
@@ -142,7 +161,8 @@ CREATE TABLE material_option (
 );
 
 
--- Time-versioned price per service AND material.
+-- Time-versioned price per service AND material, VAT included. Append-only: a new
+-- price is a new row.
 CREATE TABLE price_list (
     id                  TEXT PRIMARY KEY,
     service_category_id TEXT NOT NULL REFERENCES service_category(id) ON DELETE CASCADE,
@@ -152,15 +172,20 @@ CREATE TABLE price_list (
     currency            TEXT NOT NULL DEFAULT 'VND',
     effective_from      TEXT NOT NULL,
     set_by              TEXT NOT NULL REFERENCES app_user(id),
-    notes               TEXT
+    notes               TEXT,
+    -- when it was typed in. Of two for the same day the later counts; NULL, the
+    -- opening price list, comes before any
+    set_at              TEXT,
+    -- 1: takes back the price typed before it for that day, which has none of its
+    -- own then; unit_price is what it takes back
+    taken_back          INTEGER NOT NULL DEFAULT 0 CHECK (taken_back IN (0,1))
 );
 
--- A plain UNIQUE(service, material, date) does NOT work here: SQL treats NULLs
--- as distinct, so two base-price rows for the same service and date would both
--- be accepted. Two partial indexes close that hole.
-CREATE UNIQUE INDEX uq_price_base     ON price_list(service_category_id, effective_from)
+-- Which of two rows counts must never be a guess. SQL treats NULLs as distinct,
+-- so a base price and a missing time each need saying.
+CREATE UNIQUE INDEX uq_price_base     ON price_list(service_category_id, effective_from, COALESCE(set_at, ''))
     WHERE material_option_id IS NULL;
-CREATE UNIQUE INDEX uq_price_material ON price_list(service_category_id, material_option_id, effective_from)
+CREATE UNIQUE INDEX uq_price_material ON price_list(service_category_id, material_option_id, effective_from, COALESCE(set_at, ''))
     WHERE material_option_id IS NOT NULL;
 
 
@@ -193,6 +218,7 @@ CREATE INDEX idx_tooth_dentition   ON tooth(dentition, quadrant, position);
 CREATE INDEX idx_chair_type        ON chair(chair_type_id);
 CREATE INDEX idx_chair_status      ON chair(status);
 CREATE INDEX idx_service_chairtype ON service_category(required_chair_type_id);
+CREATE INDEX idx_service_change    ON service_change(service_category_id, changed_at);
 CREATE INDEX idx_material_service  ON material_option(service_category_id);
 CREATE INDEX idx_price_lookup      ON price_list(service_category_id, effective_from DESC);
 CREATE INDEX idx_price_setter      ON price_list(set_by);
@@ -223,7 +249,13 @@ JOIN price_list p ON p.id = (
     WHERE x.service_category_id = sc.id
       AND (x.material_option_id IS mo.id OR x.material_option_id IS NULL)
       AND x.effective_from <= date('now')
-    ORDER BY (x.material_option_id IS NOT NULL) DESC, x.effective_from DESC
+      AND x.taken_back = 0
+      AND NOT EXISTS (
+          SELECT 1 FROM price_list b
+          WHERE b.taken_back = 1 AND b.service_category_id = x.service_category_id
+            AND b.material_option_id IS x.material_option_id
+            AND b.effective_from = x.effective_from AND b.set_at > COALESCE(x.set_at, ''))
+    ORDER BY (x.material_option_id IS NOT NULL) DESC, x.effective_from DESC, x.set_at DESC
     LIMIT 1);
 
 -- Voucher codes and whether they may be redeemed today.

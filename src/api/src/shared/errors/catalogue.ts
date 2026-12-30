@@ -168,6 +168,10 @@ export const CATALOGUE = {
   LINE_ALREADY_BILLED: { rule: null, en: 'that work is already on an invoice', vi: 'công việc đó đã có trên một hoá đơn' },
   /** No price in force for the service and material on the billing date */
   LINE_PRICE_NOT_SET: { rule: null, en: 'that service has no price in force; set one in the price list first', vi: 'dịch vụ đó chưa có giá đang áp dụng; hãy đặt giá trong bảng giá trước' },
+  /** A price counts from a day that has not passed: what was charged before was right at the time */
+  PRICE_DATE_PAST: { rule: null, en: 'a price can only start today or later', vi: 'giá chỉ áp dụng được từ hôm nay trở đi' },
+  /** Only a price that has not started can be taken back; one that counts is followed by another */
+  PRICE_IN_FORCE: { rule: null, en: 'that price already counts; set a new one instead', vi: 'giá này đã áp dụng; hãy đặt giá mới' },
   /** The pricing basis counts teeth or surfaces and none are linked */
   LINE_QUANTITY_UNKNOWN: { rule: null, en: 'that service is priced per tooth or surface, and the procedure has none linked', vi: 'dịch vụ đó tính giá theo răng hoặc theo mặt răng, nhưng thủ thuật chưa gắn răng nào' },
   /** A session numbered past the procedure's planned sessions has no share of the price */
@@ -374,6 +378,22 @@ export const CATALOGUE = {
   BATCH_LOT_DUPLICATE: { rule: null, en: 'that lot number has already been received for this item', vi: 'số lô này đã được nhập cho vật tư này' },
   /** `inventory_item.name` is unique; compared without case or spacing */
   ITEM_NAME_TAKEN: { rule: null, en: 'the stock list already has an item with this name', vi: 'kho đã có vật tư tên này' },
+
+  // ---- The clinic's services and their groups ("Bảng giá") --------------------
+  /** `service_category.code` is unique, stopped services included */
+  SERVICE_CODE_TAKEN: { rule: null, en: 'another service already has this number', vi: 'mã này đã có dịch vụ khác dùng' },
+  /** A service that has a number keeps one */
+  SERVICE_CODE_REQUIRED: { rule: null, en: 'a service needs its number', vi: 'dịch vụ phải có mã' },
+  /** What a patient has was planned, and may be priced, by how it is counted */
+  SERVICE_CHARGE_LOCKED: { rule: null, en: 'a patient already has this service, so how it is charged cannot change', vi: 'bệnh nhân đã có dịch vụ này nên không đổi cách tính được' },
+  /** One of the clinic's own list, or one a patient has: it is stopped, not removed */
+  SERVICE_NOT_REMOVABLE: { rule: null, en: 'only a service added here that no patient has had can be removed; stop using it instead', vi: 'chỉ xoá được dịch vụ thêm ở đây mà chưa bệnh nhân nào có; hãy ngừng dùng' },
+  /** Chosen on a page that was open when the clinic stopped it */
+  SERVICE_STOPPED: { rule: null, en: 'the clinic no longer uses this service; choose another one', vi: 'phòng khám đã ngừng dùng dịch vụ này; hãy chọn dịch vụ khác' },
+  /** Compared without case, accents or spacing */
+  SERVICE_GROUP_NAME_TAKEN: { rule: null, en: 'there is already a group with this name', vi: 'đã có nhóm này' },
+  /** Stopped services are still in their group */
+  SERVICE_GROUP_NOT_EMPTY: { rule: null, en: 'there are still services in this group, stopped ones included', vi: 'nhóm này vẫn còn dịch vụ, kể cả dịch vụ đã ngừng' },
 
   // ---- Notification rules 73-87 (module 9; slice S16) ------------------------
   /** Rule 73 — kept by structure: `markRead` is the only update, and it touches only the read state */

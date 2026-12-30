@@ -51,7 +51,7 @@ export function InvoiceCard({ invoice, onRemove, removing, onCredit, crediting =
     { title: t('column.qty'), dataIndex: 'quantity', key: 'qty', align: 'right', width: 56 },
     { title: t('column.lineTotal'), key: 'total', align: 'right', render: (_, l) => <Vnd amount={l.lineTotalVnd} /> },
     { title: t('column.discount'), key: 'discount', align: 'right', render: (_, l) => (l.discountVnd === 0 ? '—' : <Vnd amount={l.discountVnd} />) },
-    { title: t('column.vat'), key: 'vat', align: 'right', render: (_, l) => (
+    { title: t(invoice.vatIncluded ? 'column.vat' : 'column.vatAdded'), key: 'vat', align: 'right', render: (_, l) => (
         <span style={{ whiteSpace: 'nowrap' }}>
           {String(l.vatRate)}% · <Vnd amount={l.vatVnd} />
         </span>
@@ -104,10 +104,10 @@ export function InvoiceCard({ invoice, onRemove, removing, onCredit, crediting =
         pagination={false}
         locale={{ emptyText: t('lines.empty') }}
       />
-      <Descriptions size="small" column={4} style={{ marginTop: 16 }} aria-label={t('totals.label')}>
+      <Descriptions size="small" column={4} className="k-totals" style={{ marginTop: 16 }} aria-label={t('totals.label')}>
         <Descriptions.Item label={t('totals.subtotal')}><Vnd amount={invoice.subtotalVnd} /></Descriptions.Item>
         <Descriptions.Item label={discountLabel(invoice, t)}><Vnd amount={invoice.discountVnd} /></Descriptions.Item>
-        <Descriptions.Item label={t('totals.vat')}><Vnd amount={invoice.vatVnd} /></Descriptions.Item>
+        <Descriptions.Item label={t(invoice.vatIncluded ? 'totals.vat' : 'totals.vatAdded')}><Vnd amount={invoice.vatVnd} /></Descriptions.Item>
         <Descriptions.Item label={t('totals.total')}>
           <Vnd amount={invoice.totalVnd} strong />
         </Descriptions.Item>

@@ -36,6 +36,8 @@ export interface Invoice {
   subtotalVnd: number
   discountVnd: number
   vatVnd: number
+  /** The VAT is part of the prices and the total; false on an invoice from before 2026-12-28. */
+  vatIncluded: boolean
   totalVnd: number
   /** Where the discount came from, once issued. */
   voucherCode: string | null

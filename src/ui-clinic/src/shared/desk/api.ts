@@ -231,6 +231,8 @@ export interface PlanItem {
   quantity: number
   unitPriceVnd: number | null
   priceVnd: number | null
+  /** VAT an invoice from before 2026-12-28 put on top of the price; otherwise 0. */
+  vatAddedVnd: number
   doctorNote: string | null
   nextVisit: { id: string; date: string; time: string; durationMinutes: number; chairId: string | null; chair: string | null; doctorId: string; doctorName: string } | null
 }
@@ -244,6 +246,8 @@ export interface PlanPageData extends PlanEntry {
 }
 
 export interface PlanningOptions {
+  /** The clinic's own, in its order; one can be empty. */
+  groups: Array<{ id: string; name: string }>
   services: Array<{
     id: string
     /** The clinic's own number, DV00049; null on KPX's consultation. */

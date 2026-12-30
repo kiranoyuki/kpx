@@ -18,6 +18,7 @@ export interface InvoiceSummary {
   plan: string
   lines: Array<{ description: string; amountVnd: number }>
   discountVnd: number
+  /** The part of the total that is VAT. */
   vatVnd: number
   totalVnd: number
   paidVnd: number

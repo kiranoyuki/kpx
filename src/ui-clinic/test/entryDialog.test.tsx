@@ -67,6 +67,23 @@ describe('the entry dialog', () => {
     await waitFor(() => expect(submit).toHaveBeenCalledWith({ title: 'Crown', n: 1 }))
   })
 
+  it('an amount taken out again is no amount, and 0 is one', async () => {
+    const submit = vi.fn(async () => undefined)
+    show({ title: 'Entry', ok: 'Save it', fields: [{ kind: 'money', name: 'price', label: 'Price', optional: true }, { kind: 'money', name: 'paid', label: 'Paid' }], submit })
+    const box = (label: string) => screen.getByLabelText(new RegExp(`^${label}`))
+    const type = (label: string, value: string) => { fireEvent.change(box(label), { target: { value } }); fireEvent.blur(box(label)) }
+
+    await screen.findByLabelText(/^Price/)
+    type('Price', '500000')
+    expect(box('Price')).toHaveValue('500.000')
+    for (const label of ['Price', 'Paid']) { type(label, '1'); type(label, '') }
+    fireEvent.click(screen.getByRole('button', { name: 'Save it' }))
+    expect(await screen.findByText('This cannot be blank.')).toBeInTheDocument()
+    type('Paid', '0')
+    fireEvent.click(screen.getByRole('button', { name: 'Save it' }))
+    await waitFor(() => expect(submit).toHaveBeenCalledWith({ price: null, paid: 0 }))
+  })
+
   it('a reason takes one press, or is typed; nothing is said against it before it is saved without one', async () => {
     const submit = vi.fn(async () => undefined)
     show({ title: 'Entry', ok: 'Save it', fields: [{ kind: 'quick', name: 'reason', label: 'Reason', options: ['By mistake', 'Changed'] }], submit })

@@ -45,10 +45,10 @@ export function AddService(props: AddServiceProps) {
   const t = useT(planMessages)
   const options = useClinic<PlanningOptions>('/planning-options')
   if (options.data === undefined) return <Modal open className="k-dialog" title={t('addItem')} footer={null} onCancel={props.onClose}><Waiting query={options} /></Modal>
-  return <AddServiceForm {...props} services={options.data.services} />
+  return <AddServiceForm {...props} groups={options.data.groups} services={options.data.services} />
 }
 
-function AddServiceForm({ personId, plan: usual, tooth, finding, chart, clinical, services, onClose }: AddServiceProps & { services: PlanningOptions['services'] }) {
+function AddServiceForm({ personId, plan: usual, tooth, finding, chart, clinical, groups, services, onClose }: AddServiceProps & Pick<PlanningOptions, 'groups' | 'services'>) {
   const t = useT(planMessages)
   const r = useT(recordMessages)
   const words = useFindingWords()
@@ -102,7 +102,7 @@ function AddServiceForm({ personId, plan: usual, tooth, finding, chart, clinical
           </Labelled>
         )}
         <ServiceForm
-          plan={plan} chart={chart} open={open} services={services} picked={picked} onPick={setPicked} saving={saving} problem={problem} onClose={onClose}
+          plan={plan} chart={chart} open={open} groups={groups} services={services} picked={picked} onPick={setPicked} saving={saving} problem={problem} onClose={onClose}
           needs={into === NEW && title.trim() === '' && t('needsPlan')} loading={loading}
           onAdd={(items, doneBy) => void (into === NEW ? add(items, lead.doneBy, { title, doctorId: doctor?.staffId ?? '', paymentMode }, usual !== undefined) : add(items, doneBy))}
         >
