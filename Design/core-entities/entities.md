@@ -758,7 +758,8 @@ The catalog of dental services/procedures the clinic offers.
 | resultingConditionType | string | FK → ConditionType; nullable — the `ToothCondition` this service leaves behind when completed (FilledHere, Crown, Implant, Extracted …), so the chart updates itself rather than being re-drawn by hand. A Bridge leaves an abutment or a pontic, by each tooth's role |
 | usualWork, cavityClass, meantFor | enum | nullable — what it is usually for, in `ConditionType.usualWork`'s words; the cavity (I to V) a filling is for; the only teeth it makes sense on (milk, wisdom). The plan suggests by them, nothing is refused by them |
 | isActive | bool | |
-| displayOrder | int | for patient-facing ordering |
+| displayOrder | int | the clinic's own order |
+| shownToPatients | bool | whether patients can read about it and ask for it on their own site. A price alone does not put it there |
 
 **Tooth scope and pricing**
 
@@ -798,10 +799,12 @@ Versioned price per service category, set by the manager.
 | effectiveFrom | date | allows historical invoicing |
 | setBy | UUID | FK → User (Manager) |
 | notes | text | optional rationale |
+| setAt | timestamp | when it was typed in; null on the opening price list |
+| takenBack | bool | true: takes back the price typed before it for that day, which then has none of its own; `unitPrice` is what it takes back |
 
-Unique on (`serviceCategoryId`, `materialOptionId`, `effectiveFrom`) — one price per material per start date.
+Append-only. Two prices may start on the same day: the one typed last counts, and the other stays to be seen (unique on `serviceCategoryId`, `materialOptionId`, `effectiveFrom`, `setAt`).
 
-**Resolution order.** For a service, a material and a date: take the row matching both the category *and* the material with the greatest `effectiveFrom` on or before that date. If none exists, fall back to the category's base row (`materialOptionId` null). So a new material can be added without repricing everything, and a material without its own row simply costs the base price.
+**Resolution order.** For a service, a material and a date: take the row matching both the category *and* the material with the greatest `effectiveFrom` on or before that date, and of those the latest `setAt`; a day whose latest row is `takenBack` is passed over. If none exists, fall back to the category's base row (`materialOptionId` null). So a new material can be added without repricing everything, and a material without its own row simply costs the base price.
 
 ---
 

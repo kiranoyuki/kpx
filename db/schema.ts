@@ -559,7 +559,9 @@ export interface PriceList {
   material_option_id: string | null;
   notes: string | null;
   service_category_id: string;
+  set_at: string | null;
   set_by: string;
+  taken_back: Generated<number>;
   unit_price: number;
 }
 
@@ -659,6 +661,7 @@ export interface ServiceCategory {
   requires_material_choice: Generated<number>;
   resulting_condition_type: string | null;
   service_group: string | null;
+  shown_to_patients: Generated<number>;
   tooth_scope: Generated<string>;
   usual_work: string | null;
   vat_rate: Generated<number>;

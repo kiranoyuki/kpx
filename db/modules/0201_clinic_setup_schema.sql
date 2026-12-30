@@ -120,6 +120,8 @@ CREATE TABLE service_category (
     meant_for                 TEXT CHECK (meant_for IS NULL OR meant_for IN ('Milk','Wisdom','UpperWisdom','LowerWisdom')),
     is_active                 INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0,1)),
     display_order             INTEGER NOT NULL DEFAULT 0,
+    -- on the patients' own site: what they can read about and ask for
+    shown_to_patients         INTEGER NOT NULL DEFAULT 0 CHECK (shown_to_patients IN (0,1)),
 
     -- a service that touches no teeth cannot be priced per tooth or per surface
     CONSTRAINT ck_service_scope_vs_basis CHECK (
@@ -142,7 +144,8 @@ CREATE TABLE material_option (
 );
 
 
--- Time-versioned price per service AND material.
+-- Time-versioned price per service AND material, VAT included. Append-only: a new
+-- price is a new row.
 CREATE TABLE price_list (
     id                  TEXT PRIMARY KEY,
     service_category_id TEXT NOT NULL REFERENCES service_category(id) ON DELETE CASCADE,
@@ -152,15 +155,20 @@ CREATE TABLE price_list (
     currency            TEXT NOT NULL DEFAULT 'VND',
     effective_from      TEXT NOT NULL,
     set_by              TEXT NOT NULL REFERENCES app_user(id),
-    notes               TEXT
+    notes               TEXT,
+    -- when it was typed in. Of two for the same day the later counts; NULL, the
+    -- opening price list, comes before any
+    set_at              TEXT,
+    -- 1: takes back the price typed before it for that day, which has none of its
+    -- own then; unit_price is what it takes back
+    taken_back          INTEGER NOT NULL DEFAULT 0 CHECK (taken_back IN (0,1))
 );
 
--- A plain UNIQUE(service, material, date) does NOT work here: SQL treats NULLs
--- as distinct, so two base-price rows for the same service and date would both
--- be accepted. Two partial indexes close that hole.
-CREATE UNIQUE INDEX uq_price_base     ON price_list(service_category_id, effective_from)
+-- Which of two rows counts must never be a guess. SQL treats NULLs as distinct,
+-- so a base price and a missing time each need saying.
+CREATE UNIQUE INDEX uq_price_base     ON price_list(service_category_id, effective_from, COALESCE(set_at, ''))
     WHERE material_option_id IS NULL;
-CREATE UNIQUE INDEX uq_price_material ON price_list(service_category_id, material_option_id, effective_from)
+CREATE UNIQUE INDEX uq_price_material ON price_list(service_category_id, material_option_id, effective_from, COALESCE(set_at, ''))
     WHERE material_option_id IS NOT NULL;
 
 
@@ -223,7 +231,13 @@ JOIN price_list p ON p.id = (
     WHERE x.service_category_id = sc.id
       AND (x.material_option_id IS mo.id OR x.material_option_id IS NULL)
       AND x.effective_from <= date('now')
-    ORDER BY (x.material_option_id IS NOT NULL) DESC, x.effective_from DESC
+      AND x.taken_back = 0
+      AND NOT EXISTS (
+          SELECT 1 FROM price_list b
+          WHERE b.taken_back = 1 AND b.service_category_id = x.service_category_id
+            AND b.material_option_id IS x.material_option_id
+            AND b.effective_from = x.effective_from AND b.set_at > COALESCE(x.set_at, ''))
+    ORDER BY (x.material_option_id IS NOT NULL) DESC, x.effective_from DESC, x.set_at DESC
     LIMIT 1);
 
 -- Voucher codes and whether they may be redeemed today.

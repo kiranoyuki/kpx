@@ -533,23 +533,6 @@ export function trailOf(tx: Tx, procedureId: string): TrailRow[] {
   )
 }
 
-export interface PriceListRow {
-  service_category_id: string
-  material_option_id: string | null
-  unit_price: number
-  effective_from: string
-}
-
-export function pricesFor(tx: Tx, serviceIds: readonly string[]): PriceListRow[] {
-  if (serviceIds.length === 0) return []
-  return tx.all<PriceListRow>(
-    tx.qb
-      .selectFrom('price_list')
-      .select(['service_category_id', 'material_option_id', 'unit_price', 'effective_from'])
-      .where('service_category_id', 'in', serviceIds),
-  )
-}
-
 export interface ToothRow {
   procedure_id: string
   tooth_code: string

@@ -9,41 +9,8 @@ import {
   computeQuote,
   percentToBasisPoints,
   quantityFor,
-  resolveUnitPrice,
-  type PriceRow,
   type QuoteItemInput,
 } from './quote.js'
-
-/** Porcelain crown (`sc-06`): base and zirconia both superseded on 2026-01-01. */
-const CROWN: PriceRow[] = [
-  { materialOptionId: null, unitPriceVnd: 5_500_000, effectiveFrom: '2025-01-01' },
-  { materialOptionId: null, unitPriceVnd: 6_000_000, effectiveFrom: '2026-01-01' },
-  { materialOptionId: 'mo-crown-pfm', unitPriceVnd: 5_000_000, effectiveFrom: '2025-01-01' },
-  { materialOptionId: 'mo-crown-zir', unitPriceVnd: 8_000_000, effectiveFrom: '2025-01-01' },
-  { materialOptionId: 'mo-crown-zir', unitPriceVnd: 8_500_000, effectiveFrom: '2026-01-01' },
-]
-
-describe('resolveUnitPrice', () => {
-  it("prefers the material's own price, latest in force", () => {
-    expect(resolveUnitPrice(CROWN, 'mo-crown-zir', '2026-09-04')).toBe(8_500_000)
-  })
-
-  it('reads the price in force on the day asked, not the newest row', () => {
-    expect(resolveUnitPrice(CROWN, 'mo-crown-zir', '2025-06-01')).toBe(8_000_000)
-  })
-
-  it('falls back to the base price for a material with no row (E-max)', () => {
-    expect(resolveUnitPrice(CROWN, 'mo-crown-emax', '2026-09-04')).toBe(6_000_000)
-  })
-
-  it('ignores another material’s row', () => {
-    expect(resolveUnitPrice(CROWN, null, '2026-09-04')).toBe(6_000_000)
-  })
-
-  it('is undefined before anything was priced', () => {
-    expect(resolveUnitPrice(CROWN, null, '2024-12-31')).toBeUndefined()
-  })
-})
 
 describe('quantityFor', () => {
   const teeth = [

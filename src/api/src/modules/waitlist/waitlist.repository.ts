@@ -63,8 +63,8 @@ export interface ServiceRow {
   from_price: number | null
 }
 
-/** What patients are shown, in the clinic's own order, with the lowest current price ("from"). One with no price yet is staff's to plan, not a patient's to pick. */
-export function activeServices(tx: Tx): ServiceRow[] {
+/** What patients are shown, in the clinic's own order, with the lowest current price ("from"). Having a price does not put a service here: it is marked for them. */
+export function servicesForPatients(tx: Tx): ServiceRow[] {
   return tx.all<ServiceRow>(
     tx.qb
       .selectFrom('service_category as sc')
@@ -72,13 +72,15 @@ export function activeServices(tx: Tx): ServiceRow[] {
       .select(['sc.id', 'sc.name', 'sc.description'])
       .select((eb) => eb.fn.min<number>('p.unit_price').as('from_price'))
       .where('sc.is_active', '=', 1)
+      .where('sc.shown_to_patients', '=', 1)
       .groupBy(['sc.id', 'sc.name', 'sc.description', 'sc.display_order'])
       .orderBy('sc.display_order'),
   )
 }
 
-export function serviceIsActive(tx: Tx, id: string): boolean {
-  return tx.get(tx.qb.selectFrom('service_category').select('id').where('id', '=', id).where('is_active', '=', 1)) !== undefined
+/** Whether a patient may ask for it. */
+export function serviceIsForPatients(tx: Tx, id: string): boolean {
+  return tx.get(tx.qb.selectFrom('service_category').select('id').where('id', '=', id).where('is_active', '=', 1).where('shown_to_patients', '=', 1)) !== undefined
 }
 
 export interface RequestRow {
