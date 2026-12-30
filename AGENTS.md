@@ -6,26 +6,45 @@ own the details; this file only routes you to them and states the delivery shape
 ## Read before building
 - `Design/plan/conventions.md` — the engineering contract: PR scope, use-case
   layering, transactions, determinism, money, error codes. Authoritative.
-- `Design/plan/slice-plan.md` — the 21-slice build order; every PR is one slice
-  (or a coherent part of one) with its demo gate.
+- `Design/plan/pr-process.md` — how a task becomes pull requests: worktree,
+  stack, title, description, proof, merging. Read it before the first branch.
+- `Design/plan/slice-plan.md` — the 21 slices the app was built in. New work
+  names the slice it extends.
 - `Design/rule-catalogue.md` — all 139 catalogue rules; the API owns every one,
   no schema triggers.
-- `Design/plan/decisions.md` — rulings in force (React+AntD stack, waitlist =
-  request not booking, notifications recorded not delivered).
+- `Design/plan/decisions.md` — rulings in force, newest first. A new ruling by
+  the owner gets an entry here, in the PR that builds it.
+- `REMAINING_WORK.md` — what was left for later. Add what you leave out.
+
+## How a task runs
+1. **Mockup first** for a new screen or a changed flow. Build when the owner
+   says so.
+2. **A git worktree of its own**, also for a single branch. Other agents work
+   in this repo at the same time and switch the branch of the shared checkout.
+3. **Finish every part before opening any PR.** Then open all PRs of the task
+   together, in merge order, so they do not mix with those of other tasks.
+4. **The owner decides when to merge**, and separately when to deploy.
 
 ## PR instructions
-- One vertical slice per PR: use cases + routes + UI increment + tests,
-  demo-able end to end. PR size 100–300 lines (`conventions.md` §1); stop at a
-  coherent reviewable increment rather than bloating.
-- Branch `fm/<task>` off `main`. Never push `main`; never merge your own PR —
-  merges are approved by the repo owner. Never `--force`.
-- PR body opens with **About this slice**: slice id, one-line scope, pointer to
-  `Design/plan/slice-plan.md`, then What changed, then numbered demo steps to
-  reproduce. S2's PR (#19) is the format reference.
-- Proof images are part of the PR: real output only — the running app, real
-  test runs. Committed under `Design/proof/<slice>/`, embedded with raw URLs
-  pinned to the pushed head SHA, one-line captions. Never fabricate or mock
-  proof output.
+- **Stacked.** A task of several parts is a stack: the first branch starts from
+  `main`, each next one from the branch before, and each PR's base is that
+  branch. One reviewable part per PR: aim for 100–300 changed lines, split
+  before 1,000 (`conventions.md` §1).
+- **Title names the task:** `[<task in plain words> <n>/<total>] <what this PR
+  does>`. Example: `[Labo, work sent to outside labos 7/7] Say when a visit
+  comes before its labo work`.
+- **Description for a human.** Plain words, why before what, no file lists.
+  Fill in `.github/pull_request_template.md`; the **Task** line comes first.
+- **Proof in every PR.** Real screenshots of the running app for every screen
+  that changed; real test output when none did; a PR of documents only says so.
+  Commit under `Design/proof/<part>/` and embed with raw URLs pinned to the
+  pushed head SHA, each with a one-line caption. Never fabricate or mock proof
+  output.
+- **Say what was tested, and what failed.** A flaky or skipped test is named.
+- Branch `fm/<task>`. Never push `main`, never `--force`, never rebase a pushed
+  branch: update a stack by merging downwards. Merge only when the owner says so.
+- **This repo is public.** No real patient details, passwords, keys or
+  live-server access in code, PR text or proof images.
 - Use `gh-axi` for GitHub operations. Whenever a PR is mentioned anywhere,
   write its full `https://` URL exactly as the forge printed it, never a bare
   number.

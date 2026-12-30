@@ -11,12 +11,13 @@ over keeping a step in one piece.
 
 | | |
 |---|---|
-| Size | 100–300 meaningful changed lines, excluding generated `schema.d.ts` and lockfiles |
+| Size | Aim for 100–300 meaningful changed lines, and split before 1,000; generated `schema.d.ts`, lockfiles and proof images do not count |
 | Content | One concern. One reason to review it |
 | Test | "What became possible or safer after this merge?" must have a one-sentence answer |
 | Reviewable in | Under 15 minutes |
 
-Sub-PRs are lettered against their step: `05a`, `05b`, `05c`.
+The PRs of one task are a stack, each based on the one before, and the title says which part
+it is: `[<task> 2/4] …`. How to build, describe, prove and merge them: `pr-process.md`.
 
 Before merge: `/code-review`. On any step touching money or auth: `/security-review` too.
 

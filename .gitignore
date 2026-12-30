@@ -25,6 +25,11 @@ playwright-report/
 blob-report/
 .playwright/
 
+# Agents: mockups and settings of one computer
+.lavish/
+.claude/worktrees/
+.claude/settings.local.json
+
 # Editors
 .idea/
 .vscode/
