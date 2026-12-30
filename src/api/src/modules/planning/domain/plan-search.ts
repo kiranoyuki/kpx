@@ -1,6 +1,7 @@
 /** What a search on the plan list finds: the patient's name or phone, the plan's name, or a service in it. */
 
 import { phoneHas } from '../../../shared/phone.js'
+import { plain } from '../../../shared/text.js'
 
 export interface PlanService {
   name: string
@@ -13,10 +14,6 @@ export interface SearchablePlan {
   title: string
   services: readonly PlanService[]
 }
-
-/** Lower case, no diacritics: "boc rang su" finds "Bọc răng sứ". */
-const plain = (text: string): string =>
-  text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/\s+/g, ' ').trim()
 
 /**
  * Null when the plan is not what was typed. `service` is set only when a

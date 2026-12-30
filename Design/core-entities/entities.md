@@ -529,7 +529,7 @@ Every procedure has at least one session, even a single-visit filling. That keep
 | status | enum | Scheduled, Completed, Cancelled |
 | performedBy | UUID | FK → StaffProfile — the doctor for **this** session |
 | assistantId | UUID | FK → StaffProfile; nullable — the assistant for **this** session |
-| billableAmount | decimal | **the value of this session's work** — its share of the procedure total. It drives commission whether or not it is separately invoiced |
+| billableAmount | decimal | **the value of this session's work** — its share of the procedure total, without the VAT in it. It drives commission whether or not it is separately invoiced |
 | completedAt | timestamp | nullable |
 | progressNote | text | what was done |
 | vitals | json | pulse, blood pressure, …; nullable |
@@ -537,7 +537,7 @@ Every procedure has at least one session, even a single-visit filling. That keep
 
 **Invariants**
 - `sessionNumber` is unique within a procedure.
-- The sum of `billableAmount` across a procedure's sessions equals the procedure total (`unitPrice` × billable quantity). An even split is the default; a doctor may weight it — an implant is commonly 60% at fixture placement and 40% at the crown.
+- The sum of `billableAmount` across a procedure's sessions equals the procedure total (`unitPrice` × billable quantity, less the VAT in it). An even split is the default; a doctor may weight it — an implant is commonly 60% at fixture placement and 40% at the crown.
 - `billableAmount` exists on **every** session, in both payment modes. Under `PerSession` it becomes an invoice line as the session completes; under `Upfront` the money was already collected at acceptance, but the figure still stands as the value of this session's work — which is what commission is computed from.
 - `status = Completed` requires `completedAt` and `performedBy`.
 - A session may only be completed on an `Accepted` procedure.
@@ -746,19 +746,21 @@ The catalog of dental services/procedures the clinic offers.
 | id | UUID | PK |
 | code | string | nullable, unique — the clinic's own number, "DV00049"; null on KPX's own services |
 | name | string | e.g., "Mão sứ titan". **Not unique**: DV00190 to DV00193 share one name |
-| serviceGroup | enum | nullable — where the clinic's list files it: Exam, Perio, Filling, Endodontic, Extraction, Child, Crown, Implant, Denture, Orthodontic, Bite, Whitening, Imaging |
+| serviceGroup | string | FK → ServiceGroup; nullable — where the clinic files it. Null: on no list any more, only in the plans that have it |
 | description | text | visible to patients on the public service list |
 | isSpecial | bool | true = needs the doctor's written justification to include in a plan |
 | toothScope | enum | **None, SingleTooth, MultiTooth, Bridge, Quadrant, Arch, Sextant, Area, FullMouth, Quantity** — Arch, Sextant and Area (either) are done at a place the procedure names in `area`; Quantity is counted in pieces; for the others, how many teeth this service applies to, and therefore how many `ProcedureTooth` rows a procedure of this type must carry |
 | pricingBasis | enum | **PerProcedure, PerTooth, PerSurface, PerQuadrant, PerUnit** — what the `PriceList` unit price is charged *per* |
-| vatRate | decimal | VAT percentage for this service, default 0. **Per service, not per clinic** — Vietnamese VAT treats medical treatment differently from cosmetic work, so a filling and a whitening may not carry the same rate. Confirm the actual rates with the clinic's accountant |
+| vatRate | decimal | VAT percentage for this service, default 0; it is **inside the price**. **Per service, not per clinic** — Vietnamese VAT treats medical treatment differently from cosmetic work, so a filling and a whitening may not carry the same rate. Confirm the actual rates with the clinic's accountant |
 | requiresMaterialChoice | bool | true when the patient must pick a `MaterialOption` — a crown must, a consultation must not |
 | requiredChairTypeId | UUID | FK → ChairType; **nullable — null means any chair will do**. Set it where the work genuinely needs the equipment: an implant needs the surgical position, a scale does not |
 | warrantyDays | int | nullable — the window within which failure is presumed worth investigating. **Advisory only**: it flags a claim as in or out of window, it never decides fault |
 | resultingConditionType | string | FK → ConditionType; nullable — the `ToothCondition` this service leaves behind when completed (FilledHere, Crown, Implant, Extracted …), so the chart updates itself rather than being re-drawn by hand. A Bridge leaves an abutment or a pontic, by each tooth's role |
 | usualWork, cavityClass, meantFor | enum | nullable — what it is usually for, in `ConditionType.usualWork`'s words; the cavity (I to V) a filling is for; the only teeth it makes sense on (milk, wisdom). The plan suggests by them, nothing is refused by them |
-| isActive | bool | |
-| displayOrder | int | for patient-facing ordering |
+| isActive | bool | false: stopped. It cannot be chosen any more, and who has it keeps it |
+| displayOrder | int | the clinic's own order; a new one goes last |
+| shownToPatients | bool | whether patients can read about it and ask for it on their own site. A price alone does not put it there |
+| addedBy, addedAt | UUID, timestamp | FK → User; who added it on "Bảng giá". Null on what came with the clinic's own list |
 
 **Tooth scope and pricing**
 
@@ -782,6 +784,33 @@ The catalog of dental services/procedures the clinic offers.
 - 1–N → `PriceList`
 - 1–N → `TreatmentProcedure`
 - 1–N → `ProcedureInstruction`
+- N–1 → `ServiceGroup`
+- 1–N → `ServiceChange`
+
+---
+
+### ServiceGroup
+Where the clinic files its services: thirteen of its own, and those it adds. Nothing may lean on a group's name, which the clinic changes as it likes.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | string | PK — a word on the first thirteen (`Perio`), a UUID on the others |
+| name | string | in Vietnamese; no two the same, however typed |
+| displayOrder | int | a new one goes last |
+| isActive | bool | false: taken off the list, when it was empty |
+
+---
+
+### ServiceChange
+What was changed on a service or a group. Append-only: one row for each thing changed.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| serviceCategoryId, serviceGroupId | UUID | exactly one of the two |
+| field | enum | Name, Code, Group, ToothScope, Leaves, Special, Active |
+| was, now | string | nullable; never the same |
+| changedBy, changedAt | UUID, timestamp | FK → User |
 
 ---
 
@@ -798,10 +827,12 @@ Versioned price per service category, set by the manager.
 | effectiveFrom | date | allows historical invoicing |
 | setBy | UUID | FK → User (Manager) |
 | notes | text | optional rationale |
+| setAt | timestamp | when it was typed in; null on the opening price list |
+| takenBack | bool | true: takes back the price typed before it for that day, which then has none of its own; `unitPrice` is what it takes back |
 
-Unique on (`serviceCategoryId`, `materialOptionId`, `effectiveFrom`) — one price per material per start date.
+Append-only. Two prices may start on the same day: the one typed last counts, and the other stays to be seen (unique on `serviceCategoryId`, `materialOptionId`, `effectiveFrom`, `setAt`).
 
-**Resolution order.** For a service, a material and a date: take the row matching both the category *and* the material with the greatest `effectiveFrom` on or before that date. If none exists, fall back to the category's base row (`materialOptionId` null). So a new material can be added without repricing everything, and a material without its own row simply costs the base price.
+**Resolution order.** For a service, a material and a date: take the row matching both the category *and* the material with the greatest `effectiveFrom` on or before that date, and of those the latest `setAt`; a day whose latest row is `takenBack` is passed over. If none exists, fall back to the category's base row (`materialOptionId` null). So a new material can be added without repricing everything, and a material without its own row simply costs the base price.
 
 ---
 
@@ -916,27 +947,28 @@ The billing record for a treatment plan.
 | invoiceNumber | string | nullable until issued — the legal sequential number (*số hóa đơn*) |
 | taxAuthorityCode | string | nullable — the code returned when the e-invoice is registered |
 | issuedAt | timestamp | nullable — when it left Draft and took its number |
-| subtotal | decimal | **sum of its `InvoiceLine.lineTotal`**, net of VAT |
+| subtotal | decimal | **sum of its `InvoiceLine.lineTotal`** |
 | discountAmount | decimal | the invoice-level discount, from **either** a Promotion code or an approved DiscountProposal |
 | promotionCode | string | nullable — **snapshot** of the code as redeemed, so a later rename cannot rewrite what the patient was given |
 | vatTotal | decimal | sum of its lines' `vatAmount`, each computed **after** that line's share of the discount |
-| total | decimal | subtotal − discountAmount + vatTotal |
+| vatIncluded | bool | true: the prices on it include VAT, so `vatTotal` is the part of the total that is tax. False only on invoices from before 2026-12-28, where it was added on top |
+| total | decimal | subtotal − discountAmount, + vatTotal when it is not included |
 | status | enum | Draft, Issued, PartiallyPaid, Paid, Overdue, Voided |
 | dueDate | date | |
 | promotionId | UUID | FK → Promotion; nullable |
 | discountProposalId | UUID | FK → DiscountProposal; nullable |
 
-**How a discount reaches VAT.** A discount is agreed on the *invoice*, but VAT is charged per *line* and the rates differ — dental treatment and cosmetic work are not taxed alike. So the discount must be **allocated across the lines pro-rata by line value** before VAT is computed. Charging VAT on the undiscounted price overcharges the patient and misstates the tax.
+**How a discount reaches VAT.** A discount is agreed on the *invoice*, but VAT is charged per *line* and the rates differ — dental treatment and cosmetic work are not taxed alike. So the discount must be **allocated across the lines pro-rata by line value** before VAT is computed. Working VAT out on the undiscounted price misstates the tax.
 
 A worked example — 10% code `XASH` on an invoice carrying one exempt and one taxable service:
 
 | Line | Gross | Allocated discount | Net | VAT rate | VAT |
 |------|-------|--------------------|-----|----------|-----|
 | Composite filling | 1,000,000 | 100,000 | 900,000 | 0% | 0 |
-| Teeth whitening | 2,000,000 | 200,000 | 1,800,000 | 10% | 180,000 |
-| **Invoice** | **3,000,000** | **300,000** | **2,700,000** | | **180,000** |
+| Teeth whitening | 2,200,000 | 220,000 | 1,980,000 | 10% | 180,000 |
+| **Invoice** | **3,200,000** | **320,000** | **2,880,000** | | **180,000** |
 
-Total: 2,700,000 + 180,000 = **2,880,000**. Computing VAT before the discount would have charged 200,000 of VAT and billed 2,900,000 — a 20,000 overcharge on a single visit, and one that grows with every mixed-rate invoice.
+Total: **2,880,000**, of which 180,000 is VAT (1,980,000 × 10 ÷ 110). Computing VAT before the discount would have declared 200,000 of it — 20,000 of tax on money the patient never paid.
 
 **Allocation rule.** Each line takes `discountAmount × lineTotal ÷ subtotal`, rounded down to whole đồng; the last line absorbs the remainder so the allocated shares sum to the invoice discount **exactly**. VND has no minor unit, so rounding must land somewhere deliberate rather than being left to floating point.
 
@@ -970,7 +1002,7 @@ What the clinic hands a patient so they can decide. Generated on request from th
 | Which procedures | the plan's procedures with status `Proposed` or `Accepted` |
 | Unit price for each | `PriceList` resolved for (service category, material option, **today**) |
 | Quantity for each | the category's `pricingBasis` against that procedure's `ProcedureTooth` rows |
-| VAT for each | the category's `vatRate`, applied after any discount is allocated |
+| VAT for each | inside the price, at the category's `vatRate`, after any discount is allocated |
 | Voucher | a `Promotion` code, if one is being offered, allocated pro-rata across lines |
 
 The arithmetic is identical to a real invoice — same allocation, same VAT rule — so what the patient is shown matches what they will be charged if they commit today.
@@ -1006,8 +1038,9 @@ One billable item, frozen at the moment the invoice is issued. This is the join 
 | quantity | decimal | **snapshot** — 1, the tooth count, or the surface count, per `pricingBasis` |
 | vatRate | decimal | **snapshot** of the service's VAT rate at issue |
 | discountAmount | decimal | this line's pro-rata share of the invoice discount, allocated at issue |
-| vatAmount | decimal | **snapshot** — `(lineTotal − discountAmount)` × `vatRate`. Computed **after** the discount, never before; negative on a credit line so a refund reverses the VAT too |
-| lineTotal | decimal | net of VAT; **negative on a credit line**, which is how a charge is reversed |
+| vatIncluded | bool | the invoice's own |
+| vatAmount | decimal | **snapshot** — the part of `lineTotal − discountAmount` that is VAT, at `vatRate`. Computed **after** the discount, never before; negative on a credit line so a refund reverses the VAT too |
+| lineTotal | decimal | unit price × quantity, VAT included; **negative on a credit line**, which is how a charge is reversed |
 | creditsLineId | UUID | FK → InvoiceLine; nullable — on a credit line, the original line being reversed |
 | issuedAt | timestamp | |
 
@@ -1017,7 +1050,7 @@ One billable item, frozen at the moment the invoice is issued. This is the join 
 
 | Mode | Line references | Created when |
 |------|-----------------|--------------|
-| PerSession | `sessionId` | each session completes; `lineTotal` = that session's `billableAmount` |
+| PerSession | `sessionId` | each session completes; `lineTotal` = that session's share, whose value without VAT becomes its `billableAmount` |
 | Upfront | `procedureId` | the patient accepts; `lineTotal` = the procedure's full total |
 
 **Invariants**

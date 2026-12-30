@@ -71,6 +71,9 @@ CREATE TABLE invoice (
     discount_amount      NUMERIC NOT NULL DEFAULT 0 CHECK (discount_amount >= 0),
     vat_total            NUMERIC NOT NULL DEFAULT 0 CHECK (vat_total >= 0),
     total                NUMERIC NOT NULL DEFAULT 0,
+    -- 1: the prices on it include VAT, so vat_total is the part of the total
+    -- that is tax. 0: from before 2026-12-28, when VAT was added on top.
+    vat_included         INTEGER NOT NULL DEFAULT 1 CHECK (vat_included IN (0,1)),
     status               TEXT NOT NULL DEFAULT 'Draft' CHECK (status IN (
                              'Draft','Issued','PartiallyPaid','Paid','Overdue','Voided')),
     due_date             TEXT,
@@ -89,7 +92,8 @@ CREATE TABLE invoice (
              THEN invoice_number IS NULL     AND invoice_serial IS NULL     AND issued_at IS NULL
              ELSE invoice_number IS NOT NULL AND invoice_serial IS NOT NULL AND issued_at IS NOT NULL
         END),
-    CONSTRAINT ck_inv_total CHECK (total = subtotal - discount_amount + vat_total)
+    CONSTRAINT ck_inv_total CHECK (
+        total = subtotal - discount_amount + CASE vat_included WHEN 1 THEN 0 ELSE vat_total END)
 );
 
 -- A number is never reused: a Voided invoice keeps its own.
@@ -115,6 +119,8 @@ CREATE TABLE invoice_line (
     discount_amount  NUMERIC NOT NULL DEFAULT 0 CHECK (discount_amount >= 0),
     vat_rate         NUMERIC NOT NULL DEFAULT 0 CHECK (vat_rate BETWEEN 0 AND 100),
     vat_amount       NUMERIC NOT NULL DEFAULT 0,
+    -- the invoice's, on every line of it: 1 when vat_amount is inside the price
+    vat_included     INTEGER NOT NULL DEFAULT 1 CHECK (vat_included IN (0,1)),
     line_total       NUMERIC NOT NULL,
     credits_line_id  TEXT REFERENCES invoice_line(id),
     issued_at        TEXT NOT NULL DEFAULT (datetime('now')),
@@ -124,7 +130,8 @@ CREATE TABLE invoice_line (
     -- VAT is charged on the DISCOUNTED amount, never on the gross. Charging it
     -- before the discount overcharges the patient and misstates the tax.
     CONSTRAINT ck_line_vat_after_discount CHECK (
-        vat_amount = CAST(ROUND((line_total - discount_amount) * vat_rate / 100.0) AS INTEGER)),
+        vat_amount = CAST(ROUND((line_total - discount_amount) * vat_rate
+                                / CASE vat_included WHEN 1 THEN 100.0 + vat_rate ELSE 100.0 END) AS INTEGER)),
     CONSTRAINT ck_line_discount_within CHECK (
         line_total < 0 OR discount_amount <= line_total),
     -- a line must agree with its own arithmetic. Without this, unit_price 100
@@ -205,7 +212,7 @@ SELECT i.id AS invoice_id, u.full_name AS patient,
        l.unit_price, l.quantity, l.line_total AS gross,
        l.discount_amount AS discount, (l.line_total - l.discount_amount) AS net,
        l.vat_rate || '%' AS vat_rate, l.vat_amount AS vat,
-       (l.line_total - l.discount_amount + l.vat_amount) AS line_charge,
+       (l.line_total - l.discount_amount + CASE l.vat_included WHEN 1 THEN 0 ELSE l.vat_amount END) AS line_charge,
        CASE WHEN l.credits_line_id IS NOT NULL THEN 'credit' ELSE '' END AS kind
 FROM invoice_line l
 JOIN invoice i           ON i.id = l.invoice_id
@@ -219,8 +226,8 @@ SELECT i.id AS invoice_id,
        SUM(l.line_total)                                       AS gross,
        SUM(l.discount_amount)                                  AS discount,
        SUM(l.vat_amount)                                       AS vat_charged,
-       SUM(CAST(ROUND(l.line_total * l.vat_rate / 100.0) AS INTEGER)) AS vat_if_charged_on_gross,
-       SUM(CAST(ROUND(l.line_total * l.vat_rate / 100.0) AS INTEGER)) - SUM(l.vat_amount) AS overcharge_avoided
+       SUM(CAST(ROUND(l.line_total * l.vat_rate / CASE l.vat_included WHEN 1 THEN 100.0 + l.vat_rate ELSE 100.0 END) AS INTEGER)) AS vat_if_charged_on_gross,
+       SUM(CAST(ROUND(l.line_total * l.vat_rate / CASE l.vat_included WHEN 1 THEN 100.0 + l.vat_rate ELSE 100.0 END) AS INTEGER)) - SUM(l.vat_amount) AS overcharge_avoided
 FROM invoice_line l JOIN invoice i ON i.id = l.invoice_id
 GROUP BY i.id HAVING SUM(l.discount_amount) > 0;
 

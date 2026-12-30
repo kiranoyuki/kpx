@@ -6,9 +6,11 @@ import {
   isBillableProcedure,
   isBillableSession,
   isFreeRework,
+  lineCharge,
   lineVat,
   sessionCharge,
   spreadOverSessions,
+  workValue,
 } from './line-pricing.js'
 
 describe('what may be billed', () => {
@@ -60,8 +62,35 @@ describe('29 — Upfront billing spreads the charge across the sessions', () => 
 })
 
 describe('lineVat', () => {
-  it('E7 — 10% on the line after its discount, not on the gross', () => {
-    expect(lineVat(3_000_000, 300_000, 1000)).toBe(270_000)
+  it('E7 — inside the price after its discount, not the gross: one eleventh at 10%', () => {
+    expect(lineVat(3_600_000, 300_000, 1000, true)).toBe(300_000)
+    expect(lineVat(500_000, 0, 1000, true)).toBe(45_455)
+    expect(lineVat(500_000, 0, 0, true)).toBe(0)
+  })
+
+  it('E7 — on top of it on an invoice from before prices included VAT', () => {
+    expect(lineVat(3_000_000, 300_000, 1000, false)).toBe(270_000)
+  })
+})
+
+describe('what the patient pays for a line', () => {
+  it('is the price less its discount, whatever that price is', () => {
+    // 50,000 is a price no whole amount before VAT adds up to.
+    for (const price of [50_000, 350_000, 500_000, 1_234_567]) {
+      expect(lineCharge({ lineTotalVnd: price, discountVnd: 0, vatVnd: lineVat(price, 0, 1000, true), vatIncluded: true })).toBe(price)
+    }
+    expect(lineCharge({ lineTotalVnd: 500_000, discountVnd: 50_000, vatVnd: 40_909, vatIncluded: true })).toBe(450_000)
+  })
+
+  it('has VAT on top on an old invoice', () => {
+    expect(lineCharge({ lineTotalVnd: 3_000_000, discountVnd: 300_000, vatVnd: 270_000, vatIncluded: false })).toBe(2_970_000)
+  })
+})
+
+describe('32 — what the work was worth', () => {
+  it('its price without the VAT in it', () => {
+    expect(workValue(500_000, 1000)).toBe(454_545)
+    expect(workValue(500_000, 0)).toBe(500_000)
   })
 })
 
@@ -69,10 +98,15 @@ describe('25 — invoice totals are derived from the lines', () => {
   it('E8 — subtotal, discount, VAT and total', () => {
     expect(
       invoiceTotals([
-        { lineTotalVnd: 3_500_000, discountVnd: 0, vatVnd: 350_000 },
-        { lineTotalVnd: 200_000, discountVnd: 0, vatVnd: 20_000 },
+        { lineTotalVnd: 3_500_000, discountVnd: 0, vatVnd: 318_182, vatIncluded: true },
+        { lineTotalVnd: 200_000, discountVnd: 20_000, vatVnd: 16_364, vatIncluded: true },
       ]),
-    ).toEqual({ subtotalVnd: 3_700_000, discountVnd: 0, vatVnd: 370_000, totalVnd: 4_070_000 })
+    ).toEqual({ subtotalVnd: 3_700_000, discountVnd: 20_000, vatVnd: 334_546, totalVnd: 3_680_000 })
+  })
+
+  it('E8 — VAT is added on an old invoice', () => {
+    expect(invoiceTotals([{ lineTotalVnd: 3_500_000, discountVnd: 0, vatVnd: 350_000, vatIncluded: false }]))
+      .toEqual({ subtotalVnd: 3_500_000, discountVnd: 0, vatVnd: 350_000, totalVnd: 3_850_000 })
   })
 
   it('E9 — an empty draft adds up to nothing', () => {
@@ -82,13 +116,21 @@ describe('25 — invoice totals are derived from the lines', () => {
 
 describe('a credit reverses what a line charged', () => {
   it('its net at quantity 1, negated, with the VAT negated too', () => {
-    // The root canal issued with the approved 10%: 3,500,000 less 350,000, VAT 315,000.
-    expect(creditOf(3_500_000, 350_000, 1000)).toEqual({ unitPriceVnd: 3_150_000, lineTotalVnd: -3_150_000, vatVnd: -315_000 })
+    // The root canal issued with the approved 10%: 3,500,000 less 350,000.
+    const credit = creditOf(3_500_000, 350_000, 1000, true)
+    expect(credit).toEqual({ unitPriceVnd: 3_150_000, lineTotalVnd: -3_150_000, discountVnd: 0, vatVnd: -286_364, vatIncluded: true })
+    expect(lineCharge(credit)).toBe(-3_150_000)
+  })
+
+  it('and gives back the VAT that was on top of an old line', () => {
+    expect(lineCharge(creditOf(3_500_000, 350_000, 1000, false))).toBe(-3_465_000)
   })
 
   it('VAT that rounded up on the charge rounds the same way on the credit', () => {
     // 10% of 12,345 is 1,234.5: the charge took 1,235, so the credit gives back 1,235.
-    expect(lineVat(12_345, 0, 1000)).toBe(1_235)
-    expect(creditOf(12_345, 0, 1000).vatVnd).toBe(-1_235)
+    expect(lineVat(12_345, 0, 1000, false)).toBe(1_235)
+    expect(creditOf(12_345, 0, 1000, false).vatVnd).toBe(-1_235)
+    // A price of 12,345 holds 1,122.27 of VAT, and one of 500,000 holds 45,454.5…
+    expect(creditOf(500_000, 0, 1000, true).vatVnd).toBe(-lineVat(500_000, 0, 1000, true))
   })
 })

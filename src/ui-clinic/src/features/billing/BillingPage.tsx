@@ -133,7 +133,6 @@ export function BillingPage() {
     { title: t('column.work'), dataIndex: 'description', key: 'work' },
     { title: t('column.lineTotal'), key: 'total', align: 'right', render: (_, b) => (b.lineTotalVnd === null ? '—' : <Vnd amount={b.lineTotalVnd} />) },
     { title: t('column.vat'), key: 'vat', align: 'right', render: (_, b) => (b.vatVnd === null ? '—' : <Vnd amount={b.vatVnd} />) },
-    { title: t('column.amount'), key: 'amount', align: 'right', render: (_, b) => (b.amountVnd === null ? '—' : <Vnd amount={b.amountVnd} />) },
     {
       title: '',
       key: 'add',

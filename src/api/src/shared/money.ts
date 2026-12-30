@@ -24,7 +24,8 @@
  *
  * ## Agreement with the schema
  *
- * `invoice_line` carries a CHECK that computes VAT in SQL, in floating point:
+ * `invoice_line` carries a CHECK that computes VAT in SQL, in floating point.
+ * For VAT on top of a price (`vatWithin` has the one for VAT inside it):
  *
  * ```sql
  * vat_amount = CAST(ROUND((line_total - discount_amount) * vat_rate / 100.0) AS INTEGER)
@@ -167,6 +168,20 @@ export function applyBasisPoints(
   assertVnd(amount)
   assertBasisPoints(rate)
   return divideRounded(amount * rate, BASIS_POINT_SCALE, rounding)
+}
+
+/**
+ * The VAT inside an amount that already includes it: at 10%, one eleventh.
+ *
+ * ```sql
+ * CAST(ROUND(amount * vat_rate / (100.0 + vat_rate)) AS INTEGER)
+ * ```
+ *
+ * is the schema's own sum for it, and the two agree for the same reason.
+ */
+export function vatWithin(amount: Vnd, rate: BasisPoints): Vnd {
+  assertBasisPoints(rate)
+  return applyRatio(amount, { numerator: rate, denominator: BASIS_POINT_SCALE + rate })
 }
 
 /** A share of an amount expressed as an explicit ratio rather than a percentage. */

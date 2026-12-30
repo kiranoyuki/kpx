@@ -2,8 +2,8 @@
  * Money per item (slice S10): what a line still needs, and what a deposit
  * still holds. Pure; the use cases read the sums, this file does the sums.
  *
- * A line is owed its charge — gross, less its discount, plus its VAT, the
- * same figure `v_invoice_detail` calls `line_charge`. It is funded by
+ * A line is owed its charge (`line-pricing.ts`, `lineCharge`), the same figure
+ * `v_invoice_detail` calls `line_charge`. It is funded by
  * payments and deposits allocated to it, and never beyond what it is owed
  * (rules 114, 116). The invoice's own balance caps it too, so money paid as
  * a lump before allocations existed is not collected a second time.
@@ -14,14 +14,6 @@
 
 import { add, subtract, type Vnd } from '../../../shared/money.js'
 import { isAfter, type Instant } from '../../../shared/time.js'
-
-export interface LineCharge {
-  lineTotalVnd: Vnd
-  discountVnd: Vnd
-  vatVnd: Vnd
-}
-
-export const lineCharge = (l: LineCharge): Vnd => add(subtract(l.lineTotalVnd, l.discountVnd), l.vatVnd)
 
 export interface LineFunding {
   chargeVnd: Vnd

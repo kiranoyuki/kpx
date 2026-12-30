@@ -14,6 +14,7 @@ import { PatientPage } from '../features/people/PatientPage'
 import { CalendarPage } from '../features/scheduling/CalendarPage'
 import { CashierPage } from '../features/cashier/CashierPage'
 import { StockPage } from '../features/inventory/StockPage'
+import { PricesPage } from '../features/prices/PricesPage'
 import { StaffPage, StaffPersonPage } from '../features/staff/StaffPage'
 import { LedgerPage } from '../features/ledger/LedgerPage'
 import { AppointmentsPage } from '../features/scheduling/AppointmentsPage'
@@ -60,6 +61,7 @@ export function App() {
               <Route path="calendar" element={behind('scheduling', <CalendarPage />)} />
               <Route path="cashier" element={behind('billing', <CashierPage />)} />
               <Route path="stock" element={behind('inventory', <StockPage />)} />
+              <Route path="prices" element={behind('services', <PricesPage />)} />
               <Route path="staff" element={behind('people', <StaffPage />)} />
               <Route path="staff/:staffId" element={behind('people', <StaffPersonPage />)} />
               <Route path="ledger" element={behind('ledger', <LedgerPage />)} />

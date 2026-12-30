@@ -96,6 +96,23 @@ export function nextVisitsOf(tx: Tx, procedureIds: readonly string[], today: str
   )
 }
 
+/** The VAT that invoices from before 2026-12-28 put on top of what these items cost, less what was credited. */
+export function vatAddedOn(tx: Tx, procedureIds: readonly string[]): Map<string, number> {
+  if (procedureIds.length === 0) return new Map()
+  const rows = tx.all<{ procedure_id: string; vat: number }>(
+    tx.qb
+      .selectFrom('invoice_line as l')
+      .innerJoin('invoice as i', 'i.id', 'l.invoice_id')
+      .leftJoin('procedure_session as s', 's.id', 'l.session_id')
+      .select((eb) => [eb.fn.coalesce('l.procedure_id', 's.procedure_id').as('procedure_id'), eb.fn.sum<number>('l.vat_amount').as('vat')])
+      .where('l.vat_included', '=', 0)
+      .where('i.status', '<>', 'Voided')
+      .where((eb) => eb.or([eb('l.procedure_id', 'in', [...procedureIds]), eb('s.procedure_id', 'in', [...procedureIds])]))
+      .groupBy((eb) => eb.fn.coalesce('l.procedure_id', 's.procedure_id')),
+  )
+  return new Map(rows.map((r) => [r.procedure_id, r.vat]))
+}
+
 export interface OpenSessionRow {
   procedure_id: string
   id: string

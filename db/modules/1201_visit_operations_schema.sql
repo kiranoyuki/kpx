@@ -623,7 +623,7 @@ SELECT v.id AS visit_id,
        v.status,
        v.arrived_at,
        v.left_chair_at,
-       COALESCE(SUM(l.line_total - l.discount_amount + l.vat_amount), 0) AS charged_vnd,
+       COALESCE(SUM(l.line_total - l.discount_amount + CASE l.vat_included WHEN 1 THEN 0 ELSE l.vat_amount END), 0) AS charged_vnd,
        COALESCE((SELECT SUM(pa.amount_vnd)
                    FROM payment_allocation pa
                    JOIN invoice_line l2 ON l2.id = pa.invoice_line_id

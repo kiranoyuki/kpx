@@ -207,13 +207,16 @@ export interface ServiceRow {
   vat_rate: number
   is_special: number
   tooth_scope: string
+  is_active: number
+  service_group: string | null
+  added_by: string | null
 }
 
 export function getService(tx: Tx, id: string): ServiceRow | undefined {
   return tx.get<ServiceRow>(
     tx.qb
       .selectFrom('service_category')
-      .select(['id', 'name', 'requires_material_choice', 'pricing_basis', 'vat_rate', 'is_special', 'tooth_scope'])
+      .select(['id', 'name', 'requires_material_choice', 'pricing_basis', 'vat_rate', 'is_special', 'tooth_scope', 'is_active', 'service_group', 'added_by'])
       .where('id', '=', id),
   )
 }
@@ -530,23 +533,6 @@ export function trailOf(tx: Tx, procedureId: string): TrailRow[] {
         'd.note as note',
       ])
       .where('d.procedure_id', '=', procedureId),
-  )
-}
-
-export interface PriceListRow {
-  service_category_id: string
-  material_option_id: string | null
-  unit_price: number
-  effective_from: string
-}
-
-export function pricesFor(tx: Tx, serviceIds: readonly string[]): PriceListRow[] {
-  if (serviceIds.length === 0) return []
-  return tx.all<PriceListRow>(
-    tx.qb
-      .selectFrom('price_list')
-      .select(['service_category_id', 'material_option_id', 'unit_price', 'effective_from'])
-      .where('service_category_id', 'in', serviceIds),
   )
 }
 

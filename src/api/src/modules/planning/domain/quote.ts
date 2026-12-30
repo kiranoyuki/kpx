@@ -9,58 +9,20 @@
  *
  * | Step       | Source                                                         |
  * |------------|----------------------------------------------------------------|
- * | unit price | `price_list` for (service, material, today), base as fallback  |
+ * | unit price | the caller's: `services/domain/prices.ts`, on the day          |
  * | quantity   | the category's pricing basis against the procedure's teeth     |
- * | VAT        | the category's rate, as basis points, half away from zero      |
+ * | VAT        | inside the price (ruling 2026-12-28), at the category's rate   |
  * | due        | `Upfront`: in full at acceptance. `PerSession`: split across   |
  * |            | the planned sessions, remainder on the last (`allocate`)       |
  *
  * Discounts and vouchers are **not** applied here: their stacking and rounding
- * are open questions 1–3, owned by billing (S6). The quote is list price + VAT.
+ * are open questions 1–3, owned by billing (S6). The quote is the list price.
  */
 
-import {
-  add,
-  allocate,
-  applyBasisPoints,
-  multiply,
-  sum,
-  type BasisPoints,
-  type Vnd,
-} from '../../../shared/money.js'
+import { allocate, multiply, sum, vatWithin, type BasisPoints, type Vnd } from '../../../shared/money.js'
 
 export type PricingBasis = 'PerProcedure' | 'PerTooth' | 'PerSurface' | 'PerQuadrant' | 'PerUnit'
 export type PaymentMode = 'Upfront' | 'PerSession'
-
-export interface PriceRow {
-  /** Null is the category's base price. */
-  materialOptionId: string | null
-  unitPriceVnd: Vnd
-  /** Clinic-local `YYYY-MM-DD`. */
-  effectiveFrom: string
-}
-
-/**
- * The price in force on `today` — `v_current_price`'s rule, without its
- * `date('now')`: the material's own row beats the base row, and the latest
- * effective date wins within each. Undefined when nothing is priced yet.
- */
-export function resolveUnitPrice(
-  rows: readonly PriceRow[],
-  materialOptionId: string | null,
-  today: string,
-): Vnd | undefined {
-  const inForce = rows.filter(
-    (row) =>
-      row.effectiveFrom <= today &&
-      (row.materialOptionId === null || row.materialOptionId === materialOptionId),
-  )
-  const latest = (own: boolean) =>
-    inForce
-      .filter((row) => (row.materialOptionId !== null) === own)
-      .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? 1 : -1))[0]
-  return (latest(true) ?? latest(false))?.unitPriceVnd
-}
 
 export interface ToothLink {
   toothCode: string
@@ -135,6 +97,7 @@ export interface QuoteLine {
   unitPriceVnd: Vnd | null
   quantity: number
   lineTotalVnd: Vnd
+  /** The part of it that is VAT. */
   vatVnd: Vnd
   amountVnd: Vnd
   dueTodayVnd: Vnd
@@ -164,8 +127,8 @@ function quoteLine(item: QuoteItemInput, mode: PaymentMode): QuoteLine {
     }
   }
   const lineTotalVnd = multiply(item.unitPriceVnd, item.quantity)
-  const vatVnd = applyBasisPoints(lineTotalVnd, item.vatBasisPoints)
-  const amountVnd = add(lineTotalVnd, vatVnd)
+  const vatVnd = vatWithin(lineTotalVnd, item.vatBasisPoints)
+  const amountVnd = lineTotalVnd
   // Upfront bills the accepted procedure in full; PerSession bills each
   // session as it happens (`entities.md`, TreatmentPlan.paymentMode).
   const shares =

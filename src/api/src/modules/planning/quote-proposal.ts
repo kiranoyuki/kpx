@@ -19,16 +19,17 @@ import type { Transactor } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import { unprocessable } from '../../shared/errors/AppError.js'
 import { clinicDateOf } from '../../shared/time.js'
+import { resolveUnitPrice } from '../services/domain/prices.js'
+import { pricesFor } from '../services/services.repository.js'
 import {
   computeQuote,
   percentToBasisPoints,
   quantityFor,
-  resolveUnitPrice,
   type Installment,
   type PaymentMode,
   type PricingBasis,
 } from './domain/quote.js'
-import { getPlan, pricesFor, proceduresOf, teethFor } from './planning.repository.js'
+import { getPlan, proceduresOf, teethFor } from './planning.repository.js'
 
 const QUOTED = new Set(['Proposed', 'Accepted'])
 
@@ -99,13 +100,7 @@ export function quoteProposal({ input, tx, clock }: QuoteProposalDeps): Proposal
     const mode = plan.payment_mode as PaymentMode
 
     const prepared = procedures.map((row) => {
-      const ownPrices = prices
-        .filter((price) => price.service_category_id === row.service_category_id)
-        .map((price) => ({
-          materialOptionId: price.material_option_id,
-          unitPriceVnd: price.unit_price,
-          effectiveFrom: price.effective_from,
-        }))
+      const ownPrices = prices.filter((price) => price.serviceId === row.service_category_id)
       const { quantity, assumed } = quantityFor(
         row.pricing_basis as PricingBasis,
         teeth
