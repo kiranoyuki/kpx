@@ -18,6 +18,7 @@ import { typedSearch } from './format'
 import { Many } from './Many'
 import { MoneyInput } from './MoneyInput'
 import { deskMessages } from './messages'
+import { reloadThen } from './reload'
 import { Stamp, Whos } from './parts'
 
 type Input = Exclude<Field, { kind: 'fixed' } | { kind: 'node' }>
@@ -93,8 +94,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
         const person = people.find((p) => idOf(p, f) === entered[f.name])
         if (person !== undefined) lastUsed.set(f.role, person.userId)
       }
-      await queryClient.invalidateQueries()
-      close()
+      await reloadThen(queryClient, close)
       if (spec.done !== undefined) void message.success(spec.done)
       spec.then?.(result)
     } catch (error) {
