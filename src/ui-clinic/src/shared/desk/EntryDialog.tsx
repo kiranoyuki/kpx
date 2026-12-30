@@ -16,6 +16,7 @@ import { usePeople, type Role, type StaffPerson } from './api'
 import { AskContext, list, type EntrySpec, type Field, type Values } from './entry'
 import { typedSearch } from './format'
 import { Many } from './Many'
+import { MoneyInput } from './MoneyInput'
 import { deskMessages } from './messages'
 import { Stamp, Whos } from './parts'
 
@@ -109,14 +110,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
     switch (f.kind) {
       case 'area': return <Input.TextArea rows={2} />
       case 'number': return <InputNumber min={f.min ?? 1} precision={f.decimals ?? 0} style={{ width: '100%' }} />
-      case 'money': return (
-        <InputNumber<string | number>
-          min={0} precision={0} style={{ width: '100%' }}
-          formatter={(v) => (v === undefined || String(v) === '' ? '' : Number(v).toLocaleString('vi-VN'))}
-          // An emptied box is no amount, not 0 đ.
-          parser={(v) => (v ?? '').replace(/\D/g, '')}
-        />
-      )
+      case 'money': return <MoneyInput />
       case 'date': return <DatePicker format="DD/MM/YYYY" allowClear={f.optional === true} style={{ width: '100%' }} onKeyDown={onlyTakeIt} {...(f.from === undefined ? {} : { minDate: dayjs(f.from) })} {...(f.to === undefined ? {} : { maxDate: dayjs(f.to) })} />
       case 'time': return <TimePicker format="HH:mm" minuteStep={5} needConfirm={false} allowClear={f.optional === true} style={{ width: '100%' }} onKeyDown={onlyTakeIt} />
       case 'select': return (
@@ -156,7 +150,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
     return (
       <Form.Item
         key={f.name} name={f.name} label={label} className={f.half === true || who ? undefined : 'k-wide'} extra={f.hint === undefined ? undefined : <span className={f.warns === true ? 'k-hint k-ask' : 'k-hint'}>{f.hint}</span>} initialValue={values[f.name] ?? startValue(f, people)}
-        rules={f.optional === true || (f.kind === 'who' && f.required !== true) || f.kind === 'check' || f.kind === 'own' ? [] : [{ required: true, message: t('dialog.required'), ...(['text', 'area', 'quick'].includes(f.kind) ? { whitespace: true } : {}) }]}
+        rules={f.optional === true || (f.kind === 'who' && f.required !== true) || f.kind === 'check' || (f.kind === 'own' && f.required !== true) ? [] : [{ required: true, message: t('dialog.required'), ...(['text', 'area', 'quick'].includes(f.kind) ? { whitespace: true } : {}) }]}
         {...(f.kind === 'check' ? { valuePropName: 'checked' } : f.kind === 'quick' ? { validateTrigger: 'onBlur' } : {})}
         {...(f.kind === 'many' || (f.kind === 'boxes' && f.one !== true) ? { getValueProps: (v: Values[string]) => ({ value: list(v) }), normalize: (v: string[]) => v.join() } : {})}
         {...(date === undefined ? {} : {

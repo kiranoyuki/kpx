@@ -1818,7 +1818,19 @@ Once to the labo and back.
 | sentOn | date | the day its cost counts on |
 | dueOn | date | when the labo said it would deliver; never before `sentOn` |
 | returnedOn | date | nullable — null while it is at the labo. One such trip per order at most |
-| costVnd | int | nullable — null: not written down yet. Always 0 on TryIn and LabFault |
+
+**Relationships**
+- 1–N → `LabTripPrice`
+
+### LabTripPrice
+What the labo asks for one service on one trip. What a trip, an order or a labo costs is added up from these.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| labTripId | UUID | PK, FK → LabTrip |
+| procedureId | UUID | PK, FK → TreatmentProcedure |
+| priceVnd | int | nullable — null: not written down yet. Always 0 on TryIn and LabFault |
+| units | int | how many times the price is asked: on the First trip the teeth of a bridge, or the pieces; otherwise 1 |
 
 ### LabOrderEvent
 What was done with an order and whose work it was. Append-only; the ledger reads it.
@@ -1831,6 +1843,7 @@ What was done with an order and whose work it was. Append-only; the ledger reads
 | tripNumber | int | the trip it is about |
 | labId | UUID | FK → Lab — the labo at that time |
 | was, now | text | nullable — what a correction changed |
+| procedureId | UUID | nullable, FK → TreatmentProcedure — the service whose cost was changed |
 | doneBy | UUID | FK → User |
 | recordedBy | UUID | FK → User |
 | recordedAt | timestamp | |

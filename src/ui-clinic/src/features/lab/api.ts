@@ -19,6 +19,22 @@ export interface LabOrderItem {
   teeth: Array<{ toothCode: string; role: string | null }>
 }
 
+/** Null: not known yet. */
+export interface GivenPrice {
+  procedureId: string
+  priceVnd: number | null
+}
+
+/** `units`: how many times the price is asked, as for the teeth of a bridge. */
+export interface TripPrice extends GivenPrice {
+  units: number
+}
+
+/** What the services of a plan cost at each labo the last time. */
+export interface LastPrices {
+  services: Array<{ procedureId: string; units: number; last: Array<{ labId: string; priceVnd: number; sentOn: string }> }>
+}
+
 export interface LabTrip {
   number: number
   reason: string
@@ -26,7 +42,10 @@ export interface LabTrip {
   sentOn: string
   dueOn: string
   returnedOn: string | null
-  costVnd: number | null
+  prices: TripPrice[]
+  /** What is written down so far; `notWritten` counts the services still without a price. */
+  costVnd: number
+  notWritten: number
 }
 
 export interface LabOrder {
@@ -46,8 +65,7 @@ export interface LabOrder {
   daysLate: number
   trips: LabTrip[]
   costVnd: number
-  /** A trip has no cost written down yet. */
-  costMissing: boolean
+  notWritten: number
   fittedOn: string | null
   cancelReason: string | null
   /** While it is open: when the patient comes next, clinic time. */
@@ -76,7 +94,7 @@ export interface LabCosts extends Lab {
   redone: number
   costVnd: number
   notWritten: number
-  trips: Array<{ orderId: string; planId: string; personId: string; patient: string; items: LabOrderItem[]; number: number; reason: string; sentOn: string; costVnd: number | null }>
+  trips: Array<{ orderId: string; planId: string; personId: string; patient: string; items: LabOrderItem[]; number: number; reason: string; sentOn: string; prices: TripPrice[]; costVnd: number; notWritten: number }>
 }
 
 /** A visit ahead, clinic time, and the service it was booked for, when it was booked for one. */
@@ -93,6 +111,9 @@ export const useOpenOrders = () => useClinic<LabOrderList>('/lab-orders')
 export const useLabs = () => useClinic<{ labs: Lab[] }>('/labs')
 
 export const isOpenOrder = (o: LabOrder): boolean => ['Late', 'Out', 'Back'].includes(o.state)
+/** Worth a line for each service: there is more than one, or its price is multiplied. */
+export const inLines = (t: Pick<LabTrip, 'prices' | 'costVnd' | 'notWritten'>): boolean =>
+  t.costVnd + t.notWritten > 0 && (t.prices.length > 1 || t.prices.some((p) => p.units > 1))
 /** Going on after a try-in is part of the first cost, and a labo mends its own mistake for nothing. */
 export const mayCost = (t: LabTrip): boolean => t.reason === 'First' || t.reason === 'ClinicFault'
 /** Every order has a first trip. */

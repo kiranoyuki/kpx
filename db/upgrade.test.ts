@@ -431,7 +431,7 @@ describe(GROUPS, () => {
 
 describe('2026-12-30-lab-orders', () => {
   const LABS = '2026-12-30-lab-orders'
-  const NEW = ['lab_order_event', 'lab_trip', 'lab_order_item', 'lab_order', 'lab']
+  const NEW = ['lab_order_event', 'lab_trip_price', 'lab_trip', 'lab_order_item', 'lab_order', 'lab']
   const corrections = () => db.prepare('SELECT * FROM attribution_correction ORDER BY rowid').all()
   const ledger = () => db.prepare('SELECT * FROM v_ledger ORDER BY kind, entry_id').all()
   const correct = (id: string, nowBy: string) => db.prepare(`INSERT INTO attribution_correction (id, entry_kind, entry_id, was_by, now_by, corrected_by, corrected_at)

@@ -6,17 +6,20 @@ import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
 import { lastTrip, type LabOrder, type LabOrderItem } from './api'
 import { labMessages } from './messages'
+import type { PriceLine } from './prices'
 
 export function useLabWords() {
   const t = useT(labMessages)
   const nameOf = useServiceName()
   const placesOf = useItemWords()
 
+  const serviceWords = (i: LabOrderItem): string => [nameOf(i.service, i.serviceVi), i.material].filter(Boolean).join(', ')
+
   /** "Mão sứ full Zirconia, #11, 12": a service named once, with every place it is done on. */
   const itemsWords = (items: readonly LabOrderItem[]): string => {
     const byName = new Map<string, LabOrderItem[]>()
     for (const i of items) {
-      const name = [nameOf(i.service, i.serviceVi), i.material].filter(Boolean).join(', ')
+      const name = serviceWords(i)
       byName.set(name, [...(byName.get(name) ?? []), i])
     }
     return [...byName].map(([name, same]) => {
@@ -30,8 +33,13 @@ export function useLabWords() {
   const where = (o: LabOrder): string =>
     t(o.state === 'Back' ? 'backFrom' : o.state === 'Late' ? 'atLabLate' : 'atLab', { lab: o.lab.name, date: dayOf(lastTrip(o).dueOn), n: o.daysLate })
 
+  /** A service as a line to put a price on. */
+  const line = (i: LabOrderItem, units: number): Pick<PriceLine, 'id' | 'label' | 'service' | 'place' | 'units' | 'per'> =>
+    ({ id: i.id, label: itemsWords([i]), service: serviceWords(i), place: placesOf(i).join(', '), units, per: i.toothScope === 'Quantity' ? 'piece' : 'tooth' })
+
   return {
     itemsWords,
+    line,
     where,
     work: (o: LabOrder): string => itemsWords(o.items),
     state: (o: LabOrder): string =>

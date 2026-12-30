@@ -146,14 +146,14 @@ JOIN patient_profile pp ON pp.id = t.patient_id
 
 UNION ALL
 -- A trip after the first says why the work went back: that is its event.
-SELECT 'Lab', e.id, datetime(e.recorded_at), pp.user_id, o.treatment_plan_id, NULL,
+SELECT 'Lab', e.id, datetime(e.recorded_at), pp.user_id, o.treatment_plan_id, e.procedure_id,
        CASE WHEN e.event = 'Sent' AND t.reason <> 'First' THEN t.reason ELSE e.event END, NULL,
        (SELECT group_concat(n.name, '; ') FROM (
             SELECT sc.name AS name
             FROM lab_order_item oi
             JOIN treatment_procedure pr ON pr.id = oi.procedure_id
             JOIN service_category sc    ON sc.id = pr.service_category_id
-            WHERE oi.lab_order_id = o.id GROUP BY sc.name ORDER BY min(pr.sequence)) n),
+            WHERE oi.lab_order_id = o.id AND oi.procedure_id = coalesce(e.procedure_id, oi.procedure_id) GROUP BY sc.name ORDER BY min(pr.sequence)) n),
        NULL, CASE WHEN e.event IN ('LabChanged','ShadeChanged','DueChanged') THEN e.now ELSE l.name END,
        e.trip_number, NULL, CASE WHEN e.event = 'CostChanged' THEN CAST(e.now AS INTEGER) END,
        CASE WHEN e.event = 'Sent' THEN t.instructions END,

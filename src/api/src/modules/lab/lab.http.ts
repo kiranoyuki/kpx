@@ -9,7 +9,9 @@ import type { SendWorkInput } from './send-work.js'
 
 const day = z.string().trim().refine(isCalendarDate, 'must be a real calendar day (YYYY-MM-DD)').transform(toLocalDate)
 /** Whole đồng. Left out: not known yet. */
-const cost = z.preprocess(blankToUndefined, z.number().int().min(0).max(9_999_999_999).optional()).transform((v) => v ?? null)
+const price = z.preprocess(blankToUndefined, z.number().int().min(0).max(9_999_999_999).optional()).transform((v) => v ?? null)
+const priced = { procedureId: id, priceVnd: price }
+const prices = z.array(z.object(priced)).max(50).default([])
 const words = (max: number) => optionalText(max).transform((v) => v ?? null)
 
 /** A labo there is, or the name of a new one. */
@@ -22,25 +24,25 @@ const ONE_LAB = { message: 'one labo, known or new', path: ['labId'] }
 export const sendWorkBody = z.object({
   planId: id,
   procedureIds: z.array(id).min(1).max(50).refine((ids) => new Set(ids).size === ids.length, 'each service once'),
-  ...lab, shade: words(40), instructions: words(2000), sentOn: day, dueOn: day, costVnd: cost,
-}).refine(oneLab, ONE_LAB)
+  ...lab, shade: words(40), instructions: words(2000), sentOn: day, dueOn: day, prices,
+}).refine(oneLab, ONE_LAB).refine((v) => v.prices.every((p) => v.procedureIds.includes(p.procedureId)), { message: 'only for a service that is sent', path: ['prices'] })
 
-export const toSendWork = ({ planId, procedureIds, shade, instructions, sentOn, dueOn, costVnd, ...v }: z.output<typeof sendWorkBody>): SendWorkInput =>
-  ({ planId, procedureIds, lab: whichLab(v), shade, instructions, sentOn, dueOn, costVnd })
+export const toSendWork = ({ planId, procedureIds, shade, instructions, sentOn, dueOn, prices: given, ...v }: z.output<typeof sendWorkBody>): SendWorkInput =>
+  ({ planId, procedureIds, lab: whichLab(v), shade, instructions, sentOn, dueOn, prices: given })
 
-export const receiveBody = z.object({ returnedOn: day, costVnd: cost })
+export const receiveBody = z.object({ returnedOn: day, prices })
 
-export const sendAgainBody = z.object({ reason: z.enum(AGAIN_REASONS), instructions: z.string().trim().min(1).max(2000), sentOn: day, dueOn: day, costVnd: cost })
+export const sendAgainBody = z.object({ reason: z.enum(AGAIN_REASONS), instructions: z.string().trim().min(1).max(2000), sentOn: day, dueOn: day, prices })
 export const fitBody = z.object({ fittedOn: day })
 export const cancelBody = z.object({ reason: z.string().trim().min(1).max(2000) })
 
-/** All of it is sent, but only the costs that were on the form. */
+/** All of it is sent, but only the prices that were on the form. */
 export const changeOrderBody = z.object({
   ...lab, shade: words(40), dueOn: day,
-  costs: z.array(z.object({ number: z.number().int().positive(), costVnd: cost })).max(100).default([]),
+  prices: z.array(z.object({ number: z.number().int().positive(), ...priced })).max(500).default([]),
 }).refine(oneLab, ONE_LAB)
 
-export const toChangeOrder = (orderId: string, { shade, dueOn, costs, ...v }: z.output<typeof changeOrderBody>): ChangeOrderInput => ({ orderId, lab: whichLab(v), shade, dueOn, costs })
+export const toChangeOrder = (orderId: string, { shade, dueOn, prices: given, ...v }: z.output<typeof changeOrderBody>): ChangeOrderInput => ({ orderId, lab: whichLab(v), shade, dueOn, prices: given })
 
 export const findOrdersQuery = z.object({
   show: z.enum(['open', 'done']).default('open'), search: z.string().max(100).default(''), page: z.coerce.number().int().min(1).default(1),

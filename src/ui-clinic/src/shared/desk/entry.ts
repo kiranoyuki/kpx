@@ -28,8 +28,8 @@ export type Field =
   /** A few, each with its own box, kept as `many` keeps them; with `one`, a single choice. A `note` says more, such as why it cannot be chosen. */
   | (Named & { kind: 'boxes'; one?: boolean; label: string; options: ReadonlyArray<{ value: string; label: string; note?: string; disabled?: boolean }>; value?: string | undefined })
   | (Named & { kind: 'check'; label: string; value?: boolean })
-  /** Anything else that is one value: `control` takes `value` and `onChange`, both text, and can be left empty. */
-  | (Named & { kind: 'own'; control: ReactElement; value?: string | undefined })
+  /** Anything else that is one value: `control` takes `value` and `onChange`, both text, and can be left empty unless it is `required`. */
+  | (Named & { kind: 'own'; control: ReactElement; value?: string | undefined; required?: boolean })
   /** One of a few, all in sight. A role shows its stamp. */
   | (Named & { kind: 'pick'; label: string; options: ReadonlyArray<{ value: string; label: string; role?: Role }>; value: string; disabled?: boolean })
   /** A sentence that is most often one of these: one press each, and another to type it. */

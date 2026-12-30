@@ -8,7 +8,7 @@
  * | —    | `LAB_ORDER_MOVED_ON`    |           | 409 — it is at the labo, or cancelled |
  * | —    | `PLAN_CLOSED`           |           | 409 — only for a cancelled plan |
  * | —    | `LAB_ITEM_ALREADY_SENT` |           | 409 — a service in it is on a later order |
- * | —    | `LAB_REDO_FREE`         | `costVnd` | 422 — only the clinic's own mistake can cost more |
+ * | —    | `LAB_REDO_FREE`         | `prices`  | 422 — only the clinic's own mistake can cost more |
  * | —    | `LAB_DAY_AFTER_TODAY`   | `sentOn`  | 422 |
  * | —    | `LAB_DAY_TOO_EARLY`     | `sentOn`  | 422 — before it came back, or was fitted |
  * | —    | `LAB_DUE_BEFORE_SENT`   | `dueOn`   | 422 |
@@ -20,7 +20,7 @@ import { mayCost, type AgainReason } from './domain/lab-order.js'
 import { onOpenOrder, orderIn } from './get-order.js'
 import { checkDay, checkDue } from './lab-days.js'
 import { insertOrderEvent, insertTrip, itemsIn, updateOrder } from './lab.repository.js'
-import type { LabDeps } from './send-work.js'
+import { priceIn, type GivenPrice, type LabDeps } from './send-work.js'
 
 export interface SendAgainInput {
   orderId: string
@@ -28,8 +28,8 @@ export interface SendAgainInput {
   instructions: string
   sentOn: string
   dueOn: string
-  /** Null on the clinic's mistake: not known yet. */
-  costVnd: number | null
+  /** What the labo asks on the clinic's mistake: one amount for each service. One left out is not known yet. */
+  prices: readonly GivenPrice[]
 }
 
 export function sendAgain({ input, tx, clock, ids, actingUserId, recordedBy }: LabDeps & { input: SendAgainInput }): { id: string } {
@@ -38,15 +38,16 @@ export function sendAgain({ input, tx, clock, ids, actingUserId, recordedBy }: L
     const today = clinicDateOf(at)
     const order = orderIn(t, input.orderId, today, ['Back', 'Fitted'])
     if (order.plan_status === 'Cancelled') throw conflict('PLAN_CLOSED')
-    if (onOpenOrder(t, order.plan_id, itemsIn(t, [order.id]).map((i) => i.procedure_id), order.id)) throw conflict('LAB_ITEM_ALREADY_SENT')
-    if (!mayCost(input.reason) && (input.costVnd ?? 0) > 0) throw unprocessable('LAB_REDO_FREE', undefined, 'costVnd')
+    const items = itemsIn(t, [order.id]).map((i) => i.procedure_id)
+    if (onOpenOrder(t, order.plan_id, items, order.id)) throw conflict('LAB_ITEM_ALREADY_SENT')
+    if (!mayCost(input.reason) && input.prices.some((p) => (p.priceVnd ?? 0) > 0)) throw unprocessable('LAB_REDO_FREE', undefined, 'prices')
     checkDay(input.sentOn, 'sentOn', { today, earliest: order.fitted_on ?? order.last.returned_on })
     checkDue(input.dueOn, input.sentOn)
 
     const number = order.last.number + 1
     insertTrip(t, {
       id: ids.next(), orderId: order.id, number, reason: input.reason, instructions: input.instructions, sentOn: input.sentOn, dueOn: input.dueOn,
-      costVnd: mayCost(input.reason) ? input.costVnd : 0,
+      prices: items.map((id) => ({ procedureId: id, priceVnd: mayCost(input.reason) ? priceIn(input.prices, id) : 0, units: 1 })),
     })
     updateOrder(t, order.id, { fitted_on: null })
     insertOrderEvent(t, { id: ids.next(), orderId: order.id, event: 'Sent', tripNumber: number, labId: order.lab_id, doneBy: actingUserId, recordedBy, at })

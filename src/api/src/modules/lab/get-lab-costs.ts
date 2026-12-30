@@ -8,6 +8,7 @@ import type { Transactor } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
 import { clinicDateOf } from '../../shared/time.js'
+import { costOf, type TripPrice } from './domain/lab-order.js'
 import { itemsByOrder, type LabOrderItem } from './get-lab-orders.js'
 import { heldByLabs, labs, tripsSent, type LabRow } from './lab.repository.js'
 
@@ -18,9 +19,9 @@ export interface LabCosts extends LabRow {
   /** Trips in the span that were its own mistake. */
   redone: number
   costVnd: number
-  /** Trips in the span with no cost written down. */
+  /** Services sent in the span with no price written down. */
   notWritten: number
-  trips: Array<{ orderId: string; planId: string; personId: string; patient: string; items: LabOrderItem[]; number: number; reason: string; sentOn: string; costVnd: number | null }>
+  trips: Array<{ orderId: string; planId: string; personId: string; patient: string; items: LabOrderItem[]; number: number; reason: string; sentOn: string; prices: TripPrice[]; costVnd: number; notWritten: number }>
 }
 
 export function getLabCosts(tx: Transactor, clock: Clock, span: { from: string | null; to: string | null }): { labs: LabCosts[]; totalVnd: number; notWritten: number } {
@@ -28,7 +29,7 @@ export function getLabCosts(tx: Transactor, clock: Clock, span: { from: string |
     const sent = tripsSent(t, span)
     const itemsOf = itemsByOrder(t, [...new Set(sent.map((x) => x.lab_order_id))])
     const held = heldByLabs(t, clinicDateOf(clock.now()))
-    const sum = (trips: typeof sent) => ({ costVnd: trips.reduce((n, x) => n + (x.cost_vnd ?? 0), 0), notWritten: trips.filter((x) => x.cost_vnd === null).length })
+    const sum = (trips: typeof sent) => costOf(trips.flatMap((x) => x.prices))
     const all = sum(sent)
     return {
       labs: labs(t).map((lab) => {
@@ -36,7 +37,7 @@ export function getLabCosts(tx: Transactor, clock: Clock, span: { from: string |
         return {
           ...lab, held: 0, late: 0, ...held.get(lab.id), ...sum(own), redone: own.filter((x) => x.reason === 'LabFault').length,
           trips: own.map((x) => ({
-            orderId: x.lab_order_id, planId: x.plan_id, personId: x.person_id, patient: x.patient, items: itemsOf(x.lab_order_id), number: x.number, reason: x.reason, sentOn: x.sent_on, costVnd: x.cost_vnd,
+            orderId: x.lab_order_id, planId: x.plan_id, personId: x.person_id, patient: x.patient, items: itemsOf(x.lab_order_id), number: x.number, reason: x.reason, sentOn: x.sent_on, prices: x.prices, ...costOf(x.prices),
           })),
         }
       }),

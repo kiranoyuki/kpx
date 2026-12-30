@@ -12,6 +12,8 @@ async function post(page: Page, path: string, data: object = {}): Promise<{ id: 
   expect(answer.ok(), `${path}: ${await answer.text()}`).toBe(true)
   return (await answer.json()) as { id: string }
 }
+/** The same price for each. */
+const priced = (items: readonly (string | undefined)[], priceVnd: number) => items.map((procedureId) => ({ procedureId, priceVnd }))
 const crown = (toothCode: string) => ({ serviceCategoryId: 'sv000296', teeth: [{ toothCode }] })
 
 /** A patient with a crown on 11 and one on 12 in an open plan. */
@@ -49,7 +51,9 @@ test('send two crowns to a labo from their plan; they are late until received', 
   await labs.locator('.ant-select-item-option').getByText('Add a new lab…', { exact: true }).click()
   await dialog(page).getByLabel('Name of the new lab').fill(lab)
   await dialog(page).getByLabel(/^Shade/).fill('A2')
-  await dialog(page).getByLabel(/^Cost/).fill('1600000')
+  await dialog(page).getByRole('spinbutton', { name: /#11/ }).fill('800000')
+  await dialog(page).getByRole('button', { name: 'Same for #12' }).click()
+  await expect(dialog(page)).toContainText('1.600.000 đ')
   await dialog(page).getByRole('button', { name: 'Record as sent' }).click()
 
   const order = page.getByTestId('lab-order')
@@ -72,19 +76,19 @@ test('send two crowns to a labo from their plan; they are late until received', 
 
 test('the doctor sends and receives without seeing what it costs', async ({ page }) => {
   const { planId, items, stamp } = await planWithCrowns(page)
-  await post(page, '/lab-orders', { planId, procedureIds: items, labName: `Labo ${stamp}`, sentOn: clinicDay(-2), dueOn: clinicDay(3), costVnd: 1_234_000 })
+  await post(page, '/lab-orders', { planId, procedureIds: items, labName: `Labo ${stamp}`, sentOn: clinicDay(-2), dueOn: clinicDay(3), prices: priced(items, 1_234_000) })
   await page.addInitScript(() => sessionStorage.setItem('kpx.viewRole', 'Doctor'))
   await page.goto(`/plans/${planId}`)
   await expect(page.getByTestId('lab-order')).toContainText('At the lab')
   await expect(page.getByRole('main')).not.toContainText('1.234.000')
   await page.getByTestId('lab-order').getByRole('button', { name: 'Received' }).click()
   await expect(dialog(page).getByLabel('Received on')).toBeVisible()
-  await expect(dialog(page).getByLabel(/^Cost/)).toHaveCount(0)
+  await expect(dialog(page).getByRole('spinbutton')).toHaveCount(0)
 })
 
 test('it goes back as often as it takes: free after a try-in, maybe not for our own mistake; then it is fitted, and can still be put right or cancelled', async ({ page }) => {
   const { planId, items, stamp } = await planWithCrowns(page)
-  const { id } = await post(page, '/lab-orders', { planId, procedureIds: items, labName: `Labo ${stamp}`, sentOn: clinicDay(-9), dueOn: clinicDay(-5), costVnd: 1_600_000 })
+  const { id } = await post(page, '/lab-orders', { planId, procedureIds: items, labName: `Labo ${stamp}`, sentOn: clinicDay(-9), dueOn: clinicDay(-5), prices: priced(items, 800_000) })
   await post(page, `/lab-orders/${id}/receive`, { returnedOn: clinicDay(-5) })
   await page.goto(`/plans/${planId}`)
   const order = page.getByTestId('lab-order')
@@ -92,9 +96,10 @@ test('it goes back as often as it takes: free after a try-in, maybe not for our 
 
   await order.getByRole('button', { name: 'Send again' }).click()
   await dialog(page).getByRole('radio', { name: /Tried in/ }).check()
-  await expect(dialog(page).getByLabel(/^Extra cost/)).toHaveCount(0)
+  await expect(dialog(page).getByRole('spinbutton')).toHaveCount(0)
   await dialog(page).getByRole('radio', { name: /The clinic's mistake/ }).check()
-  await dialog(page).getByLabel(/^Extra cost/).fill('500000')
+  await dialog(page).getByRole('group', { name: 'Extra the lab asks' }).getByRole('spinbutton', { name: /#11/ }).fill('500000')
+  await dialog(page).getByRole('spinbutton', { name: /#12/ }).fill('0')
   await dialog(page).getByLabel('What has to be done').fill('Shade A1 instead')
   // Enter takes the day; the dialog is still there to be saved.
   await setDay(page, 'Sent on', -4)
@@ -111,7 +116,7 @@ test('it goes back as often as it takes: free after a try-in, maybe not for our 
   await expect(order.getByRole('button', { name: 'Send again' })).toBeVisible()
 
   await order.getByRole('button', { name: /^Change the order/ }).click()
-  await dialog(page).getByLabel(/^Cost of trip 2/).fill('400000')
+  await dialog(page).getByRole('group', { name: 'Extra the lab asks, trip 2' }).getByRole('spinbutton', { name: /#11/ }).fill('400000')
   await dialog(page).getByRole('button', { name: 'Save' }).click()
   await expect(labo).toContainText('Total cost 2.000.000 đ')
   await expect(page.getByTestId('ledger-entry').first()).toContainText('Lab cost is 400.000 đ')
@@ -128,7 +133,7 @@ test('it goes back as often as it takes: free after a try-in, maybe not for our 
 test('the page of every order: what is late first, found by name, with the visit that comes too soon, and sent from there', async ({ page }) => {
   const { planId, personId, patient, items: [first], stamp } = await planWithCrowns(page)
   const lab = `Labo ${stamp}`
-  const { id } = await post(page, '/lab-orders', { planId, procedureIds: [first], labName: lab, sentOn: clinicDay(-9), dueOn: clinicDay(6), costVnd: 900_000 })
+  const { id } = await post(page, '/lab-orders', { planId, procedureIds: [first], labName: lab, sentOn: clinicDay(-9), dueOn: clinicDay(6), prices: priced([first], 900_000) })
   const slot = (await (await page.request.get(`/api/clinic/desk/free-slot?doctorId=st-doc04&durationMinutes=30&from=${clinicDay(3)}&personId=${personId}`, { headers: AS })).json()) as { date: string; time: string }
   await post(page, '/appointments', { personId, doctorId: 'st-doc04', durationMinutes: 30, date: slot.date, time: slot.time, notes: 'Gắn răng' })
 
@@ -171,6 +176,39 @@ test('the page of every order: what is late first, found by name, with the visit
   await expect(rows).toHaveCount(1)
 })
 
+test('each service has its price: the last one of that labo is filled in, a bridge has one for each tooth, and one not known yet is asked for when it comes back', async ({ page }) => {
+  const { planId, personId, items, stamp } = await planWithCrowns(page)
+  const lab = `Labo ${stamp}`
+  await post(page, '/lab-orders', { planId, procedureIds: [items[0]], labName: lab, sentOn: clinicDay(-9), dueOn: clinicDay(6), prices: priced([items[0]], 800_000) })
+  const bridge = { serviceCategoryId: 'dv00163', teeth: [{ toothCode: '24', role: 'Abutment' }, { toothCode: '25', role: 'Pontic' }, { toothCode: '26', role: 'Abutment' }] }
+  const { id } = await post(page, `/plans/${planId}/procedures`, bridge)
+  await post(page, `/plans/${planId}/acceptances`, { procedureIds: [id], doneBy: personId })
+  await page.goto(`/plans/${planId}`)
+  await page.getByRole('button', { name: 'Send to a lab' }).click()
+  await dialog(page).getByRole('checkbox', { name: /#12/ }).check()
+  await dialog(page).getByRole('checkbox', { name: /#24/ }).check()
+  const crownPrice = dialog(page).getByRole('spinbutton', { name: /^Lab price: .*#12/ })
+  await expect(crownPrice).toHaveValue('')
+  await dialog(page).getByRole('combobox', { name: 'Lab', exact: true }).fill(lab)
+  await page.keyboard.press('Enter')
+  await expect(crownPrice).toHaveValue('800.000')
+  await expect(dialog(page)).toContainText(/Last price, sent \d\d\/\d\d/)
+  await expect(dialog(page)).toContainText('1 without a price')
+  await setDay(page, 'The lab delivers on', 4)
+  await dialog(page).getByRole('button', { name: 'Record as sent' }).click()
+
+  const order = page.getByTestId('lab-order').filter({ hasText: '#24' })
+  await expect(order).toContainText('1 without a price')
+  await order.getByRole('button', { name: 'Received' }).click()
+  // Only the one that is missing.
+  await expect(dialog(page).getByRole('spinbutton')).toHaveCount(1)
+  await dialog(page).getByRole('spinbutton', { name: /^Lab price of one tooth: .*#24/ }).fill('700000')
+  await expect(dialog(page)).toContainText('× 3 teeth = 2.100.000 đ')
+  await dialog(page).getByRole('button', { name: 'Record as received' }).click()
+  await expect(order).toContainText('Cost 2.900.000 đ')
+  await expect(order).toContainText('3 teeth × 700.000 đ')
+})
+
 test('a patient with no open plan has nothing to send yet', async ({ page }) => {
   const stamp = newStamp()
   await post(page, '/patients', { fullName: `Khách mới ${stamp}`, phone: `09${stamp}2` })
@@ -196,19 +234,19 @@ test('what each labo costs, over any days, counted on the day the work was sent;
 
   const { labs } = (await (await page.request.get('/api/clinic/labs', { headers: AS })).json()) as { labs: Array<{ id: string; name: string }> }
   const labId = labs.find((l) => l.name === lab)?.id
-  await post(page, '/lab-orders', { planId, procedureIds: [first], labId, sentOn: '2025-03-31', dueOn: '2025-04-04', costVnd: 700_000 })
+  await post(page, '/lab-orders', { planId, procedureIds: [first], labId, sentOn: '2025-03-31', dueOn: '2025-04-04', prices: priced([first], 700_000) })
   await post(page, '/lab-orders', { planId, procedureIds: [second], labId, sentOn: '2025-04-01', dueOn: '2025-04-04' })
   // From one day to another: only the first was sent by then.
   await page.goto('/labo/costs?from=2025-03-01&to=2025-03-31')
   await expect(page.getByRole('main')).toContainText('Costs and redone work in 03/2025, by the day it was sent.')
   await expect(row).toContainText('700.000 đ')
-  await expect(row).not.toContainText('without a cost')
+  await expect(row).not.toContainText('without a price')
   const to = page.getByRole('textbox', { name: 'to', exact: true })
   await to.click()
   await to.fill('01/04/2025')
   await to.press('Enter')
   await expect(page).toHaveURL(/from=2025-03-01&to=2025-04-01/)
-  await expect(row).toContainText('1 without a cost')
+  await expect(row).toContainText('1 without a price')
   await page.getByRole('button', { name: `What was sent to ${lab}` }).click()
   await expect(page.locator('.k-under li').filter({ hasText: patient })).toHaveCount(2)
 

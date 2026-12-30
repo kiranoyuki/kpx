@@ -20,6 +20,30 @@ export type AgainReason = (typeof AGAIN_REASONS)[number]
 /** Going on after a try-in is part of the first cost, and a labo mends its own mistake for nothing. */
 export const mayCost = (reason: string): boolean => reason === 'First' || reason === 'ClinicFault'
 
+/**
+ * How many times a labo asks its price for one service. The first time a crown
+ * is one tooth and a bridge as many as it has; work made by the piece counts its
+ * pieces. What it asks for a mistake of the clinic is one amount for the service.
+ */
+export function unitsOf(item: { toothScope: string; teeth: readonly unknown[]; quantity: number }, reason: string): number {
+  if (reason !== 'First') return 1
+  if (item.toothScope === 'Quantity') return Math.max(1, item.quantity)
+  return item.toothScope === 'Bridge' ? Math.max(1, item.teeth.length) : 1
+}
+
+/** `priceVnd` null: not written down yet. */
+export interface TripPrice {
+  procedureId: string
+  priceVnd: number | null
+  units: number
+}
+
+/** What is written down so far, and how many services still have no price. */
+export const costOf = (prices: readonly TripPrice[]): { costVnd: number; notWritten: number } => ({
+  costVnd: prices.reduce((sum, p) => sum + (p.priceVnd ?? 0) * p.units, 0),
+  notWritten: prices.filter((p) => p.priceVnd === null).length,
+})
+
 export type LabState = 'Late' | 'Out' | 'Back' | 'Fitted' | 'Cancelled'
 
 export interface LastTrip {

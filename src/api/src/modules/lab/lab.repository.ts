@@ -2,6 +2,8 @@
 
 import { sql, type Tx } from '@kpx/db'
 
+import type { TripPrice } from './domain/lab-order.js'
+
 export interface LabRow {
   id: string
   name: string
@@ -107,16 +109,65 @@ export interface TripRow {
   sent_on: string
   due_on: string
   returned_on: string | null
-  cost_vnd: number | null
+  prices: TripPrice[]
 }
 
 /** Every trip of these orders, first to last. */
 export function tripsOf(tx: Tx, orderIds: readonly string[]): TripRow[] {
   if (orderIds.length === 0) return []
-  return tx.all<TripRow>(
+  return withPrices(tx, tx.all<Omit<TripRow, 'prices'>>(
     tx.qb.selectFrom('lab_trip')
-      .select(['id', 'lab_order_id', 'number', 'reason', 'instructions', 'sent_on', 'due_on', 'returned_on', 'cost_vnd'])
+      .select(['id', 'lab_order_id', 'number', 'reason', 'instructions', 'sent_on', 'due_on', 'returned_on'])
       .where('lab_order_id', 'in', [...orderIds]).orderBy('lab_order_id').orderBy('number'),
+  ))
+}
+
+/** Each trip with a price for every service in it, as the plan lists them. */
+function withPrices<T extends { id: string }>(tx: Tx, trips: readonly T[]): Array<T & { prices: TripPrice[] }> {
+  if (trips.length === 0) return []
+  const rows = tx.all<{ trip_id: string; procedure_id: string; price_vnd: number | null; units: number }>(
+    tx.qb.selectFrom('lab_trip_price as p').innerJoin('treatment_procedure as pr', 'pr.id', 'p.procedure_id')
+      .select(['p.lab_trip_id as trip_id', 'p.procedure_id as procedure_id', 'p.price_vnd as price_vnd', 'p.units as units'])
+      .where('p.lab_trip_id', 'in', trips.map((t) => t.id)).orderBy('pr.sequence'),
+  )
+  const byTrip = new Map<string, TripPrice[]>(trips.map((t) => [t.id, []]))
+  for (const r of rows) byTrip.get(r.trip_id)?.push({ procedureId: r.procedure_id, priceVnd: r.price_vnd, units: r.units })
+  return trips.map((t) => ({ ...t, prices: byTrip.get(t.id) ?? [] }))
+}
+
+/** What there is to count in each service of a plan. */
+export const servicesOf = (tx: Tx, planId: string): Array<{ id: string; tooth_scope: string; quantity: number }> =>
+  tx.all(
+    tx.qb.selectFrom('treatment_procedure as pr').innerJoin('service_category as sc', 'sc.id', 'pr.service_category_id')
+      .select((eb) => [eb.ref('pr.id').$notNull().as('id'), 'sc.tooth_scope as tooth_scope', 'pr.quantity as quantity'])
+      .where('pr.treatment_plan_id', '=', planId).orderBy('pr.sequence'),
+  )
+
+export interface LastPriceRow {
+  procedure_id: string
+  lab_id: string
+  price_vnd: number
+  sent_on: string
+}
+
+/**
+ * What each labo last asked for the same service as these, in the same material:
+ * for a bridge the price of one tooth. The latest first; what it asked for a
+ * mistake is another matter, and a cancelled order was never made.
+ */
+export function pricesBefore(tx: Tx, procedureIds: readonly string[]): LastPriceRow[] {
+  if (procedureIds.length === 0) return []
+  return tx.all<LastPriceRow>(
+    tx.qb.selectFrom('treatment_procedure as mine')
+      .innerJoin('treatment_procedure as pr', 'pr.service_category_id', 'mine.service_category_id')
+      .innerJoin('lab_trip_price as p', 'p.procedure_id', 'pr.id')
+      .innerJoin('lab_trip as t', 't.id', 'p.lab_trip_id')
+      .innerJoin('lab_order as o', 'o.id', 't.lab_order_id')
+      .select(['mine.id as procedure_id', 'o.lab_id as lab_id', 't.sent_on as sent_on'])
+      .select((eb) => eb.ref('p.price_vnd').$notNull().as('price_vnd'))
+      .where('mine.id', 'in', [...procedureIds]).where(sql<boolean>`pr.material_option_id IS mine.material_option_id`)
+      .where('t.reason', '=', 'First').where('p.price_vnd', 'is not', null).where('o.cancelled_at', 'is', null)
+      .orderBy('t.sent_on', 'desc').orderBy(sql`t.rowid`, 'desc'),
   )
 }
 
@@ -163,16 +214,21 @@ export interface NewTrip {
   instructions: string | null
   sentOn: string
   dueOn: string
-  costVnd: number | null
+  prices: readonly TripPrice[]
 }
 
 export function insertTrip(tx: Tx, t: NewTrip): void {
   tx.run(tx.qb.insertInto('lab_trip').values({
-    id: t.id, lab_order_id: t.orderId, number: t.number, reason: t.reason, instructions: t.instructions, sent_on: t.sentOn, due_on: t.dueOn, cost_vnd: t.costVnd,
+    id: t.id, lab_order_id: t.orderId, number: t.number, reason: t.reason, instructions: t.instructions, sent_on: t.sentOn, due_on: t.dueOn,
   }))
+  tx.run(tx.qb.insertInto('lab_trip_price').values(t.prices.map((p) => ({ lab_trip_id: t.id, procedure_id: p.procedureId, price_vnd: p.priceVnd, units: p.units }))))
 }
 
-export type TripColumns = Partial<{ due_on: string; returned_on: string; cost_vnd: number | null }>
+export function updatePrice(tx: Tx, tripId: string, procedureId: string, priceVnd: number | null): void {
+  tx.run(tx.qb.updateTable('lab_trip_price').set({ price_vnd: priceVnd }).where('lab_trip_id', '=', tripId).where('procedure_id', '=', procedureId))
+}
+
+export type TripColumns = Partial<{ due_on: string; returned_on: string }>
 export function updateTrip(tx: Tx, id: string, set: TripColumns): void {
   tx.run(tx.qb.updateTable('lab_trip').set(set).where('id', '=', id))
 }
@@ -186,6 +242,8 @@ export interface NewOrderEvent {
   /** What a correction changed. */
   was?: string | null
   now?: string | null
+  /** The service it is about, when it is about one. */
+  procedureId?: string | null
   doneBy: string
   recordedBy: string
   at: string
@@ -193,12 +251,13 @@ export interface NewOrderEvent {
 
 export function insertOrderEvent(tx: Tx, e: NewOrderEvent): void {
   tx.run(tx.qb.insertInto('lab_order_event').values({
-    id: e.id, lab_order_id: e.orderId, event: e.event, trip_number: e.tripNumber, lab_id: e.labId, was: e.was ?? null, now: e.now ?? null,
+    id: e.id, lab_order_id: e.orderId, event: e.event, trip_number: e.tripNumber, lab_id: e.labId, was: e.was ?? null, now: e.now ?? null, procedure_id: e.procedureId ?? null,
     done_by: e.doneBy, recorded_by: e.recordedBy, recorded_at: e.at,
   }))
 }
 
 export interface SentTripRow {
+  id: string
   lab_id: string
   lab_order_id: string
   plan_id: string
@@ -207,7 +266,7 @@ export interface SentTripRow {
   number: number
   reason: string
   sent_on: string
-  cost_vnd: number | null
+  prices: TripPrice[]
 }
 
 /** Every trip sent on a day in this span, first to last. A side left out has no limit. Cancelled orders are not in it. */
@@ -217,12 +276,12 @@ export function tripsSent(tx: Tx, { from, to }: { from: string | null; to: strin
     .innerJoin('treatment_plan as tp', 'tp.id', 'o.treatment_plan_id')
     .innerJoin('patient_profile as pp', 'pp.id', 'tp.patient_id')
     .innerJoin('app_user as pu', 'pu.id', 'pp.user_id')
-    .select(['o.lab_id as lab_id', 'o.id as lab_order_id', 'tp.id as plan_id', 'pp.user_id as person_id', 'pu.full_name as patient'])
-    .select(['t.number as number', 't.reason as reason', 't.sent_on as sent_on', 't.cost_vnd as cost_vnd'])
+    .select(['t.id as id', 'o.lab_id as lab_id', 'o.id as lab_order_id', 'tp.id as plan_id', 'pp.user_id as person_id', 'pu.full_name as patient'])
+    .select(['t.number as number', 't.reason as reason', 't.sent_on as sent_on'])
     .where('o.cancelled_at', 'is', null)
   if (from !== null) q = q.where('t.sent_on', '>=', from)
   if (to !== null) q = q.where('t.sent_on', '<=', to)
-  return tx.all<SentTripRow>(q.orderBy('t.sent_on').orderBy('pu.full_name').orderBy('t.number'))
+  return withPrices(tx, tx.all<Omit<SentTripRow, 'prices'>>(q.orderBy('t.sent_on').orderBy('pu.full_name').orderBy('t.number')))
 }
 
 /** How many orders each labo has now, and how many of them are past the day it named. */
