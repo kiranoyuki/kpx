@@ -303,6 +303,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 /* A window appears where it will stand. Growing from a dot, its button could be missed by a quick press. */
 @keyframes k-appear { from { opacity: 0; } to { opacity: 1; } }
 .ant-modal:is(.ant-zoom-enter, .ant-zoom-appear) { transform: none !important; animation-name: k-appear !important; }
+.k-viewer .ant-modal-container { animation: k-appear .2s; }
 .k .ant-btn { font-weight: 550; }
 .k-dialog .k-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
 .k-dialog .k-wide { grid-column: 1 / -1; }
