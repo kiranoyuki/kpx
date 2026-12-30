@@ -4,7 +4,7 @@ import { sql, type Tx } from '@kpx/db'
 
 export const ENTRY_KINDS = [
   'Plan', 'Procedure', 'Session', 'SessionAssistant', 'Payment', 'Deposit', 'DepositUse', 'Appointment', 'AppointmentChange',
-  'CheckIn', 'Handover', 'CheckOut', 'Stock', 'Contact',
+  'CheckIn', 'Handover', 'CheckOut', 'Stock', 'Contact', 'Lab',
 ] as const
 export type EntryKind = (typeof ENTRY_KINDS)[number]
 

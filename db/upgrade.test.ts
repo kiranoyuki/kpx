@@ -428,3 +428,43 @@ describe(GROUPS, () => {
     expect([plainSchema(), rows()]).toEqual(was)
   })
 })
+
+describe('2026-12-30-lab-orders', () => {
+  const LABS = '2026-12-30-lab-orders'
+  const NEW = ['lab_order_event', 'lab_trip', 'lab_order_item', 'lab_order', 'lab']
+  const corrections = () => db.prepare('SELECT * FROM attribution_correction ORDER BY rowid').all()
+  const ledger = () => db.prepare('SELECT * FROM v_ledger ORDER BY kind, entry_id').all()
+  const correct = (id: string, nowBy: string) => db.prepare(`INSERT INTO attribution_correction (id, entry_kind, entry_id, was_by, now_by, corrected_by, corrected_at)
+    VALUES (?, 'CheckIn', 'v-01', 'u-rec01', ?, 'u-mgr01', '2026-12-29T03:00:00.000Z')`).run(id, nowBy)
+  /** As it was: no labo tables, and none of their lines in the ledger. */
+  const before = () => {
+    const sqlOf = (name: string) => db.prepare('SELECT sql FROM sqlite_master WHERE name = ?').pluck().get(name) as string
+    const [table, view, index] = ['attribution_correction', 'v_ledger', 'idx_attribution_entry'].map(sqlOf) as [string, string, string]
+    db.exec(`DROP VIEW v_ledger; DROP TABLE attribution_correction; ${table.replace(",'Lab')", ')')}; ${index}; ${view.slice(0, view.lastIndexOf('UNION ALL'))};
+      ${NEW.map((name) => `DROP TABLE ${name}`).join(';')}`)
+  }
+
+  it('ends with the schema a fresh build has, and every correction and ledger line as it was', () => {
+    const fresh = plainSchema()
+    before()
+    expect(plainSchema()).not.toEqual(fresh)
+    // Two of the same moment: the one written last still says who it was.
+    correct('z-first', 'u-ast01')
+    correct('a-last', 'u-mgr01')
+    const was = [corrections(), ledger()]
+
+    const ran = upgrade(LABS)
+    expect([ran.status, ran.stderr]).toEqual([0, ''])
+    expect(plainSchema()).toEqual(fresh)
+    expect([corrections(), ledger()]).toEqual(was)
+    expect(db.prepare("SELECT now_by FROM v_attribution WHERE entry_id = 'v-01'").pluck().get()).toBe('u-mgr01')
+  })
+
+  it('changes nothing when it has already run', () => {
+    db.exec("INSERT INTO lab (id, name, added_by, added_at) VALUES ('lab-1', 'Labo An Phú', 'u-mgr01', '2026-12-30T03:00:00.000Z')")
+    const was = [plainSchema(), corrections(), ledger()]
+    expect(upgrade(LABS)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
+    expect([plainSchema(), corrections(), ledger()]).toEqual(was)
+    expect(db.prepare('SELECT name FROM lab').pluck().all()).toEqual(['Labo An Phú'])
+  })
+})

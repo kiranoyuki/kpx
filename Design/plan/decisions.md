@@ -5,6 +5,35 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-30 — Work sent to a labo ("Labo")
+
+**Was.** KPX kept nothing about work made outside the clinic, except a waiting patient marked by hand as "Labo chưa
+giao". A labo's fee was a running cost the manager typed in as a whole (2026-12-05).
+
+**Now.** Each piece of work sent out is an entry, a "phiếu labo". The owner's rulings, on a mockup:
+
+- **It belongs to one kế hoạch and names at least one dịch vụ in it.** There are several labos, all outside the clinic.
+  A service is on one open phiếu at a time.
+- **It is an entry in the database and nothing more.** Nothing is printed or sent to the labo, and the clinic writes
+  down by hand that the work came back.
+- **Work can go back as often as it takes**, and each trip is kept: after a try-in, because the labo made a mistake, or
+  because the clinic did. The labo mends its own mistake for nothing. For the clinic's mistake it may ask for more.
+- **The cost is for bookkeeping.** It is known up front, is kept for each trip and **counts on the day the work was
+  sent**. KPX does not record what is paid to a labo. This replaces the ruling of 2026-12-05 for labo fees.
+- **It has nothing to do with a doctor's commission**, and there are no warranty cards.
+- **Quản lý, Lễ tân and Bác sĩ all work with it. Bác sĩ does not see what it costs.** As with other money, that is only
+  hidden on the screen.
+- **KPX warns and never blocks.** Work that is late, or still at the labo when its patient is due, is shown. The visit,
+  and finishing or cancelling the kế hoạch, go on as the clinic decides.
+
+**Consequences.** Module 15: `lab`, `lab_order`, `lab_order_item`, `lab_trip`, and `lab_order_event`, which only grows
+and which "Sổ ghi nhận" reads. Where a phiếu stands follows from its last trip and today, and is not stored
+(`lab/domain/lab-order.ts`). `v_ledger` has a file of its own, since it reads the later modules too.
+`db/upgrades/2026-12-30-lab-orders.sql` brings a database already in use there; it adds tables and changes nothing
+already recorded.
+
+---
+
 ## 2026-12-29 — "Nhân sự" keeps everything about the people who work here
 
 **Was.** The page listed everybody, also those who left, and could only add a name, phone, role and wage. The phone
