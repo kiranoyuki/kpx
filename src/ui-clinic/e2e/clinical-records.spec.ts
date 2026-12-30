@@ -11,7 +11,10 @@ const main = (page: Page) => page.getByRole('main')
 const dialog = (page: Page) => page.getByRole('dialog')
 const chart = (page: Page) => page.getByRole('group', { name: 'Tooth chart' })
 const tooth = (page: Page, code: string) => chart(page).getByRole('button', { name: new RegExp(`^Tooth ${code}(?!.* surface$)`) })
-const records = (page: Page) => page.getByRole('navigation', { name: 'Clinical records' }).getByRole('link')
+const row = (page: Page) => page.getByRole('navigation', { name: 'Clinical records' })
+/** The one in use. The older ones are in a list beside it, which is not there without any. */
+const inUse = (page: Page) => row(page).getByRole('link')
+const olders = (page: Page) => row(page).getByRole('button')
 const rows = (page: Page) => page.getByTestId('record-row')
 const button = (page: Page, name: string) => main(page).getByRole('button', { name, exact: true })
 
@@ -54,7 +57,8 @@ test('a new record starts empty, and once it is saved the old one can only be re
   const { id, planId } = await patient(page)
   await threeYearsOn(page)
   await page.goto(`/patients/${id}/record`)
-  await expect(records(page)).toHaveCount(1)
+  await expect(inUse(page)).toHaveCount(1)
+  await expect(olders(page)).toHaveCount(0)
   await expect(main(page)).toContainText('The patient is back. Years away: 3.')
 
   // What it does is said first, and going back changes nothing.
@@ -81,22 +85,41 @@ test('a new record starts empty, and once it is saved the old one can only be re
   await expect(page.getByTestId('exam-line')).toHaveCount(1)
   await main(page).getByRole('button', { name: /^Save record/ }).click()
 
-  await expect(records(page)).toHaveCount(2)
-  await expect(records(page).first()).toHaveAttribute('aria-current', 'true')
-  await expect(records(page).first()).toContainText('In use')
+  await expect(olders(page)).toHaveText('Older recordsRecords: 1')
+  await expect(inUse(page)).toHaveAttribute('aria-current', 'true')
+  await expect(inUse(page)).toContainText('In use')
   await expect(rows(page)).toHaveCount(1)
   await expect(tooth(page, '36')).toHaveAccessibleName('Tooth 36, Mất răng')
   await expect(main(page)).not.toContainText('The patient is back.')
   await expect(main(page)).toContainText('No plan yet. The record can be used without one.')
 
-  await records(page).nth(1).click()
+  // Closed again without choosing, nothing changes.
+  const listed = page.getByRole('menuitem')
+  await olders(page).click()
+  await expect(listed).toHaveText([/^Record \d\d\/\d{4}Opened \d\d\/\d\d\/\d{4}$/])
+  await page.keyboard.press('Escape')
+  await expect(listed).toBeHidden()
+  await expect(inUse(page)).toHaveAttribute('aria-current', 'true')
+  await olders(page).click()
+  await listed.click()
   await expect(page).toHaveURL(/\?record=/)
+  await expect(olders(page)).toHaveText(/^Record \d\d\/\d{4}Older recordOpened/)
+  await expect(olders(page)).toHaveAttribute('aria-current', 'true')
+  await expect(inUse(page)).not.toHaveAttribute('aria-current')
   await expect(main(page)).toContainText('You are reading an older record. It can no longer be changed.')
   await expect(rows(page)).toHaveCount(1)
   await expect(tooth(page, '26')).toHaveAccessibleName(/^Tooth 26, Nứt răng/)
   await expect(tooth(page, '26')).toBeDisabled()
   for (const name of ['Exam', 'Add item', 'Add to plan']) await expect(button(page, name)).toHaveCount(0)
   await main(page).getByRole('link', { name: 'Go to the record in use' }).click()
+  await expect(button(page, 'Exam')).toBeVisible()
+
+  // The list works from the keyboard as well.
+  await olders(page).press('Enter')
+  await expect(listed).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\?record=/)
+  await inUse(page).click()
   await expect(button(page, 'Exam')).toBeVisible()
 
   // The plan made in the old one shows that one, and takes nothing new.
@@ -131,17 +154,17 @@ test('a mouth with nothing to record is saved as well, for a new patient and for
   const { id } = await post(page, '/patients', { fullName: `Healthy ${stamp}`, phone: `06${stamp}` })
   await threeYearsOn(page)
   await page.goto(`/patients/${id}/record`)
-  await expect(records(page)).toHaveCount(0)
+  await expect(row(page)).toHaveCount(0)
   await button(page, 'Exam').click()
   await main(page).getByRole('button', { name: /^Save record/ }).click()
-  await expect(records(page)).toHaveCount(1)
+  await expect(inUse(page)).toHaveCount(1)
   await expect(main(page)).toContainText('No condition recorded.')
 
   await button(page, 'New record').click()
   await dialog(page).getByRole('button', { name: 'Open a new record' }).click()
   await expect(main(page)).toContainText('It can be saved with no condition.')
   await main(page).getByRole('button', { name: /^Save record/ }).click()
-  await expect(records(page)).toHaveCount(2)
+  await expect(olders(page)).toContainText('Records: 1')
 })
 
 test('after years away, writing on the old record is asked about first, once', async ({ page }) => {
@@ -183,7 +206,7 @@ test('a second record on the same day is not offered', async ({ page }) => {
   await expect(main(page)).not.toContainText('The patient is back.')
 
   // Beside the record, not at the far end of the row.
-  const [record, add] = [await records(page).boundingBox(), await button(page, 'New record').boundingBox()]
+  const [record, add] = [await inUse(page).boundingBox(), await button(page, 'New record').boundingBox()]
   if (record === null || add === null) throw new Error('The record or the button is not on the page')
   expect(add.x - (record.x + record.width)).toBeLessThan(20)
   expect(add.y).toBe(record.y)

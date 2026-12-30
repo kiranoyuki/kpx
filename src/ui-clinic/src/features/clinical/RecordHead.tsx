@@ -1,25 +1,43 @@
 /** Above a patient's clinical record: which one it is, the others to look at, and starting a new one (`decisions.md`, 2026-12-28). */
 
-import { Button, Modal } from 'antd'
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { Button, Dropdown, Modal } from 'antd'
+import { Link, useNavigate } from 'react-router-dom'
 
 import { clinicAt, fullDate } from '../../shared/desk/format'
 import { useT } from '../../shared/i18n/messages'
-import type { PatientChart } from './api'
+import type { ChartRecord, PatientChart } from './api'
 import { recordMessages } from './recordMessages'
 import { recordName, recordPath } from './records'
 
 export function RecordRow({ chart, onNew }: { chart: PatientChart; onNew: () => void }) {
   const t = useT(recordMessages)
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const older = chart.records.filter((r) => !r.inUse)
+  const reading = older.find((r) => r.id === chart.record?.id)
+  const nameOf = (r: ChartRecord) => <b>{t('recordOf', { name: recordName(r.openedAt, chart.records) })}</b>
+  const dayOf = (r: ChartRecord) => <span>{t('openedOn', { date: fullDate(clinicAt(r.openedAt).date) })}</span>
   return (
     <div className="k-records">
       <nav aria-label={t('records')}>
-        {chart.records.map((r) => (
-          <Link key={r.id} to={recordPath(chart.personId, r.inUse ? undefined : r.id)} aria-current={r.id === chart.record?.id ? 'true' : undefined}>
-            <b>{t('recordOf', { name: recordName(r.openedAt, chart.records) })}</b><em>{r.inUse ? t('inUse') : t('older')}</em>
-            <span>{t('openedOn', { date: fullDate(clinicAt(r.openedAt).date) })}</span>
-          </Link>
+        {chart.records.filter((r) => r.inUse).map((r) => (
+          <Link key={r.id} to={recordPath(chart.personId)} aria-current={reading === undefined ? 'true' : undefined}>{nameOf(r)}<em>{t('inUse')}</em>{dayOf(r)}</Link>
         ))}
+        {older.length > 0 && (
+          <Dropdown
+            trigger={['click']} autoFocus open={open} onOpenChange={setOpen} classNames={{ root: 'k-olders' }}
+            menu={{
+              items: older.map((r) => ({ key: r.id, label: <>{nameOf(r)}{dayOf(r)}</> })),
+              selectedKeys: reading === undefined ? [] : [reading.id],
+              onClick: ({ key }) => void navigate(recordPath(chart.personId, key)),
+            }}
+          >
+            <button type="button" aria-haspopup="menu" aria-expanded={open} aria-current={reading === undefined ? undefined : 'true'}>
+              {reading === undefined ? <><b>{t('olders')}</b><span>{t('oldersCount', { n: older.length })}</span></> : <>{nameOf(reading)}<em>{t('older')}</em>{dayOf(reading)}</>}
+            </button>
+          </Dropdown>
+        )}
       </nav>
       <button type="button" className={chart.away === null ? undefined : 'k-due'} onClick={onNew}><span aria-hidden="true">+</span>{t('newRecord')}</button>
     </div>
