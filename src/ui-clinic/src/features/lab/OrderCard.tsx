@@ -1,0 +1,57 @@
+/** One order: what it is for, where it stands, what to do next, and every trip to the labo. */
+
+import { Button } from 'antd'
+
+import { dayOf, daysApart, money } from '../../shared/desk/format'
+import { useT } from '../../shared/i18n/messages'
+import { useSeesMoney } from '../../shared/role/viewRole'
+import type { LabOrder } from './api'
+import { labMessages } from './messages'
+import { useLabForms } from './useLabForms'
+import { useLabWords } from './useLabWords'
+
+export function OrderButtons({ order }: { order: LabOrder }) {
+  const t = useT(labMessages)
+  const forms = useLabForms()
+  if (order.state === 'Late' || order.state === 'Out') return <Button type={order.state === 'Late' ? 'primary' : 'default'} onClick={() => forms.receive(order)}>{t('receive')}</Button>
+  return null
+}
+
+export function OrderCard({ order }: { order: LabOrder }) {
+  const t = useT(labMessages)
+  const words = useLabWords()
+  const seesMoney = useSeesMoney()
+  return (
+    <article className="k-order" data-testid="lab-order">
+      <div>
+        <div>
+          <h3>{words.work(order)}</h3>
+          <div className="k-row k-sub" style={{ gap: '2px 14px' }}>
+            <span className={`k-st k-lab${order.state}`}>{words.state(order)}</span>
+            <span>{order.lab.name}</span>
+            {order.shade !== null && <span>{t('shade', { shade: order.shade })}</span>}
+            {seesMoney && (order.costMissing ? <span className="k-flag">{t('noCost')}</span> : <span className="k-num">{t('costIs', { amount: money(order.costVnd) })}</span>)}
+          </div>
+        </div>
+        <div className="k-row"><OrderButtons order={order} /></div>
+      </div>
+      <div className="k-scroll">
+        <table className="k-trips">
+          <thead><tr><th>{t('col.trip')}</th><th>{t('col.why')}</th><th>{t('col.sent')}</th><th>{t('col.due')}</th><th>{t('col.back')}</th>{seesMoney && <th className="k-r">{t('cost')}</th>}</tr></thead>
+          <tbody>
+            {order.trips.map((trip) => (
+              <tr key={trip.number}>
+                <td className="k-num">{trip.number}</td>
+                <td>{t.value('why', trip.reason)}{trip.instructions !== null && <div className="k-sub">{trip.instructions}</div>}</td>
+                <td className="k-num">{dayOf(trip.sentOn)}</td>
+                <td className="k-num">{dayOf(trip.dueOn)}</td>
+                <td className="k-num">{trip.returnedOn === null ? <span className="k-dim">{t('notYet')}</span> : <>{dayOf(trip.returnedOn)} {trip.returnedOn > trip.dueOn && <span className="k-flag">{t('lateBy', { n: daysApart(trip.dueOn, trip.returnedOn) })}</span>}</>}</td>
+                {seesMoney && <td className="k-r k-num">{trip.costVnd === null ? <span className="k-dim">{t('notYet')}</span> : money(trip.costVnd)}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </article>
+  )
+}

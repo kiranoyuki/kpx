@@ -23,6 +23,7 @@ import { PatientRecord } from '../clinical/PatientRecord'
 import { recordMessages } from '../clinical/recordMessages'
 import { recordPath, useChart } from '../clinical/records'
 import { unplanned } from '../clinical/teeth'
+import { PlanLabOrders } from '../lab/PlanLabOrders'
 import { LedgerList } from '../ledger/LedgerList'
 import { planMessages } from './messages'
 import { isLive } from './openPlan'
@@ -118,6 +119,8 @@ function Overview({ plan, chart }: { plan: PlanPageData; chart: UseQueryResult<P
           </Sheet>
 
           <PlanItems plan={plan} chart={chart} live={live} />
+
+          <PlanLabOrders plan={plan} live={live} />
 
           {plan.notes !== null && plan.notes !== '' && <Sheet pad><div><h2>{t('notes')}</h2><p className="k-sub">{plan.notes}</p></div></Sheet>}
 

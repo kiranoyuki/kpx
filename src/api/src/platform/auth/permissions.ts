@@ -23,7 +23,7 @@ import { forbidden } from '../../shared/errors/AppError.js'
 export const STAFF_ROLES = ['Manager', 'Doctor', 'Receptionist', 'Assistant', 'Accountant'] as const
 export type StaffRole = (typeof STAFF_ROLES)[number]
 
-export const ROUTE_GROUPS = ['people', 'scheduling', 'visits', 'followUps', 'planning', 'services', 'clinical', 'billing', 'inventory', 'notifications', 'attendance', 'payroll', 'ledger', 'desk'] as const
+export const ROUTE_GROUPS = ['people', 'scheduling', 'visits', 'followUps', 'planning', 'services', 'lab', 'clinical', 'billing', 'inventory', 'notifications', 'attendance', 'payroll', 'ledger', 'desk'] as const
 export type RouteGroup = (typeof ROUTE_GROUPS)[number]
 
 /** The roles that sign in. Every other staff role is bookkeeping. */

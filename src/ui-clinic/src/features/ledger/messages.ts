@@ -12,6 +12,7 @@ export const ledgerMessages = defineMessages({
     CheckIn: 'Checked in: {subject}', 'Handover.ToChair': 'Seated at {detail}', 'Handover.ToDesk': 'Sent to the desk', CheckOut: 'Visit finished: {subject}',
     'Stock.Restocked': 'Received {n} {unit} of {subject}', 'Stock.Consumed': 'Used {n} {unit} of {subject}', 'Stock.Expired': 'Wrote off {n} {unit} of {subject}', 'Stock.Adjusted': 'Adjusted {subject} by {n} {unit}',
     'Contact.Reached': 'Called: {subject}', 'Contact.NoAnswer': 'Called, no answer: {subject}', 'Contact.CallbackRequested': 'Called, call back later: {subject}', 'Contact.other': 'Contacted: {subject}', visit: 'appointment',
+    'Lab.Sent': 'Sent to {detail}: {subject}', 'Lab.Returned': 'Received from {detail}: {subject}',
   },
   vi: {
     title: 'Sổ ghi nhận', sub: 'Mỗi dòng ghi người đã làm việc đó. Quản lý là người nhập tất cả.', everything: 'Tất cả', everyone: 'Tất cả mọi người', byPerson: 'Lọc theo người', none: 'Chưa có gì.', more: 'Xem thêm {n} dòng', older: 'Xem thêm', noMatch: 'Không có dòng nào khớp. Thử bỏ bớt bộ lọc.',
@@ -24,5 +25,6 @@ export const ledgerMessages = defineMessages({
     CheckIn: 'Tiếp nhận: {subject}', 'Handover.ToChair': 'Mời lên {detail}', 'Handover.ToDesk': 'Chuyển ra quầy', CheckOut: 'Kết thúc lượt khám: {subject}',
     'Stock.Restocked': 'Nhập {n} {unit} {subject}', 'Stock.Consumed': 'Xuất {n} {unit} {subject}', 'Stock.Expired': 'Huỷ {n} {unit} {subject}', 'Stock.Adjusted': 'Điều chỉnh {subject}: {n} {unit}',
     'Contact.Reached': 'Đã gọi: {subject}', 'Contact.NoAnswer': 'Gọi không nghe máy: {subject}', 'Contact.CallbackRequested': 'Hẹn gọi lại: {subject}', 'Contact.other': 'Đã liên hệ: {subject}', visit: 'khám',
+    'Lab.Sent': 'Gửi {detail}: {subject}', 'Lab.Returned': 'Nhận từ {detail}: {subject}',
   },
 })

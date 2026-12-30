@@ -22,6 +22,7 @@ export const todayHere = (): string => clinicNow().slice(0, 10)
 /** `2026-09-04` → `04/09`, with its year unless that is this one. */
 export const dayOf = (date: string): string => (date.slice(0, 4) === todayHere().slice(0, 4) ? dayMonth(date) : fullDate(date))
 export const shiftDay = (date: string, days: number): string => dayjs(date).add(days, 'day').format('YYYY-MM-DD')
+export const daysApart = (from: string, to: string): number => dayjs(to).diff(dayjs(from), 'day')
 
 const WEEKDAYS: Record<Language, readonly string[]> = {
   en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
