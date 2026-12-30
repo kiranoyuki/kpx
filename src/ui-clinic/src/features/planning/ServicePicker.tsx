@@ -9,11 +9,10 @@ import { useState } from 'react'
 import { plain } from '../../shared/desk/format'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
+import { GROUPS } from './groups'
 import { planMessages } from './messages'
 import { byTooth, type Picked } from './pick'
 import { fits, type Service } from './suggest'
-
-const GROUPS = ['Exam', 'Perio', 'Filling', 'Endodontic', 'Extraction', 'Child', 'Crown', 'Implant', 'Denture', 'Orthodontic', 'Bite', 'Whitening', 'Imaging'] as const
 
 export function ServicePicker({ services, suggested, picked, onPick }: { services: readonly Service[]; suggested: readonly Service[]; picked: Picked; onPick: (picked: Picked) => void }) {
   const t = useT(planMessages)
