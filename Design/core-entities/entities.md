@@ -1768,3 +1768,69 @@ remaining), `v_follow_up_queue` (owner, last attempt, next attempt, overdue),
 > confirm it. It holds no chair, takes no money and creates no `Visit`; the module 10
 > `booking_request` table is still planned. The shape is recorded in `plan/decisions.md`
 > (2026-12-05) and rules 135–139.
+
+---
+
+## Domain: Work at a labo
+
+Work an outside labo makes for a patient. Entries only: nothing is sent from KPX, and what is paid to a labo is not
+recorded (`plan/decisions.md`, 2026-12-30).
+
+### Lab
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| name | string | unique, however it is typed — "labo an phu" is Labo An Phú |
+| phone | string | nullable |
+| addedBy | UUID | FK → User |
+| addedAt | timestamp | |
+
+### LabOrder
+A "phiếu labo": some of one plan's services, made by one labo. Where it stands (late, at the labo, back, fitted,
+cancelled) follows from its last trip and today, and is not stored.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| treatmentPlanId | UUID | FK → TreatmentPlan |
+| labId | UUID | FK → Lab |
+| shade | string | nullable — "A2" |
+| fittedOn | date | nullable; emptied when the work goes back to the labo |
+| cancelledAt | timestamp | nullable; set together with the reason |
+| cancelReason | text | nullable |
+
+**Relationships**
+- 1–N → `LabOrderItem` (labOrderId, procedureId): the services in it, at least one, all of its plan. A service is on one
+  open order at a time.
+- 1–N → `LabTrip`
+
+### LabTrip
+Once to the labo and back.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| labOrderId | UUID | FK → LabOrder |
+| number | int | 1 for the first |
+| reason | enum | First, TryIn, LabFault, ClinicFault |
+| instructions | text | nullable |
+| sentOn | date | the day its cost counts on |
+| dueOn | date | when the labo said it would deliver; never before `sentOn` |
+| returnedOn | date | nullable — null while it is at the labo. One such trip per order at most |
+| costVnd | int | nullable — null: not written down yet. Always 0 on TryIn and LabFault |
+
+### LabOrderEvent
+What was done with an order and whose work it was. Append-only; the ledger reads it.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| labOrderId | UUID | FK → LabOrder |
+| event | enum | Sent, Returned, Fitted, LabChanged, ShadeChanged, DueChanged, CostChanged, Cancelled |
+| tripNumber | int | the trip it is about |
+| labId | UUID | FK → Lab — the labo at that time |
+| was, now | text | nullable — what a correction changed |
+| doneBy | UUID | FK → User |
+| recordedBy | UUID | FK → User |
+| recordedAt | timestamp | |

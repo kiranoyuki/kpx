@@ -428,6 +428,54 @@ export interface InvoiceLine {
   visit_id: string | null;
 }
 
+export interface Lab {
+  added_at: string;
+  added_by: string;
+  id: string | null;
+  name: string;
+  phone: string | null;
+}
+
+export interface LabOrder {
+  cancel_reason: string | null;
+  cancelled_at: string | null;
+  fitted_on: string | null;
+  id: string | null;
+  lab_id: string;
+  shade: string | null;
+  treatment_plan_id: string;
+}
+
+export interface LabOrderEvent {
+  done_by: string;
+  event: string;
+  id: string | null;
+  lab_id: string;
+  lab_order_id: string;
+  now: string | null;
+  recorded_at: string;
+  recorded_by: string;
+  trip_number: number;
+  was: string | null;
+}
+
+export interface LabOrderItem {
+  lab_order_id: string;
+  procedure_id: string;
+}
+
+export interface LabTrip {
+  cost_vnd: number | null;
+  due_on: string;
+  id: string | null;
+  instructions: string | null;
+  lab_order_id: string;
+  number: number;
+  reason: string;
+  returned_on: string | null;
+  sent_on: string;
+}
+
 export interface MaterialOption {
   description: string | null;
   display_order: Generated<number>;
@@ -1497,6 +1545,11 @@ export interface DB {
   inventory_log: InventoryLog;
   invoice: Invoice;
   invoice_line: InvoiceLine;
+  lab: Lab;
+  lab_order: LabOrder;
+  lab_order_event: LabOrderEvent;
+  lab_order_item: LabOrderItem;
+  lab_trip: LabTrip;
   material_option: MaterialOption;
   notification: Notification;
   patient_media: PatientMedia;
