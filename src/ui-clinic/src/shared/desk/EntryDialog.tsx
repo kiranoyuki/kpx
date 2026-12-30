@@ -196,10 +196,10 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
   )
 }
 
-function Pick({ label, options, disabled, value, onChange }: { label: string; options: ReadonlyArray<{ value: string; label: string }>; disabled: boolean; value?: string; onChange?: (value: string) => void }) {
+function Pick({ label, options, disabled, value, onChange }: { label: string; options: Extract<Field, { kind: 'pick' }>['options']; disabled: boolean; value?: string; onChange?: (value: string) => void }) {
   return (
     <div className="k-seg" role="group" aria-label={label}>
-      {options.map((o) => <button key={o.value} type="button" disabled={disabled} aria-pressed={value === o.value} onClick={() => onChange?.(o.value)}>{o.label}</button>)}
+      {options.map((o) => <button key={o.value} type="button" disabled={disabled} aria-pressed={value === o.value} onClick={() => onChange?.(o.value)}>{o.role !== undefined && <Stamp role={o.role} />}{o.label}</button>)}
     </div>
   )
 }

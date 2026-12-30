@@ -318,3 +318,9 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
   .k .k-pricetable tr:not(.k-pricegroup) { display: grid; grid-template-columns: minmax(0, 1fr) 160px; border-top: 1px solid var(--line); padding: 10px 0; } .k .k-pricetable tr:not(.k-pricegroup) td { border: 0; padding: 2px 16px; }
   .k .k-pricetable td:first-child, .k .k-pricetable td:last-child { grid-column: 1 / -1; } .k-pricetable td:last-child .k-link { display: inline; margin: 0 14px 0 0; } .k .k-pricetable td:nth-child(3) { grid-area: 2 / 2 / span 2; } .k-pricetable td[data-label]::before { content: attr(data-label) ' '; color: var(--ink-2); font-size: 13px; } .k .k-pricetable td:nth-child(4), .k .k-pricetable td:last-child { text-align: left; }
 }
+
+/* Nhân sự: how someone stands with the clinic, and the facts about them. */
+.k-st.k-on-Active::before { background: var(--good); border-color: var(--good); } .k-st.k-on-Intern::before { background: linear-gradient(90deg, var(--good) 50%, #fff 50%); border-color: var(--good); } .k-st.k-on-OnLeave::before { border-color: var(--warn); } .k-st.k-on-Departed::before { background: var(--line-2); border-color: var(--line-2); }
+.k-facts { margin: 0; padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px 24px; } .k-facts div { min-width: 0; } .k-facts dt { font-size: 13px; color: var(--ink-3); } .k-facts dd { margin: 0; overflow-wrap: anywhere; font-weight: 550; } .k-facts dd.k-dim { font-weight: 400; }
+.k-seg .k-stamp { background: var(--paper); vertical-align: middle; margin-right: 5px; } .k-findrow .k-whoshow { max-width: 100%; overflow-x: auto; }
+@media (max-width: 1180px) { .k .k-stafftable th { white-space: normal; vertical-align: bottom; } .k .k-stafftable :is(th, td) { padding-inline: 8px; } .k .k-stafftable :is(th, td):first-child { padding-left: 16px; } .k .k-stafftable :is(th, td):last-child { padding-right: 16px; } }

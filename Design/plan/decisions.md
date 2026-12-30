@@ -5,6 +5,24 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-29 — "Nhân sự" keeps everything about the people who work here
+
+**Was.** The page listed everybody, also those who left, and could only add a name, phone, role and wage. The phone
+number was never shown. Quản lý could not change their own details.
+
+**Now.** The owner approved a fuller page, still for Quản lý only (hidden from the other roles; a password comes later).
+
+- **It opens on who is working now.** A name without accents or a phone number finds someone; a search says how many
+  more match outside what is shown.
+- **Job details only:** start date, email, and for a doctor their specialty and licence number. No date of birth,
+  CCCD or address: the columns exist, and stay empty.
+- **A phone number that is already on the list, or does not have ten digits, is pointed out, never refused.**
+- **Quản lý can change their own details**, but not their role or status: it is the one login.
+
+**Consequences.** `saveStaff` is now `addStaff` and `editStaff`. Every column already existed, so no database upgrade.
+
+---
+
 ## 2026-12-28 — The clinic adds and changes its own services and groups
 
 **Was.** The 294 services and their thirteen groups came with KPX. A new one, or another name, was a change of the

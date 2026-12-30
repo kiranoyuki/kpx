@@ -31,6 +31,12 @@ export interface StaffEntry {
 
 export interface StaffPage extends StaffEntry {
   month: string
+  email: string | null
+  joinDate: string
+  /** Their last day, once they have left. */
+  endDate: string | null
+  specialty: string | null
+  licenseNumber: string | null
   commission: Array<{ date: string; patient: string | null; service: string | null; baseVnd: number; amountVnd: number }>
   adjustments: Array<{ reason: string; amountVnd: number }>
 }
@@ -79,6 +85,7 @@ export function getStaffPage(tx: Transactor, clock: Clock, staffId: string): Sta
     const m = monthFacts(t, clock)
     return {
       ...toEntry(s, m), month: m.month,
+      email: s.email, joinDate: s.join_date, endDate: s.end_date, specialty: s.specialty, licenseNumber: s.license_number,
       commission: m.commission.filter((c) => c.staff_id === s.id).map((c) => ({
         date: clinicDateOf(instantOfStored(c.earned_at)), patient: c.patient, service: c.service, baseVnd: Number(c.commission_base), amountVnd: Number(c.amount),
       })),

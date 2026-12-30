@@ -485,6 +485,9 @@ export const CATALOGUE = {
   /** Reception passes the reason on, so a decline without one is refused (slice S17) */
   BOOKING_REQUEST_DECLINE_NEEDS_REASON: { rule: null, en: 'a declined request needs a reason', vi: 'yêu cầu bị từ chối cần có lý do' },
 
+  /** `app_user.email` is unique across staff and patients */
+  EMAIL_TAKEN: { rule: null, en: 'someone else already has this email address', vi: 'email này đã có người khác dùng' },
+
   // ---- The 65 named ck_* constraints, in schema module order ----------------
   /** `ck_user_cccd_12_digits` */
   CCCD_MUST_BE_12_DIGITS: { rule: null, en: 'national ID must be exactly 12 digits', vi: 'số CCCD phải gồm đúng 12 chữ số' },

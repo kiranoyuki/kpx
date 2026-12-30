@@ -109,33 +109,51 @@ export interface StaffProfileRow {
   id: string
   user_id: string
   role: string
+  employment_status: string
+  join_date: string
   end_date: string | null
+  specialty: string | null
+  license_number: string | null
 }
 
 export function getStaffProfile(tx: Tx, id: string): StaffProfileRow | undefined {
   return tx.get<StaffProfileRow>(
     tx.qb.selectFrom('staff_profile as s').innerJoin('app_user as u', 'u.id', 's.user_id')
-      .select(['s.id as id', 's.user_id as user_id', 'u.role as role', 's.end_date as end_date']).where('s.id', '=', id),
+      .select(['s.id as id', 's.user_id as user_id', 'u.role as role', 's.employment_status as employment_status', 's.join_date as join_date'])
+      .select(['s.end_date as end_date', 's.specialty as specialty', 's.license_number as license_number']).where('s.id', '=', id),
   )
 }
 
-export function insertStaffUser(tx: Tx, u: { id: string; fullName: string; phone: string; role: string; verifiedBy: string; at: string }): void {
+/** Whose email this is, staff or patient: `app_user.email` is unique across both. */
+export function personWithEmail(tx: Tx, email: string): string | undefined {
+  return tx.get<{ id: string }>(tx.qb.selectFrom('app_user').select('id').where('email', '=', email))?.id
+}
+
+export function insertStaffUser(tx: Tx, u: { id: string; fullName: string; phone: string; email: string | null; role: string; verifiedBy: string; at: string }): void {
   tx.run(tx.qb.insertInto('app_user').values({
-    id: u.id, full_name: u.fullName, phone: u.phone, role: u.role, status: 'Active', verified_at: u.at, verified_by: u.verifiedBy, created_at: u.at,
+    id: u.id, full_name: u.fullName, phone: u.phone, email: u.email, role: u.role, status: 'Active', verified_at: u.at, verified_by: u.verifiedBy, created_at: u.at,
   }))
 }
 
-export function insertStaffProfile(tx: Tx, s: { id: string; userId: string; joinDate: string; employmentStatus: string; endDate: string | null }): void {
-  tx.run(tx.qb.insertInto('staff_profile').values({
-    id: s.id, user_id: s.userId, join_date: s.joinDate, employment_status: s.employmentStatus, end_date: s.endDate,
-  }))
+/** What the job itself says, on `staff_profile`. */
+interface Job {
+  joinDate: string
+  employmentStatus: string
+  endDate: string | null
+  specialty: string | null
+  licenseNumber: string | null
+}
+const jobColumns = (s: Job) => ({
+  join_date: s.joinDate, employment_status: s.employmentStatus, end_date: s.endDate, specialty: s.specialty, license_number: s.licenseNumber,
+})
+
+export function insertStaffProfile(tx: Tx, s: Job & { id: string; userId: string }): void {
+  tx.run(tx.qb.insertInto('staff_profile').values({ id: s.id, user_id: s.userId, ...jobColumns(s) }))
 }
 
-export function updateStaff(
-  tx: Tx, staff: StaffProfileRow, set: { fullName: string; phone: string; role: string; employmentStatus: string; endDate: string | null },
-): void {
-  tx.run(tx.qb.updateTable('app_user').set({ full_name: set.fullName, phone: set.phone, role: set.role }).where('id', '=', staff.user_id))
-  tx.run(tx.qb.updateTable('staff_profile').set({ employment_status: set.employmentStatus, end_date: set.endDate }).where('id', '=', staff.id))
+export function updateStaff(tx: Tx, staff: StaffProfileRow, set: Job & { fullName: string; phone: string; email: string | null; role: string }): void {
+  tx.run(tx.qb.updateTable('app_user').set({ full_name: set.fullName, phone: set.phone, email: set.email, role: set.role }).where('id', '=', staff.user_id))
+  tx.run(tx.qb.updateTable('staff_profile').set(jobColumns(set)).where('id', '=', staff.id))
 }
 
 export function currentWage(tx: Tx, staffId: string, today: string): { wage_type: string; rate: number } | undefined {
