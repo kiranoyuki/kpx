@@ -8,7 +8,8 @@ import { deskMessages } from '../../shared/desk/messages'
 import { errorText } from '../../shared/forms/fieldErrors'
 import { useT } from '../../shared/i18n/messages'
 import { staffMessages } from './messages'
-import { oddLength, sameNumber, type OnePerson, type StaffEntry } from './staff'
+import { oddLength, sameNumber, stretchesOf, type OnePerson, type StaffEntry } from './staff'
+import { WeekHours } from './WeekHours'
 
 const ROLES = ['Doctor', 'Assistant', 'Receptionist', 'Accountant'] as const
 const STATUSES = ['Active', 'Intern', 'OnLeave'] as const
@@ -101,6 +102,11 @@ export function useStaffForms() {
     wage,
     ending,
     comeBack,
+    hours: (s: OnePerson) => ask({
+      title: `${t('week')}: ${s.fullName}`, ok: t('save'), done: t('weekSaved'), intro: t('weekIntro'),
+      fields: [{ kind: 'own', name: 'hours', value: JSON.stringify(s.hours), control: <WeekHours /> }],
+      submit: (v) => send(`/staff/${s.id}/hours`, { hours: stretchesOf(v['hours']) }),
+    }),
     /** From the list, which does not have all of someone's details. */
     editById: (id: string) => { read<OnePerson>(`/desk/staff/${id}`).then(edit, (error: unknown) => void message.error(errorText(error))) },
     shift: (s: StaffEntry) => ask({

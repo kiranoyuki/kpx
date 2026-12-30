@@ -2,7 +2,7 @@
 
 import { z } from 'zod'
 
-import { blankToUndefined, isCalendarDate, optionalText } from '../../platform/http/fields.js'
+import { blankToUndefined, clockTime, isCalendarDate, optionalText } from '../../platform/http/fields.js'
 import { RECORDED_ROLES, STARTING, type AddStaffInput } from './add-staff.js'
 import { WORKING_HERE, type EditStaffInput } from './edit-staff.js'
 
@@ -25,6 +25,7 @@ export const addStaffBody = z.object({
 /** A role or a status left out stays as it is: Quản lý's form asks for neither. */
 export const editStaffBody = addStaffBody.omit({ wage: true }).partial({ role: true }).extend({ employmentStatus: z.enum(WORKING_HERE).optional() })
 
+export const hoursBody = z.object({ hours: z.array(z.object({ weekday: z.number().int().min(0).max(6), from: clockTime, until: clockTime })).max(28) })
 export const leaveBody = z.object({ lastDay: day })
 export const returnBody = z.object({ employmentStatus: z.enum(STARTING) })
 

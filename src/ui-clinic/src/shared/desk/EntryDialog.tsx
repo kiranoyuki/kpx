@@ -125,6 +125,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
       case 'many': return <Many options={[...f.options]} placeholder={f.blank} />
       case 'who': return <Select options={choices(people, f, t('dialog.manager'))} allowClear placeholder={f.required === true ? undefined : t('dialog.none')} />
       case 'check': return <Checkbox>{f.label}</Checkbox>
+      case 'own': return f.control
       case 'quick': return <Quick label={f.label} options={f.options} />
       case 'pick': return <Pick label={f.label} options={f.options} disabled={f.disabled === true} />
       default: return <Input autoComplete="off" />
@@ -133,7 +134,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
 
   const item = (f: Input) => {
     const who = f.kind === 'who'
-    const label = f.kind === 'check' ? undefined : (
+    const label = f.kind === 'check' || (f.kind === 'own' && f.label === undefined) ? undefined : (
       <span className={who ? 'k-who' : undefined}>
         {who && <Stamp role={f.role} />}
         {f.label ?? (who ? t.value('role', f.role) : t.value('dialog', f.name))}
@@ -144,7 +145,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
     return (
       <Form.Item
         key={f.name} name={f.name} label={label} className={f.half === true || who ? undefined : 'k-wide'} extra={f.hint === undefined ? undefined : <span className={f.warns === true ? 'k-hint k-ask' : 'k-hint'}>{f.hint}</span>} initialValue={values[f.name] ?? startValue(f, people)}
-        rules={f.optional === true || (f.kind === 'who' && f.required !== true) || f.kind === 'check' ? [] : [{ required: true, message: t('dialog.required'), ...(['text', 'area', 'quick'].includes(f.kind) ? { whitespace: true } : {}) }]}
+        rules={f.optional === true || (f.kind === 'who' && f.required !== true) || f.kind === 'check' || f.kind === 'own' ? [] : [{ required: true, message: t('dialog.required'), ...(['text', 'area', 'quick'].includes(f.kind) ? { whitespace: true } : {}) }]}
         {...(f.kind === 'check' ? { valuePropName: 'checked' } : f.kind === 'quick' ? { validateTrigger: 'onBlur' } : {})}
         {...(f.kind === 'many' ? { getValueProps: (v: Values[string]) => ({ value: list(v) }), normalize: (v: string[]) => v.join() } : {})}
         {...(date === undefined ? {} : {

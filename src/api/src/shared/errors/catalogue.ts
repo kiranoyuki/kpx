@@ -485,6 +485,9 @@ export const CATALOGUE = {
   /** Reception passes the reason on, so a decline without one is refused (slice S17) */
   BOOKING_REQUEST_DECLINE_NEEDS_REASON: { rule: null, en: 'a declined request needs a reason', vi: 'yêu cầu bị từ chối cần có lý do' },
 
+  /** A doctor's week (`people/set-weekly-hours.ts`) */
+  SCHEDULE_DOCTORS_ONLY: { rule: null, en: 'weekly hours are for doctors', vi: 'giờ làm việc hằng tuần chỉ dành cho bác sĩ' },
+  SCHEDULE_OVERLAP: { rule: null, en: 'two stretches of the same day overlap', vi: 'hai khoảng giờ trong cùng một ngày bị trùng nhau' },
   /** Leaving, coming back and deleting (`people/leave-staff.ts`, `delete-staff.ts`) */
   MANAGER_STAYS: { rule: null, en: 'the manager is the one login: they cannot leave or be deleted', vi: 'quản lý là tài khoản đăng nhập duy nhất nên không thể cho nghỉ hay xoá' },
   STAFF_LAST_DAY_AHEAD: { rule: null, en: 'the last day cannot be after today; record it when it comes', vi: 'ngày làm cuối không thể sau hôm nay; hãy ghi khi đến ngày' },

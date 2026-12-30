@@ -1,6 +1,6 @@
 /** What an entry dialog is made of. `EntryDialog.tsx` draws it. */
 
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, type ReactElement, type ReactNode } from 'react'
 
 import type { Role } from './api'
 
@@ -26,6 +26,8 @@ export type Field =
   /** Several of these, kept as `36,37`; `list` takes them apart. */
   | (Named & { kind: 'many'; options: ReadonlyArray<{ value: string; label: string }>; value?: string; blank?: string })
   | (Named & { kind: 'check'; label: string; value?: boolean })
+  /** Anything else that is one value: `control` takes `value` and `onChange`, both text, and can be left empty. */
+  | (Named & { kind: 'own'; control: ReactElement; value?: string | undefined })
   /** One of a few, all in sight. A role shows its stamp. */
   | (Named & { kind: 'pick'; label: string; options: ReadonlyArray<{ value: string; label: string; role?: Role }>; value: string; disabled?: boolean })
   /** A sentence that is most often one of these: one press each, and another to type it. */

@@ -345,12 +345,12 @@ export function adjustmentsBetween(tx: Tx, from: string, until: string): Array<{
   )
 }
 
-/** The doctors rostered on a day: a one-off entry for the date replaces the weekday's. */
+/** The doctors rostered on a day: a one-off entry for the date replaces the weekday's. Someone no longer a doctor keeps their hours, unused. */
 export function rosterOn(tx: Tx, date: string, weekday: number): ScheduleRow[] {
   return tx.all<ScheduleRow>(
     tx.qb.selectFrom('doctor_schedule as ds').innerJoin('staff_profile as s', 's.id', 'ds.doctor_id').innerJoin('app_user as u', 'u.id', 's.user_id')
       .select(['ds.doctor_id as doctor_id', 'u.full_name as doctor', 'ds.start_time as start_time', 'ds.end_time as end_time'])
-      .where('ds.is_available', '=', 1).where('s.employment_status', 'in', ['Active', 'Intern'])
+      .where('ds.is_available', '=', 1).where('s.employment_status', 'in', ['Active', 'Intern']).where('u.role', '=', 'Doctor')
       .where((eb) => eb.or([
         eb('ds.date', '=', date),
         eb.and([

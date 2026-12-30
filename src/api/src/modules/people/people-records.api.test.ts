@@ -66,6 +66,56 @@ describe('POST /staff', () => {
   })
 })
 
+describe('POST /staff/:id/hours', () => {
+  const MONDAY = [{ weekday: 1, from: '08:00', until: '12:00' }, { weekday: 1, from: '13:00', until: '17:00' }]
+  const rows = (t: ReturnType<typeof api>, id: string) => t.rows('SELECT id, day_of_week, date, start_time, end_time, note FROM doctor_schedule WHERE doctor_id = ? ORDER BY id', id)
+
+  it('puts a new doctor on the calendar, and their next free slot is in those hours', async () => {
+    const t = api()
+    const [, made] = await t.post('/staff', { ...HUY, employmentStatus: 'Active' })
+    const [, patient] = await t.post('/patients', { fullName: 'Khách Mới', phone: '0909 555 666' })
+    // 2026-09-07 is a Monday.
+    const slot = () => t.get(`/desk/free-slot?doctorId=${made.id}&durationMinutes=60&personId=${patient.id}`)
+    expect((await slot())[1].date).toBe('2026-09-05')
+    expect((await t.post(`/staff/${made.id}/hours`, { hours: MONDAY }))[0]).toBe(200)
+    expect((await slot())[1]).toMatchObject({ date: '2026-09-07', time: '08:00' })
+    expect((await t.get('/desk/calendar?date=2026-09-07'))[1].roster.filter((r: { doctorId: string }) => r.doctorId === made.id)).toHaveLength(2)
+    expect((await t.get(`/desk/staff/${made.id}`))[1].hours).toEqual(MONDAY)
+  })
+
+  it('keeps the one-off days, and the rows that did not change', async () => {
+    const t = api()
+    const before = rows(t, 'st-doc01')
+    const [, page] = await t.get('/desk/staff/st-doc01')
+    expect(page.hours).toHaveLength(4)
+    await t.post('/staff/st-doc01/hours', { hours: page.hours })
+    expect(rows(t, 'st-doc01')).toEqual(before)
+    await t.post('/staff/st-doc01/hours', { hours: MONDAY })
+    expect(rows(t, 'st-doc01')).toEqual(before.filter((r) => r.day_of_week === 1 || r.date !== null))
+    await t.post('/staff/st-doc01/hours', { hours: [] })
+    expect(rows(t, 'st-doc01')).toEqual(before.filter((r) => r.date !== null))
+  })
+
+  it('refuses an end before its start, two stretches that overlap, and anyone who is not a doctor', async () => {
+    const t = api()
+    const refused = async (id: string, hours: object[]) => {
+      const [status, { error }] = await t.post(`/staff/${id}/hours`, { hours })
+      return [status, error.code, error.field]
+    }
+    expect(await refused('st-doc04', [{ weekday: 1, from: '12:00', until: '12:00' }])).toEqual([422, 'SCHEDULE_END_BEFORE_START', 'hours'])
+    expect(await refused('st-doc04', [{ weekday: 1, from: '08:00', until: '12:00' }, { weekday: 1, from: '11:00', until: '15:00' }])).toEqual([422, 'SCHEDULE_OVERLAP', 'hours'])
+    expect(await refused('st-rec01', MONDAY)).toEqual([422, 'SCHEDULE_DOCTORS_ONLY', undefined])
+  })
+
+  it('rolls back: the old week stays when the new one cannot be written', async () => {
+    const t = api()
+    const before = rows(t, 'st-doc04')
+    t.breakWritesTo('doctor_schedule')
+    expect((await t.post('/staff/st-doc04/hours', { hours: MONDAY }))[0]).toBeGreaterThanOrEqual(400)
+    expect(rows(t, 'st-doc04')).toEqual(before)
+  })
+})
+
 describe('leaving, coming back and deleting', () => {
   const code = ([status, body]: [number, { error?: { code: string; field?: string } }]) => [status, body.error?.code, body.error?.field]
   const working = async (t: ReturnType<typeof api>, id: string) => (await t.get('/desk/people'))[1].people.find((p: { staffId: string }) => p.staffId === id)?.working
