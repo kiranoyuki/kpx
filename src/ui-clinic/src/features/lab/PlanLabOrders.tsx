@@ -24,11 +24,12 @@ export function PlanLabOrders({ plan, live }: { plan: PlanPageData; live: boolea
       title={<>{t('title')} <span className="k-dim">{orders.length}</span></>}
       extra={(
         <div className="k-row" style={{ gap: '8px 14px' }}>
-          {seesMoney && orders.length > 0 && <span className="k-sub">{t('totalCost')} <b className="k-num">{money(orders.reduce((sum, o) => sum + o.costVnd, 0))}</b></span>}
+          {seesMoney && orders.length > 0 && <span className="k-sub">{t('totalCost')} <b className="k-num">{money(orders.reduce((sum, o) => sum + (o.state === 'Cancelled' ? 0 : o.costVnd), 0))}</b></span>}
           {live && <Button onClick={() => forms.send(plan, orders)}>{t('send')}</Button>}
         </div>
       )}
     >
+      {plan.status === 'Completed' && <p className="k-sub" style={{ padding: '12px 16px 0' }}>{t('onlyAgain')}</p>}
       {orders.length === 0 ? <Empty>{t('noneOnPlan')}</Empty> : orders.map((o) => <OrderCard key={o.id} order={o} />)}
     </Sheet>
   )

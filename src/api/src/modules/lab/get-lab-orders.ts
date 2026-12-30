@@ -27,6 +27,8 @@ export interface LabOrder {
   planStatus: string
   personId: string
   patient: string
+  /** Who leads the plan: the likeliest one to have fitted it. */
+  doctorUserId: string
   lab: LabRow
   shade: string | null
   items: LabOrderItem[]
@@ -51,7 +53,7 @@ export function toLabOrders(t: Tx, rows: readonly OrderRow[], today: string): La
     if (last === undefined) return []
     const state = stateOf(row, last, today)
     return [{
-      id: row.id, planId: row.plan_id, plan: row.plan, planStatus: row.plan_status, personId: row.person_id, patient: row.patient,
+      id: row.id, planId: row.plan_id, plan: row.plan, planStatus: row.plan_status, personId: row.person_id, patient: row.patient, doctorUserId: row.doctor_user_id,
       lab: { id: row.lab_id, name: row.lab, phone: row.lab_phone }, shade: row.shade,
       items: items.filter((i) => i.lab_order_id === row.id).map((i) => ({
         id: i.procedure_id, service: i.service, serviceVi: vietnameseName(i.service_description), material: i.material, toothScope: i.tooth_scope, area: i.area, quantity: i.quantity,

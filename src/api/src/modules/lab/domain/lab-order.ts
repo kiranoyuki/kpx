@@ -13,6 +13,13 @@
 
 import { daysBetween, type LocalDate } from '../../../shared/time.js'
 
+/** Why work went back to the labo after its first trip. */
+export const AGAIN_REASONS = ['TryIn', 'LabFault', 'ClinicFault'] as const
+export type AgainReason = (typeof AGAIN_REASONS)[number]
+
+/** Going on after a try-in is part of the first cost, and a labo mends its own mistake for nothing. */
+export const mayCost = (reason: string): boolean => reason === 'First' || reason === 'ClinicFault'
+
 export type LabState = 'Late' | 'Out' | 'Back' | 'Fitted' | 'Cancelled'
 
 export interface LastTrip {

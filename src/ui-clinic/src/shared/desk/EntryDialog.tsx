@@ -4,10 +4,10 @@
  * the foot of the form. Saving refreshes every screen (`api.ts`).
  */
 
-import { Alert, App, Button, Checkbox, DatePicker, Form, Input, InputNumber, Modal, Select, TimePicker } from 'antd'
+import { Alert, App, Button, Checkbox, DatePicker, Form, Input, InputNumber, Modal, Radio, Select, TimePicker } from 'antd'
 import { useQueryClient } from '@tanstack/react-query'
 import dayjs from 'dayjs'
-import { useCallback, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { ApiError } from '../api/client'
 import { refusalText } from '../forms/fieldErrors'
@@ -44,6 +44,9 @@ function startValue(f: Input, people: readonly StaffPerson[]): Values[string] {
   const person = people.find((p) => p.userId === lastUsed.get(f.role) && p.working) ?? working[0]
   return person === undefined ? undefined : idOf(person, f)
 }
+
+/** Enter takes the day or time that was typed. It does not save the dialog too, with fields still to fill in below. */
+const onlyTakeIt = (e: KeyboardEvent): void => { if (e.key === 'Enter') e.preventDefault() }
 
 export function EntryDialogs({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState<{ spec: EntrySpec; key: number } | null>(null)
@@ -114,8 +117,8 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
           parser={(v) => (v ?? '').replace(/\D/g, '')}
         />
       )
-      case 'date': return <DatePicker format="DD/MM/YYYY" allowClear={f.optional === true} style={{ width: '100%' }} {...(f.from === undefined ? {} : { minDate: dayjs(f.from) })} {...(f.to === undefined ? {} : { maxDate: dayjs(f.to) })} />
-      case 'time': return <TimePicker format="HH:mm" minuteStep={5} needConfirm={false} allowClear={f.optional === true} style={{ width: '100%' }} />
+      case 'date': return <DatePicker format="DD/MM/YYYY" allowClear={f.optional === true} style={{ width: '100%' }} onKeyDown={onlyTakeIt} {...(f.from === undefined ? {} : { minDate: dayjs(f.from) })} {...(f.to === undefined ? {} : { maxDate: dayjs(f.to) })} />
+      case 'time': return <TimePicker format="HH:mm" minuteStep={5} needConfirm={false} allowClear={f.optional === true} style={{ width: '100%' }} onKeyDown={onlyTakeIt} />
       case 'select': return (
         <Select
           options={[...f.options]} placeholder={f.blank} allowClear={f.optional === true}
@@ -123,11 +126,14 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
         />
       )
       case 'many': return <Many options={[...f.options]} placeholder={f.blank} />
-      case 'boxes': return (
-        <Checkbox.Group className="k-boxes" aria-label={f.label}>
-          {f.options.map((o) => <Checkbox key={o.value} value={o.value} disabled={o.disabled === true}>{o.label}{o.note !== undefined && <small>{o.note}</small>}</Checkbox>)}
-        </Checkbox.Group>
-      )
+      case 'boxes': {
+        const [Group, Box] = f.one === true ? [Radio.Group, Radio] : [Checkbox.Group, Checkbox]
+        return (
+          <Group className="k-boxes" aria-label={f.label}>
+            {f.options.map((o) => <Box key={o.value} value={o.value} disabled={o.disabled === true}>{o.label}{o.note !== undefined && <small>{o.note}</small>}</Box>)}
+          </Group>
+        )
+      }
       case 'who': return <Select options={choices(people, f, t('dialog.manager'))} allowClear placeholder={f.required === true ? undefined : t('dialog.none')} />
       case 'check': return <Checkbox>{f.label}</Checkbox>
       case 'own': return f.control
@@ -152,7 +158,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
         key={f.name} name={f.name} label={label} className={f.half === true || who ? undefined : 'k-wide'} extra={f.hint === undefined ? undefined : <span className={f.warns === true ? 'k-hint k-ask' : 'k-hint'}>{f.hint}</span>} initialValue={values[f.name] ?? startValue(f, people)}
         rules={f.optional === true || (f.kind === 'who' && f.required !== true) || f.kind === 'check' || f.kind === 'own' ? [] : [{ required: true, message: t('dialog.required'), ...(['text', 'area', 'quick'].includes(f.kind) ? { whitespace: true } : {}) }]}
         {...(f.kind === 'check' ? { valuePropName: 'checked' } : f.kind === 'quick' ? { validateTrigger: 'onBlur' } : {})}
-        {...(f.kind === 'many' || f.kind === 'boxes' ? { getValueProps: (v: Values[string]) => ({ value: list(v) }), normalize: (v: string[]) => v.join() } : {})}
+        {...(f.kind === 'many' || (f.kind === 'boxes' && f.one !== true) ? { getValueProps: (v: Values[string]) => ({ value: list(v) }), normalize: (v: string[]) => v.join() } : {})}
         {...(date === undefined ? {} : {
           getValueProps: (v: string | undefined) => ({ value: v === undefined || v === '' ? null : date === 'HH:mm' ? dayjs(`2000-01-01T${v}`) : dayjs(v) }),
           normalize: (v: dayjs.Dayjs | null) => v?.format(date),
