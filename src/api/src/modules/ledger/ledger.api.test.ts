@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { useManagerApi } from '../../../test/helpers/manager.js'
+import { FixedClock } from '../../shared/clock.js'
 
 const api = useManagerApi()
 
@@ -21,6 +22,22 @@ describe('GET /ledger', () => {
     const [, plan] = await t.get('/ledger?planId=tp-03&limit=200')
     expect(plan.total).toBeGreaterThan(0)
     expect(plan.total).toBeLessThan(all.total)
+  })
+
+  it('decisions of one second are listed by when each was made', async () => {
+    const clock = FixedClock('2026-09-04T10:00:00.000Z')
+    const t = api({ clock })
+    const [, { id: personId }] = await t.post('/patients', { fullName: 'One Second', phone: '0590000001' })
+    const [, { id: planId }] = await t.post('/plans', { personId, doctorId: 'st-doc01', title: 'Ten', paymentMode: 'PerSession' })
+    const reasons = Array.from({ length: 10 }, (_, i) => `Mistake ${String(i)}`)
+    for (const reason of reasons) {
+      const [, item] = await t.post(`/plans/${planId}/procedures`, { serviceCategoryId: 'sc-01' })
+      const [status] = await t.post(`/procedures/${item.id}/decisions`, { fromStatus: item.status ?? 'Proposed', toStatus: 'Declined', decidedBy: 'st-doc01', reason })
+      expect(status).toBe(201)
+      clock.advance(5)
+    }
+    const [, { entries }] = await t.get(`/ledger?planId=${planId}`)
+    expect(entries.map((e: any) => e.reason).filter((r: string | null) => r?.startsWith('Mistake'))).toEqual([...reasons].reverse())
   })
 })
 
