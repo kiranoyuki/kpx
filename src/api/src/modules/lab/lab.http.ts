@@ -41,3 +41,8 @@ export const changeOrderBody = z.object({
 }).refine(oneLab, ONE_LAB)
 
 export const toChangeOrder = (orderId: string, { shade, dueOn, costs, ...v }: z.output<typeof changeOrderBody>): ChangeOrderInput => ({ orderId, lab: whichLab(v), shade, dueOn, costs })
+
+export const findOrdersQuery = z.object({
+  show: z.enum(['open', 'done']).default('open'), search: z.string().max(100).default(''), page: z.coerce.number().int().min(1).default(1),
+  labId: optionalId.transform((v) => v ?? null),
+})

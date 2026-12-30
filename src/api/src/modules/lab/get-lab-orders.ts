@@ -6,8 +6,8 @@ import type { Clock } from '../../shared/clock.js'
 import { clinicDateOf } from '../../shared/time.js'
 import { teethFor } from '../planning/planning.repository.js'
 import { vietnameseName } from '../services/domain/names.js'
-import { daysLate, isOpenOrder, stateOf, type LabState } from './domain/lab-order.js'
-import { itemsIn, labs, ordersWhere, tripsOf, type LabRow, type OrderRow } from './lab.repository.js'
+import { daysLate, isOpenOrder, missesVisit, stateOf, type LabState } from './domain/lab-order.js'
+import { itemsIn, labs, ordersWhere, tripsOf, visitsAhead, type LabRow, type OrderRow } from './lab.repository.js'
 
 export interface LabOrderItem {
   id: string
@@ -40,6 +40,10 @@ export interface LabOrder {
   costMissing: boolean
   fittedOn: string | null
   cancelReason: string | null
+  /** While it is open: when the patient comes next, unless that was booked for some other service. Clinic time. */
+  nextVisit: string | null
+  /** They come before the labo delivers. */
+  missesVisit: boolean
 }
 
 export function toLabOrders(t: Tx, rows: readonly OrderRow[], today: string): LabOrder[] {
@@ -47,15 +51,19 @@ export function toLabOrders(t: Tx, rows: readonly OrderRow[], today: string): La
   const items = itemsIn(t, ids)
   const trips = tripsOf(t, ids)
   const teeth = teethFor(t, items.map((i) => i.procedure_id))
+  const ahead = visitsAhead(t, [...new Set(rows.filter((r) => r.fitted_on === null && r.cancelled_at === null).map((r) => r.person_id))], today)
   return rows.flatMap((row) => {
     const own = trips.filter((x) => x.lab_order_id === row.id)
     const last = own.at(-1)
     if (last === undefined) return []
     const state = stateOf(row, last, today)
+    const mine = items.filter((i) => i.lab_order_id === row.id)
+    const next = !isOpenOrder(state) ? undefined
+      : ahead.find((v) => v.person_id === row.person_id && (v.procedure_id === null || mine.some((i) => i.procedure_id === v.procedure_id)))
     return [{
       id: row.id, planId: row.plan_id, plan: row.plan, planStatus: row.plan_status, personId: row.person_id, patient: row.patient, doctorUserId: row.doctor_user_id,
       lab: { id: row.lab_id, name: row.lab, phone: row.lab_phone }, shade: row.shade,
-      items: items.filter((i) => i.lab_order_id === row.id).map((i) => ({
+      items: mine.map((i) => ({
         id: i.procedure_id, service: i.service, serviceVi: vietnameseName(i.service_description), material: i.material, toothScope: i.tooth_scope, area: i.area, quantity: i.quantity,
         teeth: teeth.filter((x) => x.procedure_id === i.procedure_id).map((x) => ({ toothCode: x.tooth_code, role: x.role })),
       })),
@@ -63,6 +71,7 @@ export function toLabOrders(t: Tx, rows: readonly OrderRow[], today: string): La
       trips: own.map((x) => ({ number: x.number, reason: x.reason, instructions: x.instructions, sentOn: x.sent_on, dueOn: x.due_on, returnedOn: x.returned_on, costVnd: x.cost_vnd })),
       costVnd: own.reduce((sum, x) => sum + (x.cost_vnd ?? 0), 0), costMissing: own.some((x) => x.cost_vnd === null),
       fittedOn: row.fitted_on, cancelReason: row.cancel_reason,
+      nextVisit: next?.scheduled_at ?? null, missesVisit: next !== undefined && missesVisit(state, last, next.scheduled_at.slice(0, 10)),
     }]
   })
 }

@@ -33,7 +33,7 @@ describe('desk reads', () => {
     const t = api()
     const [, badges] = await t.get('/desk/badges')
     const [, today] = await t.get('/desk/today')
-    expect(badges).toEqual({ pendingRequests: today.requests.length, lowStock: today.lowStock.length })
+    expect(badges).toEqual({ pendingRequests: today.requests.length, lowStock: today.lowStock.length, lateLabOrders: 0 })
   })
 
   it('today\'s takings rise by what is collected', async () => {

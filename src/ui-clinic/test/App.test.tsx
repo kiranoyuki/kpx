@@ -47,13 +47,13 @@ afterEach(() => {
 })
 
 describe('App', () => {
-  it('opens on Today with the nine places the manager works in', async () => {
+  it('opens on Today with the ten places the manager works in', async () => {
     api()
     render(<App />)
 
     expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument()
     const links = screen.getByRole('navigation', { name: 'Main' }).querySelectorAll('a')
-    expect([...links].map((a) => a.getAttribute('href'))).toEqual(['/', '/plans', '/patients', '/calendar', '/cashier', '/stock', '/prices', '/staff', '/ledger'])
+    expect([...links].map((a) => a.getAttribute('href'))).toEqual(['/', '/plans', '/patients', '/calendar', '/labo', '/cashier', '/stock', '/prices', '/staff', '/ledger'])
     expect(await screen.findByText(/1\.500\.000 đ collected/)).toBeInTheDocument()
   })
 
@@ -77,7 +77,7 @@ describe('App', () => {
     render(<App />)
     await pick('Receptionist')
 
-    expect(places()).toEqual(['/', '/calendar'])
+    expect(places()).toEqual(['/', '/calendar', '/labo'])
     expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument()
     expect(screen.queryByTestId('inbox-badge')).not.toBeInTheDocument()
     expect(sessionStorage.getItem('kpx.viewRole')).toBe('Receptionist')
@@ -90,7 +90,7 @@ describe('App', () => {
     await screen.findByRole('heading', { name: 'Today' })
     await pick('Doctor')
 
-    expect(places()).toEqual(['/patients', '/calendar', '/ledger'])
+    expect(places()).toEqual(['/patients', '/calendar', '/labo', '/ledger'])
     expect(window.location.pathname).toBe('/patients')
   })
 

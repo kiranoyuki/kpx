@@ -5,6 +5,7 @@ import type { Transactor } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import { addDays, clinicDateOf, clinicTimeOf, instantOfStored } from '../../shared/time.js'
 import { surveyState, type SurveyState } from '../health-survey/survey-state.js'
+import { openCounts } from '../lab/lab.repository.js'
 import { laneOf, type Lane } from '../visits/who-is-here.js'
 import { getRequestQueue, type QueuedRequest } from '../waitlist/get-request-queue.js'
 import { daySpan } from './clinic-day.js'
@@ -99,7 +100,7 @@ export function getToday(tx: Transactor, clock: Clock): Today {
 }
 
 /** The numbers beside the menu. */
-export function getBadges(tx: Transactor): { pendingRequests: number; lowStock: number } {
+export function getBadges(tx: Transactor, clock: Clock): { pendingRequests: number; lowStock: number; lateLabOrders: number } {
   const pendingRequests = getRequestQueue(tx, 'Pending').requests.length
-  return tx.read((t) => ({ pendingRequests, lowStock: lowStock(t).length }))
+  return tx.read((t) => ({ pendingRequests, lowStock: lowStock(t).length, lateLabOrders: openCounts(t, clinicDateOf(clock.now())).late }))
 }

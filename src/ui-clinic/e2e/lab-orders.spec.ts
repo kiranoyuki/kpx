@@ -124,3 +124,61 @@ test('it goes back as often as it takes: free after a try-in, maybe not for our 
   await expect(labo).toContainText('Total cost 0 đ')
   await expect(order.getByRole('button')).toHaveCount(0)
 })
+
+test('the page of every order: what is late first, found by name, with the visit that comes too soon, and sent from there', async ({ page }) => {
+  const { planId, personId, patient, items: [first], stamp } = await planWithCrowns(page)
+  const lab = `Labo ${stamp}`
+  const { id } = await post(page, '/lab-orders', { planId, procedureIds: [first], labName: lab, sentOn: clinicDay(-9), dueOn: clinicDay(6), costVnd: 900_000 })
+  const slot = (await (await page.request.get(`/api/clinic/desk/free-slot?doctorId=st-doc04&durationMinutes=30&from=${clinicDay(3)}&personId=${personId}`, { headers: AS })).json()) as { date: string; time: string }
+  await post(page, '/appointments', { personId, doctorId: 'st-doc04', durationMinutes: 30, date: slot.date, time: slot.time, notes: 'Gắn răng' })
+
+  await page.goto('/')
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Lab/ }).click()
+  await expect(page.getByRole('heading', { name: 'Lab', level: 1 })).toBeVisible()
+  await page.getByRole('searchbox', { name: 'Find a patient or a service' }).fill(`khach labo ${stamp}`)
+  const rows = page.getByTestId('lab-row')
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText(patient)
+  await expect(rows).toContainText(slot.date < clinicDay(7) ? 'Lab not delivered' : slot.time)
+  await expect(page.locator('.k-labgroup')).toHaveText(['At the lab 1'])
+
+  // The second crown, sent from here: whose, and their one open plan is found.
+  await page.getByRole('main').getByRole('button', { name: 'Send to a lab' }).click()
+  await dialog(page).getByRole('combobox', { name: 'Patient' }).fill(patient)
+  await page.keyboard.press('Enter')
+  await expect(dialog(page)).toContainText(`Răng sứ ${stamp}`)
+  await expect(dialog(page).getByRole('checkbox', { name: /#11/ })).toBeDisabled()
+  await expect(dialog(page).getByRole('checkbox', { name: /#12/ })).toBeChecked()
+  await dialog(page).getByRole('combobox', { name: 'Lab', exact: true }).fill(lab)
+  await page.keyboard.press('Enter')
+  await setDay(page, 'Sent on', -3)
+  await setDay(page, 'The lab delivers on', -1)
+  await dialog(page).getByRole('button', { name: 'Record as sent' }).click()
+  await expect(rows).toHaveCount(2)
+  await expect(page.locator('.k-labgroup')).toHaveText(['Late 1', 'At the lab 1'])
+  await expect(rows.first()).toContainText('#12')
+  await expect(rows.first()).toContainText('1 days late')
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Lab/ }).locator('b')).toBeVisible()
+
+  // Cancelled, it is with those that are done.
+  await post(page, `/lab-orders/${id}/cancel`, { reason: 'Ghi nhầm' })
+  await page.getByRole('button', { name: /^Done/ }).click()
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('Cancelled because: Ghi nhầm')
+  await rows.getByRole('link', { name: `Răng sứ ${stamp}` }).click()
+  await expect(page.getByTestId('lab-order')).toHaveCount(2)
+  await page.goBack()
+  await expect(rows).toHaveCount(1)
+})
+
+test('a patient with no open plan has nothing to send yet', async ({ page }) => {
+  const stamp = newStamp()
+  await post(page, '/patients', { fullName: `Khách mới ${stamp}`, phone: `09${stamp}2` })
+  await page.goto('/labo')
+  await page.getByRole('main').getByRole('button', { name: 'Send to a lab' }).click()
+  await dialog(page).getByRole('combobox', { name: 'Patient' }).fill(`Khách mới ${stamp}`)
+  await page.keyboard.press('Enter')
+  await expect(dialog(page)).toContainText('No plan is open.')
+  await dialog(page).getByRole('button', { name: 'Record as sent' }).click()
+  await expect(dialog(page)).toBeVisible()
+})

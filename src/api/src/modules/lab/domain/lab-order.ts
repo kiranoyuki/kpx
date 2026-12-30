@@ -40,3 +40,6 @@ export const isOpenOrder = (state: LabState): boolean => isAtLab(state) || state
 
 export const daysLate = (state: LabState, last: LastTrip, today: string): number =>
   state === 'Late' ? daysBetween(last.due_on as LocalDate, today as LocalDate) : 0
+
+/** The work will not be back when its patient comes: late already, or due that day or after it. */
+export const missesVisit = (state: LabState, last: LastTrip, visitDay: string): boolean => state === 'Late' || (state === 'Out' && last.due_on >= visitDay)

@@ -8,9 +8,10 @@ import { idParam } from '../../platform/http/fields.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { cancelOrder } from './cancel-order.js'
 import { changeOrder } from './change-order.js'
+import { findOrders } from './find-orders.js'
 import { fitWork } from './fit-work.js'
 import { getLabOrders, getLabs } from './get-lab-orders.js'
-import { cancelBody, changeOrderBody, fitBody, receiveBody, sendAgainBody, sendWorkBody, toChangeOrder, toSendWork } from './lab.http.js'
+import { cancelBody, changeOrderBody, findOrdersQuery, fitBody, receiveBody, sendAgainBody, sendWorkBody, toChangeOrder, toSendWork } from './lab.http.js'
 import { receiveWork } from './receive-work.js'
 import { sendAgain } from './send-again.js'
 import { sendWork } from './send-work.js'
@@ -20,6 +21,7 @@ export const labRoutes = routeGroup('lab', async (app: FastifyInstance) => {
   const idOf = (request: FastifyRequest): string => parseRequest(idParam, request.params).id
 
   app.get('/labs', async () => getLabs(app.tx))
+  app.get('/lab-orders', async (request) => findOrders(app.tx, app.clock, parseRequest(findOrdersQuery, request.query)))
   app.get('/plans/:id/lab-orders', async (request) => getLabOrders(app.tx, app.clock, { planId: idOf(request) }))
 
   app.post('/lab-orders', async (request, reply) => reply.status(201).send(sendWork({ input: toSendWork(parseRequest(sendWorkBody, request.body)), ...deps(request) })))

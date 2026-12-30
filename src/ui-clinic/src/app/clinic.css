@@ -332,3 +332,13 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 .k-st.k-labOut::before { background: linear-gradient(90deg, var(--bs) 50%, #fff 50%); border-color: var(--bs); } .k-st.k-labBack::before { background: var(--bs); border-color: var(--bs); } .k-st.k-labFitted::before { background: var(--good); border-color: var(--good); } .k-st.k-labCancelled::before { background: var(--line-2); border-color: var(--line-2); }
 .k-st.k-labLate { color: var(--bad); font-weight: 600; } .k-st.k-labLate::before { background: var(--bad); border-color: var(--bad); }
 .k-boxes { display: grid; gap: 8px; border: 1px solid var(--line-2); border-radius: 6px; padding: 10px 12px; } .k-boxes small { display: block; color: var(--ink-3); }
+.k-boxes:empty { display: none; }
+.k-labtable { table-layout: fixed; min-width: 740px; } .k-labtable .k-c-lab { width: 142px; } .k-labtable .k-c-due { width: 108px; } .k-labtable .k-c-next { width: 126px; } .k-labtable .k-c-cost { width: 112px; } .k-labtable .k-c-act { width: 214px; }
+.k .k-labtable :is(th, td) { padding-inline: 8px; } .k .k-labtable :is(th, td):first-child { padding-left: 16px; } .k .k-labtable :is(th, td):last-child { padding-right: 16px; } .k .k-labtable td .k-row { gap: 6px; justify-content: flex-end; } .k-labtable .k-link { padding: 0; } .k-labtable .k-flag { margin-top: 3px; }
+.k .k-labtable .k-labgroup th { background: var(--sunk); color: var(--ink); font-weight: 650; border-top: 1px solid var(--line); padding-block: 8px; } .k-labgroup span { color: var(--ink-3); font-weight: 500; }
+.k .k-labtable .k-labgroup.k-red th { color: var(--bad); background: var(--bad-bg); } .k-labgroup.k-red span { color: inherit; }
+@media (max-width: 1240px) { .k-labtable .k-c-act { width: 122px; } }
+@media (max-width: 760px) {
+  .k-labtable { min-width: 0; } .k .k-labtable, .k-labtable :is(tbody, tr, th) { display: block; } .k-labtable :is(thead, colgroup) { display: none; }
+  .k .k-labtable tr:not(.k-labgroup) { border-top: 1px solid var(--line); padding: 10px 16px; display: grid; gap: 4px; } .k .k-labtable td { display: block; border: 0; padding: 0 !important; } .k .k-labtable td[data-label]::before { content: attr(data-label) ': '; color: var(--ink-3); } .k .k-labtable td.k-r { text-align: left; } .k .k-labtable td .k-row { justify-content: flex-start; margin-top: 4px; }
+}
