@@ -5,7 +5,9 @@
  * The patient agreed to work on what was written before. So the item is not
  * edited: it is skipped, with the reason, and the same service is proposed for
  * the finding as it stands. The price, the bookings and the invoice follow from
- * those two steps as they always do, and the patient is asked again.
+ * those two steps as they always do, and the patient is asked again. It is the
+ * same work, so it moves also when the clinic has stopped the service since, or
+ * made it special.
  *
  * | Code                                        | Field         | When                                     | Status |
  * |---------------------------------------------|---------------|------------------------------------------|--------|
@@ -77,7 +79,7 @@ export function moveProcedure({ input, tx, clock, ids, actingUserId, recordedBy 
         // One row for each tooth, also when two of them turn out to be the same one.
         teeth: teeth.filter((one, i) => teeth.findIndex((other) => other.toothCode === one.toothCode) === i),
       },
-      proposedAt: at, ids, actingUserId, recordedBy,
+      proposedAt: at, ids, actingUserId, recordedBy, replaces: true,
     })
   })
 }

@@ -13,6 +13,8 @@ export interface SummaryItem {
   status: string
   /** Null when no price is in force; counted as nothing, never guessed. */
   priceVnd: Vnd | null
+  /** VAT an invoice from before 2026-12-28 put on top of the price. 0 on any other: there it is in the price. */
+  vatAddedVnd: Vnd
   nextVisitAt: string | null
 }
 
@@ -55,6 +57,7 @@ export interface PlanProgress {
   total: number
   /** Items that still stop the plan from being completed. */
   open: number
+  /** VAT included. */
   valueVnd: Vnd
 }
 
@@ -64,6 +67,6 @@ export function progressOf(items: readonly SummaryItem[]): PlanProgress {
     done: live.filter((i) => i.status === 'Completed').length,
     total: live.length,
     open: items.filter((i) => isOpenWork(i.status)).length,
-    valueVnd: sum(live.map((i) => i.priceVnd ?? 0)),
+    valueVnd: sum(live.map((i) => (i.priceVnd ?? 0) + i.vatAddedVnd)),
   }
 }

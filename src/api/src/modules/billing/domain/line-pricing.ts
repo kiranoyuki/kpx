@@ -16,9 +16,14 @@
  * A procedure's charge is unit price × quantity. Billed **per session**, a
  * multi-session procedure charges each session its share, split with
  * `allocate` so the shares add up to exactly the procedure's charge.
+ *
+ * Prices include VAT (ruling 2026-12-28): what a line charges is its price, and
+ * its VAT is the part of that which is tax. An invoice from before says
+ * `vatIncluded: false`. There VAT came on top, and it stays that way for the
+ * credits made on it too.
  */
 
-import { allocate, applyBasisPoints, multiply, subtract, sum, type BasisPoints, type Vnd } from '../../../shared/money.js'
+import { add, allocate, applyBasisPoints, multiply, subtract, sum, vatWithin, type BasisPoints, type Vnd } from '../../../shared/money.js'
 
 /** Rule 26. */
 export const isBillableSession = (status: string): boolean => status === 'Completed'
@@ -70,14 +75,30 @@ export function spreadOverSessions(lineTotalVnd: Vnd, plannedSessions: number): 
 }
 
 /** VAT falls on the line after its discount, never on the gross (`ck_line_vat_after_discount`). */
-export function lineVat(lineTotalVnd: Vnd, discountVnd: Vnd, vat: BasisPoints): Vnd {
-  return applyBasisPoints(subtract(lineTotalVnd, discountVnd), vat)
+export function lineVat(lineTotalVnd: Vnd, discountVnd: Vnd, vat: BasisPoints, vatIncluded: boolean): Vnd {
+  const net = subtract(lineTotalVnd, discountVnd)
+  return vatIncluded ? vatWithin(net, vat) : applyBasisPoints(net, vat)
+}
+
+/**
+ * Rule 32 — what the work itself was worth: its price without the VAT in it,
+ * and before any discount. Commission follows this, and nobody earns on a tax.
+ */
+export function workValue(lineTotalVnd: Vnd, vat: BasisPoints): Vnd {
+  return subtract(lineTotalVnd, vatWithin(lineTotalVnd, vat))
 }
 
 export interface LineFigures {
   lineTotalVnd: Vnd
   discountVnd: Vnd
   vatVnd: Vnd
+  vatIncluded: boolean
+}
+
+/** What the patient pays for the line. */
+export function lineCharge(l: LineFigures): Vnd {
+  const net = subtract(l.lineTotalVnd, l.discountVnd)
+  return l.vatIncluded ? net : add(net, l.vatVnd)
 }
 
 export interface InvoiceTotals {
@@ -87,21 +108,22 @@ export interface InvoiceTotals {
   totalVnd: Vnd
 }
 
-/** Rule 25 — `total = subtotal − discount + VAT`, each a sum over the lines. */
+/** Rule 25 — each a sum over the lines, and the total is what they charge. */
 export function invoiceTotals(lines: readonly LineFigures[]): InvoiceTotals {
   const subtotalVnd = sum(lines.map((l) => l.lineTotalVnd))
   const discountVnd = sum(lines.map((l) => l.discountVnd))
   const vatVnd = sum(lines.map((l) => l.vatVnd))
-  return { subtotalVnd, discountVnd, vatVnd, totalVnd: sum([subtotalVnd, -discountVnd, vatVnd]) }
+  return { subtotalVnd, discountVnd, vatVnd, totalVnd: sum(lines.map(lineCharge)) }
 }
 
 /**
  * A credit reverses exactly what a charged line cost the patient: its net
- * (total less its discount) at quantity 1, negated, with the same VAT rate, so
- * the credit's amount is the line's amount with the sign turned. VAT rounds
- * half away from zero, so the credit's VAT is the line's VAT, negated.
+ * (total less its discount) at quantity 1, negated, with the same VAT rate and
+ * the same way of charging it, so the credit's amount is the line's amount with
+ * the sign turned. VAT rounds half away from zero, so the credit's VAT is the
+ * line's VAT, negated.
  */
-export function creditOf(lineTotalVnd: Vnd, discountVnd: Vnd, vat: BasisPoints): { unitPriceVnd: Vnd; lineTotalVnd: Vnd; vatVnd: Vnd } {
+export function creditOf(lineTotalVnd: Vnd, discountVnd: Vnd, vat: BasisPoints, vatIncluded: boolean): LineFigures & { unitPriceVnd: Vnd } {
   const net = subtract(lineTotalVnd, discountVnd)
-  return { unitPriceVnd: net, lineTotalVnd: -net, vatVnd: lineVat(-net, 0, vat) }
+  return { unitPriceVnd: net, lineTotalVnd: -net, discountVnd: 0, vatVnd: lineVat(-net, 0, vat, vatIncluded), vatIncluded }
 }

@@ -14,6 +14,7 @@ import { AppError } from '../../shared/errors/AppError.js'
 import { SeqIds, type Ids } from '../../shared/ids.js'
 import { TEST_NOW, createTestApi, type TestApi } from '../../../test/helpers/api.js'
 import { createTestDatabase, type TestDatabase } from '../../../test/helpers/db.js'
+import { acceptProcedures } from '../planning/accept-procedures.js'
 import { moveProcedure } from '../planning/move-procedure.js'
 import { planningRoutes } from '../planning/planning.routes.js'
 import { proposeProcedure } from '../planning/propose-procedure.js'
@@ -157,6 +158,20 @@ describe('the work planned for it', () => {
     expect(row(db, "SELECT reason FROM procedure_decision WHERE procedure_id = 'pr-08' AND to_status = 'Skipped'")).toEqual({ reason: 'Recorded on the wrong tooth.' })
     expect(all(db, 'SELECT tooth_code, surfaces, addresses_condition_id AS finding FROM procedure_tooth WHERE procedure_id = ?', moved.id)).toEqual([{ tooth_code: '38', surfaces: null, finding: 'new-1' }])
     expect(refusal(() => move(db, moved.id)).code).toBe('PROC_TOOTH_UP_TO_DATE')
+  })
+
+  it('moves too when the clinic has stopped the service since, or made it special: the patient\'s next yes asks why', () => {
+    const db = database()
+    correct(db, { toothCode: '38' })
+    db.sqlite.exec("UPDATE service_category SET is_active = 0, service_group = 'Endodontic', is_special = 1 WHERE id = 'sc-05'")
+    const moved = move(db, 'pr-07')
+    expect(moved).toMatchObject({ serviceCategoryId: 'sc-05', status: 'Proposed' })
+    expect(all(db, "SELECT id FROM special_procedure_proposal WHERE treatment_plan_id = 'tp-03'")).toEqual([])
+    const yes = (clinicalJustification: string | null) =>
+      acceptProcedures({ input: { planId: 'tp-03', procedureIds: [moved.id], note: null, clinicalJustification }, ...by(db, SeqIds('yes')) })
+    expect(refusal(() => yes(null)).code).toBe('PLAN_SPECIAL_JUSTIFICATION_REQUIRED')
+    yes('Pulp exposed.')
+    expect(row(db, 'SELECT status FROM treatment_procedure WHERE id = ?', moved.id)).toEqual({ status: 'Accepted' })
   })
 
   it('moving work that was booked gives its time back', () => {

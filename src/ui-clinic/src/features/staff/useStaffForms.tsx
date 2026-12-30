@@ -22,7 +22,7 @@ export function useStaffForms() {
   const navigate = useNavigate()
   const everyone = useClinic<{ staff: StaffEntry[] }>('/desk/staff').data?.staff ?? []
 
-  const per = (value: 'Monthly' | 'Hourly') => ({ kind: 'choice', name: 'type', label: t('unit'), half: true, value, options: (['Monthly', 'Hourly'] as const).map((u) => ({ value: u, label: t(`unit.${u}`) })) }) as const
+  const per = (value: 'Monthly' | 'Hourly') => ({ kind: 'pick', name: 'type', label: t('unit'), half: true, value, options: (['Monthly', 'Hourly'] as const).map((u) => ({ value: u, label: t(`unit.${u}`) })) }) as const
 
   const leave = (s: OnePerson) => ask({
     title: `${t('leave')}: ${s.fullName}`, ok: t('leave'), danger: true, done: t('leftNow', { name: s.fullName }), intro: t('leaveIntro'),
@@ -43,7 +43,7 @@ export function useStaffForms() {
   })
   const comeBack = (s: OnePerson) => ask({
     title: `${t('return')}: ${s.fullName}`, ok: t('return'), done: t('returned', { name: s.fullName }), intro: t('returnIntro'),
-    fields: [{ kind: 'choice', name: 'employmentStatus', label: t('status'), value: 'Active', options: STATUSES.slice(0, 2).map((x) => ({ value: x, label: d(`staff.${x}`) })) }],
+    fields: [{ kind: 'pick', name: 'employmentStatus', label: t('status'), value: 'Active', options: STATUSES.slice(0, 2).map((x) => ({ value: x, label: d(`staff.${x}`) })) }],
     submit: (v) => send(`/staff/${s.id}/return`, v),
   })
   const erase = (s: OnePerson) => ask({
@@ -68,8 +68,8 @@ export function useStaffForms() {
         return [
           { kind: 'text', name: 'fullName', label: t('name'), value: s?.fullName, half: true }, { kind: 'text', name: 'phone', label: t('phone'), value: s && phoneOf(s.phone), half: true },
           about !== undefined && { kind: 'node', node: <p className="k-notice" style={{ marginBottom: 14 }}>{about}</p> },
-          !manager && { kind: 'choice', name: 'role', label: t('role'), value: s?.role ?? 'Doctor', options: ROLES.map((r) => ({ value: r, label: d(`role.${r}`), role: r })) },
-          !manager && s?.employmentStatus !== 'Departed' && { kind: 'choice', name: 'employmentStatus', label: t('status'), value: s?.employmentStatus ?? 'Active', options: (s === undefined ? STATUSES.slice(0, 2) : STATUSES).map((x) => ({ value: x, label: d(`staff.${x}`) })) },
+          !manager && { kind: 'pick', name: 'role', label: t('role'), value: s?.role ?? 'Doctor', options: ROLES.map((r) => ({ value: r, label: d(`role.${r}`), role: r })) },
+          !manager && s?.employmentStatus !== 'Departed' && { kind: 'pick', name: 'employmentStatus', label: t('status'), value: s?.employmentStatus ?? 'Active', options: (s === undefined ? STATUSES.slice(0, 2) : STATUSES).map((x) => ({ value: x, label: d(`staff.${x}`) })) },
           { kind: 'date', name: 'joinDate', label: t('since'), half: true, value: s?.joinDate ?? todayHere() }, { kind: 'text', name: 'email', label: t('email'), half: true, optional: true, value: s?.email },
           v['role'] === 'Doctor' && { kind: 'text', name: 'specialty', label: t('specialty'), half: true, optional: true, value: s?.specialty },
           v['role'] === 'Doctor' && { kind: 'text', name: 'licenseNumber', label: t('licence'), half: true, optional: true, value: s?.licenseNumber },

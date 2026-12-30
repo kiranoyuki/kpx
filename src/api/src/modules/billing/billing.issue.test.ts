@@ -4,7 +4,7 @@
  * repeat from issuing twice, and a rollback test.
  *
  * The draft is on `tp-03` (Phạm Thị Ngọc): the root canal on 36 (3,500,000)
- * and the first session of the PFM crown (2,500,000), so 6,000,000 before VAT.
+ * and the first session of the PFM crown (2,500,000), so 6,000,000 with the VAT in it.
  * The plan has `dp-01`, a 10% discount approved until 2026-12-31. Vouchers in
  * the seed: XASH 10% and ISHD 15% (both in date), WELCOME 500,000 off, and
  * TET2026, which ended in February. The test clock is 2026-09-04. The seed has
@@ -78,13 +78,13 @@ describe('issueInvoice — the discount', () => {
       voucherCode: null,
       subtotalVnd: 6_000_000,
       discountVnd: 600_000,
-      vatVnd: 540_000,
-      totalVnd: 5_940_000,
+      vatVnd: 490_909,
+      totalVnd: 5_400_000,
     })
-    // Spread by line total, and VAT charged on what is left of each line.
+    // Spread by line total, and VAT is the part of what is left of each line.
     expect(issued.lines.map((l) => [l.lineTotalVnd, l.discountVnd, l.vatVnd, l.amountVnd])).toEqual([
-      [3_500_000, 350_000, 315_000, 3_465_000],
-      [2_500_000, 250_000, 225_000, 2_475_000],
+      [3_500_000, 350_000, 286_364, 3_150_000],
+      [2_500_000, 250_000, 204_545, 2_250_000],
     ])
   })
 
@@ -103,7 +103,7 @@ describe('issueInvoice — the discount', () => {
   it('an approved discount past its expiry no longer applies', () => {
     const { db, invoiceId } = withDraft()
     db.sqlite.exec("UPDATE discount_proposal SET expires_on = '2026-09-03' WHERE id = 'dp-01'")
-    expect(issue(db, { invoiceId, discountVnd: 0 })).toMatchObject({ discountVnd: 0, totalVnd: 6_600_000 })
+    expect(issue(db, { invoiceId, discountVnd: 0 })).toMatchObject({ discountVnd: 0, totalVnd: 6_000_000 })
   })
 
   it('the lines keep the order they were added in', () => {
@@ -215,7 +215,7 @@ it('rollback — a failure storing the key leaves the draft as it was: no number
     status: 'Draft',
     invoice_number: null,
     discount_amount: 0,
-    total: 6_600_000,
+    total: 6_000_000,
   })
   expect(row(db, 'SELECT sum(discount_amount) AS d FROM invoice_line WHERE invoice_id = ?', invoiceId)).toEqual({ d: 0 })
 })

@@ -21,6 +21,7 @@ import { peopleRoutes } from './modules/people/people.routes.js'
 import { pictureRoutes } from './modules/pictures/pictures.routes.js'
 import { planningRoutes } from './modules/planning/planning.routes.js'
 import { schedulingRoutes } from './modules/scheduling/scheduling.routes.js'
+import { serviceRoutes } from './modules/services/services.routes.js'
 import { followUpRoutes } from './modules/visits/follow-ups.routes.js'
 import { visitRoutes } from './modules/visits/visits.routes.js'
 
@@ -29,6 +30,7 @@ export const CLINIC_ROUTES: readonly GroupedRoutes[] = [
   healthSurveyRoutes,
   schedulingRoutes,
   planningRoutes,
+  serviceRoutes,
   clinicalRoutes,
   pictureRoutes,
   billingRoutes,

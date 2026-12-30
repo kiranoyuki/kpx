@@ -100,6 +100,7 @@ export interface FundingLineRow {
   line_total: number
   discount_amount: number
   vat_amount: number
+  vat_included: number
   session_completed_at: string | null
   has_session: number
 }
@@ -113,7 +114,7 @@ export function getFundingLine(tx: Tx, lineId: string): FundingLineRow | undefin
       .leftJoin('procedure_session as s', 's.id', 'l.session_id')
       .select([
         'l.id', 'l.invoice_id', 'i.patient_id', 'i.status as invoice_status', 'i.total as invoice_total', 'l.visit_id',
-        'l.line_total', 'l.discount_amount', 'l.vat_amount', 's.completed_at as session_completed_at',
+        'l.line_total', 'l.discount_amount', 'l.vat_amount', 'l.vat_included', 's.completed_at as session_completed_at',
       ])
       .select((eb) => eb.case().when('l.session_id', 'is not', null).then(1).else(0).end().as('has_session'))
       .where('l.id', '=', lineId),
@@ -308,6 +309,7 @@ export interface DueLineRow {
   line_total: number
   discount_amount: number
   vat_amount: number
+  vat_included: number
   session_completed_at: string | null
   has_session: number
 }
@@ -317,7 +319,7 @@ export function linesForDue(tx: Tx, invoiceId: string): DueLineRow[] {
     tx.qb
       .selectFrom('invoice_line as l')
       .leftJoin('procedure_session as s', 's.id', 'l.session_id')
-      .select(['l.id', 'l.description', 'l.visit_id', 'l.line_total', 'l.discount_amount', 'l.vat_amount', 's.completed_at as session_completed_at'])
+      .select(['l.id', 'l.description', 'l.visit_id', 'l.line_total', 'l.discount_amount', 'l.vat_amount', 'l.vat_included', 's.completed_at as session_completed_at'])
       .select((eb) => eb.case().when('l.session_id', 'is not', null).then(1).else(0).end().as('has_session'))
       .where('l.invoice_id', '=', invoiceId)
       .orderBy('l.issued_at')

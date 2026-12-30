@@ -109,6 +109,9 @@ INSERT INTO service_category
 ('sc-08','Orthodontic Braces',  'Niềng răng — full fixed appliance course, 18–24 months.',          1,NULL,  'FullMouth',  'PerProcedure', 10, 1, 'ct-orth', NULL, NULL,               0,8),
 ('sc-09','Teeth Whitening',     'Tẩy trắng răng — in-clinic LED whitening session.',                0,NULL,  'FullMouth',  'PerProcedure',10, 0, NULL,      NULL, NULL,               0,9);
 
+-- The one service patients can read about and ask for on their own site.
+UPDATE service_category SET shown_to_patients = 1 WHERE id = 'sc-01';
+
 -- --------------------------------------------------------- material options --
 INSERT INTO material_option (id, service_category_id, name, description, is_active, display_order) VALUES
 ('mo-fill-std',  'sc-03','Standard composite',   'Everyday tooth-coloured filling material.',                    1,1),

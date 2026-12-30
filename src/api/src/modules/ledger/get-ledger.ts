@@ -6,7 +6,7 @@
 
 import type { Transactor } from '@kpx/db'
 
-import { vietnameseName } from '../planning/get-plans.js'
+import { vietnameseName } from '../services/domain/names.js'
 import { countLedger, listLedger, type LedgerFilter, type LedgerRow } from './ledger.repository.js'
 import { clinicDateOf, clinicTimeOf, instantOfStored } from '../../shared/time.js'
 

@@ -67,12 +67,13 @@ INSERT INTO payment (id, invoice_id, direction, amount, method, paid_at, receive
 --   VAT then falls on the NET of each line: 270,000 and 0.
 --   Total = 3,500,000 - 350,000 + 270,000 = 3,420,000
 --   VAT on the gross would have billed 3,450,000 — 30,000 too much.
-INSERT INTO invoice (id, treatment_plan_id, patient_id, status, due_date, promotion_id, promotion_code) VALUES
-('inv-04','tp-05','pp-05','Draft','2026-09-01','pr-01','XASH');
+--   From before prices included VAT, so it is added on top: vat_included 0.
+INSERT INTO invoice (id, treatment_plan_id, patient_id, status, due_date, promotion_id, promotion_code, vat_included) VALUES
+('inv-04','tp-05','pp-05','Draft','2026-09-01','pr-01','XASH',0);
 
-INSERT INTO invoice_line (id, invoice_id, session_id, description, unit_price, quantity, discount_amount, vat_rate, vat_amount, line_total, issued_at) VALUES
-('il-05', 'inv-04', 'ps-07', 'In-clinic teeth whitening', 3000000, 1, 300000, 10, 270000, 3000000, '2026-09-01 09:40:00'),
-('il-06', 'inv-04', 'ps-08', 'Scale and polish', 500000, 1, 50000, 0, 0, 500000, '2026-09-01 09:40:00');
+INSERT INTO invoice_line (id, invoice_id, session_id, description, unit_price, quantity, discount_amount, vat_rate, vat_amount, vat_included, line_total, issued_at) VALUES
+('il-05', 'inv-04', 'ps-07', 'In-clinic teeth whitening', 3000000, 1, 300000, 10, 270000, 0, 3000000, '2026-09-01 09:40:00'),
+('il-06', 'inv-04', 'ps-08', 'Scale and polish', 500000, 1, 50000, 0, 0, 0, 500000, '2026-09-01 09:40:00');
 
 UPDATE invoice SET status='Issued', invoice_serial='1C26TAA', invoice_number='0000004', issued_at='2026-09-01 09:40:00' WHERE id='inv-04';
 
@@ -171,7 +172,7 @@ UPDATE invoice SET
     subtotal        = COALESCE((SELECT SUM(line_total)      FROM invoice_line WHERE invoice_id = invoice.id),0),
     discount_amount = COALESCE((SELECT SUM(discount_amount) FROM invoice_line WHERE invoice_id = invoice.id),0),
     vat_total       = COALESCE((SELECT SUM(vat_amount)      FROM invoice_line WHERE invoice_id = invoice.id),0),
-    total           = COALESCE((SELECT SUM(line_total - discount_amount + vat_amount)
+    total           = COALESCE((SELECT SUM(line_total - discount_amount + CASE vat_included WHEN 1 THEN 0 ELSE vat_amount END)
                                   FROM invoice_line WHERE invoice_id = invoice.id),0);
 
 -- 4. Status follows the money received. Refunds are direction 'Out' and count

@@ -1,8 +1,10 @@
 /**
- * `applyBasisPoints` must agree with the SQL that `invoice_line` enforces:
+ * `applyBasisPoints` and `vatWithin` must agree with the SQL that
+ * `invoice_line` enforces, for VAT on top of a price and inside it:
  *
  * ```sql
- * vat_amount = CAST(ROUND((line_total - discount_amount) * vat_rate / 100.0) AS INTEGER)
+ * vat_amount = CAST(ROUND((line_total - discount_amount) * vat_rate
+ *                         / CASE vat_included WHEN 1 THEN 100.0 + vat_rate ELSE 100.0 END) AS INTEGER)
  * ```
  *
  * A single đồng of disagreement is not a rounding nit — it is an insert the
@@ -16,13 +18,17 @@
 import { Sqlite } from '@kpx/db'
 import { afterAll, describe, expect, it } from 'vitest'
 
-import { applyBasisPoints } from './money.js'
+import { applyBasisPoints, vatWithin } from './money.js'
 
 // Through @kpx/db, which owns the driver — a second copy in this package
 // would put two native modules in the tree (step 3).
 const sqlite = new Sqlite(':memory:')
 const vatInSql = sqlite.prepare(
   'SELECT CAST(ROUND(? * ? / 100.0) AS INTEGER) AS vat',
+)
+
+const vatInsideInSql = sqlite.prepare(
+  'SELECT CAST(ROUND(? * ? / (100.0 + ?)) AS INTEGER) AS vat',
 )
 
 afterAll(() => {
@@ -65,6 +71,15 @@ describe.each(RATES)('VAT at %s', (_label, basisPoints) => {
   it('agrees on credits, which carry VAT the same way', () => {
     for (let amount = -200_000; amount < 0; amount += 997) {
       expect(applyBasisPoints(amount, basisPoints)).toBe(vatFromSql(amount, basisPoints))
+    }
+  })
+})
+
+describe.each(RATES)('VAT at %s inside the price', (_label, basisPoints) => {
+  it('agrees with the schema on charges and credits', () => {
+    const rate = asPercent(basisPoints)
+    for (let amount = -300_000; amount <= 2_000_000; amount += 997) {
+      expect(vatWithin(amount, basisPoints)).toBe((vatInsideInSql.get(amount, rate, rate) as { vat: number }).vat)
     }
   })
 })

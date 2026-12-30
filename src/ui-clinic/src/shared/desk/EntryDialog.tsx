@@ -107,10 +107,11 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
       case 'area': return <Input.TextArea rows={2} />
       case 'number': return <InputNumber min={f.min ?? 1} precision={f.decimals ?? 0} style={{ width: '100%' }} />
       case 'money': return (
-        <InputNumber<number>
+        <InputNumber<string | number>
           min={0} precision={0} style={{ width: '100%' }}
           formatter={(v) => (v === undefined || String(v) === '' ? '' : Number(v).toLocaleString('vi-VN'))}
-          parser={(v) => Number((v ?? '').replace(/\D/g, ''))}
+          // An emptied box is no amount, not 0 đ.
+          parser={(v) => (v ?? '').replace(/\D/g, '')}
         />
       )
       case 'date': return <DatePicker format="DD/MM/YYYY" allowClear={f.optional === true} style={{ width: '100%' }} {...(f.from === undefined ? {} : { minDate: dayjs(f.from) })} {...(f.to === undefined ? {} : { maxDate: dayjs(f.to) })} />
@@ -125,8 +126,8 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
       case 'who': return <Select options={choices(people, f, t('dialog.manager'))} allowClear placeholder={f.required === true ? undefined : t('dialog.none')} />
       case 'check': return <Checkbox>{f.label}</Checkbox>
       case 'own': return f.control
-      case 'choice': return <Choice label={f.label} options={f.options} />
       case 'quick': return <Quick label={f.label} options={f.options} />
+      case 'pick': return <Pick label={f.label} options={f.options} disabled={f.disabled === true} />
       default: return <Input autoComplete="off" />
     }
   }
@@ -143,7 +144,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
     const date = f.kind === 'date' ? 'YYYY-MM-DD' : f.kind === 'time' ? 'HH:mm' : undefined
     return (
       <Form.Item
-        key={f.name} name={f.name} label={label} className={f.half === true || who ? undefined : 'k-wide'} initialValue={values[f.name] ?? startValue(f, people)}
+        key={f.name} name={f.name} label={label} className={f.half === true || who ? undefined : 'k-wide'} extra={f.hint === undefined ? undefined : <span className={f.warns === true ? 'k-hint k-ask' : 'k-hint'}>{f.hint}</span>} initialValue={values[f.name] ?? startValue(f, people)}
         rules={f.optional === true || (f.kind === 'who' && f.required !== true) || f.kind === 'check' || f.kind === 'own' ? [] : [{ required: true, message: t('dialog.required'), ...(['text', 'area', 'quick'].includes(f.kind) ? { whitespace: true } : {}) }]}
         {...(f.kind === 'check' ? { valuePropName: 'checked' } : f.kind === 'quick' ? { validateTrigger: 'onBlur' } : {})}
         {...(f.kind === 'many' ? { getValueProps: (v: Values[string]) => ({ value: list(v) }), normalize: (v: string[]) => v.join() } : {})}
@@ -165,7 +166,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
       open title={spec.title} onCancel={close} width={520} className="k-dialog" destroyOnHidden
       footer={[
         <Button key="close" onClick={close}>{t('dialog.close')}</Button>,
-        ...(spec.others ?? []).map((o) => <Button key={o.label} danger onClick={() => { close(); o.run() }}>{o.label}</Button>),
+        ...(spec.others ?? []).map((o) => <Button key={o.label} danger={o.danger !== false} onClick={() => { close(); o.run() }}>{o.label}</Button>),
         ...(spec.submit === undefined ? [] : [
           <Button key="ok" type="primary" danger={spec.danger === true} loading={saving} onClick={() => form.submit()}>{spec.ok ?? t('save')}</Button>,
         ]),
@@ -196,10 +197,10 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
   )
 }
 
-function Choice({ label, options, value, onChange }: { label: string; options: Extract<Field, { kind: 'choice' }>['options']; value?: string; onChange?: (value: string) => void }) {
+function Pick({ label, options, disabled, value, onChange }: { label: string; options: Extract<Field, { kind: 'pick' }>['options']; disabled: boolean; value?: string; onChange?: (value: string) => void }) {
   return (
     <div className="k-seg" role="group" aria-label={label}>
-      {options.map((o) => <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange?.(o.value)}>{o.role !== undefined && <Stamp role={o.role} />}{o.label}</button>)}
+      {options.map((o) => <button key={o.value} type="button" disabled={disabled} aria-pressed={value === o.value} onClick={() => onChange?.(o.value)}>{o.role !== undefined && <Stamp role={o.role} />}{o.label}</button>)}
     </div>
   )
 }

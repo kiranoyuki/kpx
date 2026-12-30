@@ -12,11 +12,14 @@ import type { Transactor, Tx } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import { multiply, type Vnd } from '../../shared/money.js'
 import { clinicDateOf, instantOfStored } from '../../shared/time.js'
+import { vietnameseName } from '../services/domain/names.js'
+import { resolveUnitPrice } from '../services/domain/prices.js'
+import { groups, pricesFor } from '../services/services.repository.js'
 import { canonicalStamp, nextStatuses, type ProcedureStatus } from './domain/decision-chain.js'
 import { nextPlanStatuses, type PlanStatus } from './domain/plan-chain.js'
 import { nextStep, progressOf, standing, type NextStep, type PlanProgress, type SummaryItem } from './domain/plan-summary.js'
-import { quantityFor, resolveUnitPrice, type PricingBasis } from './domain/quote.js'
-import { allergiesOf, itemsOfPlans, nextVisitsOf, openSessionsOf, planSteps, type NextVisitRow, type PlanItemRow } from './plan-reads.repository.js'
+import { quantityFor, type PricingBasis } from './domain/quote.js'
+import { allergiesOf, itemsOfPlans, nextVisitsOf, openSessionsOf, planSteps, vatAddedOn, type NextVisitRow, type PlanItemRow } from './plan-reads.repository.js'
 import {
   allPlans,
   getPlan,
@@ -26,7 +29,6 @@ import {
   listMaterials,
   listServices,
   plansForPerson,
-  pricesFor,
   teethFor,
   trailOf,
   type PlanRow,
@@ -92,29 +94,23 @@ interface PricedItem extends SummaryItem {
 function pricedItems(t: Tx, planIds: readonly string[], today: string): Map<string, PricedItem[]> {
   const rows = itemsOfPlans(t, planIds)
   const ids = rows.map((r) => r.id)
-  const prices = ids.length === 0 ? [] : pricesFor(t, [...new Set(rows.map((r) => r.service_category_id))])
+  const prices = pricesFor(t, [...new Set(rows.map((r) => r.service_category_id))])
   const teeth = ids.length === 0 ? [] : teethFor(t, ids)
   const visits = nextVisitsOf(t, ids, today)
+  const vatAdded = vatAddedOn(t, ids)
   const byPlan = new Map<string, PricedItem[]>(planIds.map((id) => [id, []]))
   for (const row of rows) {
     const own = teeth.filter((x) => x.procedure_id === row.id).map((x) => ({ toothCode: x.tooth_code, surfaces: x.surfaces, role: x.role }))
     const { quantity, assumed } = quantityFor(row.pricing_basis as PricingBasis, own, row.quantity)
-    const listed = prices.filter((p) => p.service_category_id === row.service_category_id)
-      .map((p) => ({ materialOptionId: p.material_option_id, unitPriceVnd: p.unit_price, effectiveFrom: p.effective_from }))
+    const listed = prices.filter((p) => p.serviceId === row.service_category_id)
     const unitPriceVnd = row.remedy_for_failure_id !== null ? 0 : (row.unit_price ?? resolveUnitPrice(listed, row.material_option_id, today) ?? null)
     const nextVisit = visits.find((v) => v.procedure_id === row.id) ?? null
     byPlan.get(row.plan_id)?.push({
       id: row.id, name: row.service, status: row.status, row, unitPriceVnd, quantity, quantityAssumed: assumed, teeth: own,
-      priceVnd: unitPriceVnd === null ? null : multiply(unitPriceVnd, quantity), nextVisit, nextVisitAt: nextVisit?.scheduled_at ?? null,
+      priceVnd: unitPriceVnd === null ? null : multiply(unitPriceVnd, quantity), vatAddedVnd: vatAdded.get(row.id) ?? 0, nextVisit, nextVisitAt: nextVisit?.scheduled_at ?? null,
     })
   }
   return byPlan
-}
-
-/** The clinic's own Vietnamese name for a service opens its description: "Niềng răng — …". */
-export function vietnameseName(description: string | null): string | null {
-  const name = description?.split(' — ')[0]?.trim()
-  return name === undefined || name === '' || name === description ? null : name
 }
 
 function toBoard(plan: PlanRow, items: readonly PricedItem[]): PlanBoardEntry {
@@ -168,6 +164,8 @@ export interface PlanProcedure {
   /** Priced per tooth or surface and none is noted yet, so one is assumed. */
   quantityAssumed: boolean
   priceVnd: number | null
+  /** What an invoice from before 2026-12-28 put on top of it. 0 on any other: there the VAT is in the price. */
+  vatAddedVnd: number
   doctorNote: string | null
   completedDate: string | null
   nextVisit: { id: string; date: string; time: string; durationMinutes: number; chairId: string | null; chair: string | null; doctorId: string; doctorName: string } | null
@@ -212,7 +210,7 @@ export function getPlanDetail(tx: Transactor, clock: Clock, planId: string): Pla
           isSpecial: row.is_special === 1, isFree: row.remedy_for_failure_id !== null,
           status: row.status as ProcedureStatus, plannedSessions: row.planned_sessions, sessionsDone: Number(row.sessions_done),
           openSession: session === undefined ? null : { id: session.id, performedBy: session.performed_by, assistantId: session.assistant_id },
-          teeth: item.teeth, unitPriceVnd: item.unitPriceVnd, quantity: item.quantity, quantityAssumed: item.quantityAssumed, priceVnd: item.priceVnd,
+          teeth: item.teeth, unitPriceVnd: item.unitPriceVnd, quantity: item.quantity, quantityAssumed: item.quantityAssumed, priceVnd: item.priceVnd, vatAddedVnd: item.vatAddedVnd,
           doctorNote: row.doctor_note, completedDate: row.completed_date,
           nextVisit: nextVisit === null ? null : {
             id: nextVisit.id, date: nextVisit.scheduled_at.slice(0, 10), time: nextVisit.scheduled_at.slice(11, 16), durationMinutes: nextVisit.duration_minutes,
@@ -226,6 +224,8 @@ export function getPlanDetail(tx: Transactor, clock: Clock, planId: string): Pla
 }
 
 export interface PlanningOptions {
+  /** In the clinic's order; one can be empty. */
+  groups: Array<{ id: string; name: string }>
   services: Array<{
     id: string
     name: string
@@ -235,6 +235,7 @@ export interface PlanningOptions {
     isSpecial: boolean
     /** The clinic's number for it; null on KPX's own. */
     code: string | null
+    /** Which of the groups it is filed in. */
     group: string | null
     /** What it is usually for (`condition_type.usual_work`), the cavity a filling is for, and the only teeth it suits. */
     usualWork: string | null
@@ -262,12 +263,9 @@ export function getPlanningOptions(tx: Transactor, clock: Clock): PlanningOption
     const services = listServices(t)
     const prices = pricesFor(t, services.map((s) => s.id))
     const priceOf = (serviceId: string, materialId: string | null): number | null =>
-      resolveUnitPrice(
-        prices.filter((p) => p.service_category_id === serviceId)
-          .map((p) => ({ materialOptionId: p.material_option_id, unitPriceVnd: p.unit_price, effectiveFrom: p.effective_from })),
-        materialId, today,
-      ) ?? null
+      resolveUnitPrice(prices.filter((p) => p.serviceId === serviceId), materialId, today) ?? null
     return {
+    groups: groups(t),
     services: services.map((row) => ({
       nameVi: vietnameseName(row.description),
       unitPriceVnd: priceOf(row.id, null),

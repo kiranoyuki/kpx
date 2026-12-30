@@ -34,6 +34,77 @@ number was never shown. Quản lý could not change their own details.
 
 ---
 
+## 2026-12-28 — The clinic adds and changes its own services and groups
+
+**Was.** The 294 services and their thirteen groups came with KPX. A new one, or another name, was a change of the
+program.
+
+**Now.** Quản lý does it on "Bảng giá", as the owner asked on the mockup:
+
+- **Any service can be changed**, those of the clinic's own list too: its name, number and group, what finished work
+  leaves on the tooth chart, and whether choosing it needs a reason. A plan shows the new name; an invoice keeps the
+  words it was made with.
+- **How a service is counted is settled once a patient has it.** Until then it can change. The clinic chooses one
+  thing, "Tính theo", and what the price is multiplied by follows (`services/domain/charging.ts`).
+- **"Ngừng dùng" takes a service out of the choice, not out of a plan.** It cannot be given to anyone new. Who has it
+  keeps it, and it is invoiced as before, also when the item moves to another tooth. "Dùng lại" puts it back.
+- **"Xoá" is for a mistake**: a service added here that no patient has had, or an empty group. Nothing is erased. It
+  leaves the list and gives up its number, and what it cost and what was changed stay as they were written.
+- **A new service** goes last in its group, has 10% VAT, is not suggested for a condition by itself, and is not on the
+  patients' site. Two services may share a name, two groups may not.
+
+**Consequences.** `service_group` is a table, and `service_change` keeps what was changed on a service or a group, by
+whom and when. Group names come from the API, in Vietnamese only, like the services.
+`db/upgrades/2026-12-28-service-groups.sql` brings a database already in use there, after the one for the price list.
+
+---
+
+## 2026-12-28 — The clinic keeps its own price list ("Bảng giá")
+
+**Was.** The 293 services in use had no price except Khám và tư vấn, and a price could only be put in by hand in the
+database. Any service with a price was shown on the patients' own site.
+
+**Now.** Quản lý types the prices in KPX. The owner chose from a mockup:
+
+- **A price is never rewritten.** A new one is a new row that says from which day it counts, who typed it and when.
+  Of two for the same day the one typed last counts, which is how a slip is put right. A day that has passed is
+  refused.
+- **A price that has not started can be taken back.** That is a row as well, and says the day has no price of its own.
+  Whatever is in force before it goes on, also when it is changed in the meantime.
+- **A new price counts for everything not on an invoice yet**, also for what a patient has already agreed to. An
+  invoice keeps the price it was made with.
+- **Patients see only Khám và tư vấn, as before.** A service is on their site because it is marked for them
+  (`service_category.shown_to_patients`), not because it has a price. The same goes for what they can ask for.
+
+**Consequences.** `price_list` gains `set_at` and `taken_back`; the prices from before have no time and come before any
+typed for the same day. `db/upgrades/2026-12-28-price-list.sql` brings a database already in use there. Which price is
+in force is decided in one place, `services/domain/prices.ts`, for the price list, a plan and an invoice alike.
+
+---
+
+## 2026-12-28 — Prices include VAT
+
+**Was.** A price was before VAT, and 10% came on top on the invoice: 500.000 was 550.000 to pay. A plan said
+"chưa gồm VAT".
+
+**Now.** The owner's answer, given with the mockup of "Bảng giá": VAT is already in the price. 500.000 is what the
+patient pays, and 45.455 of it is VAT.
+
+- **On an invoice** VAT is the part of each line, after its discount, that is tax: at 10%, one eleventh. A discount
+  comes off what the patient pays, so 100.000 off is 100.000 less.
+- **Invoices from before keep every figure**, and are credited the way they were charged. `invoice.vat_included` and
+  the same on each line say which kind it is, and both kinds are still checked by the database. The number cannot be
+  derived instead: at 10% no whole amount before VAT comes to exactly 50.000.
+- **What work is worth to the staff who did it** is its price without the VAT, as it was. Prices that used to have VAT
+  added now have it inside, so on the same number the commission is one eleventh less. Nobody earns on a tax; to be
+  confirmed with the owner.
+
+**Consequences.** Supersedes how the ruling of 2026-12-17 was applied (the rate stays 10%).
+`db/upgrades/2026-12-28-vat-included.sql` brings a database already in use there: issued invoices as they are, open
+drafts by the new rule. The figures in the tests of billing and of the desk quote (TT04) moved with it.
+
+---
+
 ## 2026-12-28 — "Bệnh nhân" opens on who is in the clinic
 
 **Was.** The page opened on "Mọi bệnh nhân", and "Đang ở phòng khám" had to be pressed each time.

@@ -5,7 +5,7 @@ import type { APIRequestContext } from '@playwright/test'
 /**
  * S10 (slice-plan demo): collect before the chair, item by item. A new
  * walk-in with an up-front plan — a consultation and a scale & polish,
- * accepted, billed and issued (770.000 ₫ with VAT) — is set up through the
+ * accepted, billed and issued (700.000 ₫ with VAT) — is set up through the
  * API, since the dev DB persists between runs. The desk then takes a deposit,
  * applies it to one item, and collects the rest before the chair; the visit's
  * balance drops by exactly what was collected.
@@ -42,7 +42,7 @@ test('collect before the chair: a deposit applied to one item, the rest collecte
 
   await page.goto(`/collect/${visitId}`)
   await expect(page.getByRole('heading', { name: /^Collect — Thu Trước/ })).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByLabel('Due now')).toContainText('770.000 ₫')
+  await expect(page.getByLabel('Due now')).toContainText('700.000 ₫')
 
   const deposits = page.locator('.ant-card').filter({ has: page.getByRole('heading', { name: 'Deposits' }) })
   await deposits.getByLabel('Amount').fill('300000')
@@ -58,11 +58,11 @@ test('collect before the chair: a deposit applied to one item, the rest collecte
   await dialog.getByLabel('Amount').fill('300000')
   await dialog.getByRole('button', { name: 'Apply' }).click()
   await expect(page.getByText('Applied 300.000 ₫.')).toBeVisible()
-  await expect(page.getByLabel('Due now')).toContainText('470.000 ₫')
+  await expect(page.getByLabel('Due now')).toContainText('400.000 ₫')
 
   const before = await balance()
   await page.getByRole('button', { name: 'Collect', exact: true }).click()
-  await expect(page.getByText(/^Collected 470\.000 ₫ before the chair — receipt .*, invoice Paid\.$/)).toBeVisible()
+  await expect(page.getByText(/^Collected 400\.000 ₫ before the chair — receipt .*, invoice Paid\.$/)).toBeVisible()
   await expect(page.getByText('Nothing is owed.')).toBeVisible()
-  expect(before - (await balance())).toBe(470_000)
+  expect(before - (await balance())).toBe(400_000)
 })

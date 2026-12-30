@@ -123,3 +123,20 @@ describe('the plans of who is in the clinic', () => {
     expect((await list(t)).plans.find((p: any) => p.id === 'tp-03').lane).toBeNull()
   })
 })
+
+describe('what a plan is worth', () => {
+  const worth = async (t: ManagerApi) => {
+    const [, plan] = await t.get('/plans/tp-05')
+    return [plan.valueVnd, plan.procedures.map((p: any) => [p.priceVnd, p.vatAddedVnd])]
+  }
+
+  it('has the VAT an invoice from before put on top, until that is credited', async () => {
+    const t = api()
+    // inv-04: whitening at 3.000.000 with 270.000 VAT on top, and a scaling without VAT.
+    expect(await worth(t)).toEqual([3_770_000, [[3_000_000, 270_000], [500_000, 0]]])
+    expect((await t.get('/plans'))[1].plans.find((p: any) => p.id === 'tp-05').valueVnd).toBe(3_770_000)
+
+    expect((await t.post('/invoices/inv-04/credits', { lineId: 'il-05', reason: 'Charged by mistake' }))[0]).toBe(201)
+    expect(await worth(t)).toEqual([3_500_000, [[3_000_000, 0], [500_000, 0]]])
+  })
+})

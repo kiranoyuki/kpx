@@ -3,13 +3,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { toInstant } from '../../../shared/time.js'
-import { depositRemaining, lineCharge, lineOutstanding, timingAgrees } from './funding.js'
+import { depositRemaining, lineOutstanding, timingAgrees } from './funding.js'
 
 describe('funding', () => {
-  it('a line is owed its gross, less its discount, plus its VAT', () => {
-    expect(lineCharge({ lineTotalVnd: 3_000_000, discountVnd: 300_000, vatVnd: 270_000 })).toBe(2_970_000)
-  })
-
   it.each([
     ['nothing paid', { chargeVnd: 3_000_000, paidVnd: 0, depositVnd: 0 }, 10_000_000, 3_000_000],
     ['deposit applied', { chargeVnd: 3_000_000, paidVnd: 0, depositVnd: 1_000_000 }, 10_000_000, 2_000_000],
