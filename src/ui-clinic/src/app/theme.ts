@@ -22,4 +22,5 @@ export const CLINIC_THEME: ThemeConfig = {
     fontSizeSM: 12.5,
     fontFamily: '"Inter Variable", "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", sans-serif',
   },
+  components: { Segmented: { trackBg: '#eceef2' } },
 }

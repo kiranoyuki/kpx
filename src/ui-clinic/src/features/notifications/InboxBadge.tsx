@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Badge } from 'antd'
 import { Link } from 'react-router-dom'
 
+import { Icon } from '../../shared/components/Icon'
 import { useT } from '../../shared/i18n/messages'
 import { notificationsApi } from './api'
 import { notificationMessages } from './messages'
@@ -13,8 +14,8 @@ export function InboxBadge() {
   const inbox = useQuery({ queryKey: ['inbox'], queryFn: notificationsApi.inbox, refetchInterval: 30_000 })
   const count = typeof inbox.data?.unread === 'number' ? inbox.data.unread : 0
   return (
-    <Link to="/inbox" aria-label={t('header.aria', { count })} data-testid="inbox-badge">
-      {t('title')} <Badge count={count} size="small" />
+    <Link to="/inbox" className="k-iconbtn" aria-label={t('header.aria', { count })} title={t('title')} data-testid="inbox-badge">
+      <Badge count={count} size="small"><Icon name="mail" /></Badge>
     </Link>
   )
 }
