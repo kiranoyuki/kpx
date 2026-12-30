@@ -1,4 +1,4 @@
-/** The shell: the menu at the side, and along the top the language, the inbox, the role and the way out. */
+/** The shell: the menu at the side, and along the top the search, the inbox, the language, the role and the way out. */
 
 import { Button } from 'antd'
 import { useState } from 'react'
@@ -15,6 +15,7 @@ import { useT } from '../shared/i18n/messages'
 import { patientSite } from '../shared/patientSite'
 import { RolePicker } from '../shared/role/RolePicker'
 import { canOpen, homeOf, useViewRole } from '../shared/role/viewRole'
+import { FindAnything } from './FindAnything'
 import { shellMessages } from './messages'
 import { SideMenu } from './SideMenu'
 
@@ -58,6 +59,7 @@ function TopBar() {
   return (
     <header className="k-bar">
       <i className="k-logo" aria-hidden="true"><Icon name="tooth" /></i>
+      {canOpen(role, '/patients') && <FindAnything />}
       <HealthWidget />
       {role === 'Manager' && <InboxBadge />}
       <button type="button" className="k-iconbtn k-mebtn" aria-expanded={open} aria-label={t('account')} onClick={() => setOpen(!open)}><Icon name="account" /></button>
