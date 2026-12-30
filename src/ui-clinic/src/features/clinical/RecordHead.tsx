@@ -21,7 +21,7 @@ export function RecordRow({ chart, onNew }: { chart: PatientChart; onNew: () => 
           </Link>
         ))}
       </nav>
-      <Button type={chart.away === null ? 'default' : 'primary'} onClick={onNew}>{t('newRecord')}</Button>
+      <button type="button" className={chart.away === null ? undefined : 'k-due'} onClick={onNew}><span aria-hidden="true">+</span>{t('newRecord')}</button>
     </div>
   )
 }

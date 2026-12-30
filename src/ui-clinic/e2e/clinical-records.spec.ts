@@ -181,6 +181,12 @@ test('a second record on the same day is not offered', async ({ page }) => {
   const { id } = await patient(page)
   await page.goto(`/patients/${id}/record`)
   await expect(main(page)).not.toContainText('The patient is back.')
+
+  // Beside the record, not at the far end of the row.
+  const [record, add] = [await records(page).boundingBox(), await button(page, 'New record').boundingBox()]
+  if (record === null || add === null) throw new Error('The record or the button is not on the page')
+  expect(add.x - (record.x + record.width)).toBeLessThan(20)
+  expect(add.y).toBe(record.y)
   await button(page, 'New record').click()
   await expect(page.getByText(/^Record \d\d\/\d{4} was opened today\./)).toBeVisible()
   await expect(dialog(page)).toHaveCount(0)
