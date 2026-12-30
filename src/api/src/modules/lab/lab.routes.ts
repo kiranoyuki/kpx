@@ -6,9 +6,13 @@ import { attributedTo, loginOf } from '../../platform/auth/attribution.js'
 import { routeGroup } from '../../platform/auth/permissions.js'
 import { idParam } from '../../platform/http/fields.js'
 import { parseRequest } from '../../platform/http/request.js'
+import { cancelOrder } from './cancel-order.js'
+import { changeOrder } from './change-order.js'
+import { fitWork } from './fit-work.js'
 import { getLabOrders, getLabs } from './get-lab-orders.js'
-import { receiveBody, sendWorkBody, toSendWork } from './lab.http.js'
+import { cancelBody, changeOrderBody, fitBody, receiveBody, sendAgainBody, sendWorkBody, toChangeOrder, toSendWork } from './lab.http.js'
 import { receiveWork } from './receive-work.js'
+import { sendAgain } from './send-again.js'
 import { sendWork } from './send-work.js'
 
 export const labRoutes = routeGroup('lab', async (app: FastifyInstance) => {
@@ -20,4 +24,8 @@ export const labRoutes = routeGroup('lab', async (app: FastifyInstance) => {
 
   app.post('/lab-orders', async (request, reply) => reply.status(201).send(sendWork({ input: toSendWork(parseRequest(sendWorkBody, request.body)), ...deps(request) })))
   app.post('/lab-orders/:id/receive', async (request) => receiveWork({ input: { orderId: idOf(request), ...parseRequest(receiveBody, request.body) }, ...deps(request) }))
+  app.post('/lab-orders/:id/send-again', async (request) => sendAgain({ input: { orderId: idOf(request), ...parseRequest(sendAgainBody, request.body) }, ...deps(request) }))
+  app.post('/lab-orders/:id/fit', async (request) => fitWork({ input: { orderId: idOf(request), ...parseRequest(fitBody, request.body) }, ...deps(request) }))
+  app.post('/lab-orders/:id/change', async (request) => changeOrder({ input: toChangeOrder(idOf(request), parseRequest(changeOrderBody, request.body)), ...deps(request) }))
+  app.post('/lab-orders/:id/cancel', async (request) => cancelOrder({ input: { orderId: idOf(request), ...parseRequest(cancelBody, request.body) }, ...deps(request) }))
 })

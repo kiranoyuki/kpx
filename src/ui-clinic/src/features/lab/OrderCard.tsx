@@ -14,12 +14,19 @@ export function OrderButtons({ order }: { order: LabOrder }) {
   const t = useT(labMessages)
   const forms = useLabForms()
   if (order.state === 'Late' || order.state === 'Out') return <Button type={order.state === 'Late' ? 'primary' : 'default'} onClick={() => forms.receive(order)}>{t('receive')}</Button>
-  return null
+  if (order.state === 'Cancelled') return null
+  return (
+    <>
+      {order.planStatus !== 'Cancelled' && <Button onClick={() => forms.sendAgain(order)}>{t('again')}</Button>}
+      {order.state === 'Back' && <Button type="primary" onClick={() => forms.fit(order)}>{t('fit')}</Button>}
+    </>
+  )
 }
 
 export function OrderCard({ order }: { order: LabOrder }) {
   const t = useT(labMessages)
   const words = useLabWords()
+  const forms = useLabForms()
   const seesMoney = useSeesMoney()
   return (
     <article className="k-order" data-testid="lab-order">
@@ -30,10 +37,14 @@ export function OrderCard({ order }: { order: LabOrder }) {
             <span className={`k-st k-lab${order.state}`}>{words.state(order)}</span>
             <span>{order.lab.name}</span>
             {order.shade !== null && <span>{t('shade', { shade: order.shade })}</span>}
-            {seesMoney && (order.costMissing ? <span className="k-flag">{t('noCost')}</span> : <span className="k-num">{t('costIs', { amount: money(order.costVnd) })}</span>)}
+            {seesMoney && order.state !== 'Cancelled' && (order.costMissing ? <span className="k-flag">{t('noCost')}</span> : <span className="k-num">{t('costIs', { amount: money(order.costVnd) })}</span>)}
           </div>
+          {order.cancelReason !== null && <div className="k-sub">{t('cancelledFor', { reason: order.cancelReason })}</div>}
         </div>
-        <div className="k-row"><OrderButtons order={order} /></div>
+        <div className="k-row">
+          <OrderButtons order={order} />
+          {order.state !== 'Cancelled' && <button type="button" className="k-link" aria-label={t('changeOf', { work: words.work(order) })} onClick={() => void forms.change(order)}>{t('change')}</button>}
+        </div>
       </div>
       <div className="k-scroll">
         <table className="k-trips">

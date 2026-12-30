@@ -12,7 +12,8 @@ export const ledgerMessages = defineMessages({
     CheckIn: 'Checked in: {subject}', 'Handover.ToChair': 'Seated at {detail}', 'Handover.ToDesk': 'Sent to the desk', CheckOut: 'Visit finished: {subject}',
     'Stock.Restocked': 'Received {n} {unit} of {subject}', 'Stock.Consumed': 'Used {n} {unit} of {subject}', 'Stock.Expired': 'Wrote off {n} {unit} of {subject}', 'Stock.Adjusted': 'Adjusted {subject} by {n} {unit}',
     'Contact.Reached': 'Called: {subject}', 'Contact.NoAnswer': 'Called, no answer: {subject}', 'Contact.CallbackRequested': 'Called, call back later: {subject}', 'Contact.other': 'Contacted: {subject}', visit: 'appointment',
-    'Lab.Sent': 'Sent to {detail}: {subject}', 'Lab.Returned': 'Received from {detail}: {subject}',
+    'Lab.Sent': 'Sent to {detail}: {subject}', 'Lab.Returned': 'Received from {detail}: {subject}', 'Lab.TryIn': 'Tried in, sent back to {detail}: {subject}', 'Lab.LabFault': "Sent back to {detail} to redo, the lab's mistake: {subject}", 'Lab.ClinicFault': "Sent back to {detail} to redo, the clinic's mistake: {subject}",
+    'Lab.Fitted': 'Fitted {subject}', 'Lab.Cancelled': 'Cancelled the order at {detail}: {subject}', 'Lab.LabChanged': 'Moved to {detail}: {subject}', 'Lab.ShadeChanged': 'Shade is now {detail}: {subject}', 'Lab.noShade': 'Shade taken off: {subject}', 'Lab.DueChanged': 'The lab now delivers on {slot}: {subject}', 'Lab.CostChanged': 'Lab cost is {amount}: {subject}', 'Lab.noCost': 'Lab cost taken off: {subject}',
   },
   vi: {
     title: 'Sổ ghi nhận', sub: 'Mỗi dòng ghi người đã làm việc đó. Quản lý là người nhập tất cả.', everything: 'Tất cả', everyone: 'Tất cả mọi người', byPerson: 'Lọc theo người', none: 'Chưa có gì.', more: 'Xem thêm {n} dòng', older: 'Xem thêm', noMatch: 'Không có dòng nào khớp. Thử bỏ bớt bộ lọc.',
@@ -25,6 +26,7 @@ export const ledgerMessages = defineMessages({
     CheckIn: 'Tiếp nhận: {subject}', 'Handover.ToChair': 'Mời lên {detail}', 'Handover.ToDesk': 'Chuyển ra quầy', CheckOut: 'Kết thúc lượt khám: {subject}',
     'Stock.Restocked': 'Nhập {n} {unit} {subject}', 'Stock.Consumed': 'Xuất {n} {unit} {subject}', 'Stock.Expired': 'Huỷ {n} {unit} {subject}', 'Stock.Adjusted': 'Điều chỉnh {subject}: {n} {unit}',
     'Contact.Reached': 'Đã gọi: {subject}', 'Contact.NoAnswer': 'Gọi không nghe máy: {subject}', 'Contact.CallbackRequested': 'Hẹn gọi lại: {subject}', 'Contact.other': 'Đã liên hệ: {subject}', visit: 'khám',
-    'Lab.Sent': 'Gửi {detail}: {subject}', 'Lab.Returned': 'Nhận từ {detail}: {subject}',
+    'Lab.Sent': 'Gửi {detail}: {subject}', 'Lab.Returned': 'Nhận từ {detail}: {subject}', 'Lab.TryIn': 'Thử xong, gửi lại {detail}: {subject}', 'Lab.LabFault': 'Gửi {detail} làm lại, lỗi của labo: {subject}', 'Lab.ClinicFault': 'Gửi {detail} làm lại, lỗi của phòng khám: {subject}',
+    'Lab.Fitted': 'Đã gắn {subject}', 'Lab.Cancelled': 'Huỷ phiếu ở {detail}: {subject}', 'Lab.LabChanged': 'Đổi labo sang {detail}: {subject}', 'Lab.ShadeChanged': 'Đổi màu răng sang {detail}: {subject}', 'Lab.noShade': 'Bỏ màu răng: {subject}', 'Lab.DueChanged': 'Labo hẹn giao lại {slot}: {subject}', 'Lab.CostChanged': 'Ghi chi phí labo {amount}: {subject}', 'Lab.noCost': 'Bỏ chi phí labo: {subject}',
   },
 })

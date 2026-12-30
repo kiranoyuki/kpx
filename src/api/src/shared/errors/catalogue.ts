@@ -403,6 +403,8 @@ export const CATALOGUE = {
   LAB_ITEM_ALREADY_SENT: { rule: null, en: 'one of these services is already on a lab order that is still open', vi: 'có dịch vụ đang nằm trên một phiếu labo chưa xong' },
   /** The button pressed was for a step the order has left */
   LAB_ORDER_MOVED_ON: { rule: null, en: 'this lab order has changed since the page was opened; look at the page again', vi: 'phiếu labo này đã thay đổi từ lúc mở trang; hãy xem lại trang' },
+  /** Going on after a try-in is part of the first cost, and a labo mends its own mistake for nothing */
+  LAB_REDO_FREE: { rule: null, en: "only work redone for the clinic's own mistake can cost more", vi: 'chỉ khi làm lại do lỗi của phòng khám mới có thêm chi phí' },
   LAB_DAY_AFTER_TODAY: { rule: null, en: 'this day is still to come', vi: 'ngày này chưa tới' },
   LAB_DAY_TOO_EARLY: { rule: null, en: 'this day is before the last step of the order', vi: 'ngày này sớm hơn bước trước của phiếu' },
   LAB_DUE_BEFORE_SENT: { rule: null, en: 'the lab cannot deliver before the work is sent', vi: 'ngày hẹn giao phải từ ngày gửi trở đi' },

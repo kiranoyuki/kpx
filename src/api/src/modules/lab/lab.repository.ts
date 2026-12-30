@@ -21,6 +21,7 @@ export interface OrderRow {
   plan_status: string
   person_id: string
   patient: string
+  doctor_user_id: string
   lab_id: string
   lab: string
   lab_phone: string | null
@@ -43,7 +44,8 @@ export function ordersWhere(tx: Tx, { orderId, planId }: OrderFilter): OrderRow[
     .innerJoin('treatment_plan as tp', 'tp.id', 'o.treatment_plan_id')
     .innerJoin('patient_profile as pp', 'pp.id', 'tp.patient_id')
     .innerJoin('app_user as pu', 'pu.id', 'pp.user_id')
-    .select(['o.id as id', 'tp.id as plan_id', 'tp.title as plan', 'tp.status as plan_status', 'pp.user_id as person_id', 'pu.full_name as patient'])
+    .innerJoin('staff_profile as sd', 'sd.id', 'tp.doctor_id')
+    .select(['o.id as id', 'tp.id as plan_id', 'tp.title as plan', 'tp.status as plan_status', 'pp.user_id as person_id', 'pu.full_name as patient', 'sd.user_id as doctor_user_id'])
     .select(['l.id as lab_id', 'l.name as lab', 'l.phone as lab_phone', 'o.shade as shade'])
     .select(['o.fitted_on as fitted_on', 'o.cancelled_at as cancelled_at', 'o.cancel_reason as cancel_reason'])
   if (orderId !== undefined) q = q.where('o.id', '=', orderId)
@@ -103,6 +105,11 @@ export function insertOrder(tx: Tx, o: { id: string; planId: string; labId: stri
   tx.run(tx.qb.insertInto('lab_order_item').values(o.procedureIds.map((id) => ({ lab_order_id: o.id, procedure_id: id }))))
 }
 
+export type OrderColumns = Partial<{ lab_id: string; shade: string | null; fitted_on: string | null; cancelled_at: string; cancel_reason: string }>
+export function updateOrder(tx: Tx, id: string, set: OrderColumns): void {
+  tx.run(tx.qb.updateTable('lab_order').set(set).where('id', '=', id))
+}
+
 export interface NewTrip {
   id: string
   orderId: string
@@ -128,9 +135,12 @@ export function updateTrip(tx: Tx, id: string, set: TripColumns): void {
 export interface NewOrderEvent {
   id: string
   orderId: string
-  event: 'Sent' | 'Returned'
+  event: 'Sent' | 'Returned' | 'Fitted' | 'LabChanged' | 'ShadeChanged' | 'DueChanged' | 'CostChanged' | 'Cancelled'
   tripNumber: number
   labId: string
+  /** What a correction changed. */
+  was?: string | null
+  now?: string | null
   doneBy: string
   recordedBy: string
   at: string
@@ -138,7 +148,7 @@ export interface NewOrderEvent {
 
 export function insertOrderEvent(tx: Tx, e: NewOrderEvent): void {
   tx.run(tx.qb.insertInto('lab_order_event').values({
-    id: e.id, lab_order_id: e.orderId, event: e.event, trip_number: e.tripNumber, lab_id: e.labId,
+    id: e.id, lab_order_id: e.orderId, event: e.event, trip_number: e.tripNumber, lab_id: e.labId, was: e.was ?? null, now: e.now ?? null,
     done_by: e.doneBy, recorded_by: e.recordedBy, recorded_at: e.at,
   }))
 }

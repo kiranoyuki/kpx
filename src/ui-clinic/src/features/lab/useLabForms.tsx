@@ -1,17 +1,20 @@
 /** What can be recorded about work at a labo. Each opens the entry dialog and posts one command. */
 
 import { read, send, type PlanPageData } from '../../shared/desk/api'
-import { list, text, useAsk, type Field } from '../../shared/desk/entry'
+import { list, text, useAsk, type Field, type Values } from '../../shared/desk/entry'
 import { dayOf, todayHere } from '../../shared/desk/format'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
-import { isOpenOrder, lastTrip, type Lab, type LabOrder } from './api'
+import { isOpenOrder, lastTrip, mayCost, type Lab, type LabOrder } from './api'
 import { labMessages } from './messages'
 import { useLabWords } from './useLabWords'
 
 /** What the list of labos holds for one that is not in it yet. */
 const NEW = 'new'
 const DONE = ['Completed', 'Declined', 'Skipped']
+const AGAIN = ['TryIn', 'LabFault', 'ClinicFault'] as const
+/** What was typed, with the labo said the one way the API takes it. */
+const withLab = ({ labId, ...v }: Values) => ({ ...v, ...(labId === NEW ? {} : { labId }) })
 
 export function useLabForms() {
   const t = useT(labMessages)
@@ -20,15 +23,20 @@ export function useLabForms() {
   const seesMoney = useSeesMoney()
 
   /** The labos there are, or the name of a new one. */
-  const labFields = (labs: readonly Lab[], chosen: string | undefined, value?: string): Field[] => [
-    { kind: 'select', name: 'labId', label: t('lab'), half: true, blank: t('chooseLab'), value: value ?? (labs.length === 0 ? NEW : undefined), options: [...labs.map((l) => ({ value: l.id, label: l.name })), { value: NEW, label: t('newLab') }] },
-    { kind: 'text', name: 'shade', label: t('shadeField'), half: true, optional: true },
+  const labFields = (labs: readonly Lab[], chosen: string | undefined, now?: LabOrder): Field[] => [
+    { kind: 'select', name: 'labId', label: t('lab'), half: true, blank: t('chooseLab'), value: now?.lab.id ?? (labs.length === 0 ? NEW : undefined), options: [...labs.map((l) => ({ value: l.id, label: l.name })), { value: NEW, label: t('newLab') }] },
+    { kind: 'text', name: 'shade', label: t('shadeField'), half: true, optional: true, value: now?.shade },
     ...(chosen === NEW ? [
       { kind: 'text', name: 'labName', label: t('labName'), half: true } as const,
       { kind: 'text', name: 'labPhone', label: t('labPhone'), half: true, optional: true } as const,
     ] : []),
   ]
   const about = (o: LabOrder) => <><b>{o.patient}</b>, {o.plan}: {words.work(o)}</>
+  const cancel = (o: LabOrder) => ask({
+    title: t('cancelTitle'), ok: t('cancel'), danger: true, done: t('cancelled'), intro: about(o),
+    fields: [{ kind: 'area', name: 'reason', label: t('cancelWhy') }],
+    submit: (v) => send(`/lab-orders/${o.id}/cancel`, v),
+  })
 
   return {
     /** `orders`: the plan's, so a service already on one is not offered again. */
@@ -52,7 +60,7 @@ export function useLabForms() {
           { kind: 'who', role: 'Assistant', name: 'doneBy', label: t('doneBy') },
         ],
         ...(items.length === 0 ? {} : {
-          submit: ({ procedureIds, labId, ...v }) => send('/lab-orders', { ...v, planId: plan.id, procedureIds: list(procedureIds), ...(labId === NEW ? {} : { labId }) }),
+          submit: ({ procedureIds, ...v }) => send('/lab-orders', { ...withLab(v), planId: plan.id, procedureIds: list(procedureIds) }),
         }),
       })
     },
@@ -68,6 +76,50 @@ export function useLabForms() {
           { kind: 'who', role: 'Assistant', name: 'doneBy', label: t('receivedBy') },
         ],
         submit: (v) => send(`/lab-orders/${o.id}/receive`, v),
+      })
+    },
+
+    sendAgain: (o: LabOrder) => {
+      const trip = lastTrip(o)
+      ask({
+        title: t('againTitle'), ok: t('againOk'), done: t('againDone'), intro: <>{about(o)}<br />{t('againIntro', { lab: o.lab.name, n: o.trips.length })}</>,
+        fields: (v) => [
+          { kind: 'boxes', one: true, name: 'reason', label: t('againWhy'), options: AGAIN.map((r) => ({ value: r, label: t(`reason.${r}`), note: t(`free.${r}`) })) },
+          { kind: 'area', name: 'instructions', label: t('againWhat') },
+          { kind: 'date', name: 'sentOn', label: t('sentOn'), half: true, value: todayHere(), from: o.fittedOn ?? trip.returnedOn ?? trip.sentOn, to: todayHere() },
+          { kind: 'date', name: 'dueOn', label: t('dueOn'), half: true, from: text(v['sentOn']) },
+          seesMoney && v['reason'] === 'ClinicFault' && { kind: 'money', name: 'costVnd', label: t('extraCost'), half: true, optional: true, hint: t('extraHint') },
+          { kind: 'who', role: 'Assistant', name: 'doneBy', label: t('doneBy') },
+        ],
+        submit: (v) => send(`/lab-orders/${o.id}/send-again`, v),
+      })
+    },
+
+    /** Asked for, not one press: work recorded as fitted by a slip would leave the list of open orders. */
+    fit: (o: LabOrder) => ask({
+      title: t('fitTitle'), ok: t('fitOk'), done: t('fitted'), intro: about(o),
+      fields: [
+        { kind: 'date', name: 'fittedOn', label: t('fittedOn'), half: true, value: todayHere(), from: lastTrip(o).returnedOn ?? undefined, to: todayHere() },
+        { kind: 'who', role: 'Doctor', name: 'doneBy', label: t('fittedBy'), value: o.doctorUserId },
+      ],
+      submit: (v) => send(`/lab-orders/${o.id}/fit`, v),
+    }),
+
+    change: async (o: LabOrder) => {
+      const { labs } = await read<{ labs: Lab[] }>('/labs')
+      const trip = lastTrip(o)
+      const many = o.trips.length > 1
+      const priced = seesMoney ? o.trips.filter(mayCost) : []
+      ask({
+        title: t('changeTitle'), done: t('changed'), intro: about(o), others: [{ label: t('cancel'), run: () => cancel(o) }],
+        fields: (v) => [
+          ...labFields(labs, text(v['labId']), o),
+          { kind: 'date', name: 'dueOn', label: t('dueOn'), half: true, value: trip.dueOn, from: trip.sentOn, hint: many ? t('onTrip', { n: trip.number }) : undefined },
+          ...priced.map((x) => ({ kind: 'money' as const, name: `cost${String(x.number)}`, label: many ? t('costOfTrip', { n: x.number }) : t('cost'), half: true, optional: true, value: x.costVnd })),
+          { kind: 'who', role: 'Assistant', name: 'doneBy' },
+        ],
+        submit: ({ labId, labName, labPhone, shade, dueOn, doneBy, ...costs }) =>
+          send(`/lab-orders/${o.id}/change`, { ...withLab({ labId, labName, labPhone, shade, dueOn, doneBy }), costs: priced.map((x) => ({ number: x.number, costVnd: costs[`cost${String(x.number)}`] })) }),
       })
     },
   }

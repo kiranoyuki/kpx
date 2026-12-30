@@ -129,4 +129,17 @@ describe('the entry dialog', () => {
     await waitFor(() => expect(submit).toHaveBeenCalledWith({ service: 'filling', material: 'composite' }))
     expect(seen.at(-1)).toBe('composite')
   })
+
+  it('one of a few boxes: nothing is chosen for you, and what is chosen is sent as it is', async () => {
+    const submit = vi.fn(async () => undefined)
+    const options = [{ value: 'TryIn', label: 'Tried in', note: 'No extra cost.' }, { value: 'LabFault', label: "The lab's mistake" }]
+    show({ title: 'Entry', ok: 'Save it', fields: [{ kind: 'boxes', one: true, name: 'reason', label: 'Why', options }], submit })
+    fireEvent.click(await screen.findByRole('button', { name: 'Save it' }))
+    expect(await screen.findByText('This cannot be blank.')).toBeInTheDocument()
+    expect(submit).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('radio', { name: /Tried in/ }))
+    fireEvent.click(screen.getByRole('radio', { name: /The lab's mistake/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save it' }))
+    await waitFor(() => expect(submit).toHaveBeenCalledWith({ reason: 'LabFault' }))
+  })
 })

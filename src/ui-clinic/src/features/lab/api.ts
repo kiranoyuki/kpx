@@ -36,6 +36,8 @@ export interface LabOrder {
   planStatus: string
   personId: string
   patient: string
+  /** Who leads the plan: the likeliest one to have fitted it. */
+  doctorUserId: string
   lab: Lab
   shade: string | null
   items: LabOrderItem[]
@@ -54,5 +56,7 @@ export const useLabOrders = ({ planId }: { planId: string }) => useClinic<{ orde
 export const useLabs = () => useClinic<{ labs: Lab[] }>('/labs')
 
 export const isOpenOrder = (o: LabOrder): boolean => ['Late', 'Out', 'Back'].includes(o.state)
+/** Going on after a try-in is part of the first cost, and a labo mends its own mistake for nothing. */
+export const mayCost = (t: LabTrip): boolean => t.reason === 'First' || t.reason === 'ClinicFault'
 /** Every order has a first trip. */
 export const lastTrip = (o: LabOrder): LabTrip => o.trips.at(-1) as LabTrip

@@ -2,6 +2,8 @@ import { z } from 'zod'
 
 import { blankToUndefined, id, isCalendarDate, optionalId, optionalText } from '../../platform/http/fields.js'
 import { toLocalDate } from '../../shared/time.js'
+import type { ChangeOrderInput } from './change-order.js'
+import { AGAIN_REASONS } from './domain/lab-order.js'
 import type { WhichLab } from './new-lab.js'
 import type { SendWorkInput } from './send-work.js'
 
@@ -27,3 +29,15 @@ export const toSendWork = ({ planId, procedureIds, shade, instructions, sentOn, 
   ({ planId, procedureIds, lab: whichLab(v), shade, instructions, sentOn, dueOn, costVnd })
 
 export const receiveBody = z.object({ returnedOn: day, costVnd: cost })
+
+export const sendAgainBody = z.object({ reason: z.enum(AGAIN_REASONS), instructions: z.string().trim().min(1).max(2000), sentOn: day, dueOn: day, costVnd: cost })
+export const fitBody = z.object({ fittedOn: day })
+export const cancelBody = z.object({ reason: z.string().trim().min(1).max(2000) })
+
+/** All of it is sent, but only the costs that were on the form. */
+export const changeOrderBody = z.object({
+  ...lab, shade: words(40), dueOn: day,
+  costs: z.array(z.object({ number: z.number().int().positive(), costVnd: cost })).max(100).default([]),
+}).refine(oneLab, ONE_LAB)
+
+export const toChangeOrder = (orderId: string, { shade, dueOn, costs, ...v }: z.output<typeof changeOrderBody>): ChangeOrderInput => ({ orderId, lab: whichLab(v), shade, dueOn, costs })
