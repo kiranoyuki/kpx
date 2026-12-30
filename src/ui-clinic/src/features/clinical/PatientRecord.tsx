@@ -159,7 +159,7 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
     </>
   )
   return (
-    <div className={onPatient ? 'k-stack' : 'k-split'}>
+    <div className="k-split">
       {windows}
       <div className="k-stack">
         {onPatient && chart.records.length > 0 && <RecordRow chart={chart} onNew={askNew} />}
