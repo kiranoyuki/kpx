@@ -207,13 +207,16 @@ export interface ServiceRow {
   vat_rate: number
   is_special: number
   tooth_scope: string
+  is_active: number
+  service_group: string | null
+  added_by: string | null
 }
 
 export function getService(tx: Tx, id: string): ServiceRow | undefined {
   return tx.get<ServiceRow>(
     tx.qb
       .selectFrom('service_category')
-      .select(['id', 'name', 'requires_material_choice', 'pricing_basis', 'vat_rate', 'is_special', 'tooth_scope'])
+      .select(['id', 'name', 'requires_material_choice', 'pricing_basis', 'vat_rate', 'is_special', 'tooth_scope', 'is_active', 'service_group', 'added_by'])
       .where('id', '=', id),
   )
 }

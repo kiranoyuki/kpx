@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ALL, caretIn, countOf, digitsOf, looksShort, sameNames, shownOf, vatInside, waitingOf, type PricedService } from '../src/features/prices/prices'
 
 const service = (id: string, name: string, group: string, unitPriceVnd: number | null = null): PricedService =>
-  ({ id, code: id.toUpperCase(), name, group, toothScope: 'SingleTooth', vatRate: 10, unitPriceVnd, next: null, hasHistory: unitPriceVnd !== null })
+  ({ id, code: id.toUpperCase(), name, group, toothScope: 'SingleTooth', vatRate: 10, unitPriceVnd, next: null, hasHistory: unitPriceVnd !== null, isActive: true })
 
 const LIST = [
   service('dv00190', 'Hàm tháo lắp điều trị', 'Orthodontic'),
