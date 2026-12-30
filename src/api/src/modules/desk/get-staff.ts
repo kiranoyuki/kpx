@@ -7,10 +7,11 @@
 import type { Transactor, Tx } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
-import { clinicDateOf, instantOfStored } from '../../shared/time.js'
+import { addDays, clinicDateOf, instantOfStored, toLocalDate } from '../../shared/time.js'
 import { entriesPerPerson } from '../ledger/ledger.repository.js'
+import { lastApprovedDay } from '../payroll/payroll.repository.js'
 import { monthOf, spanOf } from './clinic-day.js'
-import { adjustmentsBetween, allStaff, commissionBetween, hoursBetween, wagesOn, type StaffRow } from './desk.repository.js'
+import { adjustmentsBetween, allStaff, commissionBetween, hoursBetween, wagesOf, wagesOn, type StaffRow } from './desk.repository.js'
 
 export interface StaffEntry {
   id: string
@@ -37,6 +38,10 @@ export interface StaffPage extends StaffEntry {
   endDate: string | null
   specialty: string | null
   licenseNumber: string | null
+  /** The newest first. One can start on a day to come. */
+  wages: Array<{ type: 'Monthly' | 'Hourly'; rateVnd: number; from: string; reason: string | null; state: 'Next' | 'Now' | 'Past' }>
+  /** The first day a new wage can start: the job's first, or the day after the last approved pay. */
+  wageOpenFrom: string
   commission: Array<{ date: string; patient: string | null; service: string | null; baseVnd: number; amountVnd: number }>
   adjustments: Array<{ reason: string; amountVnd: number }>
 }
@@ -83,9 +88,18 @@ export function getStaffPage(tx: Transactor, clock: Clock, staffId: string): Sta
     const s = allStaff(t).find((x) => x.id === staffId)
     if (s === undefined) return undefined
     const m = monthFacts(t, clock)
+    const today = clinicDateOf(clock.now())
+    const wages = wagesOf(t, s.id)
+    const inForce = wages.find((w) => w.effective_from <= today)
+    const approved = lastApprovedDay(t, s.id)
+    const afterApproved = approved === null ? s.join_date : addDays(toLocalDate(approved), 1)
     return {
       ...toEntry(s, m), month: m.month,
       email: s.email, joinDate: s.join_date, endDate: s.end_date, specialty: s.specialty, licenseNumber: s.license_number,
+      wages: wages.map((w) => ({
+        type: w.wage_type, rateVnd: Number(w.rate), from: w.effective_from, reason: w.reason, state: w.effective_from > today ? 'Next' : w === inForce ? 'Now' : 'Past',
+      })),
+      wageOpenFrom: afterApproved > s.join_date ? afterApproved : s.join_date,
       commission: m.commission.filter((c) => c.staff_id === s.id).map((c) => ({
         date: clinicDateOf(instantOfStored(c.earned_at)), patient: c.patient, service: c.service, baseVnd: Number(c.commission_base), amountVnd: Number(c.amount),
       })),

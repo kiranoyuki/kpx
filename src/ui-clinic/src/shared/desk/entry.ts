@@ -18,7 +18,9 @@ interface Named {
 }
 
 export type Field =
-  | (Named & { kind: 'text' | 'area' | 'date' | 'time'; value?: string | null | undefined })
+  | (Named & { kind: 'text' | 'area' | 'time'; value?: string | null | undefined })
+  /** `from` and `to`: the days that can be chosen, both included. */
+  | (Named & { kind: 'date'; value?: string | null | undefined; from?: string | undefined; to?: string | undefined })
   | (Named & { kind: 'number' | 'money'; value?: number | null | undefined; min?: number; decimals?: number })
   | (Named & { kind: 'select'; options: ReadonlyArray<{ value: string; label: string; /** Other words it is found by. */ search?: string }>; value?: string | null | undefined; blank?: string })
   /** Several of these, kept as `36,37`; `list` takes them apart. */

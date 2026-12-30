@@ -8,6 +8,9 @@ import type { EditStaffInput } from './edit-staff.js'
 
 const day = z.string().trim().refine(isCalendarDate, 'must be a real calendar day (YYYY-MM-DD)')
 
+const wage = z.object({ type: z.enum(['Monthly', 'Hourly']), rateVnd: z.number().int().positive() })
+export const wageBody = wage.extend({ from: day, reason: optionalText(200) })
+
 export const addStaffBody = z.object({
   fullName: z.string().trim().min(1).max(200),
   phone: z.string().trim().min(1).max(30),
@@ -17,16 +20,16 @@ export const addStaffBody = z.object({
   joinDate: z.preprocess(blankToUndefined, day.optional()),
   specialty: optionalText(200),
   licenseNumber: optionalText(100),
-  wage: z.object({ type: z.enum(['Monthly', 'Hourly']), rateVnd: z.number().int().nonnegative() }).nullish(),
+  wage: wage.nullish(),
 })
 /** A role or a status left out stays as it is: Quản lý's form asks for neither. */
-export const editStaffBody = addStaffBody.partial({ role: true, employmentStatus: true })
+export const editStaffBody = addStaffBody.omit({ wage: true }).partial({ role: true, employmentStatus: true })
 
 const details = (b: z.infer<typeof editStaffBody>) => ({
   fullName: b.fullName, phone: b.phone, email: b.email ?? null, joinDate: b.joinDate ?? null,
-  specialty: b.specialty ?? null, licenseNumber: b.licenseNumber ?? null, wage: b.wage ?? null,
+  specialty: b.specialty ?? null, licenseNumber: b.licenseNumber ?? null,
 })
-export const toAddStaffInput = (b: z.infer<typeof addStaffBody>): AddStaffInput => ({ ...details(b), role: b.role, employmentStatus: b.employmentStatus })
+export const toAddStaffInput = (b: z.infer<typeof addStaffBody>): AddStaffInput => ({ ...details(b), role: b.role, employmentStatus: b.employmentStatus, wage: b.wage ?? null })
 export const toEditStaffInput = (staffId: string, b: z.infer<typeof editStaffBody>): EditStaffInput =>
   ({ ...details(b), staffId, role: b.role ?? null, employmentStatus: b.employmentStatus ?? null })
 

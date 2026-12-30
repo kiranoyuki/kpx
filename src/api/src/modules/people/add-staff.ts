@@ -57,7 +57,7 @@ export function addStaff({ input, tx, clock, ids, staffId: actingUserId }: AddSt
       specialty: doctor ? input.specialty : null, licenseNumber: doctor ? input.licenseNumber : null,
     })
     // The first wage starts with the job, so days worked before it was typed in are priced too.
-    if (input.wage !== null) putWage(t, { id: ids.next(), staffId: id, type: input.wage.type, rateVnd: input.wage.rateVnd, from: joinDate, setBy: actingUserId })
+    if (input.wage !== null) putWage(t, { id: ids.next(), staffId: id, type: input.wage.type, rateVnd: input.wage.rateVnd, from: joinDate, reason: null, setBy: actingUserId })
     return { id, userId }
   })
 }

@@ -18,6 +18,9 @@ number was never shown. Quản lý could not change their own details.
   CCCD or address: the columns exist, and stay empty.
 - **A phone number that is already on the list, or does not have ten digits, is pointed out, never refused.**
 - **Quản lý can change their own details**, but not their role or status: it is the one login.
+- **A wage is changed apart from the details**, with the day it starts and why, and every wage stays on the page. It
+  cannot start before the job, nor in a month whose pay is approved. A monthly wage starts after the shifts already
+  recorded by the hour, which it could not pay. A pay run in draft follows it at once.
 
 **Consequences.** `saveStaff` is now `addStaff` and `editStaff`. Every column already existed, so no database upgrade.
 

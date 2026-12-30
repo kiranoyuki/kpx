@@ -114,7 +114,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
           parser={(v) => (v ?? '').replace(/\D/g, '')}
         />
       )
-      case 'date': return <DatePicker format="DD/MM/YYYY" allowClear={f.optional === true} style={{ width: '100%' }} />
+      case 'date': return <DatePicker format="DD/MM/YYYY" allowClear={f.optional === true} style={{ width: '100%' }} {...(f.from === undefined ? {} : { minDate: dayjs(f.from) })} {...(f.to === undefined ? {} : { maxDate: dayjs(f.to) })} />
       case 'time': return <TimePicker format="HH:mm" minuteStep={5} needConfirm={false} allowClear={f.optional === true} style={{ width: '100%' }} />
       case 'select': return (
         <Select

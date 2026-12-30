@@ -292,6 +292,13 @@ export function wagesOn(tx: Tx, day: string): Array<{ staff_id: string; wage_typ
   )
 }
 
+/** Everything one person has been paid by, the newest first. */
+export function wagesOf(tx: Tx, staffId: string): Array<{ wage_type: 'Monthly' | 'Hourly'; rate: number; effective_from: string; reason: string | null }> {
+  return tx.all<{ wage_type: 'Monthly' | 'Hourly'; rate: number; effective_from: string; reason: string | null }>(
+    tx.qb.selectFrom('wage_rate').select(['wage_type', 'rate', 'effective_from', 'reason']).where('staff_id', '=', staffId).orderBy('effective_from', 'desc'),
+  )
+}
+
 /** Minutes worked and what they pay, per hourly staff member, over a range of days. */
 export function hoursBetween(tx: Tx, from: string, until: string): Array<{ staff_id: string; minutes: number; pay: number }> {
   return tx.all<{ staff_id: string; minutes: number; pay: number }>(

@@ -2,7 +2,7 @@ import { App } from 'antd'
 
 import { read, send, useClinic } from '../../shared/desk/api'
 import { text, useAsk } from '../../shared/desk/entry'
-import { phoneOf, todayHere } from '../../shared/desk/format'
+import { fullDate, money, monthYear, phoneOf, todayHere } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { errorText } from '../../shared/forms/fieldErrors'
 import { useT } from '../../shared/i18n/messages'
@@ -18,6 +18,8 @@ export function useStaffForms() {
   const ask = useAsk()
   const { message } = App.useApp()
   const everyone = useClinic<{ staff: StaffEntry[] }>('/desk/staff').data?.staff ?? []
+
+  const per = (value: 'Monthly' | 'Hourly') => ({ kind: 'pick', name: 'type', label: t('unit'), half: true, value, options: (['Monthly', 'Hourly'] as const).map((u) => ({ value: u, label: t(`unit.${u}`) })) }) as const
 
   const edit = (s?: OnePerson) => {
     const manager = s?.role === 'Manager'
@@ -35,15 +37,33 @@ export function useStaffForms() {
           { kind: 'date', name: 'joinDate', label: t('since'), half: true, value: s?.joinDate ?? todayHere() }, { kind: 'text', name: 'email', label: t('email'), half: true, optional: true, value: s?.email },
           v['role'] === 'Doctor' && { kind: 'text', name: 'specialty', label: t('specialty'), half: true, optional: true, value: s?.specialty },
           v['role'] === 'Doctor' && { kind: 'text', name: 'licenseNumber', label: t('licence'), half: true, optional: true, value: s?.licenseNumber },
-          { kind: 'money', name: 'rateVnd', label: t('wage'), half: true, optional: true, value: s?.wage?.rateVnd },
-          { kind: 'pick', name: 'type', label: t('unit'), half: true, value: s?.wage?.type ?? 'Monthly', options: (['Monthly', 'Hourly'] as const).map((u) => ({ value: u, label: t(`unit.${u}`) })) },
+          s === undefined && { kind: 'money', name: 'rateVnd', label: t('wage'), half: true, optional: true },
+          s === undefined && per('Monthly'),
         ]
       },
-      submit: ({ rateVnd, type, ...v }) => send(s === undefined ? '/staff' : `/staff/${s.id}`, { ...v, ...(typeof rateVnd === 'number' ? { wage: { type, rateVnd } } : {}) }),
+      submit: ({ rateVnd, type, ...v }) => send(s === undefined ? '/staff' : `/staff/${s.id}`, { ...v, ...(typeof rateVnd === 'number' && rateVnd > 0 ? { wage: { type, rateVnd } } : {}) }),
     })
   }
+  const wage = (s: OnePerson) => {
+    const now = s.wages.find((w) => w.state === 'Now')
+    const from = s.wageOpenFrom > todayHere() ? s.wageOpenFrom : todayHere()
+    ask({
+      title: `${t(s.wages.length > 0 ? 'changeWage' : 'setWage')}: ${s.fullName}`, ok: t('save'), done: t('wageSaved'),
+      intro: [now && t('wageNow', { rate: money(now.rateVnd), per: t(`unit.${now.type}`).toLowerCase(), from: fullDate(now.from) }), s.wageOpenFrom > s.joinDate && t('wageOpen', { from: fullDate(s.wageOpenFrom) })].filter(Boolean).join(' '),
+      fields: (v) => [
+        { kind: 'money', name: 'rateVnd', label: t('wage'), half: true, value: now?.rateVnd }, per(now?.type ?? 'Monthly'),
+        { kind: 'date', name: 'from', label: t('wageFrom'), half: true, value: from, from: s.wageOpenFrom },
+        // Payroll pays a month whole, by the wage in force on its last day.
+        v['type'] === 'Monthly' && text(v['from'])?.endsWith('-01') === false && { kind: 'node', node: <p className="k-sub" style={{ margin: '0 0 14px' }}>{t('wholeMonth', { m: monthYear(String(v['from'])) })}</p> },
+        { kind: 'quick', name: 'reason', label: t('reason'), optional: true, options: [t('why.probation'), t('why.yearly')] },
+      ],
+      submit: (v) => send(`/staff/${s.id}/wage`, v),
+    })
+  }
+
   return {
     edit,
+    wage,
     /** From the list, which does not have all of someone's details. */
     editById: (id: string) => { read<OnePerson>(`/desk/staff/${id}`).then(edit, (error: unknown) => void message.error(errorText(error))) },
     shift: (s: StaffEntry) => ask({

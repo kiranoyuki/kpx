@@ -485,6 +485,10 @@ export const CATALOGUE = {
   /** Reception passes the reason on, so a decline without one is refused (slice S17) */
   BOOKING_REQUEST_DECLINE_NEEDS_REASON: { rule: null, en: 'a declined request needs a reason', vi: 'yêu cầu bị từ chối cần có lý do' },
 
+  /** Changing a wage (`people/set-wage.ts`): rules 48 and 70 are what the last two keep true */
+  WAGE_BEFORE_START: { rule: null, en: 'a wage cannot start before the day they started here', vi: 'mức lương không thể áp dụng trước ngày vào làm' },
+  WAGE_MONTH_APPROVED: { rule: null, en: 'pay for that day is already approved; choose a later first day', vi: 'lương của ngày này đã duyệt; hãy chọn ngày áp dụng muộn hơn' },
+  WAGE_SHIFTS_RECORDED: { rule: null, en: 'shifts from that day on are recorded by the hour; start the monthly wage after the last one', vi: 'đã chấm công theo giờ từ ngày đó; hãy áp dụng lương tháng sau ca cuối cùng' },
   /** `app_user.email` is unique across staff and patients */
   EMAIL_TAKEN: { rule: null, en: 'someone else already has this email address', vi: 'email này đã có người khác dùng' },
 
