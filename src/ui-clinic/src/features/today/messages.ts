@@ -2,7 +2,7 @@ import { defineMessages } from '../../shared/i18n/messages'
 
 export const todayMessages = defineMessages({
   en: {
-    title: 'Today', sub: '{day}, {now}. {n} people in the clinic, {amount} collected.', book: 'Book', receive: 'Check in a patient',
+    title: 'Today', chairs: 'The chairs today', sub: '{day}, {now}. {n} people in the clinic, {amount} collected.', book: 'Book', receive: 'Check in a patient',
     waiting: 'Waiting', chair: 'In the chair', desk: 'At the desk', noWaiting: 'Nobody is waiting.', noChair: 'The chairs are free.', noDesk: 'Nobody is waiting to pay.',
     late: 'late', expected: '{reason}, expected {time}', left: 'Left to collect', settled: 'Paid in full', plan: 'Plan', arrived: 'Arrived {time}', toBill: 'Not invoiced yet',
     seat: 'Seat', wait: 'Record a wait', waitDone: 'Sorted', toDesk: 'To the desk', collect: 'Collect', bill: 'Create invoice', finish: 'Finish',
@@ -16,7 +16,7 @@ export const todayMessages = defineMessages({
     'reason.ChairNotReady': 'Chair not ready', 'reason.MissingSupplies': 'Missing supplies', 'reason.LabNotBack': 'Lab has not delivered', 'reason.PaymentPending': 'Waiting for payment', 'reason.DoctorBusy': 'Doctor is busy', 'reason.NewIssueAssessment': 'New issue to assess', 'reason.Other': 'Other',
   },
   vi: {
-    title: 'Hôm nay', sub: '{day}, {now}. {n} người đang ở phòng khám, đã thu {amount}.', book: 'Đặt lịch', receive: 'Tiếp nhận bệnh nhân',
+    title: 'Hôm nay', chairs: 'Các ghế hôm nay', sub: '{day}, {now}. {n} người đang ở phòng khám, đã thu {amount}.', book: 'Đặt lịch', receive: 'Tiếp nhận bệnh nhân',
     waiting: 'Đang chờ', chair: 'Trên ghế', desk: 'Ra quầy', noWaiting: 'Không có ai đang chờ.', noChair: 'Các ghế đang trống.', noDesk: 'Không có ai chờ thanh toán.',
     late: 'trễ', expected: '{reason}, dự kiến {time}', left: 'Còn phải thu', settled: 'Đã thanh toán đủ', plan: 'Dịch vụ', arrived: 'Đến {time}', toBill: 'Chưa lập hoá đơn',
     seat: 'Lên ghế', wait: 'Ghi lý do chờ', waitDone: 'Đã xử lý xong', toDesk: 'Ra quầy', collect: 'Thu tiền', bill: 'Lập hoá đơn', finish: 'Kết thúc',
