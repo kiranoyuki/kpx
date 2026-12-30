@@ -35,6 +35,7 @@ export interface ServiceRow {
   vat_rate: number
   is_special: number
   is_active: number
+  shown_to_patients: number
   added_at: string | null
 }
 
@@ -42,7 +43,7 @@ export interface ServiceRow {
 const listed = (tx: Tx) =>
   tx.qb
     .selectFrom('service_category')
-    .select(['id', 'code', 'name', 'description', 'service_group', 'tooth_scope', 'pricing_basis', 'resulting_condition_type', 'vat_rate', 'is_special', 'is_active', 'added_at'])
+    .select(['id', 'code', 'name', 'description', 'service_group', 'tooth_scope', 'pricing_basis', 'resulting_condition_type', 'vat_rate', 'is_special', 'is_active', 'shown_to_patients', 'added_at'])
     .where('service_group', 'is not', null)
 
 /** In the clinic's own order. */

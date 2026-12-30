@@ -35,6 +35,8 @@ export interface PricedService {
   isUsed: boolean
   /** Added here, so it can be taken off again while no patient has it. */
   isAdded: boolean
+  /** Patients read about it and ask for it on their own site. */
+  onPatientSite: boolean
 }
 
 export interface PriceList {
@@ -70,6 +72,7 @@ export function getPriceList(tx: Transactor, clock: Clock): PriceList {
           next: next === undefined ? null : { unitPriceVnd: next.unitPriceVnd, from: next.effectiveFrom },
           hasHistory: history.length > 0,
           leaves: s.resulting_condition_type, isSpecial: s.is_special === 1, isActive: s.is_active === 1, isUsed: had.has(s.id), isAdded: s.added_at !== null,
+          onPatientSite: s.shown_to_patients === 1,
         }
       }),
     }

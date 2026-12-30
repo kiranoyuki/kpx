@@ -23,7 +23,7 @@ describe('GET /prices', () => {
     expect([status, list.today, list.groups.length, list.services.length]).toEqual([200, TODAY, 13, 295])
     expect(list.services[0]).toEqual({
       id: 'sc-01', code: null, name: 'Khám và tư vấn', group: 'Exam', toothScope: 'None', vatRate: 10, unitPriceVnd: 200_000, next: null, hasHistory: true,
-      leaves: null, isSpecial: false, isActive: true, isUsed: true, isAdded: false,
+      leaves: null, isSpecial: false, isActive: true, isUsed: true, isAdded: false, onPatientSite: true,
     })
     expect(await listed(t, 'dv00049')).toMatchObject({ code: 'DV00049', group: 'Perio', toothScope: 'FullMouth', unitPriceVnd: null, next: null, hasHistory: false })
     // The two the clinic no longer makes are there as stopped; KPX's retired examples are not.

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ALL, caretIn, countOf, digitsOf, looksShort, sameNames, shownOf, vatInside, waitingOf, type PricedService } from '../src/features/prices/prices'
 
 const service = (id: string, name: string, group: string, unitPriceVnd: number | null = null): PricedService =>
-  ({ id, code: id.toUpperCase(), name, group, toothScope: 'SingleTooth', vatRate: 10, unitPriceVnd, next: null, hasHistory: unitPriceVnd !== null, isActive: true })
+  ({ id, code: id.toUpperCase(), name, group, toothScope: 'SingleTooth', vatRate: 10, unitPriceVnd, next: null, hasHistory: unitPriceVnd !== null, leaves: null, isSpecial: false, isActive: true, isUsed: false, isAdded: false, onPatientSite: false })
 
 const LIST = [
   service('dv00190', 'Hàm tháo lắp điều trị', 'Orthodontic'),
@@ -29,7 +29,20 @@ describe('what the page shows', () => {
   it('and by whether there is a price', () => {
     expect(shown({ show: 'none' })).toEqual(['dv00190', 'dv00191'])
     expect(shown({ show: 'has', group: 'Perio' })).toEqual(['dv00049'])
-    expect(countOf(LIST)).toEqual({ all: 4, none: 2, has: 2 })
+    expect(countOf(LIST)).toEqual({ all: 4, none: 2, has: 2, off: 0 })
+  })
+
+  it('a stopped one is only with the stopped ones, and warns of no name it shares', () => {
+    const list = LIST.map((s) => (s.id === 'dv00190' ? { ...s, isActive: false } : s))
+    const now = (show: Parameters<typeof shownOf>[2]['show']) => shownOf(list, GROUPS, { group: ALL, show, typed: '' }).map((s) => s.id)
+    expect([now('all'), now('none'), now('off')]).toEqual([['dv00049', 'dv00062', 'dv00191'], ['dv00191'], ['dv00190']])
+    expect([countOf(list), sameNames(list).size, waitingOf({ dv00190: 1 }, list)]).toEqual([{ all: 3, none: 1, has: 2, off: 1 }, 0, []])
+  })
+
+  it('a stopped one takes a price only while a patient has it', () => {
+    const stopped = { ...service('dv00300', 'Bọc răng', 'Filling'), isActive: false }
+    expect(waitingOf({ dv00300: 400_000 }, [stopped])).toEqual([])
+    expect(waitingOf({ dv00300: 400_000 }, [{ ...stopped, isUsed: true }])).toEqual([{ serviceId: 'dv00300', unitPriceVnd: 400_000 }])
   })
 
   it('names the others with the same name', () => {
