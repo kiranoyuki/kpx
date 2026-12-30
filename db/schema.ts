@@ -453,6 +453,7 @@ export interface LabOrderEvent {
   lab_id: string;
   lab_order_id: string;
   now: string | null;
+  procedure_id: string | null;
   recorded_at: string;
   recorded_by: string;
   trip_number: number;
@@ -465,7 +466,6 @@ export interface LabOrderItem {
 }
 
 export interface LabTrip {
-  cost_vnd: number | null;
   due_on: string;
   id: string | null;
   instructions: string | null;
@@ -474,6 +474,13 @@ export interface LabTrip {
   reason: string;
   returned_on: string | null;
   sent_on: string;
+}
+
+export interface LabTripPrice {
+  lab_trip_id: string;
+  price_vnd: number | null;
+  procedure_id: string;
+  units: number;
 }
 
 export interface MaterialOption {
@@ -1550,6 +1557,7 @@ export interface DB {
   lab_order_event: LabOrderEvent;
   lab_order_item: LabOrderItem;
   lab_trip: LabTrip;
+  lab_trip_price: LabTripPrice;
   material_option: MaterialOption;
   notification: Notification;
   patient_media: PatientMedia;

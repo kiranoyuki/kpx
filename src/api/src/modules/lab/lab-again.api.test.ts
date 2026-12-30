@@ -6,16 +6,17 @@ import { useManagerApi, type ManagerApi } from '../../../test/helpers/manager.js
 
 const api = useManagerApi()
 
+const price = (priceVnd: number | null) => [{ procedureId: 'pr-08', priceVnd }]
 /** A crown sent on 28 August for 1.600.000 đ, and received on the 31st unless it is still out. */
-async function order(t: ManagerApi, { back = true, ...more }: { back?: boolean; costVnd?: number | null } = {}): Promise<string> {
-  const [, made] = await t.post('/lab-orders', { planId: 'tp-03', procedureIds: ['pr-08'], labName: 'Labo An Phú', shade: 'A2', sentOn: '2026-08-28', dueOn: '2026-08-31', costVnd: 1_600_000, ...more })
+async function order(t: ManagerApi, { back = true, ...more }: { back?: boolean; prices?: object[] } = {}): Promise<string> {
+  const [, made] = await t.post('/lab-orders', { planId: 'tp-03', procedureIds: ['pr-08'], labName: 'Labo An Phú', shade: 'A2', sentOn: '2026-08-28', dueOn: '2026-08-31', prices: price(1_600_000), ...more })
   if (back) await t.post(`/lab-orders/${made.id}/receive`, { returnedOn: '2026-08-31' })
   return made.id
 }
 const again = (t: ManagerApi, id: string, more: object = {}) =>
   t.post(`/lab-orders/${id}/send-again`, { reason: 'LabFault', instructions: 'Sai màu.', sentOn: '2026-09-01', dueOn: '2026-09-08', ...more })
 const read = async (t: ManagerApi) => (await t.get('/plans/tp-03/lab-orders'))[1].orders
-const written = (t: ManagerApi) => ['lab', 'lab_order', 'lab_trip', 'lab_order_event'].map((table) => t.rows(`SELECT * FROM ${table}`))
+const written = (t: ManagerApi) => ['lab', 'lab_order', 'lab_trip', 'lab_trip_price', 'lab_order_event'].map((table) => t.rows(`SELECT * FROM ${table}`))
 const refusal = ([status, body]: [number, { error?: { code: string; field?: string } }]) => [status, body.error?.code, body.error?.field]
 const lines = async (t: ManagerApi) => (await t.get('/ledger?planId=tp-03&limit=100'))[1].entries.filter((e: { kind: string }) => e.kind === 'Lab').reverse()
 
@@ -27,18 +28,31 @@ describe('sending it again', () => {
       expect((await again(t, id, { reason, sentOn: day }))[0]).toBe(200)
       expect((await t.post(`/lab-orders/${id}/receive`, { returnedOn: day }))[0]).toBe(200)
     }
-    expect((await read(t))[0]).toMatchObject({ state: 'Back', costVnd: 1_600_000, costMissing: false, trips: [{ reason: 'First' }, { reason, number: 2, costVnd: 0, instructions: 'Sai màu.' }, {}, { number: 4 }] })
-    expect(refusal(await again(t, id, { reason, sentOn: '2026-09-04', costVnd: 1 }))).toEqual([422, 'LAB_REDO_FREE', 'costVnd'])
+    expect((await read(t))[0]).toMatchObject({ state: 'Back', costVnd: 1_600_000, notWritten: 0, trips: [{ reason: 'First' }, { reason, number: 2, costVnd: 0, instructions: 'Sai màu.' }, {}, { number: 4 }] })
+    expect(refusal(await again(t, id, { reason, sentOn: '2026-09-04', prices: price(1) }))).toEqual([422, 'LAB_REDO_FREE', 'prices'])
   })
 
   it("the clinic's own mistake can cost more, and that can be written later", async () => {
     const t = api()
     const id = await order(t)
-    await again(t, id, { reason: 'ClinicFault', costVnd: 700_000 })
+    await again(t, id, { reason: 'ClinicFault', prices: price(700_000) })
     expect((await read(t))[0]).toMatchObject({ state: 'Out', costVnd: 2_300_000 })
     await t.post(`/lab-orders/${id}/receive`, { returnedOn: '2026-09-02' })
     await again(t, id, { reason: 'ClinicFault', sentOn: '2026-09-03' })
-    expect((await read(t))[0]).toMatchObject({ costVnd: 2_300_000, costMissing: true })
+    expect((await read(t))[0]).toMatchObject({ costVnd: 2_300_000, notWritten: 1 })
+  })
+
+  it("the clinic's own mistake on a bridge costs one amount, not one for each tooth", async () => {
+    const t = api()
+    t.db.sqlite.exec(`UPDATE treatment_procedure SET service_category_id = 'dv00156', material_option_id = NULL WHERE id = 'pr-08';
+      INSERT INTO procedure_tooth (id, procedure_id, tooth_code) VALUES ('x-37', 'pr-08', '37'), ('x-38', 'pr-08', '38')`)
+    const id = await order(t)
+    await again(t, id, { reason: 'ClinicFault', prices: price(500_000) })
+    expect((await read(t))[0]).toMatchObject({ costVnd: 5_300_000, trips: [{ costVnd: 4_800_000 }, { costVnd: 500_000, prices: [{ units: 1 }] }] })
+    await t.post(`/lab-orders/${id}/change`, { labId: t.row('SELECT id FROM lab').id, shade: 'A2', dueOn: '2026-09-08', prices: [{ number: 1, ...price(1_500_000)[0] }] })
+    expect((await read(t))[0].costVnd).toBe(5_000_000)
+    // The record book has what the service costs, not what one tooth does.
+    expect((await lines(t)).find((e: { event: string }) => e.event === 'CostChanged')).toMatchObject({ amountVnd: 4_500_000, procedureId: 'pr-08' })
   })
 
   it('fitted work goes back too, also when the plan is completed, and is then no longer fitted', async () => {
@@ -100,13 +114,13 @@ describe('fitting it', () => {
 describe('putting it right', () => {
   it('another labo, shade, day and cost, each a line in the record book; what did not change says nothing', async () => {
     const t = api()
-    const id = await order(t, { back: false, costVnd: null })
+    const id = await order(t, { back: false, prices: [] })
     const labId = t.row('SELECT id FROM lab').id
-    expect((await t.post(`/lab-orders/${id}/change`, { labId, shade: 'A2', dueOn: '2026-08-31', costs: [{ number: 1, costVnd: null }] }))[0]).toBe(200)
+    expect((await t.post(`/lab-orders/${id}/change`, { labId, shade: 'A2', dueOn: '2026-08-31', prices: [{ number: 1, ...price(null)[0] }] }))[0]).toBe(200)
     expect(await lines(t)).toHaveLength(1)
 
-    await t.post(`/lab-orders/${id}/change`, { labName: 'Labo Hoa Sen', shade: '', dueOn: '2026-09-09', costs: [{ number: 1, costVnd: 900_000 }] })
-    expect((await read(t))[0]).toMatchObject({ lab: { name: 'Labo Hoa Sen' }, shade: null, state: 'Out', costVnd: 900_000, costMissing: false, trips: [{ dueOn: '2026-09-09' }] })
+    await t.post(`/lab-orders/${id}/change`, { labName: 'Labo Hoa Sen', shade: '', dueOn: '2026-09-09', prices: [{ number: 1, ...price(900_000)[0] }] })
+    expect((await read(t))[0]).toMatchObject({ lab: { name: 'Labo Hoa Sen' }, shade: null, state: 'Out', costVnd: 900_000, notWritten: 0, trips: [{ dueOn: '2026-09-09' }] })
     const said = (await lines(t)).map((e: { event: string; detail: string | null; amountVnd: number | null }) => [e.event, e.detail, e.amountVnd])
     expect(said).toHaveLength(5)
     expect(said).toEqual(expect.arrayContaining([
@@ -115,17 +129,19 @@ describe('putting it right', () => {
     expect(t.row("SELECT was, now FROM lab_order_event WHERE event = 'LabChanged'")).toEqual({ was: 'Labo An Phú', now: 'Labo Hoa Sen' })
   })
 
-  it('the cost of any trip that may have one, and of no other', async () => {
+  it('the price in any trip that may have one, and in no other', async () => {
     const t = api()
     const id = await order(t)
     await again(t, id, { reason: 'TryIn' })
     const labId = t.row('SELECT id FROM lab').id
-    const change = (costs: object[]) => t.post(`/lab-orders/${id}/change`, { labId, shade: 'A2', dueOn: '2026-09-08', costs })
-    expect((await change([{ number: 1, costVnd: 1_500_000 }]))[0]).toBe(200)
+    const at = (number: number, priceVnd: number, procedureId = 'pr-08') => ({ number, procedureId, priceVnd })
+    const change = (prices: object[]) => t.post(`/lab-orders/${id}/change`, { labId, shade: 'A2', dueOn: '2026-09-08', prices })
+    expect((await change([at(1, 1_500_000)]))[0]).toBe(200)
     expect((await read(t))[0].costVnd).toBe(1_500_000)
     const before = written(t)
-    expect(refusal(await change([{ number: 1, costVnd: 1 }, { number: 2, costVnd: 5 }]))).toEqual([422, 'LAB_REDO_FREE', 'costs'])
-    expect((await change([{ number: 9, costVnd: 5 }]))[0]).toBe(404)
+    expect(refusal(await change([at(1, 1), at(2, 5)]))).toEqual([422, 'LAB_REDO_FREE', 'prices'])
+    expect((await change([at(9, 5)]))[0]).toBe(404)
+    expect((await change([at(1, 5, 'pr-07')]))[0]).toBe(404)
     expect(refusal(await t.post(`/lab-orders/${id}/change`, { labId, dueOn: '2026-08-31' }))).toEqual([422, 'LAB_DUE_BEFORE_SENT', 'dueOn'])
     expect(refusal(await t.post(`/lab-orders/${id}/change`, { labId: 'nobody', dueOn: '2026-09-08' }))[0]).toBe(422)
     expect(written(t)).toEqual(before)
@@ -152,7 +168,7 @@ describe('all of it or none', () => {
   it.each([
     ['send-again', { reason: 'TryIn', instructions: 'Làm tiếp', sentOn: '2026-09-01', dueOn: '2026-09-08' }],
     ['fit', { fittedOn: '2026-09-01' }],
-    ['change', { labName: 'Labo Hoa Sen', shade: 'B1', dueOn: '2026-09-09', costs: [{ number: 1, costVnd: 5 }] }],
+    ['change', { labName: 'Labo Hoa Sen', shade: 'B1', dueOn: '2026-09-09', prices: [{ number: 1, ...price(5)[0] }] }],
     ['cancel', { reason: 'Ghi nhầm' }],
   ])('%s', async (step, body) => {
     const t = api()

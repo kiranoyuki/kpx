@@ -4,7 +4,7 @@
 -- Run it with db/upgrade.sh, never by itself: that stops at the first error.
 -- Run again, it fails and changes nothing.
 --
---   · lab, lab_order, lab_order_item, lab_trip and lab_order_event are new, and empty
+--   · lab, lab_order, lab_order_item, lab_trip, lab_trip_price and lab_order_event are new, and empty
 --   · attribution_correction takes a correction of a labo line as well. The table
 --     is made anew with the same rows
 --   · v_ledger reads the labo's lines too

@@ -1,6 +1,6 @@
 -- =============================================================================
 -- KPX — MODULE 15: Work made by an outside labo ("Labo")
--- lab · lab_order · lab_order_item · lab_trip · lab_order_event
+-- lab · lab_order · lab_order_item · lab_trip · lab_trip_price · lab_order_event
 --
 -- Source of truth: Design/plan/decisions.md, 2026-12-30
 -- Build order:     after modules 1 and 4. db/upgrades reads this file too
@@ -54,15 +54,22 @@ CREATE TABLE lab_trip (
     due_on       TEXT NOT NULL,
     -- NULL: still at the labo
     returned_on  TEXT,
-    -- NULL: not written down yet
-    cost_vnd     INTEGER CHECK (cost_vnd IS NULL OR cost_vnd >= 0),
 
     UNIQUE (lab_order_id, number),
     CHECK ((reason = 'First') = (number = 1)),
     CHECK (due_on >= sent_on),
-    CHECK (returned_on IS NULL OR returned_on >= sent_on),
-    -- Going on after a try-in is part of the first cost, and a labo mends its own mistake for nothing.
-    CHECK (reason NOT IN ('TryIn','LabFault') OR cost_vnd = 0)
+    CHECK (returned_on IS NULL OR returned_on >= sent_on)
+);
+
+-- What the labo asks for each service of a trip; its cost is the two multiplied.
+CREATE TABLE lab_trip_price (
+    lab_trip_id  TEXT NOT NULL REFERENCES lab_trip(id) ON DELETE CASCADE,
+    procedure_id TEXT NOT NULL REFERENCES treatment_procedure(id) ON DELETE CASCADE,
+    -- NULL: not written down yet
+    price_vnd    INTEGER CHECK (price_vnd IS NULL OR price_vnd >= 0),
+    -- the teeth of a bridge, the first time; 1 when the price is for all of it
+    units        INTEGER NOT NULL CHECK (units > 0),
+    PRIMARY KEY (lab_trip_id, procedure_id)
 );
 
 -- What was done with an order, by whom. Append-only: "Sổ ghi nhận" reads it.
@@ -79,7 +86,9 @@ CREATE TABLE lab_order_event (
     now          TEXT,
     done_by      TEXT NOT NULL REFERENCES app_user(id),
     recorded_by  TEXT NOT NULL REFERENCES app_user(id),
-    recorded_at  TEXT NOT NULL
+    recorded_at  TEXT NOT NULL,
+    -- the service whose cost was changed; NULL: it is about the whole order
+    procedure_id TEXT REFERENCES treatment_procedure(id)
 );
 
 -- One trip at a time: work that is at the labo cannot be sent there again.

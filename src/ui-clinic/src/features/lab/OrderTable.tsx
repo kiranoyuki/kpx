@@ -4,12 +4,13 @@ import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
 
 import { usePeople } from '../../shared/desk/api'
-import { dayOf, money, todayHere } from '../../shared/desk/format'
+import { dayOf, todayHere } from '../../shared/desk/format'
 import { PatientLink } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
 import { useBooking } from '../scheduling/useBooking'
 import { lastTrip, type LabOrder } from './api'
+import { Cost } from './Cost'
 import { labMessages } from './messages'
 import { OrderButtons } from './OrderCard'
 import { useLabWords } from './useLabWords'
@@ -70,7 +71,7 @@ function OrderRow({ order: o }: { order: LabOrder }) {
       <td data-label={o.state === 'Cancelled' ? undefined : t(closed ? 'col.fitted' : 'col.visit')}>
         {!closed ? <NextVisit order={o} /> : o.fittedOn === null || o.state === 'Cancelled' ? words.state(o) : <span className="k-num">{dayOf(o.fittedOn)}</span>}
       </td>
-      {seesMoney && <td className="k-r" data-label={t('cost')}>{o.costMissing ? <span className="k-flag">{t('noCostShort')}</span> : <span className="k-num">{money(o.costVnd)}</span>}</td>}
+      {seesMoney && <td className="k-r" data-label={t('cost')}><Cost of={o} count /></td>}
       <td><div className="k-row"><OrderButtons order={o} /></div></td>
     </tr>
   )

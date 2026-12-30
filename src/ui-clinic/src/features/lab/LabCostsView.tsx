@@ -9,7 +9,8 @@ import { useClinic } from '../../shared/desk/api'
 import { dayOf, money, phoneOf, todayHere } from '../../shared/desk/format'
 import { Empty, PatientLink, Sheet, Waiting } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
-import type { LabCosts } from './api'
+import { inLines, type LabCosts } from './api'
+import { Cost, PriceLine } from './Cost'
 import { labMessages } from './messages'
 import { isReversed, shortcuts, spanAt, spanWords, type Span } from './span'
 import { useLabForms } from './useLabForms'
@@ -89,7 +90,8 @@ function LabList({ span }: { span: Span }) {
                                     <b><PatientLink id={x.personId} name={x.patient} /></b> <Link to={`/plans/${x.planId}`}>{words.itemsWords(x.items)}</Link>
                                     <div className="k-sub">{t('sentAt', { date: dayOf(x.sentOn) })}{x.number > 1 && `. ${t('trip', { n: x.number, why: t.value('why', x.reason) })}`}</div>
                                   </div>
-                                  {x.costVnd === null ? <span className="k-flag">{t('noCostShort')}</span> : <span className="k-num">{money(x.costVnd)}</span>}
+                                  <Cost of={x} />
+                                  {inLines(x) && <div className="k-eachprices">{x.prices.map((p) => <PriceLine key={p.procedureId} price={p} items={x.items} />)}</div>}
                                 </li>
                               ))}
                             </ul>

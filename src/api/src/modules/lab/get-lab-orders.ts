@@ -6,7 +6,7 @@ import type { Clock } from '../../shared/clock.js'
 import { clinicDateOf } from '../../shared/time.js'
 import { teethFor } from '../planning/planning.repository.js'
 import { vietnameseName } from '../services/domain/names.js'
-import { daysLate, isOpenOrder, missesVisit, stateOf, type LabState } from './domain/lab-order.js'
+import { costOf, daysLate, isOpenOrder, missesVisit, stateOf, type LabState, type TripPrice } from './domain/lab-order.js'
 import { itemsIn, labs, ordersWhere, tripsOf, visitsAhead, type LabRow, type OrderRow } from './lab.repository.js'
 
 export interface LabOrderItem {
@@ -34,10 +34,10 @@ export interface LabOrder {
   items: LabOrderItem[]
   state: LabState
   daysLate: number
-  trips: Array<{ number: number; reason: string; instructions: string | null; sentOn: string; dueOn: string; returnedOn: string | null; costVnd: number | null }>
-  /** What is written down so far; `costMissing` when a trip has nothing written. */
+  /** `costVnd` is what is written down so far; `notWritten` counts the services still without a price. */
+  trips: Array<{ number: number; reason: string; instructions: string | null; sentOn: string; dueOn: string; returnedOn: string | null; prices: TripPrice[]; costVnd: number; notWritten: number }>
   costVnd: number
-  costMissing: boolean
+  notWritten: number
   fittedOn: string | null
   cancelReason: string | null
   /** While it is open: when the patient comes next, unless that was booked for some other service. Clinic time. */
@@ -75,8 +75,8 @@ export function toLabOrders(t: Tx, rows: readonly OrderRow[], today: string): La
       lab: { id: row.lab_id, name: row.lab, phone: row.lab_phone }, shade: row.shade,
       items,
       state, daysLate: daysLate(state, last, today),
-      trips: own.map((x) => ({ number: x.number, reason: x.reason, instructions: x.instructions, sentOn: x.sent_on, dueOn: x.due_on, returnedOn: x.returned_on, costVnd: x.cost_vnd })),
-      costVnd: own.reduce((sum, x) => sum + (x.cost_vnd ?? 0), 0), costMissing: own.some((x) => x.cost_vnd === null),
+      trips: own.map((x) => ({ number: x.number, reason: x.reason, instructions: x.instructions, sentOn: x.sent_on, dueOn: x.due_on, returnedOn: x.returned_on, prices: x.prices, ...costOf(x.prices) })),
+      ...costOf(own.flatMap((x) => x.prices)),
       fittedOn: row.fitted_on, cancelReason: row.cancel_reason,
       nextVisit: next?.scheduled_at ?? null, nextVisitId: next?.id ?? null, missesVisit: next !== undefined && missesVisit(state, last, next.scheduled_at.slice(0, 10)),
     }]

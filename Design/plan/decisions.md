@@ -5,6 +5,28 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-30 — A labo's price for each dịch vụ
+
+**Was.** A phiếu labo had one typed cost for each trip (below, the same day).
+
+**Now.** The owner's rulings, on a mockup:
+
+- **Every dịch vụ in a phiếu has a price of its own**, and KPX adds them up. A total is never typed.
+- **The last price is filled in**: what that labo asked for the same dịch vụ, in the same material, the last time it was
+  sent. It can be typed over. There is no price list for each labo to keep.
+- **A cầu răng has the price of one tooth**, and KPX multiplies it by the teeth of the bridge.
+- **Work made again because of the clinic's mistake has one amount for each dịch vụ**, for the whole bridge too, or 0.
+  After a try-in, or for the labo's own mistake, it stays 0.
+- **A price can wait.** The phiếu says how many are missing, and "Đã nhận" asks for them. "Sửa" corrects any price, and
+  "Sổ ghi nhận" keeps what the dịch vụ cost before and after.
+- Bác sĩ is shown no prices and is asked for none; what they send has its prices missing until someone writes them.
+
+**Consequences.** `lab_trip_price` takes the place of `lab_trip.cost_vnd`, and `lab_order_event` names the dịch vụ whose
+cost changed. No clinic had the earlier tables yet, so `db/upgrades/2026-12-30-lab-orders.sql` makes the new ones.
+`GET /plans/:id/lab-prices` gives the last prices.
+
+---
+
 ## 2026-12-30 — Work sent to a labo ("Labo")
 
 **Was.** KPX kept nothing about work made outside the clinic, except a waiting patient marked by hand as "Labo chưa
