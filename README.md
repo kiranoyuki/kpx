@@ -110,6 +110,7 @@ curl -H "X-Acting-User: $(sqlite3 db/kpx.db \
 |---|---|
 | `Design/plan/checklist.md` | the build, step by step, with what proves each one |
 | `Design/plan/conventions.md` | standing rules that apply to every step |
+| `Design/plan/pr-process.md` | from a task to merged pull requests: stack, title, description, proof |
 | `Design/plan/decisions.md` | what changed since, and why |
 | `Design/plan/open-questions.md` | what cannot be guessed and is blocking |
 | `Design/rule-catalogue.md` | the 139 rules the API owns, and why each exists |
