@@ -404,6 +404,7 @@ export interface Invoice {
   tax_authority_code: string | null;
   total: Generated<number>;
   treatment_plan_id: string;
+  vat_included: Generated<number>;
   vat_total: Generated<number>;
 }
 
@@ -422,6 +423,7 @@ export interface InvoiceLine {
   tooth_codes: string | null;
   unit_price: number;
   vat_amount: Generated<number>;
+  vat_included: Generated<number>;
   vat_rate: Generated<number>;
   visit_id: string | null;
 }

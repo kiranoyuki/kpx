@@ -301,3 +301,67 @@ describe('2026-12-28-patient-pictures', () => {
     expect(pictures()).toHaveLength(1)
   })
 })
+
+describe('2026-12-28-vat-included', () => {
+  const VAT = '2026-12-28-vat-included'
+  const TABLES_READ = ['invoice', 'invoice_line', 'payment', 'payment_allocation', 'deposit_allocation', 'procedure_session', 'treatment_procedure', 'price_list']
+  const rows = () => TABLES_READ.map((table) => db.prepare(`SELECT * FROM ${table} ORDER BY id`).all() as Array<Record<string, unknown>>)
+  /** As it was when VAT was added on top of every price. */
+  const before = () => {
+    db.pragma('foreign_keys = OFF')
+    db.pragma('legacy_alter_table = ON')
+    for (const table of ['invoice', 'invoice_line']) {
+      const { sql } = db.prepare('SELECT sql FROM sqlite_master WHERE name = ?').get(table) as { sql: string }
+      const columns = (db.pragma(`table_info(${table})`) as Array<{ name: string }>).map((c) => c.name).filter((c) => c !== 'vat_included').join()
+      const indexes = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL").pluck().all(table).join(';')
+      const old = sql.replace(/^\s*vat_included .*$/m, '').replace(/CASE vat_included WHEN 1 THEN 0 ELSE vat_total END/, 'vat_total').replace(/CASE vat_included WHEN 1 THEN 100.0 \+ vat_rate ELSE 100.0 END/, '100.0')
+      db.exec(`ALTER TABLE ${table} RENAME TO was; ${old}; INSERT INTO ${table} (${columns}) SELECT ${columns} FROM was; DROP TABLE was; ${indexes};`)
+    }
+    for (const view of ['v_invoice_detail', 'v_vat_check', 'v_visit_reconciliation']) db.exec(`DROP VIEW ${view}; CREATE VIEW ${view} AS SELECT id FROM invoice;`)
+    db.pragma('legacy_alter_table = OFF')
+    db.pragma('foreign_keys = ON')
+  }
+
+  it('ends with the schema a fresh build has, and every issued invoice with the figures it was issued with', () => {
+    const fresh = plainSchema()
+    before()
+    expect(plainSchema()).not.toEqual(fresh)
+    const was = rows()
+
+    const ran = upgrade(VAT)
+    expect([ran.status, ran.stderr]).toEqual([0, ''])
+    expect(plainSchema()).toEqual(fresh)
+    const [invoices = [], lines = [], ...others] = rows()
+    expect([...invoices, ...lines].map((r) => r.vat_included)).toEqual([...invoices, ...lines].map(() => 0))
+    const withoutMark = (all: Array<Record<string, unknown>>) => all.map((row) => Object.fromEntries(Object.entries(row).filter(([column]) => column !== 'vat_included')))
+    expect([withoutMark(invoices), withoutMark(lines), ...others]).toEqual(was)
+  })
+
+  it('a draft keeps its prices, with the VAT inside them now, and so does what its work is worth', () => {
+    before()
+    db.exec(`INSERT INTO invoice (id, treatment_plan_id, patient_id, subtotal, vat_total, total) VALUES ('d-1', 'tp-03', 'pp-03', 6000000, 600000, 6600000);
+      INSERT INTO procedure_session (id, procedure_id, session_number, performed_by, status, billable_amount) VALUES ('s-1', 'pr-08', 1, 'st-doc01', 'Scheduled', 2500000), ('s-2', 'pr-08', 2, 'st-doc01', 'Scheduled', 2500000);
+      UPDATE procedure_session SET billable_amount = 1000000 WHERE id = 'ps-05';
+      INSERT INTO invoice_line (id, invoice_id, session_id, procedure_id, description, unit_price, quantity, vat_rate, vat_amount, line_total) VALUES
+        ('dl-1', 'd-1', 'ps-05', NULL, 'Root canal', 1000000, 1, 10, 100000, 1000000), ('dl-2', 'd-1', NULL, 'pr-08', 'Crown', 5000000, 1, 10, 500000, 5000000);`)
+    expect(upgrade(VAT)).toMatchObject({ status: 0 })
+    expect(db.prepare("SELECT subtotal, vat_total, total, vat_included FROM invoice WHERE id = 'd-1'").get()).toEqual({ subtotal: 6_000_000, vat_total: 545_454, total: 6_000_000, vat_included: 1 })
+    expect(db.prepare("SELECT vat_amount FROM invoice_line WHERE invoice_id = 'd-1' ORDER BY id").pluck().all()).toEqual([90_909, 454_545])
+    expect(db.prepare("SELECT billable_amount FROM procedure_session WHERE id IN ('ps-05', 's-1', 's-2') ORDER BY id").pluck().all()).toEqual([909_091, 2_272_727, 2_272_728])
+  })
+
+  it('changes nothing when money was taken on a draft, or when it has already run', () => {
+    before()
+    db.exec(`INSERT INTO invoice (id, treatment_plan_id, patient_id) VALUES ('d-1', 'tp-03', 'pp-03');
+      INSERT INTO payment (id, invoice_id, amount, method, received_by) VALUES ('p-1', 'd-1', 1000, 'Cash', 'u-rec01')`)
+    const was = [plainSchema(), rows()]
+    expect(upgrade(VAT)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
+    expect([plainSchema(), rows()]).toEqual(was)
+
+    db.exec("DELETE FROM payment WHERE id = 'p-1'")
+    expect(upgrade(VAT).status).toBe(0)
+    const done = [plainSchema(), rows()]
+    expect(upgrade(VAT).status).toBe(1)
+    expect([plainSchema(), rows()]).toEqual(done)
+  })
+})

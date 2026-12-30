@@ -42,13 +42,15 @@ export interface InvoiceRow {
   discount_amount: number
   vat_total: number
   total: number
+  /** 1: the prices on it include VAT. 0: an invoice from before 2026-12-28. */
+  vat_included: number
   promotion_code: string | null
   discount_proposal_id: string | null
 }
 
 const INVOICE_COLUMNS = [
   ...['id', 'treatment_plan_id', 'patient_id', 'status', 'invoice_serial', 'invoice_number', 'issued_at'],
-  ...['subtotal', 'discount_amount', 'vat_total', 'total', 'promotion_code', 'discount_proposal_id'],
+  ...['subtotal', 'discount_amount', 'vat_total', 'total', 'vat_included', 'promotion_code', 'discount_proposal_id'],
 ] as const
 
 export function getInvoice(tx: Tx, id: string): InvoiceRow | undefined {
@@ -85,6 +87,7 @@ export interface LineRow {
   discount_amount: number
   vat_rate: number
   vat_amount: number
+  vat_included: number
   line_total: number
   credits_line_id: string | null
 }
@@ -94,7 +97,7 @@ export function linesOf(tx: Tx, invoiceId: string): LineRow[] {
     tx.qb
       .selectFrom('invoice_line')
       .select(['id', 'invoice_id', 'session_id', 'procedure_id', 'description', 'tooth_codes', 'surfaces'])
-      .select(['unit_price', 'quantity', 'discount_amount', 'vat_rate', 'vat_amount', 'line_total', 'credits_line_id'])
+      .select(['unit_price', 'quantity', 'discount_amount', 'vat_rate', 'vat_amount', 'vat_included', 'line_total', 'credits_line_id'])
       .where('invoice_id', '=', invoiceId)
       .orderBy('issued_at')
       .orderBy('id'),
@@ -102,8 +105,10 @@ export function linesOf(tx: Tx, invoiceId: string): LineRow[] {
 }
 
 /** The credits made against a line. */
-export function creditsOn(tx: Tx, lineId: string): Array<{ line_total: number; discount_amount: number; vat_amount: number }> {
-  return tx.all<{ line_total: number; discount_amount: number; vat_amount: number }>(tx.qb.selectFrom('invoice_line').select(['line_total', 'discount_amount', 'vat_amount']).where('credits_line_id', '=', lineId))
+export function creditsOn(tx: Tx, lineId: string): Array<Pick<LineRow, 'line_total' | 'discount_amount' | 'vat_amount' | 'vat_included'>> {
+  return tx.all<Pick<LineRow, 'line_total' | 'discount_amount' | 'vat_amount' | 'vat_included'>>(
+    tx.qb.selectFrom('invoice_line').select(['line_total', 'discount_amount', 'vat_amount', 'vat_included']).where('credits_line_id', '=', lineId),
+  )
 }
 
 /** The invoice line that bills this procedure whole (an Upfront plan), if there is one. */
@@ -330,7 +335,7 @@ export function paymentsOf(tx: Tx, invoiceId: string): PaymentRow[] {
 
 export function insertInvoice(tx: Tx, row: { id: string; planId: string; patientId: string }): void {
   tx.run(
-    tx.qb.insertInto('invoice').values({ id: row.id, treatment_plan_id: row.planId, patient_id: row.patientId, status: 'Draft' }),
+    tx.qb.insertInto('invoice').values({ id: row.id, treatment_plan_id: row.planId, patient_id: row.patientId, status: 'Draft', vat_included: 1 }),
   )
 }
 
@@ -346,6 +351,8 @@ export interface NewLine {
   quantity: number
   vatRate: number
   vatVnd: number
+  /** The invoice's: VAT inside the price, or on top of it on an old one. */
+  vatIncluded: boolean
   lineTotalVnd: number
   visitId: string | null
   at: string
@@ -368,6 +375,7 @@ export function insertLine(tx: Tx, line: NewLine): void {
       discount_amount: 0,
       vat_rate: line.vatRate,
       vat_amount: line.vatVnd,
+      vat_included: line.vatIncluded ? 1 : 0,
       line_total: line.lineTotalVnd,
       visit_id: line.visitId,
       issued_at: line.at,

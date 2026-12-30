@@ -128,14 +128,14 @@ describe('computeQuote', () => {
     expect(quote.dueTodayVnd + quote.futureVnd).toBe(quote.totalVnd)
   })
 
-  it('E4 — VAT is the category rate on the line total (whitening, 10%)', () => {
+  it('E4 — VAT is inside the price, so the patient pays the price (whitening, 10%)', () => {
     const quote = computeQuote(
       [item({ unitPriceVnd: 2_500_000, vatBasisPoints: 1000, today: true })],
       'PerSession',
     )
 
-    expect(quote.lines[0]).toMatchObject({ lineTotalVnd: 2_500_000, vatVnd: 250_000, amountVnd: 2_750_000 })
-    expect(quote.dueTodayVnd).toBe(2_750_000)
+    expect(quote.lines[0]).toMatchObject({ lineTotalVnd: 2_500_000, vatVnd: 227_273, amountVnd: 2_500_000 })
+    expect(quote.dueTodayVnd).toBe(2_500_000)
   })
 
   it('E5 — quantity multiplies before VAT (3 surfaces of composite)', () => {

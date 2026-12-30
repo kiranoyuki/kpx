@@ -88,8 +88,8 @@ describe('recordPayment', () => {
     const db = database()
     const id = issuedRootCanal(db)
 
-    expect(pay(db, { invoiceId: id, amountVnd: 1_000_000 })).toMatchObject({ status: 'PartiallyPaid', balanceDueVnd: 2_465_000 })
-    expect(pay(db, { invoiceId: id, amountVnd: 2_465_000 })).toMatchObject({ status: 'Paid', balanceDueVnd: 0 })
+    expect(pay(db, { invoiceId: id, amountVnd: 1_000_000 })).toMatchObject({ status: 'PartiallyPaid', balanceDueVnd: 2_150_000 })
+    expect(pay(db, { invoiceId: id, amountVnd: 2_150_000 })).toMatchObject({ status: 'Paid', balanceDueVnd: 0 })
   })
 
   it('PAYMENT_EXCEEDS_BALANCE: never more than is due', () => {
