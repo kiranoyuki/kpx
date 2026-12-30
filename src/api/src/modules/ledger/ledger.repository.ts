@@ -84,8 +84,9 @@ export function listLedger(tx: Tx, filter: LedgerFilter, limit: number): LedgerR
         'b.id as by_id', 'b.full_name as by_name', 'b.role as by_role', 'w.full_name as was_name', 'fix.reason as fix_reason',
         'h.id as helper_id', 'h.full_name as helper_name', 'h.role as helper_role', 'l.helper_kind as helper_kind', 'hw.full_name as helper_was_name',
       ])
-      // Two entries of one second keep the order things happen in: the plan last.
-      .orderBy('l.at', 'desc').orderBy(sql`l.kind = 'Plan'`, 'desc').orderBy('l.number', 'desc').orderBy('l.entry_id', 'desc')
+      // Two entries of one second keep the order things happen in: the plan last, and decisions by their full time, which the view cuts to the second.
+      .orderBy('l.at', 'desc').orderBy(sql`l.kind = 'Plan'`, 'desc').orderBy('l.number', 'desc')
+      .orderBy(sql`(SELECT d.decided_at FROM procedure_decision d WHERE l.kind = 'Procedure' AND d.id = l.entry_id)`, 'desc').orderBy('l.entry_id', 'desc')
       .limit(limit),
   )
 }
