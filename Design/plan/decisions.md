@@ -28,7 +28,8 @@ giao". A labo's fee was a running cost the manager typed in as a whole (2026-12-
 - **A patient's page has a tab "Labo"**: their orders under the kế hoạch each belongs to. Beside a dịch vụ stands the
   labo its work is at. This is the tab asked for on 2026-12-28.
 - **"Labo chưa giao"** is said of the patient's next visit when the labo is late already, or named that day or a later
-  one. A visit booked for some other dịch vụ is passed over.
+  one. A visit booked for some other dịch vụ is passed over. It stands on Hôm nay, on the patient's
+  appointments and in the calendar ("Chờ labo" there, for want of room). Hôm nay lists every late labo to call.
 
 **Consequences.** Module 15: `lab`, `lab_order`, `lab_order_item`, `lab_trip`, and `lab_order_event`, which only grows
 and which "Sổ ghi nhận" reads. Where a phiếu stands follows from its last trip and today, and is not stored

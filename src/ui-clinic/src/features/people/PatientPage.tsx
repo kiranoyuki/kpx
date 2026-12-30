@@ -24,6 +24,7 @@ import { useChart, useWholeChart } from '../clinical/records'
 import { isCurrent, isTreated, unplanned } from '../clinical/teeth'
 import { useFindingWords } from '../clinical/useFindingWords'
 import { useLabOrders, type LabOrder } from '../lab/api'
+import { LabAtVisit } from '../lab/LabAtVisit'
 import { labMessages } from '../lab/messages'
 import { PatientLab } from '../lab/PatientLab'
 import { LedgerList } from '../ledger/LedgerList'
@@ -175,7 +176,7 @@ function Overview({ patient: p, plans, chart }: { patient: Patient; plans: Plans
           {p.appointments.length === 0 ? <Empty>{t('noAppointments')}</Empty> : (
             <ul className="k-list">
               {p.appointments.map((a) => (
-                <li key={a.id}><div><button type="button" className="k-link" onClick={() => void appointments.openOn(a.date, a.id)}><When date={a.date} time={a.time} /></button><div className="k-sub">{appointments.aboutOf(a)}</div></div><span className="k-sub">{d.value('appt', a.status)}</span></li>
+                <li key={a.id}><div><button type="button" className="k-link" onClick={() => void appointments.openOn(a.date, a.id)}><When date={a.date} time={a.time} /></button><div className="k-sub">{appointments.aboutOf(a)}</div><LabAtVisit visitId={a.id} /></div><span className="k-sub">{d.value('appt', a.status)}</span></li>
               ))}
             </ul>
           )}

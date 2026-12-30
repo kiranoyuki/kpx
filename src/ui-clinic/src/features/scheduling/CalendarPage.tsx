@@ -10,6 +10,8 @@ import { Empty, PageHead, Sheet, Waiting } from '../../shared/desk/parts'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useLanguage } from '../../shared/i18n/language'
 import { useT } from '../../shared/i18n/messages'
+import { labMessages } from '../lab/messages'
+import { useLabAtVisit } from '../lab/useLabAtVisit'
 import { calendarMessages } from './deskMessages'
 import { CLOSES, freeTimes, goneUntil, OPENS, slotAt, STEP } from './slots'
 import { useAppointmentForms, type CalendarDay } from './useAppointmentForms'
@@ -30,6 +32,8 @@ export function CalendarPage() {
   const forms = useAppointmentForms()
   const book = useBooking()
   const nameOf = useServiceName()
+  const labAt = useLabAtVisit()
+  const l = useT(labMessages)
   if (query.data === undefined) return <><PageHead title={t('title')} /><Waiting query={query} /></>
 
   const day = query.data
@@ -50,9 +54,11 @@ export function CalendarPage() {
   })
   const event = (a: Appointment) => {
     const start = Math.min(Math.max(minutesOf(a.time), OPENS), CLOSES - 20)
+    // Said on the first line, in place of the minutes: a short visit shows no other.
+    const missing = labAt(a.id).missing.length > 0
     return (
-      <button key={a.id} type="button" className={`k-ev k-${a.status}`} style={{ top: top(start) + 1, height: Math.max((a.durationMinutes / 60) * HOUR - 3, 24) }} onClick={() => forms.open(a, usable)}>
-        <span><b className="k-num">{a.time}</b> {t('minutesShort', { n: a.durationMinutes })}</span><span>{a.patient}</span><span>{forms.aboutOf(a)}</span>
+      <button key={a.id} type="button" className={`k-ev k-${a.status}${missing ? ' k-nolab' : ''}`} style={{ top: top(start) + 1, height: Math.max((a.durationMinutes / 60) * HOUR - 3, 24) }} onClick={() => forms.open(a, usable)}>
+        <span><b className="k-num">{a.time}</b> {missing ? <b className="k-bad">{l('missesShort')}</b> : t('minutesShort', { n: a.durationMinutes })}</span><span>{a.patient}</span><span>{forms.aboutOf(a)}</span>
       </button>
     )
   }

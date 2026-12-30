@@ -52,6 +52,7 @@ export interface LabOrder {
   cancelReason: string | null
   /** While it is open: when the patient comes next, clinic time. */
   nextVisit: string | null
+  nextVisitId: string | null
   /** They come before the labo delivers. */
   missesVisit: boolean
 }
@@ -78,9 +79,17 @@ export interface LabCosts extends Lab {
   trips: Array<{ orderId: string; planId: string; personId: string; patient: string; items: LabOrderItem[]; number: number; reason: string; sentOn: string; costVnd: number | null }>
 }
 
+/** A visit ahead, clinic time, and the service it was booked for, when it was booked for one. */
+export interface VisitAhead {
+  at: string
+  procedureId: string | null
+}
+
 /** One plan's, or one patient's. */
 export const useLabOrders = (of: { planId: string } | { personId: string }) =>
   useClinic<{ orders: LabOrder[] }>('planId' in of ? `/plans/${of.planId}/lab-orders` : `/patients/${of.personId}/lab-orders`)
+/** Everything not fitted yet, whoever's it is. */
+export const useOpenOrders = () => useClinic<LabOrderList>('/lab-orders')
 export const useLabs = () => useClinic<{ labs: Lab[] }>('/labs')
 
 export const isOpenOrder = (o: LabOrder): boolean => ['Late', 'Out', 'Back'].includes(o.state)

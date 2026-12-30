@@ -11,7 +11,7 @@ import { changeOrder } from './change-order.js'
 import { findOrders } from './find-orders.js'
 import { fitWork } from './fit-work.js'
 import { getLabCosts } from './get-lab-costs.js'
-import { getLabOrders, getLabs } from './get-lab-orders.js'
+import { getPatientLabOrders, getPlanLabOrders, getLabs } from './get-lab-orders.js'
 import { cancelBody, changeOrderBody, costsQuery, findOrdersQuery, fitBody, labBody, receiveBody, sendAgainBody, sendWorkBody, toChangeOrder, toSendWork } from './lab.http.js'
 import { receiveWork } from './receive-work.js'
 import { addLab, changeLab } from './save-lab.js'
@@ -27,8 +27,8 @@ export const labRoutes = routeGroup('lab', async (app: FastifyInstance) => {
   app.post('/labs', async (request, reply) => reply.status(201).send(addLab({ input: parseRequest(labBody, request.body), ...deps(request) })))
   app.post('/labs/:id', async (request) => changeLab({ input: { id: idOf(request), ...parseRequest(labBody, request.body) }, tx: app.tx }))
   app.get('/lab-orders', async (request) => findOrders(app.tx, app.clock, parseRequest(findOrdersQuery, request.query)))
-  app.get('/plans/:id/lab-orders', async (request) => getLabOrders(app.tx, app.clock, { planId: idOf(request) }))
-  app.get('/patients/:id/lab-orders', async (request) => getLabOrders(app.tx, app.clock, { personId: idOf(request) }))
+  app.get('/plans/:id/lab-orders', async (request) => getPlanLabOrders(app.tx, app.clock, idOf(request)))
+  app.get('/patients/:id/lab-orders', async (request) => getPatientLabOrders(app.tx, app.clock, idOf(request)))
 
   app.post('/lab-orders', async (request, reply) => reply.status(201).send(sendWork({ input: toSendWork(parseRequest(sendWorkBody, request.body)), ...deps(request) })))
   app.post('/lab-orders/:id/receive', async (request) => receiveWork({ input: { orderId: idOf(request), ...parseRequest(receiveBody, request.body) }, ...deps(request) }))

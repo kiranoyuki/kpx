@@ -8,7 +8,7 @@ import { Empty, PageHead, Sheet, Waiting } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
 import { PlanSearch } from '../planning/PlanSearch'
-import { useLabs, type LabOrderList } from './api'
+import { useLabs, useOpenOrders, type LabOrderList } from './api'
 import { LabCostsView } from './LabCostsView'
 import { labMessages } from './messages'
 import { OrderTable } from './OrderTable'
@@ -27,7 +27,7 @@ export function LabPage({ costs = false }: { costs?: boolean }) {
   const t = useT(labMessages)
   const forms = useLabForms()
   const seesMoney = useSeesMoney()
-  const now = useClinic<LabOrderList>('/lab-orders').data
+  const now = useOpenOrders().data
   if (costs && !seesMoney) return <Navigate replace to="/labo" />
   return (
     <>

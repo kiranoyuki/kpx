@@ -78,6 +78,7 @@ export function openCounts(tx: Tx, today: string): { open: number; late: number 
 }
 
 export interface VisitAheadRow {
+  id: string
   person_id: string
   scheduled_at: string
   /** The service it was booked for, when it was booked for one. */
@@ -91,7 +92,7 @@ export function visitsAhead(tx: Tx, personIds: readonly string[], today: string)
     tx.qb.selectFrom('appointment as a')
       .leftJoin('appointment_procedure as ap', 'ap.appointment_id', 'a.id')
       .leftJoin('visit as v', 'v.appointment_id', 'a.id')
-      .select(['a.person_id as person_id', 'a.scheduled_at as scheduled_at', 'ap.procedure_id as procedure_id'])
+      .select(['a.id as id', 'a.person_id as person_id', 'a.scheduled_at as scheduled_at', 'ap.procedure_id as procedure_id'])
       .where('a.person_id', 'in', [...personIds]).where('a.status', 'in', ['Scheduled', 'Confirmed']).where('v.id', 'is', null).where('a.scheduled_at', '>=', today)
       .orderBy('a.scheduled_at'),
   )
