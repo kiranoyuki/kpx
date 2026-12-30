@@ -1,0 +1,23 @@
+/** Routes for work made by an outside labo, under `/api/clinic`. No route erases an order or a trip. */
+
+import type { FastifyInstance, FastifyRequest } from 'fastify'
+
+import { attributedTo, loginOf } from '../../platform/auth/attribution.js'
+import { routeGroup } from '../../platform/auth/permissions.js'
+import { idParam } from '../../platform/http/fields.js'
+import { parseRequest } from '../../platform/http/request.js'
+import { getLabOrders, getLabs } from './get-lab-orders.js'
+import { receiveBody, sendWorkBody, toSendWork } from './lab.http.js'
+import { receiveWork } from './receive-work.js'
+import { sendWork } from './send-work.js'
+
+export const labRoutes = routeGroup('lab', async (app: FastifyInstance) => {
+  const deps = (request: FastifyRequest) => ({ tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: attributedTo(request), recordedBy: loginOf(request) })
+  const idOf = (request: FastifyRequest): string => parseRequest(idParam, request.params).id
+
+  app.get('/labs', async () => getLabs(app.tx))
+  app.get('/plans/:id/lab-orders', async (request) => getLabOrders(app.tx, app.clock, { planId: idOf(request) }))
+
+  app.post('/lab-orders', async (request, reply) => reply.status(201).send(sendWork({ input: toSendWork(parseRequest(sendWorkBody, request.body)), ...deps(request) })))
+  app.post('/lab-orders/:id/receive', async (request) => receiveWork({ input: { orderId: idOf(request), ...parseRequest(receiveBody, request.body) }, ...deps(request) }))
+})

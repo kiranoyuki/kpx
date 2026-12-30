@@ -395,6 +395,18 @@ export const CATALOGUE = {
   /** Stopped services are still in their group */
   SERVICE_GROUP_NOT_EMPTY: { rule: null, en: 'there are still services in this group, stopped ones included', vi: 'nhóm này vẫn còn dịch vụ, kể cả dịch vụ đã ngừng' },
 
+  // ---- Work at an outside labo (module 15; decisions.md, 2026-12-30) ---------
+  /** Compared without case, accents or spacing */
+  LAB_NAME_TAKEN: { rule: null, en: 'there is already a lab with this name', vi: 'đã có labo này' },
+  LAB_ITEM_NOT_OPEN: { rule: null, en: 'one of these services is finished or belongs to another plan; look at the page again', vi: 'có dịch vụ đã xong hoặc thuộc kế hoạch khác; hãy xem lại trang' },
+  /** One open order for each service: the work is made once */
+  LAB_ITEM_ALREADY_SENT: { rule: null, en: 'one of these services is already on a lab order that is still open', vi: 'có dịch vụ đang nằm trên một phiếu labo chưa xong' },
+  /** The button pressed was for a step the order has left */
+  LAB_ORDER_MOVED_ON: { rule: null, en: 'this lab order has changed since the page was opened; look at the page again', vi: 'phiếu labo này đã thay đổi từ lúc mở trang; hãy xem lại trang' },
+  LAB_DAY_AFTER_TODAY: { rule: null, en: 'this day is still to come', vi: 'ngày này chưa tới' },
+  LAB_DAY_TOO_EARLY: { rule: null, en: 'this day is before the last step of the order', vi: 'ngày này sớm hơn bước trước của phiếu' },
+  LAB_DUE_BEFORE_SENT: { rule: null, en: 'the lab cannot deliver before the work is sent', vi: 'ngày hẹn giao phải từ ngày gửi trở đi' },
+
   // ---- Notification rules 73-87 (module 9; slice S16) ------------------------
   /** Rule 73 — kept by structure: `markRead` is the only update, and it touches only the read state */
   NOTIF_CONTENT_IMMUTABLE: { rule: 73, en: 'a sent notification is a record of what was sent: only its read state may change', vi: 'thông báo đã gửi là bản ghi những gì đã gửi: chỉ trạng thái đã đọc được thay đổi' },

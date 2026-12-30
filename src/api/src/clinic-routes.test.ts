@@ -30,6 +30,7 @@ const PROBE: Record<RouteGroup, string> = {
   followUps: '/api/clinic/follow-up-tasks',
   planning: '/api/clinic/planning-options',
   services: '/api/clinic/prices',
+  lab: '/api/clinic/labs',
   clinical: '/api/clinic/clinical-options',
   billing: '/api/clinic/patients/u-pat03/deposits',
   inventory: '/api/clinic/inventory',

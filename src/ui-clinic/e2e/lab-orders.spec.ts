@@ -1,0 +1,83 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/**
+ * Work at an outside labo, from the plan it belongs to. The dev DB persists, so
+ * each test makes a patient, a plan and a labo of its own.
+ */
+const AS = { 'X-Acting-User': 'u-mgr01' }
+const newStamp = () => String(Date.now()).slice(-7)
+
+async function post(page: Page, path: string, data: object = {}): Promise<{ id: string }> {
+  const answer = await page.request.post(`/api/clinic${path}`, { headers: AS, data })
+  expect(answer.ok(), `${path}: ${await answer.text()}`).toBe(true)
+  return (await answer.json()) as { id: string }
+}
+const crown = (toothCode: string) => ({ serviceCategoryId: 'sv000296', teeth: [{ toothCode }] })
+
+/** A patient with a crown on 11 and one on 12 in an open plan. */
+async function planWithCrowns(page: Page): Promise<{ planId: string; personId: string; patient: string; items: string[]; stamp: string }> {
+  const stamp = newStamp()
+  const patient = `Khách labo ${stamp}`
+  const { id: personId } = await post(page, '/patients', { fullName: patient, phone: `09${stamp}1` })
+  const { id: planId } = await post(page, '/plans', { personId, doctorId: 'st-doc04', title: `Răng sứ ${stamp}` })
+  const items = [(await post(page, `/plans/${planId}/procedures`, crown('11'))).id, (await post(page, `/plans/${planId}/procedures`, crown('12'))).id]
+  await post(page, `/plans/${planId}/acceptances`, { procedureIds: items, doneBy: personId })
+  return { planId, personId, patient, items, stamp }
+}
+const clinicDay = (days: number): string => new Date(Date.now() + 7 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10)
+const typed = (days: number): string => clinicDay(days).split('-').reverse().join('/')
+const dialog = (page: Page) => page.getByRole('dialog')
+const setDay = async (page: Page, label: string, days: number) => {
+  const box = dialog(page).getByLabel(label)
+  await box.click()
+  await box.fill(typed(days))
+  await box.press('Enter')
+}
+
+test('send two crowns to a labo from their plan; they are late until received', async ({ page }) => {
+  const { planId, stamp } = await planWithCrowns(page)
+  const lab = `Labo ${stamp}`
+  await page.goto(`/plans/${planId}`)
+  await page.getByRole('button', { name: 'Send to a lab' }).click()
+  await setDay(page, 'Sent on', -9)
+  await setDay(page, 'The lab delivers on', -4)
+  await dialog(page).getByRole('checkbox', { name: /#11/ }).check()
+  await dialog(page).getByRole('checkbox', { name: /#12/ }).check()
+  await dialog(page).getByRole('combobox', { name: 'Lab' }).click()
+  const labs = page.locator('.ant-select-dropdown:visible')
+  await expect(labs).not.toHaveClass(/slide/)
+  await labs.locator('.ant-select-item-option').getByText('Add a new lab…', { exact: true }).click()
+  await dialog(page).getByLabel('Name of the new lab').fill(lab)
+  await dialog(page).getByLabel(/^Shade/).fill('A2')
+  await dialog(page).getByLabel(/^Cost/).fill('1600000')
+  await dialog(page).getByRole('button', { name: 'Record as sent' }).click()
+
+  const order = page.getByTestId('lab-order')
+  await expect(order).toContainText('#11, 12')
+  await expect(order).toContainText('4 days late')
+  await expect(order).toContainText('1.600.000 đ')
+  await expect(page.getByTestId('ledger-entry').first()).toContainText(`Sent to ${lab}`)
+
+  // Both are on their way: there is nothing left to choose.
+  await page.getByRole('button', { name: 'Send to a lab' }).click()
+  await expect(dialog(page).getByRole('checkbox', { name: /#11/ })).toBeDisabled()
+  await expect(dialog(page)).toContainText(`Already on an order at ${lab}`)
+  await dialog(page).getByRole('button', { name: 'Close' }).last().click()
+
+  await order.getByRole('button', { name: 'Received' }).click()
+  await dialog(page).getByRole('button', { name: 'Record as received' }).click()
+  await expect(order).toContainText('Back, not fitted yet')
+  await expect(order.getByRole('button', { name: 'Received' })).toHaveCount(0)
+})
+
+test('the doctor sends and receives without seeing what it costs', async ({ page }) => {
+  const { planId, items, stamp } = await planWithCrowns(page)
+  await post(page, '/lab-orders', { planId, procedureIds: items, labName: `Labo ${stamp}`, sentOn: clinicDay(-2), dueOn: clinicDay(3), costVnd: 1_234_000 })
+  await page.addInitScript(() => sessionStorage.setItem('kpx.viewRole', 'Doctor'))
+  await page.goto(`/plans/${planId}`)
+  await expect(page.getByTestId('lab-order')).toContainText('At the lab')
+  await expect(page.getByRole('main')).not.toContainText('1.234.000')
+  await page.getByTestId('lab-order').getByRole('button', { name: 'Received' }).click()
+  await expect(dialog(page).getByLabel('Received on')).toBeVisible()
+  await expect(dialog(page).getByLabel(/^Cost/)).toHaveCount(0)
+})

@@ -123,6 +123,11 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
         />
       )
       case 'many': return <Many options={[...f.options]} placeholder={f.blank} />
+      case 'boxes': return (
+        <Checkbox.Group className="k-boxes" aria-label={f.label}>
+          {f.options.map((o) => <Checkbox key={o.value} value={o.value} disabled={o.disabled === true}>{o.label}{o.note !== undefined && <small>{o.note}</small>}</Checkbox>)}
+        </Checkbox.Group>
+      )
       case 'who': return <Select options={choices(people, f, t('dialog.manager'))} allowClear placeholder={f.required === true ? undefined : t('dialog.none')} />
       case 'check': return <Checkbox>{f.label}</Checkbox>
       case 'own': return f.control
@@ -147,7 +152,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
         key={f.name} name={f.name} label={label} className={f.half === true || who ? undefined : 'k-wide'} extra={f.hint === undefined ? undefined : <span className={f.warns === true ? 'k-hint k-ask' : 'k-hint'}>{f.hint}</span>} initialValue={values[f.name] ?? startValue(f, people)}
         rules={f.optional === true || (f.kind === 'who' && f.required !== true) || f.kind === 'check' || f.kind === 'own' ? [] : [{ required: true, message: t('dialog.required'), ...(['text', 'area', 'quick'].includes(f.kind) ? { whitespace: true } : {}) }]}
         {...(f.kind === 'check' ? { valuePropName: 'checked' } : f.kind === 'quick' ? { validateTrigger: 'onBlur' } : {})}
-        {...(f.kind === 'many' ? { getValueProps: (v: Values[string]) => ({ value: list(v) }), normalize: (v: string[]) => v.join() } : {})}
+        {...(f.kind === 'many' || f.kind === 'boxes' ? { getValueProps: (v: Values[string]) => ({ value: list(v) }), normalize: (v: string[]) => v.join() } : {})}
         {...(date === undefined ? {} : {
           getValueProps: (v: string | undefined) => ({ value: v === undefined || v === '' ? null : date === 'HH:mm' ? dayjs(`2000-01-01T${v}`) : dayjs(v) }),
           normalize: (v: dayjs.Dayjs | null) => v?.format(date),

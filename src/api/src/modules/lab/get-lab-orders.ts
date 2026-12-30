@@ -1,0 +1,77 @@
+/** Orders at the labos to look at: what is in each, where it stands today, its trips and what they cost. */
+
+import type { Transactor, Tx } from '@kpx/db'
+
+import type { Clock } from '../../shared/clock.js'
+import { clinicDateOf } from '../../shared/time.js'
+import { teethFor } from '../planning/planning.repository.js'
+import { vietnameseName } from '../services/domain/names.js'
+import { daysLate, isOpenOrder, stateOf, type LabState } from './domain/lab-order.js'
+import { itemsIn, labs, ordersWhere, tripsOf, type LabRow, type OrderRow } from './lab.repository.js'
+
+export interface LabOrderItem {
+  id: string
+  service: string
+  serviceVi: string | null
+  material: string | null
+  toothScope: string
+  area: string | null
+  quantity: number
+  teeth: Array<{ toothCode: string; role: string | null }>
+}
+
+export interface LabOrder {
+  id: string
+  planId: string
+  plan: string
+  planStatus: string
+  personId: string
+  patient: string
+  lab: LabRow
+  shade: string | null
+  items: LabOrderItem[]
+  state: LabState
+  daysLate: number
+  trips: Array<{ number: number; reason: string; instructions: string | null; sentOn: string; dueOn: string; returnedOn: string | null; costVnd: number | null }>
+  /** What is written down so far; `costMissing` when a trip has nothing written. */
+  costVnd: number
+  costMissing: boolean
+  fittedOn: string | null
+  cancelReason: string | null
+}
+
+export function toLabOrders(t: Tx, rows: readonly OrderRow[], today: string): LabOrder[] {
+  const ids = rows.map((r) => r.id)
+  const items = itemsIn(t, ids)
+  const trips = tripsOf(t, ids)
+  const teeth = teethFor(t, items.map((i) => i.procedure_id))
+  return rows.flatMap((row) => {
+    const own = trips.filter((x) => x.lab_order_id === row.id)
+    const last = own.at(-1)
+    if (last === undefined) return []
+    const state = stateOf(row, last, today)
+    return [{
+      id: row.id, planId: row.plan_id, plan: row.plan, planStatus: row.plan_status, personId: row.person_id, patient: row.patient,
+      lab: { id: row.lab_id, name: row.lab, phone: row.lab_phone }, shade: row.shade,
+      items: items.filter((i) => i.lab_order_id === row.id).map((i) => ({
+        id: i.procedure_id, service: i.service, serviceVi: vietnameseName(i.service_description), material: i.material, toothScope: i.tooth_scope, area: i.area, quantity: i.quantity,
+        teeth: teeth.filter((x) => x.procedure_id === i.procedure_id).map((x) => ({ toothCode: x.tooth_code, role: x.role })),
+      })),
+      state, daysLate: daysLate(state, last, today),
+      trips: own.map((x) => ({ number: x.number, reason: x.reason, instructions: x.instructions, sentOn: x.sent_on, dueOn: x.due_on, returnedOn: x.returned_on, costVnd: x.cost_vnd })),
+      costVnd: own.reduce((sum, x) => sum + (x.cost_vnd ?? 0), 0), costMissing: own.some((x) => x.cost_vnd === null),
+      fittedOn: row.fitted_on, cancelReason: row.cancel_reason,
+    }]
+  })
+}
+
+/** One plan's orders: those still open first, then by the day they last went to the labo, the latest first. */
+export function getLabOrders(tx: Transactor, clock: Clock, of: { planId: string }): { orders: LabOrder[] } {
+  return tx.read((t) => {
+    const sentLast = (o: LabOrder) => o.trips.at(-1)?.sentOn ?? ''
+    const orders = toLabOrders(t, ordersWhere(t, of), clinicDateOf(clock.now()))
+    return { orders: orders.sort((a, b) => Number(isOpenOrder(b.state)) - Number(isOpenOrder(a.state)) || sentLast(b).localeCompare(sentLast(a))) }
+  })
+}
+
+export const getLabs = (tx: Transactor): { labs: LabRow[] } => tx.read((t) => ({ labs: labs(t) }))
