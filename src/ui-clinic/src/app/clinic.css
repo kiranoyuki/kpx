@@ -337,8 +337,12 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Be V
 .k .k-labtable :is(th, td) { padding-inline: 8px; } .k .k-labtable :is(th, td):first-child { padding-left: 16px; } .k .k-labtable :is(th, td):last-child { padding-right: 16px; } .k .k-labtable td .k-row { gap: 6px; justify-content: flex-end; } .k-labtable .k-link { padding: 0; } .k-labtable .k-flag { margin-top: 3px; }
 .k .k-labtable .k-labgroup th { background: var(--sunk); color: var(--ink); font-weight: 650; border-top: 1px solid var(--line); padding-block: 8px; } .k-labgroup span { color: var(--ink-3); font-weight: 500; }
 .k .k-labtable .k-labgroup.k-red th { color: var(--bad); background: var(--bad-bg); } .k-labgroup.k-red span { color: inherit; }
+.k-range { display: flex; flex-wrap: wrap; gap: 8px 12px; } .k-range label { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.k-labcosts .k-link { padding: 0; } .k .k-labcosts .k-flag { margin-top: 3px; } .k .k-labcosts .k-empty { padding: 12px 48px; text-align: left; }
 @media (max-width: 1240px) { .k-labtable .k-c-act { width: 122px; } }
 @media (max-width: 760px) {
   .k-labtable { min-width: 0; } .k .k-labtable, .k-labtable :is(tbody, tr, th) { display: block; } .k-labtable :is(thead, colgroup) { display: none; }
   .k .k-labtable tr:not(.k-labgroup) { border-top: 1px solid var(--line); padding: 10px 16px; display: grid; gap: 4px; } .k .k-labtable td { display: block; border: 0; padding: 0 !important; } .k .k-labtable td[data-label]::before { content: attr(data-label) ': '; color: var(--ink-3); } .k .k-labtable td.k-r { text-align: left; } .k .k-labtable td .k-row { justify-content: flex-start; margin-top: 4px; }
+  .k .k-labcosts, .k-labcosts :is(tbody, tr) { display: block; } .k-labcosts thead { display: none; } .k .k-labcosts tr.k-opens { border-top: 1px solid var(--line); display: grid; gap: 4px; padding: 10px 16px; } .k .k-labcosts tr.k-opens > td { display: block; border: 0; padding: 0 0 0 32px !important; text-align: left; } .k .k-labcosts td[data-label]::before { content: attr(data-label) ': '; color: var(--ink-3); font-weight: 400; } .k-labcosts .k-arrow { left: -8px; top: -6px; } .k .k-labcosts tr.k-opens:hover > td { background: none; }
+  .k .k-labcosts .k-under > td { display: block; } .k .k-labcosts .k-labtotal { display: flex; justify-content: space-between; border-top: 1px solid var(--line); } .k .k-labtotal td { border: 0; }
 }

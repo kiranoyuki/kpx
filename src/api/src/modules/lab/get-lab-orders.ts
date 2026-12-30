@@ -46,27 +46,33 @@ export interface LabOrder {
   missesVisit: boolean
 }
 
+/** The services in these orders, with their teeth, by order. */
+export function itemsByOrder(t: Tx, orderIds: readonly string[]): (orderId: string) => LabOrderItem[] {
+  const items = itemsIn(t, orderIds)
+  const teeth = teethFor(t, items.map((i) => i.procedure_id))
+  return (orderId) => items.filter((i) => i.lab_order_id === orderId).map((i) => ({
+    id: i.procedure_id, service: i.service, serviceVi: vietnameseName(i.service_description), material: i.material, toothScope: i.tooth_scope, area: i.area, quantity: i.quantity,
+    teeth: teeth.filter((x) => x.procedure_id === i.procedure_id).map((x) => ({ toothCode: x.tooth_code, role: x.role })),
+  }))
+}
+
 export function toLabOrders(t: Tx, rows: readonly OrderRow[], today: string): LabOrder[] {
   const ids = rows.map((r) => r.id)
-  const items = itemsIn(t, ids)
+  const itemsOf = itemsByOrder(t, ids)
   const trips = tripsOf(t, ids)
-  const teeth = teethFor(t, items.map((i) => i.procedure_id))
   const ahead = visitsAhead(t, [...new Set(rows.filter((r) => r.fitted_on === null && r.cancelled_at === null).map((r) => r.person_id))], today)
   return rows.flatMap((row) => {
     const own = trips.filter((x) => x.lab_order_id === row.id)
     const last = own.at(-1)
     if (last === undefined) return []
     const state = stateOf(row, last, today)
-    const mine = items.filter((i) => i.lab_order_id === row.id)
+    const items = itemsOf(row.id)
     const next = !isOpenOrder(state) ? undefined
-      : ahead.find((v) => v.person_id === row.person_id && (v.procedure_id === null || mine.some((i) => i.procedure_id === v.procedure_id)))
+      : ahead.find((v) => v.person_id === row.person_id && (v.procedure_id === null || items.some((i) => i.id === v.procedure_id)))
     return [{
       id: row.id, planId: row.plan_id, plan: row.plan, planStatus: row.plan_status, personId: row.person_id, patient: row.patient, doctorUserId: row.doctor_user_id,
       lab: { id: row.lab_id, name: row.lab, phone: row.lab_phone }, shade: row.shade,
-      items: mine.map((i) => ({
-        id: i.procedure_id, service: i.service, serviceVi: vietnameseName(i.service_description), material: i.material, toothScope: i.tooth_scope, area: i.area, quantity: i.quantity,
-        teeth: teeth.filter((x) => x.procedure_id === i.procedure_id).map((x) => ({ toothCode: x.tooth_code, role: x.role })),
-      })),
+      items,
       state, daysLate: daysLate(state, last, today),
       trips: own.map((x) => ({ number: x.number, reason: x.reason, instructions: x.instructions, sentOn: x.sent_on, dueOn: x.due_on, returnedOn: x.returned_on, costVnd: x.cost_vnd })),
       costVnd: own.reduce((sum, x) => sum + (x.cost_vnd ?? 0), 0), costMissing: own.some((x) => x.cost_vnd === null),

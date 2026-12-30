@@ -62,6 +62,7 @@ export function App() {
               <Route path="patients/:personId/record/:tooth?" element={behind('clinical', <PatientPage />)} />
               <Route path="calendar" element={behind('scheduling', <CalendarPage />)} />
               <Route path="labo" element={behind('lab', <LabPage />)} />
+              <Route path="labo/costs" element={behind('lab', <LabPage costs />)} />
               <Route path="cashier" element={behind('billing', <CashierPage />)} />
               <Route path="stock" element={behind('inventory', <StockPage />)} />
               <Route path="prices" element={behind('services', <PricesPage />)} />

@@ -172,5 +172,14 @@ export function useLabForms() {
           send(`/lab-orders/${o.id}/change`, { ...withLab({ labId, labName, labPhone, shade, dueOn, doneBy }), costs: priced.map((x) => ({ number: x.number, costVnd: costs[`cost${String(x.number)}`] })) }),
       })
     },
+
+    saveLab: (lab?: Lab) => ask({
+      title: t(lab === undefined ? 'addLab' : 'editLab'), done: t('labSaved'),
+      fields: [
+        { kind: 'text', name: 'name', label: t('nameOfLab'), half: true, value: lab?.name },
+        { kind: 'text', name: 'phone', label: t('labPhone'), half: true, optional: true, value: lab?.phone },
+      ],
+      submit: (v) => send(lab === undefined ? '/labs' : `/labs/${lab.id}`, v),
+    }),
   }
 }

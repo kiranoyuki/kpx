@@ -46,3 +46,9 @@ export const findOrdersQuery = z.object({
   show: z.enum(['open', 'done']).default('open'), search: z.string().max(100).default(''), page: z.coerce.number().int().min(1).default(1),
   labId: optionalId.transform((v) => v ?? null),
 })
+
+export const labBody = z.object({ name: z.string().trim().min(1).max(100), phone: words(30) })
+
+const side = z.preprocess(blankToUndefined, day.optional()).transform((v) => v ?? null)
+/** A side left empty has no limit. */
+export const costsQuery = z.object({ from: side, to: side }).refine((v) => v.from === null || v.to === null || v.from <= v.to, { message: 'must not be after `to`', path: ['from'] })
