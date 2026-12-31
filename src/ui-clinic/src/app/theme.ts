@@ -3,9 +3,9 @@ import type { ThemeConfig } from 'antd'
 /** AntD in the clinic's colours and font, so dialogs and the older pages match `clinic.css`. */
 export const CLINIC_THEME: ThemeConfig = {
   token: {
-    colorPrimary: '#2b56e0',
-    colorInfo: '#2b56e0',
-    colorLink: '#2b56e0',
+    colorPrimary: '#0b7570',
+    colorInfo: '#0b7570',
+    colorLink: '#0b7570',
     colorError: '#b8281f',
     colorSuccess: '#1a7443',
     colorWarning: '#825500',
