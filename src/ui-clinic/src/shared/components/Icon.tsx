@@ -1,4 +1,4 @@
-/** The line icons of the shell. Each is only drawn beside words: the words are what is read out. */
+/** The line icons of the shell. Each is drawn beside words, or in a button that has a name: that is what is read out. */
 
 const PATHS = {
   tooth: 'M12 5.5C10 4 7.5 3.2 5.8 4.6 3.6 6.4 4.3 9.6 5.3 12c.9 2.2.9 8.5 2.9 8.5 1.9 0 1.5-5.5 3.8-5.5s1.9 5.5 3.8 5.5c2 0 2-6.3 2.9-8.5 1-2.4 1.7-5.6-.5-7.4C16.5 3.2 14 4 12 5.5',
@@ -19,6 +19,9 @@ const PATHS = {
   site: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
   leave: 'M14 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h8M10 12h11M17.5 8.5 21 12l-3.5 3.5',
   account: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.5 20.5a7.5 7.5 0 0 1 15 0',
+  plus: 'M12 5v14M5 12h14',
+  close: 'M6 6l12 12M18 6 6 18',
+  pencil: 'M4 20l1-4.5L16.5 4 20 7.5 8.5 19zM14 6.5 17.5 10',
 } as const
 
 export type IconName = keyof typeof PATHS

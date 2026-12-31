@@ -60,7 +60,7 @@ export function useAppointmentForms() {
       ),
       fields: movable ? [
         { kind: 'date', name: 'date', half: true, value: a.date }, { kind: 'time', name: 'time', half: true, value: a.time },
-        { kind: 'select', name: 'chairId', label: d('dialog.chair'), half: true, optional: true, value: a.chairId, options: chairs.map((c) => ({ value: c.id, label: c.code })) },
+        { kind: 'select', name: 'chairId', label: d('dialog.chair'), half: true, optional: true, value: chairs.some((c) => c.id === a.chairId) ? a.chairId : null, options: chairs.map((c) => ({ value: c.id, label: c.code })) },
         { kind: 'text', name: 'reason' }, desk(t('movedBy')),
       ] : [],
       ...(movable ? { submit: (v: object) => send(`/appointments/${a.id}/reschedule`, { ...v, ...seen(a) }), others: [{ label: t('cancel'), run: () => cancel(a) }, ...(past ? [{ label: t('missed'), run: () => missed(a) }] : [])] } : {}),
