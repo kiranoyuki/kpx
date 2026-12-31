@@ -1,5 +1,5 @@
 /*
- * The clinic's screens. Blue (`--ac`) is what can be pressed and what is chosen.
+ * The clinic's screens. Green (`--ac`) is what can be pressed and what is chosen.
  * Besides it colour does two jobs only: the role stamp (who did it) and a status
  * that wants attention. Every class is `k-`, and element rules sit under `.k`, so
  * the older AntD pages are untouched; `theme.ts` gives them the same colours.
@@ -10,7 +10,7 @@ html { scroll-padding-top: 64px; }
   color-scheme: light;
   --bg: #fff; --paper: #fff; --sunk: #f5f6f8; --line: #e4e6ea; --line-2: #ced2d9;
   --ink: #1a1d21; --ink-2: #4f565f; --ink-3: #6a717b;
-  --ac: #2b56e0; --ac-2: #2146bd; --soft: #e8edfd; --deep: #152450; --on-deep: #bfcaec;
+  --ac: #0b7570; --ac-2: #095f5b; --soft: #e2f2f0; --deep: #0a3d3d; --on-deep: #b9d8d6;
   --bs: #1f55b5; --dd: #0a6f69; --lt: #8f5200; --tn: #872f70; --bn: #4a5568; --ql: #1a1d21;
   --bad: #b8281f; --bad-bg: #fdeae8; --warn: #825500; --warn-bg: #fff1d1; --good: #1a7443; --good-bg: #e4f5eb; --fix-bg: #e8f0fe;
   --r: 8px; --x: 14px;
@@ -154,7 +154,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 
 .k-days { display: grid; grid-template-columns: repeat(7, minmax(76px, 1fr)); gap: 6px; margin-bottom: 14px; overflow-x: auto; padding: 2px; }
 .k-days a { text-decoration: none; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
-.k-days a[aria-current] { background: var(--ac); color: #fff; border-color: var(--ac); } .k-days a[aria-current] .k-dim { color: #dfe6fb; }
+.k-days a[aria-current] { background: var(--ac); color: #fff; border-color: var(--ac); } .k-days a[aria-current] .k-dim { color: #d3ebe8; }
 .k-cal { display: grid; grid-template-columns: 48px repeat(4, minmax(150px, 1fr)); min-width: 700px; }
 .k-cal .k-top { padding: 10px; font-weight: 600; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); } .k-cal .k-top small { display: block; font-weight: 400; color: var(--ink-3); }
 .k-cal .k-col { position: relative; height: 700px; border-left: 1px solid var(--line); background: repeating-linear-gradient(var(--paper) 0 69px, var(--line) 69px 70px); }
@@ -167,7 +167,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-cal .k-past { position: absolute; inset: 0 0 auto; background: rgb(245 246 248 / .78); }
 /* An empty time. What would be booked is drawn from it, under the pointer. */
 .k-cal .k-free { position: absolute; left: 0; right: 0; padding: 0; border: 0; background: none; cursor: pointer; }
-.k-cal .k-free span { display: none; position: absolute; inset: 1px 4px auto; border: 1.5px dashed var(--bs); border-radius: 5px; background: var(--fix-bg); color: var(--bs); padding: 3px 8px; font-size: 13px; font-weight: 600; line-height: 1.35; text-align: left; white-space: nowrap; overflow: hidden; pointer-events: none; }
+.k-cal .k-free span { display: none; position: absolute; inset: 1px 4px auto; border: 1.5px dashed var(--ac); border-radius: 5px; background: var(--soft); color: var(--ac-2); padding: 3px 8px; font-size: 13px; font-weight: 600; line-height: 1.35; text-align: left; white-space: nowrap; overflow: hidden; pointer-events: none; }
 .k-cal .k-free .k-short { padding-block: 0; font-size: 12px; line-height: 12px; } .k-cal .k-free:hover span { display: block; }
 .k-cal .k-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--bad); pointer-events: none; }
 
@@ -232,7 +232,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-svcgroups button { display: flex; justify-content: space-between; gap: 8px; text-align: left; border: 0; background: none; color: inherit; font: inherit; border-radius: 6px; padding: 5px 8px; cursor: pointer; } .k-svcgroups button:hover { background: var(--line); } .k-svcgroups small { color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .k-svclist { display: grid; gap: 8px; min-width: 0; align-content: start; } .k-svcrows { height: 330px; overflow-y: auto; background: var(--paper); border: 1px solid var(--line-2); border-radius: 6px; } .k-svcrows > p { padding: 12px; }
 .k-svcrows button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-items: baseline; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; padding: 7px 12px; cursor: pointer; } .k-svcrows button:hover { background: var(--sunk); } .k-svcrows small { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
-:is(.k, .k-dialog) :is(.k-svcgroups, .k-svcrows, .k-seg) button[aria-pressed=true] { background: var(--ac); border-color: var(--ac); color: #fff; } .k-svc [aria-pressed=true] small { color: #dfe6fb; }
+:is(.k, .k-dialog) :is(.k-svcgroups, .k-svcrows, .k-seg) button[aria-pressed=true] { background: var(--ac); border-color: var(--ac); color: #fff; } .k-svc [aria-pressed=true] small { color: #d3ebe8; }
 .k-chosen { display: grid; gap: 12px; background: var(--paper); border: 1px solid var(--ac); border-radius: 6px; padding: 12px 14px; }
 .k-seg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; } .k-seg > span { font-size: 13px; color: var(--ink-2); margin-right: 4px; } .k-seg button { border: 1px solid var(--line-2); background: var(--paper); color: inherit; font: inherit; border-radius: 6px; padding: 3px 10px; min-height: 28px; cursor: pointer; } .k-seg button:hover { border-color: var(--ink-3); } .k-seg button:disabled { opacity: .55; cursor: not-allowed; }
 .k-add .k-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; } .k-add .k-wide { grid-column: 1 / -1; }
@@ -335,7 +335,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-go { position: absolute; top: 50%; translate: 0 -50%; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgb(255 255 255 / .3); background: rgb(16 21 29 / .6); color: #fff; font-size: 22px; line-height: 1; cursor: pointer; } .k-go:hover { background: #2b374a; } .k-go.k-left { left: 14px; } .k-go.k-right { right: 14px; }
 .k-looktools { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; min-height: 54px; padding: 9px 16px; border-top: 1px solid #2b374a; font-size: 13px; min-width: 0; } .k-looktools > :last-child { margin-left: auto; } .k-looktools label { display: inline-flex; gap: 8px; align-items: center; } .k-looktools input { width: 96px; accent-color: #dfe4ea; }
 .k-looktools button { border: 1px solid #4b5768; background: none; color: #fff; font: inherit; border-radius: 6px; padding: 4px 11px; min-height: 32px; cursor: pointer; } .k-looktools button:hover { background: #2b374a; } .k-looktools button[aria-pressed=true] { background: #fff; color: var(--ink); border-color: #fff; } .k-zoom { display: inline-flex; gap: 4px; align-items: center; } .k-dialog .k-zoom output { margin: 0; min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; }
-.k-look :focus-visible { outline: 2px solid #8fb4ff; outline-offset: 2px; }
+.k-look :focus-visible { outline: 2px solid #7cc8c2; outline-offset: 2px; }
 .k-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; min-height: 0; } .k-pair figure { margin: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; min-width: 0; } .k-pair figure > div { position: relative; min-height: 0; } .k-pair img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; } .k-pair figcaption { padding: 10px 16px; background: #1a222e; font-size: 13px; } .k-pair figcaption b { display: block; font-size: 14px; }
 .k-strip { display: flex; gap: 8px; overflow-x: auto; align-items: center; flex: 1; min-width: 0; padding: 3px; } .k-strip button { padding: 0; width: 64px; height: 48px; overflow: hidden; flex: none; border-width: 2px; } .k-strip img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .k-about { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-top: 1px solid var(--line); } .k-about > div { padding: 18px 20px; overflow-y: auto; display: grid; gap: 16px; align-content: start; flex: 1; min-height: 0; } .k-about > footer { border-top: 1px solid var(--line); padding: 10px 20px; display: flex; flex-wrap: wrap; gap: 4px 18px; }
@@ -349,7 +349,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 /* Bảng giá: groups beside the prices, and what is typed kept in sight until it is saved. */
 .k-prices { display: flex; flex-direction: column; min-height: calc(100vh - var(--bar) - 72px); }
 .k-pricegrid { display: grid; grid-template-columns: 212px minmax(0, 1fr); gap: 16px; align-items: start; flex: 1; }
-.k-pricegrid .k-svcgroups { position: sticky; top: calc(var(--bar) + 12px); max-height: calc(100vh - var(--bar) - 24px); overflow-y: auto; } .k-pricegrid .k-svcgroups button { padding: 6px 9px; } .k-pricegrid .k-svcgroups button > span { min-width: 0; overflow-wrap: anywhere; } .k-pricegrid .k-svcgroups hr { border: 0; border-top: 1px solid var(--line-2); margin: 5px 9px; } .k-pricegrid .k-svcgroups [aria-pressed=true] small { color: #dfe6fb; } .k-pricegrid .k-svcgroups .k-plus { justify-content: flex-start; color: var(--ink-2); font-weight: 550; }
+.k-pricegrid .k-svcgroups { position: sticky; top: calc(var(--bar) + 12px); max-height: calc(100vh - var(--bar) - 24px); overflow-y: auto; } .k-pricegrid .k-svcgroups button { padding: 6px 9px; } .k-pricegrid .k-svcgroups button > span { min-width: 0; overflow-wrap: anywhere; } .k-pricegrid .k-svcgroups hr { border: 0; border-top: 1px solid var(--line-2); margin: 5px 9px; } .k-pricegrid .k-svcgroups [aria-pressed=true] small { color: #d3ebe8; } .k-pricegrid .k-svcgroups .k-plus { justify-content: flex-start; color: var(--ink-2); font-weight: 550; }
 .k-prices .k-whoshow { max-width: 100%; overflow-x: auto; }
 .k-pricetable { table-layout: fixed; } .k-pricetable th:nth-child(2) { width: 112px; } .k-pricetable th:nth-child(3) { width: 178px; } .k-pricetable th:nth-child(4) { width: 112px; } .k-pricetable th:nth-child(5) { width: 84px; } .k-pricetable td:last-child .k-link { display: block; margin-left: auto; line-height: 1.65; }
 .k .k-pricetable thead th { position: sticky; top: var(--bar); z-index: 2; background: var(--paper); box-shadow: 0 1px 0 var(--line); } .k .k-pricetable thead th:first-child { border-radius: var(--r) 0 0; } .k .k-pricetable thead th:last-child { border-radius: 0 var(--r) 0 0; }
