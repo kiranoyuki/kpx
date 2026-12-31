@@ -33,6 +33,42 @@ Decided while building it, for the owner to change:
 
 ---
 
+## 2026-12-31 — "Điều trị": the teeth, their services and the money on one tab of the patient
+
+**Was.** A patient's page had a tab for the teeth, one for the services and one for the money, and the services were worked on
+the plan's own page. A filling took 22 presses and four pages: record the tooth, add the service in a window, open the plan,
+agree, start, record the result, then invoice, then collect.
+
+**Now.** Approved by the owner on a mockup. The same filling takes six presses, all on the patient's page:
+
+- **One tab, "Điều trị", in place of "Tình trạng răng" and "Dịch vụ".** Each row is a tooth, what is wrong with it, and its
+  services. The old address of "Dịch vụ" leads there.
+- **One press adds a service.** The two that suit the condition best are offered beside it, and any other is found by typing.
+  "Hoàn tác" takes it off again. What one press cannot say (a bridge, a jaw, a number, a special service's reason) opens the
+  window there was before.
+- **"BN đồng ý" stays a button of its own,** and has no window. When several wait, one button is for all of them.
+- **"Làm xong" starts and finishes the work in one entry.** "Đã làm gì" is filled in from the service and the tooth, and can be
+  changed before it is saved. Several finished together are each written down for their own doctor, and nobody is said to
+  have helped who was not chosen. The same session is refused a second time, from the plan's page as well.
+- **"⋯" has the rest:** BN từ chối, Đặt lịch, Gửi labo, Đổi dịch vụ, Xoá and so on, in the windows of the plan's page.
+- One scaling is one row for all the teeth that need it.
+- What was finished today stays on its row, so that a mistake is seen.
+- **"Thu tiền" stands beside the teeth, in place of the tab "Thanh toán".** It has what is finished and on no invoice yet,
+  and what is still owed, which is paid only when it is ticked. One press makes the invoices and takes the money, in one
+  entry: either both are saved or neither. "Chỉ lập hoá đơn, thu sau" makes the invoice alone. A part can be paid, in cash,
+  by transfer, by card or out of the deposit.
+- **The amount pressed is the amount taken.** If it changed on another screen meanwhile, nothing is taken and the new amount
+  is shown first.
+- A row says "Đã thu" or "Chưa thu đủ" once its work is on an invoice. The invoices are listed under the teeth, closed.
+- **A tooth pressed on the chart is examined beside the list,** where "Thu tiền" stands, and the list stays where it is.
+  "Lưu" saves what was marked and gives the place back. How much waits to be paid stays in sight above it. "Khám nhiều răng"
+  is the exam there was, on a page of its own that stays open after saving (2026-12-27, below).
+- **Lễ tân and Quản lý take the money.** Bác sĩ sees which work waits for payment, without amounts.
+
+The plan's own page stays as it was, and so does an older hồ sơ, which is only read.
+
+---
+
 ## 2026-12-31 — A service is added on the plan's page too, and every service can be found for a tooth
 
 **Was.** The plan's "Dịch vụ" tab only listed and deleted services; adding was on the clinical record (2026-12-27, below).

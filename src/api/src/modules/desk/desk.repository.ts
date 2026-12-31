@@ -193,11 +193,20 @@ export function invoices(tx: Tx, where: { personId?: string; planId?: string } =
   return tx.all<InvoiceRow>(q.orderBy(sql`datetime(i.issued_at)`, 'desc').orderBy('i.id'))
 }
 
-export function invoiceLines(tx: Tx, invoiceIds: readonly string[]): Array<{ invoice_id: string; description: string; line_total: number }> {
+export interface InvoiceLineRow {
+  invoice_id: string
+  description: string
+  line_total: number
+  /** The service it is for, whether one session or all of it was billed. */
+  procedure_id: string | null
+}
+
+export function invoiceLines(tx: Tx, invoiceIds: readonly string[]): InvoiceLineRow[] {
   if (invoiceIds.length === 0) return []
-  return tx.all<{ invoice_id: string; description: string; line_total: number }>(
-    tx.qb.selectFrom('invoice_line').select(['invoice_id', 'description', 'line_total']).where('invoice_id', 'in', [...invoiceIds])
-      .orderBy('issued_at').orderBy('id'),
+  return tx.all<InvoiceLineRow>(
+    tx.qb.selectFrom('invoice_line as l').leftJoin('procedure_session as s', 's.id', 'l.session_id')
+      .select(['l.invoice_id', 'l.description', 'l.line_total', sql<string | null>`coalesce(l.procedure_id, s.procedure_id)`.as('procedure_id')])
+      .where('l.invoice_id', 'in', [...invoiceIds]).orderBy('l.issued_at').orderBy('l.id'),
   )
 }
 

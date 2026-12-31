@@ -73,7 +73,7 @@ export interface InvoiceSummary {
   patient: string
   planId: string
   plan: string
-  lines: Array<{ description: string; amountVnd: number }>
+  lines: Array<{ description: string; amountVnd: number; /** The service it is for. */ procedureId: string | null }>
   discountVnd: number
   vatVnd: number
   totalVnd: number
@@ -91,8 +91,19 @@ export interface UnbilledPlan {
   plan: string
   personId: string
   patient: string
-  items: Array<{ description: string; amountVnd: number | null; problem: string | null }>
+  /** `procedureId`: null on a line that waits on a draft. */
+  items: Array<{ procedureId: string | null; sessionId: string | null; sessionNumber: number | null; description: string; amountVnd: number | null; problem: string | null }>
+  discountVnd: number
+  /** What the invoice will come to, with the discount off. */
   amountVnd: number
+}
+
+/** Part of what `/desk/patients/:id` says. */
+export interface PatientMoney {
+  invoices: InvoiceSummary[]
+  unbilled: UnbilledPlan[]
+  owedVnd: number
+  depositVnd: number
 }
 
 export interface OnlineRequest {

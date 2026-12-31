@@ -92,10 +92,11 @@ export function PageHead({ title, sub, back, patient, children }: { title: strin
   )
 }
 
-export function Sheet({ title, extra, children, pad = false, scroll = false }: { title?: ReactNode; extra?: ReactNode; children: ReactNode; pad?: boolean; scroll?: boolean }) {
+/** `beside`: next to its title, and `extra` at the other end. */
+export function Sheet({ title, beside, extra, children, pad = false, scroll = false }: { title?: ReactNode; beside?: ReactNode; extra?: ReactNode; children: ReactNode; pad?: boolean; scroll?: boolean }) {
   return (
     <section className={`k-sheet${pad ? ' k-pad k-stack' : ''}${scroll ? ' k-scroll' : ''}`}>
-      {title !== undefined && <header><h2>{title}</h2>{extra}</header>}
+      {title !== undefined && <header>{beside ? <div className="k-row"><h2>{title}</h2>{beside}</div> : <h2>{title}</h2>}{extra}</header>}
       {children}
     </section>
   )

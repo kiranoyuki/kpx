@@ -291,10 +291,10 @@ test("a patient's own work at the labos: on their tab, beside each service, and 
   const tab = page.getByRole('navigation', { name: 'Parts of the patient page' }).getByRole('link', { name: /^Lab/ })
   await expect(tab).toHaveText('Lab 1')
 
-  await page.getByRole('navigation', { name: 'Parts of the patient page' }).getByRole('link', { name: 'Services' }).click()
-  await page.getByRole('button', { name: `Items of Răng sứ ${stamp}` }).click()
-  await expect(page.getByTestId('service').filter({ hasText: '#11' })).toContainText(`At ${lab}, due`)
-  await expect(page.getByTestId('service').filter({ hasText: '#12' })).not.toContainText(lab)
+  await page.getByRole('navigation', { name: 'Parts of the patient page' }).getByRole('link', { name: /^Treatment( \d+)?$/ }).click()
+  const beside = (code: string) => page.getByTestId('record-row').filter({ has: page.getByRole('button', { name: code, exact: true }) })
+  await expect(beside('11')).toContainText(`At ${lab}, due`)
+  await expect(beside('12')).not.toContainText(lab)
 
   // Finishing or cancelling the plan says what is still out, and goes on.
   await page.goto(`/plans/${planId}`)
