@@ -30,8 +30,9 @@ import { MarkedTeeth } from './MarkedTeeth'
 import { Odontogram } from './Odontogram'
 import { recordMessages } from './recordMessages'
 import { saveExam, saveRecord } from './saveExam'
-import { isMilk } from './teeth'
-import { Badge } from './ToothDrawing'
+import { drawnAs, isCurrent, isMilk } from './teeth'
+import { Badge, ToothArt, ToothRing } from './ToothDrawing'
+import { useConditionTypes } from './useConditionTypes'
 import { useExaminer } from './useExaminer'
 
 interface ExamProps {
@@ -65,6 +66,7 @@ export function ExamSheet({ personId, chart, options, plan, exam: { lines, on, i
   const { message, modal } = App.useApp()
   const queryClient = useQueryClient()
   const examiner = useExaminer(plan?.doctorUserId)
+  const types = useConditionTypes()
   const [choice, setChoice] = useState<Choice | null>(null)
   const [grade, setGrade] = useState<number | null>(null)
   const [chosenAt, setChosenAt] = useState(at?.code)
@@ -176,6 +178,7 @@ export function ExamSheet({ personId, chart, options, plan, exam: { lines, on, i
     if (reason !== undefined) why.set(reason, [...(why.get(reason) ?? []), `${t('tooth', { code: f.toothCode })}, ${f.conditionName}`])
   }
   const drawn = withExam(chart, lines, options.teeth)
+  const marks = drawn.findings.filter((f) => f.toothCode === at?.code && isCurrent(f)).map((f) => ({ ...f, layer: drawnAs(drawn, f) }))
   const milkNeeded = (at !== null && isMilk(at.code)) || rows.some((r) => isMilk(r.now.toothCode))
   return (
     <Sheet
@@ -183,13 +186,16 @@ export function ExamSheet({ personId, chart, options, plan, exam: { lines, on, i
       extra={<div className="k-row">{!milkNeeded && <button type="button" className="k-link k-sub" onClick={() => onMilk(!milkOn)}>{milkOn ? t('hideMilk') : t('showMilk')}</button>}<Button onClick={leave} disabled={busy}>{t('close')}</Button></div>}
     >
       <div className="k-exam">
-        <ConditionList types={options.conditionTypes} chosen={new Set(armed === null ? onList : [...onList, armed.key])} onChoose={choose} focus />
-        <div>
+        <div className="k-examside">
           <div className={at === null ? 'k-armed' : 'k-armed k-one'} aria-live="polite">
             {at !== null && (
-              <div className="k-row" style={{ justifyContent: 'space-between' }}>
-                <div className="k-row"><h3 className="k-big">{t('tooth', { code: at.code })}</h3><span className="k-sub">{language === 'vi' ? at.nameVi : at.name}</span></div>
-                <button type="button" className="k-link k-sub" onClick={() => onTooth(null)}>{t('manyTeeth')}</button>
+              <div className="k-atooth">
+                <ToothArt code={at.code} marks={marks} types={types} />
+                <ToothRing alone code={at.code} marks={marks} types={types} onFace={armed?.type.bySurface === true ? (surface) => pressed(at.code, surface) : undefined} />
+                <div>
+                  <h3 className="k-big">{t('tooth', { code: at.code })}</h3><div className="k-sub">{language === 'vi' ? at.nameVi : at.name}</div>
+                  <button type="button" className="k-link k-sub" onClick={() => onTooth(null)}>{t('manyTeeth')}</button>
+                </div>
               </div>
             )}
             {armed === null ? <p className="k-sub">{at === null ? t('examHow') : t('examOne')}</p> : (
@@ -199,11 +205,12 @@ export function ExamSheet({ personId, chart, options, plan, exam: { lines, on, i
               </>
             )}
           </div>
-          <Odontogram
-            chart={drawn} planned={planned} anyPlan={anyPlan} selected={at?.code} milk={milkOn || milkNeeded}
-            onPick={(code) => pressed(code, null)} onFace={armed?.type.bySurface === true ? pressed : undefined}
-          />
+          <ConditionList types={options.conditionTypes} chosen={new Set(armed === null ? onList : [...onList, armed.key])} onChoose={choose} focus />
         </div>
+        <Odontogram
+          chart={drawn} planned={planned} anyPlan={anyPlan} selected={at?.code} milk={milkOn || milkNeeded}
+          onPick={(code) => pressed(code, null)} onFace={armed?.type.bySurface === true ? pressed : undefined}
+        />
       </div>
       <MarkedTeeth
         chart={chart} drawn={drawn} rows={rows} at={at?.code} plan={plan} saving={saving} refused={refused} whole={isNew} onTooth={onTooth} onAdd={onAdd} onEdit={onEdit}

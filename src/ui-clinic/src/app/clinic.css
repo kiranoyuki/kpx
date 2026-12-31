@@ -171,17 +171,21 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-led time { font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 
 .k-days { display: grid; grid-template-columns: repeat(7, minmax(76px, 1fr)); gap: 6px; margin-bottom: 14px; overflow-x: auto; padding: 2px; }
-.k-days a { color: inherit; text-decoration: none; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
-.k-days a[aria-current] { background: var(--ac); color: #fff; border-color: var(--ac); } .k-days a[aria-current] .k-dim { color: #d3ebe8; }
+.k-days a { display: grid; grid-template-columns: auto 1fr; gap: 0 6px; align-items: baseline; color: inherit; text-decoration: none; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 6px 11px 7px; } .k-days a:hover { border-color: var(--ink-3); }
+.k-days a b { grid-column: 1 / -1; font-weight: 500; font-size: 13px; color: var(--ink-2); } .k-days a .k-num { font-size: 15px; font-weight: 650; } .k-days a div { text-align: right; white-space: nowrap; }
+.k-days a[aria-current] { background: var(--ac); color: #fff; border-color: var(--ac); } .k-days a[aria-current] :is(b, .k-dim) { color: #d3ebe8; }
 .k-cal { display: grid; grid-template-columns: 48px repeat(4, minmax(150px, 1fr)); min-width: 700px; }
 .k-cal .k-top { padding: 10px; font-weight: 600; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); } .k-cal .k-top small { display: block; font-weight: 400; color: var(--ink-3); }
 .k-cal .k-col { position: relative; height: 700px; border-left: 1px solid var(--line); background: repeating-linear-gradient(var(--paper) 0 69px, var(--line) 69px 70px); }
 .k-cal .k-col.k-down { background: repeating-linear-gradient(135deg, var(--sunk) 0 8px, var(--line) 8px 9px); }
 .k-cal .k-hrs { position: relative; } .k-cal .k-hrs span { position: absolute; right: 8px; transform: translateY(-50%); font-size: 12px; color: var(--ink-3); }
-.k-cal .k-ev { position: absolute; left: 4px; right: 4px; border: 1px solid var(--bs); border-left-width: 4px; background: var(--fix-bg); border-radius: 5px; padding: 4px 8px; text-align: left; cursor: pointer; overflow: hidden; font-size: 13px; line-height: 1.35; display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; white-space: nowrap; }
-.k-cal .k-ev span { flex: none; overflow: hidden; text-overflow: ellipsis; }
-.k-cal .k-ev.k-nolab { border-color: var(--bad); background: var(--bad-bg); }
-.k-cal .k-ev.k-Completed { border-color: var(--line-2); background: var(--sunk); color: var(--ink-2); } .k-cal .k-ev.k-InProgress { background: var(--bs); color: #fff; }
+.k-cal .k-ev { position: absolute; left: 4px; right: 4px; border: 1px solid #a9d2ce; background: var(--soft); color: var(--ac-2); border-radius: 6px; padding: 4px 8px; text-align: left; cursor: pointer; overflow: hidden; font: inherit; font-size: 13px; line-height: 17px; display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; white-space: nowrap; } .k-cal .k-ev:hover { border-color: var(--ac); }
+.k-cal .k-ev span { flex: none; overflow: hidden; text-overflow: ellipsis; } .k-cal .k-ev span:nth-child(2) { order: -1; font-weight: 650; } .k-cal .k-ev.k-brief.k-nolab span:nth-child(2) { order: 0; } .k-cal .k-ev b { font-weight: 600; }
+/* As much as a visit has room for: under an hour its name, then the rest beside each other; a short one all on one line. */
+.k-cal .k-ev.k-two { flex-flow: row wrap; column-gap: 6px; align-content: flex-start; } .k-cal .k-ev.k-two span:nth-child(2) { flex: 0 0 100%; } .k-cal .k-ev.k-two span:nth-child(3) { flex: 1 1 0; }
+/* What does not fit beside the name goes to a second line, which is out of sight. */
+.k-cal .k-ev.k-brief { flex-flow: row wrap; gap: 20px 6px; align-content: flex-start; padding-block: 6px 0; } .k-cal .k-ev.k-brief span { max-width: 100%; }
+.k-cal .k-ev.k-nolab { border-color: #e3a39e; background: var(--bad-bg); color: var(--bad); } .k-cal .k-ev.k-Completed { border-color: var(--line-2); background: var(--sunk); color: var(--ink-2); } .k-cal .k-ev.k-InProgress { border-color: var(--ac); background: var(--ac); color: #fff; } .k-cal .k-ev.k-InProgress .k-bad { color: inherit; }
 .k-cal .k-past { position: absolute; inset: 0 0 auto; background: rgb(245 246 248 / .78); }
 /* An empty time. What would be booked is drawn from it, under the pointer. */
 .k-cal .k-free { position: absolute; left: 0; right: 0; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -190,19 +194,20 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-cal .k-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--bad); pointer-events: none; }
 
 /* The chart. A tooth is its letters, its drawing, its number and the ring of its surfaces; a lower one is stacked the other way up. */
-.k-jaw { display: grid; grid-template-columns: repeat(8, minmax(36px, 1fr)) 3px repeat(8, minmax(36px, 1fr)); gap: 3px; min-width: 636px; } .k-jaw + .k-jaw { margin-top: 8px; }
+.k-jaw { display: grid; grid-template-columns: repeat(8, minmax(36px, 1fr)) 9px repeat(8, minmax(36px, 1fr)); gap: 2px; min-width: 620px; background: repeating-linear-gradient(var(--line-2) 0 4px, transparent 4px 8px) center / 1px 100% no-repeat; }
+.k-jaw + .k-jaw { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line-2); }
 .k-jaws { padding: 3px; margin: -3px; position: relative; }
-.k-t { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; min-width: 0; padding: 4px 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); } .k-t.k-lower { flex-direction: column-reverse; padding: 6px 2px 4px; }
+.k-t { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; min-width: 0; padding: 5px 2px 7px; border-radius: 9px; } .k-t.k-lower { flex-direction: column-reverse; padding: 7px 2px 5px; }
 .k-t:nth-child(9) { grid-column: 10; } .k-milk .k-t:first-child { grid-column: 4; } .k-milk .k-t:nth-child(6) { grid-column: 10; } .k-milk .k-t:nth-child(9) { grid-column: auto; }
-.k-t button { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; line-height: 19px; font-weight: 550; font-variant-numeric: tabular-nums; color: inherit; border-radius: 4px; cursor: pointer; } .k-t button:disabled { cursor: default; }
-.k-t.k-care { background: var(--bad-bg); border-color: #e3a39e; } .k-t.k-care button { color: var(--bad); font-weight: 700; } .k-t.k-watch { background: var(--warn-bg); border-color: #d9a400; } .k-t.k-watch button { color: var(--warn); font-weight: 700; }
-.k-t.k-fixed { background: var(--fix-bg); border-color: #9fb9ea; } .k-t.k-fixed button { color: var(--bs); font-weight: 700; } .k-t.k-noted { background: var(--sunk); border-color: var(--line-2); }
-.k-t.k-gone { background: var(--sunk); border-style: dashed; border-color: var(--line-2); } .k-t.k-gone button { color: var(--ink-3); text-decoration: line-through; }
-.k-t.k-planned::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: 1px; height: 3px; border-radius: 2px; background: var(--ink); } .k-t.k-lower.k-planned::after { bottom: auto; top: 1px; }
-.k-t.k-on { outline: 2px solid var(--ac); } .k-t.k-on button { background: var(--ac); color: #fff; text-decoration: none; }
-.k-live .k-t { cursor: pointer; } .k-live:not(.k-faces) .k-t:hover { border-color: var(--ac); } .k-faces .k-ring > * { cursor: pointer; } .k-faces .k-ring > :hover, .k-rings .k-ring > :hover { stroke: var(--ac); stroke-width: 2.6; } :is(.k, .k-dialog) .k-ring > :focus { outline: none; } .k-ring > :focus-visible { stroke: var(--ac); stroke-width: 3; }
-.k-art { display: block; width: 100%; max-width: 46px; margin: 0 auto; overflow: visible; } .k-ring { display: block; width: 100%; max-width: 44px; margin: 0 auto; overflow: visible; }
-.k-root { fill: #e3e5e9; stroke: #8d98a8; stroke-linejoin: round; } .k-crown { fill: #fff; stroke: var(--ink-3); stroke-width: 1.2; stroke-linejoin: round; } .k-lost { fill: none; stroke-dasharray: 3 3; } .k-faded :is(.k-root, .k-crown) { fill: none; stroke-dasharray: 3 3; }
+.k-t button { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; line-height: 21px; font-weight: 600; font-variant-numeric: tabular-nums; color: inherit; align-self: center; min-width: 28px; border-radius: 6px; cursor: pointer; } .k-t button:disabled { cursor: default; }
+/* What a tooth needs is the colour of its number. */
+.k-t.k-care button { background: var(--bad-bg); color: var(--bad); } .k-t.k-watch button { background: var(--warn-bg); color: var(--warn); } .k-t.k-fixed button { background: var(--fix-bg); color: var(--bs); } .k-t.k-noted button { background: #eceef2; }
+.k-t.k-gone button { color: var(--ink-3); text-decoration: line-through; }
+.k-t.k-planned::after { content: ""; position: absolute; left: 28%; right: 28%; bottom: 0; height: 3px; border-radius: 2px; background: var(--ink); } .k-t.k-lower.k-planned::after { bottom: auto; top: 0; }
+.k-t.k-on { background: var(--soft); } .k-t.k-on button { background: var(--ac); color: #fff; text-decoration: none; }
+.k-live .k-t { cursor: pointer; } .k-live .k-t:not(.k-on):hover { background: var(--sunk); } .k-faces .k-ring > * { cursor: pointer; } .k-faces .k-ring > :hover, .k-rings .k-ring > :hover { stroke: var(--ac); stroke-width: 2.6; } :is(.k, .k-dialog) .k-ring > :focus { outline: none; } .k-ring > :focus-visible { stroke: var(--ac); stroke-width: 3; }
+.k-art { display: block; width: 100%; max-width: 46px; margin: 0 auto; overflow: visible; } .k-ring { display: block; width: 100%; max-width: 38px; margin: 0 auto; overflow: visible; }
+.k-root { fill: #ece7dc; stroke: #b0a68f; stroke-linejoin: round; } .k-crown { fill: #fff; stroke: var(--ink-3); stroke-width: 1.2; stroke-linejoin: round; } .k-lost { fill: none; stroke-dasharray: 3 3; } .k-faded :is(.k-root, .k-crown) { fill: none; stroke-dasharray: 3 3; }
 .k-root.k-l-Care { fill: #f1b5b0; stroke: var(--bad); } .k-crown.k-l-Fixed { fill: #a9c3f0; stroke: var(--bs); }
 .k-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .k-heavy { stroke-width: 3; } .k-dots { stroke-width: 4; stroke-dasharray: 1 4; } .k-arrow { stroke-width: 2.8; } .k-halo { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; } .k-cusp { fill: var(--ink); }
 .k-line.k-l-Care { stroke: var(--bad); } .k-line.k-l-Watch { stroke: #c08a00; } .k-line.k-l-Fixed { stroke: var(--bs); } .k-line.k-l-Gone { stroke: var(--ink-3); }
@@ -224,10 +229,11 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-dialog .k-notice ul { margin: 6px 0 0; padding-left: 20px; }
 .k-tag { border: 1px solid var(--line-2); border-radius: 4px; background: var(--paper); color: var(--ink-2); padding: 0 7px; font-size: 12px; font-weight: 600; line-height: 19px; white-space: nowrap; text-decoration: none; font-variant-numeric: tabular-nums; } .k-tag:hover { border-color: var(--ink); color: var(--ink); }
 /* The exam: the conditions beside the chart, then what this exam has found. */
-.k-exam { display: grid; grid-template-columns: 252px minmax(0, 1fr); } .k-exam > div { min-width: 0; } .k-exam .k-conds { border-right: 1px solid var(--line); padding: 12px; }
-.k-conds { display: grid; gap: 8px; align-content: start; } .k-condlist { overflow-y: auto; height: 520px; } .k-condlist h4 { margin: 10px 4px 4px; font-size: 12px; font-weight: 600; color: var(--ink-3); } .k-condlist > p { padding: 12px 6px; }
+.k-exam { display: grid; grid-template-columns: minmax(0, 1fr) 348px; } .k-exam > * { min-width: 0; align-content: start; } .k-examside { grid-area: 1 / 2; display: flex; flex-direction: column; border-left: 1px solid var(--line); } .k-examside .k-conds { flex: 1; padding: 12px 10px 0 var(--x); grid-template-rows: auto minmax(0, 1fr); }
+.k-conds { display: grid; gap: 8px; align-content: start; } .k-condlist { overflow-y: auto; height: 520px; } .k-examside .k-condlist { height: 0; min-height: max(100%, 290px); margin-left: -6px; } .k-condlist h4 { margin: 10px 4px 4px; font-size: 12px; font-weight: 600; color: var(--ink-3); } .k-condlist > p { padding: 12px 6px; }
 .k-condlist button { display: flex; width: 100%; gap: 8px; align-items: center; text-align: left; border: 0; background: none; color: inherit; font: inherit; border-radius: 6px; padding: 4px 6px; min-height: 30px; cursor: pointer; break-inside: avoid; } .k-condlist button:hover { background: var(--sunk); } .k-condlist button[aria-pressed=true] { background: var(--ac); color: #fff; } .k-condlist .k-badge { min-width: 28px; flex: none; }
-.k-armed { min-height: 104px; padding: 12px var(--x); border-bottom: 1px solid var(--line); display: grid; gap: 8px; align-content: center; } .k-armed b { font-size: 15px; } .k .k-armed h3 { font-size: 18px; } .k-armed.k-one { min-height: 124px; }
+.k-armed { min-height: 104px; padding: 12px var(--x); border-bottom: 1px solid var(--line); display: grid; gap: 8px; align-content: center; } .k-armed b { font-size: 15px; } .k .k-armed h3 { font-size: 18px; } .k-armed.k-one { min-height: 196px; align-content: start; }
+.k-atooth { display: grid; grid-template-columns: 42px 76px minmax(0, 1fr); gap: 12px; align-items: center; } .k-atooth .k-ring { width: 76px; max-width: none; } .k-atooth [role=checkbox] { cursor: pointer; } .k-atooth .k-ring > [role=checkbox]:hover { stroke: var(--ac); stroke-width: 2; }
 .k-examlines { border-top: 1px solid var(--line); } .k-examlines > .k-row { padding: 12px var(--x); justify-content: space-between; }
 .k-examfoot { position: sticky; bottom: var(--foot); z-index: 1; background: var(--paper); border-top: 1px solid var(--line); padding: 12px var(--x); border-radius: 0 0 var(--r) var(--r); display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
 .k table.k-lines th, .k table.k-lines td { padding: 6px 10px; vertical-align: middle; } .k table.k-lines :is(th, td):first-child { padding-left: var(--x); } .k table.k-lines :is(th, td):last-child { padding-right: var(--x); }
@@ -240,8 +246,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-marked .k-what { display: flex; gap: 6px; align-items: center; margin-bottom: 2px; } .k-what .k-badge { flex: none; } .k-why { margin-top: 4px; font-size: 13px; color: var(--bad); } .k-why::first-letter { text-transform: uppercase; }
 .k-marked .k-on td { background: var(--sunk); } .k-marked .k-unsaved td:not(.k-pic) { background: #fffaeb; }
 .k-mini { display: grid; grid-template-columns: 22px 30px 34px; gap: 6px; align-items: center; width: 108px; height: 54px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: inherit; font: inherit; cursor: pointer; text-align: left; } .k-mini:hover { border-color: var(--ink); } .k-on .k-mini { outline: 2px solid var(--ac); }
-.k-mini .k-art { width: 30px; height: 46px; } .k-mini .k-ring { width: 34px; } .k-mini.k-care { background: var(--bad-bg); border-color: #e3a39e; } .k-mini.k-care b { color: var(--bad); } .k-mini.k-watch { background: var(--warn-bg); border-color: #d9a400; } .k-mini.k-watch b { color: var(--warn); }
-.k-mini.k-fixed { background: var(--fix-bg); border-color: #9fb9ea; } .k-mini.k-fixed b { color: var(--bs); } .k-mini:is(.k-noted, .k-gone) { background: var(--sunk); border-color: var(--line-2); } .k-mini.k-gone { border-style: dashed; }
+.k-mini .k-art { width: 30px; height: 46px; } .k-mini .k-ring { width: 34px; } .k-mini b { border-radius: 5px; text-align: center; } .k-mini.k-care b { background: var(--bad-bg); color: var(--bad); } .k-mini.k-watch b { background: var(--warn-bg); color: var(--warn); } .k-mini.k-fixed b { background: var(--fix-bg); color: var(--bs); }
 .k-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; } .k-chips > * { border: 1px solid var(--line-2); border-radius: 5px; padding: 1px 7px; background: var(--paper); color: inherit; font: inherit; font-variant-numeric: tabular-nums; } .k-chips button { cursor: pointer; } .k-chips button:hover { border-color: var(--ink); }
 .k-finding .k-condlist { height: 214px; border: 1px solid var(--line); border-radius: 6px; padding: 0 6px 6px; } .k-finding .k-condlist section > div { columns: 2; column-gap: 8px; } .k-finding > div > h4 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); } .k-finding > div > h4 .k-dim { font-weight: 400; } .k-finding p { margin: 0; }
 .k-rings { display: flex; flex-wrap: wrap; gap: 14px 20px; } .k-rings figure { margin: 0; display: grid; gap: 4px; justify-items: center; font-weight: 600; } .k-rings .k-ring { width: 76px; max-width: none; } .k-rings .k-ring > * { cursor: pointer; }
@@ -257,7 +262,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-addfoot { justify-content: space-between; } .k-dialog .k-add :is(p, h3) { margin: 0; } .k-dialog .k-add h3 { font-size: 14px; } .k-dialog .k-svcrows { height: 232px; } .k-dialog .k-addfoot output { flex: 1; margin: 0; } .k-newplan { display: grid; gap: 12px; background: var(--sunk); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
 .k-field { display: grid; gap: 6px; min-width: 0; align-content: start; } .k-field .k-opt { font-weight: 400; color: var(--ink-3); margin-left: 6px; } .k-field label { font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .k-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--ink-2); } .k-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.k-legend i { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--line-2); } .k-legend .k-care { background: var(--bad-bg); border-color: var(--bad); } .k-legend .k-watch { background: var(--warn-bg); border-color: #d9a400; } .k-legend .k-fixed { background: var(--fix-bg); border-color: var(--bs); } .k-legend .k-noted { background: var(--sunk); border-color: #8d98a8; } .k-legend .k-gone { background: var(--sunk); border-style: dashed; } .k-legend .k-planned { height: 3px; border: 0; background: var(--ink); }
+.k-legend i { width: 11px; height: 11px; border-radius: 4px; } .k-legend .k-care { background: var(--bad); } .k-legend .k-watch { background: #f0be3c; } .k-legend .k-fixed { background: var(--bs); } .k-legend .k-noted { background: #b5bdc9; } .k-legend .k-gone { border: 1.5px dashed #8b919a; } .k-legend .k-planned { width: 14px; height: 3px; border-radius: 2px; background: var(--ink); }
 .k-tabs .k-count.k-warn { background: var(--warn-bg); color: var(--warn); }
 .k-tabs .k-count { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 10px; font-size: 12px; font-weight: 600; text-align: center; background: var(--bad-bg); color: var(--bad); }
 .k-check { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 6px; background: var(--warn-bg); color: #5f3f00; }
@@ -297,7 +302,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 @media (max-width: 900px) {
   .k-patient > .k-tabs { flex-wrap: nowrap; padding-right: 40px; mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
   .k-board, .k-halves, .k-today > aside { grid-template-columns: minmax(0, 1fr); }
-  .k-exam { grid-template-columns: minmax(0, 1fr); } .k-exam .k-conds { border-right: 0; border-bottom: 1px solid var(--line); } .k-condlist { height: 210px; }
+  .k-exam { grid-template-columns: minmax(0, 1fr); } .k-examside { grid-area: auto; border-left: 0; border-bottom: 1px solid var(--line); } .k-condlist, .k-examside .k-condlist { height: 210px; min-height: 0; }
 }
 
 /* A window appears where it will stand. Growing from a dot, its button could be missed by a quick press. */
@@ -433,3 +438,4 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
   .k-head .k-row { width: 100%; } .k-head .k-row > .ant-btn { flex: 1; } .k-findrow > .k-search { width: 100%; }
 }
 @media (max-width: 760px) { .k-chairs { display: none; } .k-card > .k-row > .ant-btn { flex: 1 0 auto; } }
+@media (max-width: 760px) { .k-days a { display: block; } .k-days a div { text-align: left; } }

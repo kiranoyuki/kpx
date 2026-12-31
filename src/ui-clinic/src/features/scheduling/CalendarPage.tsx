@@ -56,8 +56,9 @@ export function CalendarPage() {
     const start = Math.min(Math.max(minutesOf(a.time), OPENS), CLOSES - 20)
     // Said on the first line, in place of the minutes: a short visit shows no other.
     const missing = labAt(a.id).missing.length > 0
+    const lines = a.durationMinutes < 40 ? ' k-brief' : a.durationMinutes < 60 ? ' k-two' : ''
     return (
-      <button key={a.id} type="button" className={`k-ev k-${a.status}${missing ? ' k-nolab' : ''}`} style={{ top: top(start) + 1, height: Math.max((a.durationMinutes / 60) * HOUR - 3, 24) }} onClick={() => forms.open(a, usable)}>
+      <button key={a.id} type="button" className={`k-ev k-${a.status}${missing ? ' k-nolab' : ''}${lines}`} style={{ top: top(start) + 1, height: Math.max((a.durationMinutes / 60) * HOUR - 3, 24) }} onClick={() => forms.open(a, usable)}>
         <span><b className="k-num">{a.time}</b> {missing ? <b className="k-bad">{l('missesShort')}</b> : t('minutesShort', { n: a.durationMinutes })}</span><span>{a.patient}</span><span>{forms.aboutOf(a)}</span>
       </button>
     )
