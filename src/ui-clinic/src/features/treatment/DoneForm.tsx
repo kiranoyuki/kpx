@@ -76,7 +76,7 @@ export function DoneForm({ works, shortOf, noteOf, notes, onNote, onClose }: Don
   const who = (role: 'Doctor' | 'Assistant', of: (w: Work) => string | null, choose: (id: string | undefined) => void) => {
     const all = [...new Set(works.map(of))]
     const [one] = all
-    const names = all.length > 1 ? all.map((x) => people.find((p) => p.staffId === x)?.name).filter(Boolean).join(', ') : d('dialog.none')
+    const names = all.length > 1 ? <span style={{ color: 'var(--ink)' }}>{all.map((x) => people.find((p) => p.staffId === x)?.name).filter(Boolean).join(', ')}</span> : d('dialog.none')
     return <label className="k-who"><Stamp role={role} /><Select aria-label={d(`role.${role}`)} value={all.length === 1 ? one ?? undefined : undefined} onChange={choose} allowClear={role === 'Assistant'} placeholder={names} options={working(role, one)} style={{ minWidth: 170 }} /></label>
   }
   return (
