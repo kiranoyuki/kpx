@@ -1,9 +1,9 @@
 /**
- * "Thêm dịch vụ" on the clinical record, the one place items are added: for a
- * condition, for a tooth, or for neither, as an examination is. It goes into the
+ * "Thêm dịch vụ" on the clinical record, for a condition, for a tooth, or for
+ * neither, as an examination is; and under a plan's services. It goes into the
  * plan that is open, another one of this clinical record, or a new one saved
  * together with the service, as a record without a plan gets (`decisions.md`,
- * 2026-12-27 and 2026-12-28).
+ * 2026-12-27, 2026-12-28 and 2026-12-31).
  */
 
 import { Input, Modal, Select } from 'antd'

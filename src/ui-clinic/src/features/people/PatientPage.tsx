@@ -10,9 +10,8 @@ import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 
 import { useClinic, type Appointment, type InvoiceSummary, type LedgerEntry, type PlanEntry, type UnbilledPlan } from '../../shared/desk/api'
 import { allergyOf, money } from '../../shared/desk/format'
-import { EVERYONE } from '../../shared/desk/Here'
 import { deskMessages } from '../../shared/desk/messages'
-import { BackLink, Empty, Face, Sheet, Waiting, When } from '../../shared/desk/parts'
+import { Empty, Face, Sheet, Waiting, When } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
 import { InvoiceTable } from '../cashier/InvoiceTable'
@@ -115,7 +114,6 @@ function Card({ patient: p, plans, chart, orders, tabs, tab }: { patient: Patien
   }
   return (
     <>
-      <BackLink to={`/patients?${EVERYONE}=1`} label={t('all')} />
       <section className="k-patient">
         <div>
           <div className="k-named"><Face name={p.fullName} /><div>

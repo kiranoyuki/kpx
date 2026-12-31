@@ -1,9 +1,10 @@
 /**
- * The clinic's services to choose one from: in their groups, what suits the
- * chosen teeth first, or by typing part of a name or a number.
+ * The clinic's services to choose one from: in their groups, or by typing part of
+ * a name or a number. What is for the chosen teeth comes first; every other one can
+ * be found and chosen as well.
  */
 
-import { Checkbox, Input } from 'antd'
+import { Input } from 'antd'
 import { useState } from 'react'
 
 import type { PlanningOptions } from '../../shared/desk/api'
@@ -18,13 +19,13 @@ export function ServicePicker({ groups: filed, services, suggested, picked, onPi
   const t = useT(planMessages)
   const nameOf = useServiceName()
   const [typed, setTyped] = useState('')
-  const [all, setAll] = useState(false)
 
-  const usable = services.filter((s) => picked.teeth.length === 0 || all || (byTooth(s) && picked.teeth.every((code) => fits(s, code))))
-  const groups = [{ key: 'Suggested', name: t('suggested'), list: suggested }, ...filed.map(({ id, name }) => ({ key: id, name, list: usable.filter((s) => s.group === id) }))].filter((g) => g.list.length > 0)
+  const suits = (s: Service): boolean => picked.teeth.length === 0 || (byTooth(s) && picked.teeth.every((code) => fits(s, code)))
+  const every = [...services].sort((a, b) => Number(suits(b)) - Number(suits(a)))
+  const groups = [{ key: 'Suggested', name: t('suggested'), list: suggested }, ...filed.map(({ id, name }) => ({ key: id, name, list: every.filter((s) => s.group === id) }))].filter((g) => g.list.length > 0)
   const words = plain(typed).split(/\s+/).filter(Boolean)
   const group = groups.find((g) => g.key === picked.group) ?? (suggested.length > 0 ? groups[0] : groups.find((g) => g.key === 'Filling') ?? groups[0])
-  const list = words.length === 0 ? group?.list ?? [] : usable.filter((s) => { const text = plain(`${s.code ?? ''} ${s.name} ${s.nameVi ?? ''}`); return words.every((w) => text.includes(w)) })
+  const list = words.length === 0 ? group?.list ?? [] : every.filter((s) => { const text = plain(`${s.code ?? ''} ${s.name} ${s.nameVi ?? ''}`); return words.every((w) => text.includes(w)) })
   const choose = (s: Service) => onPick({ ...picked, serviceId: s.id, areas: [] })
 
   return (
@@ -36,7 +37,7 @@ export function ServicePicker({ groups: filed, services, suggested, picked, onPi
       </div>
       <div className="k-svclist">
         <Input
-          type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('findService', { n: usable.length })} aria-label={t('findServiceLabel')}
+          type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('findService', { n: every.length })} aria-label={t('findServiceLabel')}
           onPressEnter={() => { if (words.length > 0 && list[0] !== undefined) choose(list[0]) }}
         />
         {/* A new list for each group, so it starts at its top. */}
@@ -48,7 +49,6 @@ export function ServicePicker({ groups: filed, services, suggested, picked, onPi
           ))}
           {list.length === 0 && <p className="k-dim">{t('noService')}</p>}
         </div>
-        {picked.teeth.length > 0 && <Checkbox checked={all} onChange={(e) => setAll(e.target.checked)}>{t('showAll')}</Checkbox>}
       </div>
     </div>
   )

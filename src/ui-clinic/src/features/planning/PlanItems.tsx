@@ -1,7 +1,7 @@
 /**
- * The items of the plan. Nothing is added here: that is done on the clinical
- * record, beside the conditions (`AddService.tsx`), and here an item is decided
- * on, worked or deleted (`decisions.md`, 2026-12-27).
+ * The items of the plan: here one is decided on, worked or deleted, and another
+ * is added under the last, in the window the clinical record has for it
+ * (`decisions.md`, 2026-12-31).
  */
 
 import { Button } from 'antd'
@@ -21,6 +21,7 @@ import { useFindingWords } from '../clinical/useFindingWords'
 import { useLabOrders, type LabOrder } from '../lab/api'
 import { WhereAtLab } from '../lab/WhereAtLab'
 import { useAppointmentForms } from '../scheduling/useAppointmentForms'
+import { AddHere } from './AddHere'
 import { ItemActions } from './ItemActions'
 import { ItemCheck } from './ItemCheck'
 import { planMessages } from './messages'
@@ -49,6 +50,7 @@ export function PlanItems({ plan, chart: query, live }: { plan: PlanPageData; ch
       {items.length === 0 ? <NoItems plan={plan} records={chart.records} /> : (
         <ul className="k-list">{items.map((i) => <Item key={i.id} plan={plan} item={i} chart={chart} forms={forms} orders={orders} />)}</ul>
       )}
+      {live && plan.record.inUse && <AddHere plan={plan} chart={chart} />}
       {items.length > 0 && live && !plan.record.inUse && <p className="k-pad k-sub" style={{ borderTop: '1px solid var(--line)' }}><WhereToAdd plan={plan} records={chart.records} /></p>}
       {seesMoney && (
         <div className="k-pad k-row" style={{ borderTop: '1px solid var(--line)', justifyContent: 'space-between' }}>

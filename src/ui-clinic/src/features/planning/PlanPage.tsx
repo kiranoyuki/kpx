@@ -13,7 +13,7 @@ import { Link, Navigate, useParams } from 'react-router-dom'
 import { useClinic, type InvoiceSummary, type LedgerEntry, type PlanPageData, type UnbilledPlan } from '../../shared/desk/api'
 import { allergyOf, dayOf, money, planStage } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
-import { PageHead, PatientLink, Sheet, Status, Waiting, Who } from '../../shared/desk/parts'
+import { PageHead, Sheet, Status, Waiting, Who } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
 import { InvoiceTable } from '../cashier/InvoiceTable'
@@ -58,8 +58,8 @@ function Plan({ plan, tab, tooth }: { plan: PlanPageData; tab: 'plan' | 'record'
   return (
     <>
       <PageHead
-        title={plan.title} back={{ to: '/plans', label: t('all') }}
-        sub={<span className="k-row" style={{ gap: '4px 14px' }}><PatientLink id={plan.personId} name={plan.patientName} /><Who role="Doctor" name={plan.doctorName} /><span>{t.value('pay', plan.paymentMode)}</span>{chart !== undefined && <RecordTag plan={plan} records={chart.records} />}</span>}
+        title={plan.title} patient={{ id: plan.personId, name: plan.patientName }}
+        sub={<span className="k-row" style={{ gap: '4px 14px' }}><Who role="Doctor" name={plan.doctorName} /><span>{t.value('pay', plan.paymentMode)}</span>{chart !== undefined && <RecordTag plan={plan} records={chart.records} />}</span>}
       />
       {allergy !== null && <p className="k-notice k-red" style={{ marginBottom: 16 }}>{d('allergy', { what: allergy })}</p>}
       <nav className="k-tabs" aria-label={t('tabs')}>

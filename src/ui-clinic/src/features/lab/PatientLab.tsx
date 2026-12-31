@@ -27,10 +27,11 @@ export function PatientLab({ person, plans: query, orders: sent, records }: {
   if (query.data === undefined || sent.data === undefined) return <Waiting query={query.data === undefined ? query : sent} />
   const { plans } = query.data
   const { orders } = sent.data
+  const canSend = plans.some(isLive)
   return (
     <Sheet
       title={<>{t('title')} <span className="k-dim">{orders.length}</span></>}
-      extra={plans.some(isLive) ? <Button type="primary" onClick={() => void forms.sendFor(person)}>{t('send')}</Button> : <span className="k-sub">{t('noOpenPlan')}</span>}
+      extra={canSend && <Button type="primary" onClick={() => void forms.sendFor(person)}>{t('send')}</Button>}
     >
       {orders.length === 0 ? <Empty>{t('never')}</Empty> : plans.filter((p) => orders.some((o) => o.planId === p.id)).map((p) => (
         <section key={p.id} className="k-planorders" aria-label={p.title}>
@@ -41,6 +42,7 @@ export function PatientLab({ person, plans: query, orders: sent, records }: {
           {orders.filter((o) => o.planId === p.id).map((o) => <OrderCard key={o.id} order={o} />)}
         </section>
       ))}
+      {!canSend && <p className="k-footnote">{t('noOpenPlan')}</p>}
     </Sheet>
   )
 }

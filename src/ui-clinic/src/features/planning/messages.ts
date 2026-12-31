@@ -2,7 +2,7 @@ import { defineMessages } from '../../shared/i18n/messages'
 
 export const planMessages = defineMessages({
   en: {
-    title: 'Treatment plans', new: 'New plan', all: 'All plans',
+    title: 'Treatment plans', new: 'New plan',
     'tab.open': 'Open', search: 'Search patient name, phone or treatment', noMatch: 'No plan here matches “{search}”.', seeIn: 'See {n} in {tab}', hasService: 'Has service: {service}', pages: 'Pages', range: '{from}–{to} of {total} plans',
     'col.patient': 'Patient and plan', 'col.plan': 'Plan', 'col.status': 'Status', 'col.done': 'Done', 'col.next': 'Next step', 'col.value': 'Value',
     alsoHere: 'Also in the clinic, with no open plan', noPlanYet: 'No plan yet.', record: 'Clinical record',
@@ -21,7 +21,7 @@ export const planMessages = defineMessages({
     completeOk: 'Complete', completeDone: 'Plan completed.', completeIntro: 'A completed plan can only be read.',
     cancelDone: 'Plan cancelled.', cancelIntro: 'Unfinished items close and their appointments are cancelled. Work already done stays charged.', cancelBy: 'Who decided', 'by.doctor': 'Lead doctor', 'by.patient': 'Patient', 'by.manager': 'Manager',
     discountTitle: 'Discount for the plan', discountOk: 'Apply', discountDone: 'Discount applied.', discountIntro: 'Applies to what is invoiced from now on; issued invoices do not change.', percent: 'Percent', until: 'Valid until', proposedBy: 'Proposing doctor',
-    addItem: 'Add an item', groups: 'Groups of services', findService: 'Search {n} services, by name or number', findServiceLabel: 'Find a service', noService: 'No service matches.', showAll: 'Show services that are not for the chosen teeth too',
+    addItem: 'Add an item', groups: 'Groups of services', findService: 'Search {n} services, by name or number', findServiceLabel: 'Find a service', noService: 'No service matches.',
     suggested: 'Suggested',
     'scope.SingleTooth': 'each tooth', 'scope.MultiTooth': 'several teeth', 'scope.Bridge': 'several teeth', 'scope.Arch': 'by jaw', 'scope.Sextant': 'by sextant', 'scope.Area': 'sextant or jaw', 'scope.FullMouth': 'not by tooth', 'scope.None': 'not by tooth', 'scope.Quantity': 'by the piece',
     roles: 'Abutment or pontic', place: 'Where', quantity: 'Quantity', needsPlace: 'Choose where.', itemEach: 'Each tooth is an item of its own.', itemAll: 'These teeth are one item together.', forTeeth: 'For teeth {codes}',
@@ -39,7 +39,7 @@ export const planMessages = defineMessages({
     bill: 'Create invoice', billed: 'Invoice created.', ready: 'Ready to invoice: {amount}',
   },
   vi: {
-    title: 'Dịch vụ điều trị', new: 'Kế hoạch mới', all: 'Tất cả dịch vụ điều trị',
+    title: 'Dịch vụ điều trị', new: 'Kế hoạch mới',
     'tab.open': 'Đang mở', search: 'Tìm tên bệnh nhân, số điện thoại hoặc điều trị', noMatch: 'Không có kế hoạch nào khớp “{search}” ở mục này.', seeIn: 'Xem {n} ở {tab}', hasService: 'Có dịch vụ: {service}', pages: 'Trang', range: '{from}–{to} trong {total} kế hoạch',
     'col.patient': 'Bệnh nhân và dịch vụ', 'col.plan': 'Dịch vụ', 'col.status': 'Trạng thái', 'col.done': 'Đã xong', 'col.next': 'Việc tiếp theo', 'col.value': 'Giá trị',
     alsoHere: 'Cũng ở phòng khám, không có dịch vụ đang mở', noPlanYet: 'Chưa có dịch vụ.', record: 'Hồ sơ lâm sàng',
@@ -58,7 +58,7 @@ export const planMessages = defineMessages({
     completeOk: 'Hoàn tất', completeDone: 'Kế hoạch đã hoàn tất.', completeIntro: 'Sau khi hoàn tất, kế hoạch chỉ còn để xem.',
     cancelDone: 'Đã huỷ kế hoạch.', cancelIntro: 'Các dịch vụ chưa xong sẽ đóng lại và lịch hẹn liên quan bị huỷ. Việc đã làm vẫn tính tiền.', cancelBy: 'Ai quyết định', 'by.doctor': 'Bác sĩ phụ trách', 'by.patient': 'Bệnh nhân', 'by.manager': 'Quản lý',
     discountTitle: 'Giảm giá cho kế hoạch', discountOk: 'Áp dụng', discountDone: 'Đã áp dụng giảm giá.', discountIntro: 'Áp dụng cho các khoản lập hoá đơn từ bây giờ, không sửa hoá đơn cũ.', percent: 'Phần trăm', until: 'Dùng đến ngày', proposedBy: 'Bác sĩ đề xuất',
-    addItem: 'Thêm dịch vụ', groups: 'Nhóm dịch vụ', findService: 'Tìm trong {n} dịch vụ, theo tên hoặc mã', findServiceLabel: 'Tìm dịch vụ', noService: 'Không có dịch vụ nào khớp.', showAll: 'Hiện cả dịch vụ không dành cho răng đang chọn',
+    addItem: 'Thêm dịch vụ', groups: 'Nhóm dịch vụ', findService: 'Tìm trong {n} dịch vụ, theo tên hoặc mã', findServiceLabel: 'Tìm dịch vụ', noService: 'Không có dịch vụ nào khớp.',
     suggested: 'Gợi ý',
     'scope.SingleTooth': 'mỗi răng', 'scope.MultiTooth': 'nhiều răng', 'scope.Bridge': 'nhiều răng', 'scope.Arch': 'theo hàm', 'scope.Sextant': 'theo vùng', 'scope.Area': 'vùng hoặc hàm', 'scope.FullMouth': 'không theo răng', 'scope.None': 'không theo răng', 'scope.Quantity': 'theo số lượng',
     roles: 'Trụ hay nhịp', place: 'Vị trí', quantity: 'Số lượng', needsPlace: 'Chọn vị trí.', itemEach: 'Mỗi răng là một dịch vụ riêng.', itemAll: 'Các răng này nằm chung một dịch vụ.', forTeeth: 'Cho răng {codes}',

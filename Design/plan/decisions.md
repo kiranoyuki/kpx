@@ -5,6 +5,26 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-31 — A service is added on the plan's page too, and every service can be found for a tooth
+
+**Was.** The plan's "Dịch vụ" tab only listed and deleted services; adding was on the clinical record (2026-12-27, below).
+With a tooth chosen, the add window left out the services that are not for it, until a box under the list was ticked.
+
+**Now.** The owner's requests, after trying the new look:
+
+- **"+ Thêm dịch vụ" is under the last service of an open plan.** It opens the window of the clinical record, for no tooth
+  yet, and the plan stays on the screen. A closed plan, and one of an older hồ sơ, still take nothing more.
+- **The add window lists every service, whatever tooth is chosen,** and the search finds them all. What is for the tooth
+  comes first, and what suits its condition is still suggested. The box is gone.
+- "Không có kế hoạch nào đang mở để gửi thêm" is a footnote in the "Labo" box, not beside its title.
+- **A plan's page is headed by the patient's name,** over the plan's, larger, and drawn as the link it is.
+- "Tất cả bệnh nhân" and "Tất cả dịch vụ điều trị" are gone from the top of a patient's and a plan's page. The menu leads to
+  both lists, and "Mọi bệnh nhân" there shows everyone.
+
+**Consequences.** No change to the API or the database.
+
+---
+
 ## 2026-12-30 — A labo's price for each dịch vụ
 
 **Was.** A phiếu labo had one typed cost for each trip (below, the same day).
