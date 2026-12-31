@@ -217,6 +217,18 @@ describe('recording a session', () => {
       .toEqual({ status: 'Completed', performed_by: 'st-doc04', assistant_id: 'st-ast01' })
   })
 
+  it('nobody helped, also when the session was opened with a name; left out, the name stays', async () => {
+    const t = api()
+    const saved = async (body: object) => {
+      const [status] = await t.post('/procedures/pr-08/sessions', { performedBy: 'st-doc01', assistantId: 'st-ast01' })
+      expect(status).toBe(201)
+      const [, session] = await t.post('/procedures/pr-08/session-records', { progressNote: 'Done.', ...body })
+      return t.row('SELECT status, performed_by, assistant_id FROM procedure_session WHERE id = ?', session.id)
+    }
+    expect(await saved({ assistantId: null })).toEqual({ status: 'Completed', performed_by: 'st-doc01', assistant_id: null })
+    expect(await saved({})).toEqual({ status: 'Completed', performed_by: 'st-doc01', assistant_id: 'st-ast01' })
+  })
+
   it('nobody named: the plan\'s doctor, never a refusal', async () => {
     const t = api()
     const { id, item } = await draft(t)
