@@ -4,10 +4,11 @@ import { Button } from 'antd'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
+import { Icon, type IconName } from '../../shared/components/Icon'
 import { useToday, type Today, type VisitCard } from '../../shared/desk/api'
 import { allergyOf, dayOf, longDay, money } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
-import { Empty, PageHead, PatientLink, Sheet, Waiting, Who, Whos } from '../../shared/desk/parts'
+import { Empty, Face, PageHead, PatientLink, Sheet, Waiting, Who, Whos } from '../../shared/desk/parts'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useLanguage } from '../../shared/i18n/language'
 import { useT } from '../../shared/i18n/messages'
@@ -22,8 +23,12 @@ import { calendarMessages } from '../scheduling/deskMessages'
 import { useAppointmentForms } from '../scheduling/useAppointmentForms'
 import { useBooking } from '../scheduling/useBooking'
 import { useStockForms } from '../inventory/useStockForms'
+import { ChairsToday } from './ChairsToday'
 import { todayMessages } from './messages'
 import { useVisitForms } from './useVisitForms'
+
+/** Its picture, with the colour of what cannot wait; which one it is; what to do, more about it, and the button. */
+type Todo = [IconName | `${IconName} ${'k-red' | 'k-warn'}`, string, ReactNode, ReactNode, ReactNode]
 
 export function TodayPage() {
   const t = useT(todayMessages)
@@ -51,14 +56,14 @@ export function TodayPage() {
       </section>
     )
   }
-  const todo: Array<[string, ReactNode, ReactNode, ReactNode]> = [
-    ...late.map((o): [string, ReactNode, ReactNode, ReactNode] => [
-      o.id, <>{l(o.lab.phone === null ? 'callNoPhone' : 'call', { lab: o.lab.name, phone: o.lab.phone ?? '' })} <b className="k-bad">{l('lateBy', { n: o.daysLate })}</b></>,
+  const todo: readonly Todo[] = [
+    ...late.map((o): Todo => [
+      'flask k-red', o.id, <>{l(o.lab.phone === null ? 'callNoPhone' : 'call', { lab: o.lab.name, phone: o.lab.phone ?? '' })} <b className="k-bad">{l('lateBy', { n: o.daysLate })}</b></>,
       <><PatientLink id={o.personId} name={o.patient} />, {labWords.work(o)}{o.nextVisit !== null && `. ${l('visitOn', { visit: `${dayOf(o.nextVisit)} ${o.nextVisit.slice(11, 16)}` })}`}</>, <Button onClick={() => lab.receive(o)}>{l('receive')}</Button>,
     ]),
-    ...day.requests.map((r): [string, ReactNode, ReactNode, ReactNode] => [r.id, t('request', { what: nameOf(r.service, r.serviceVi) || r.note || c('consultation') }), `${r.fullName}, ${longDay(r.preferredDate, language)}, ${c.value('period', r.preferredPeriod)}`, <Button onClick={() => appointments.bookRequest(r)}>{t('book')}</Button>]),
-    ...day.followUps.map((f): [string, ReactNode, ReactNode, ReactNode] => [f.id, f.title, <PatientLink id={f.personId} name={f.patient} />, <Button onClick={() => visits.called(f, day.today)}>{t('logCall')}</Button>]),
-    ...day.lowStock.map((i): [string, ReactNode, ReactNode, ReactNode] => [i.id, t(i.onHand > 0 ? 'low' : 'out', { name: i.name }), t('stockLeft', { n: i.onHand, unit: i.unit, min: i.reorderAt }), <Button onClick={() => stock.receive(i)}>{stock.receiveLabel}</Button>]),
+    ...day.requests.map((r): Todo => ['calendar', r.id, t('request', { what: nameOf(r.service, r.serviceVi) || r.note || c('consultation') }), `${r.fullName}, ${longDay(r.preferredDate, language)}, ${c.value('period', r.preferredPeriod)}`, <Button onClick={() => appointments.bookRequest(r)}>{t('book')}</Button>]),
+    ...day.followUps.map((f): Todo => ['phone', f.id, f.title, <PatientLink id={f.personId} name={f.patient} />, <Button onClick={() => visits.called(f, day.today)}>{t('logCall')}</Button>]),
+    ...day.lowStock.map((i): Todo => [i.onHand > 0 ? 'box k-warn' : 'box k-red', i.id, t(i.onHand > 0 ? 'low' : 'out', { name: i.name }), t('stockLeft', { n: i.onHand, unit: i.unit, min: i.reorderAt }), <Button onClick={() => stock.receive(i)}>{stock.receiveLabel}</Button>]),
   ]
   return (
     <>
@@ -66,27 +71,32 @@ export function TodayPage() {
         <Button onClick={() => void book()}>{t('book')}</Button>
         <Button type="primary" onClick={() => visits.receive()}>{t('receive')}</Button>
       </PageHead>
-      <div className="k-board">
-        {lane('Waiting', t('waiting'), t('noWaiting'))}
-        {lane('InChair', t('chair'), t('noChair'))}
-        {lane('Checkout', t('desk'), t('noDesk'))}
-      </div>
-      <div className="k-halves">
-        <Sheet title={t('upcoming')} extra={<Link className="k-sub" to="/calendar">{t('openCalendar')}</Link>}>
-          {day.upcoming.length === 0 ? <Empty>{t('noUpcoming')}</Empty> : (
-            <ul className="k-list">
-              {day.upcoming.map((a) => (
-                <li key={a.id} data-testid="upcoming">
-                  <div><b className="k-num">{a.time}</b> <PatientLink id={a.personId} name={a.patient} /><div className="k-sub">{[appointments.aboutOf(a), a.chair].filter(Boolean).join(', ')}</div><LabAtVisit visitId={a.id} /></div>
-                  <div className="k-row">{a.time < day.now && <Button onClick={() => appointments.missed(a)}>{t('missed')}</Button>}<Button onClick={() => visits.came(a)}>{t('came')}</Button></div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Sheet>
-        <Sheet title={t('todo')} extra={<Link className="k-sub" to="/follow-ups">{t('board')}</Link>}>
-          {todo.length === 0 ? <Empty>{t('noTodo')}</Empty> : <ul className="k-list">{todo.map(([id, what, more, action]) => <li key={id} data-testid="todo"><div>{what}<div className="k-sub">{more}</div></div>{action}</li>)}</ul>}
-        </Sheet>
+      <div className="k-today">
+        <div>
+          <ChairsToday day={day} />
+          <div className="k-board">
+            {lane('Waiting', t('waiting'), t('noWaiting'))}
+            {lane('InChair', t('chair'), t('noChair'))}
+            {lane('Checkout', t('desk'), t('noDesk'))}
+          </div>
+        </div>
+        <aside>
+          <Sheet title={t('todo')} extra={<Link className="k-sub" to="/follow-ups">{t('board')}</Link>}>
+            {todo.length === 0 ? <Empty>{t('noTodo')}</Empty> : <ul className="k-list">{todo.map(([look, id, what, more, action]) => <li key={id} data-testid="todo"><div className="k-named"><i className={`k-do ${look.slice(look.indexOf(' ') + 1)}`}><Icon name={look.split(' ')[0] as IconName} /></i><div>{what}<div className="k-sub">{more}</div></div></div>{action}</li>)}</ul>}
+          </Sheet>
+          <Sheet title={t('upcoming')} extra={<Link className="k-sub" to="/calendar">{t('openCalendar')}</Link>}>
+            {day.upcoming.length === 0 ? <Empty>{t('noUpcoming')}</Empty> : (
+              <ul className="k-list">
+                {day.upcoming.map((a) => (
+                  <li key={a.id} data-testid="upcoming">
+                    <div><b className="k-num">{a.time}</b> <PatientLink id={a.personId} name={a.patient} /><div className="k-sub">{[appointments.aboutOf(a), a.chair].filter(Boolean).join(', ')}</div><LabAtVisit visitId={a.id} /></div>
+                    <div className="k-row">{a.time < day.now && <Button onClick={() => appointments.missed(a)}>{t('missed')}</Button>}<Button onClick={() => visits.came(a)}>{t('came')}</Button></div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Sheet>
+        </aside>
       </div>
     </>
   )
@@ -103,7 +113,7 @@ function Card({ visit: v, day }: { visit: VisitCard; day: Today }) {
   const unbilled = v.unbilled[0]
   return (
     <article className="k-card" data-testid="visit-card">
-      <div><h3><PatientLink id={v.personId} name={v.patient} /></h3><div className="k-sub">{v.reason}</div></div>
+      <div className="k-named"><Face name={v.patient} /><div><h3><PatientLink id={v.personId} name={v.patient} /></h3><div className="k-sub">{v.reason}</div></div></div>
       {allergy !== null && <div><span className="k-flag k-red">{d('allergy', { what: allergy })}</span></div>}
       <SurveyLine visit={v} />
       {v.waits.map((w) => (
