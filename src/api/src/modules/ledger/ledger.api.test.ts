@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { useManagerApi } from '../../../test/helpers/manager.js'
 import { FixedClock } from '../../shared/clock.js'
+import { ENTRY_KINDS } from './ledger.repository.js'
 
 const api = useManagerApi()
 
@@ -38,6 +39,51 @@ describe('GET /ledger', () => {
     }
     const [, { entries }] = await t.get(`/ledger?planId=${planId}`)
     expect(entries.map((e: any) => e.reason).filter((r: string | null) => r?.startsWith('Mistake'))).toEqual([...reasons].reverse())
+  })
+
+  it('entries of every kind made in one second are listed by when each was made', async () => {
+    const clock = FixedClock('2026-09-04T10:00:00.000Z')
+    const t = api({ clock })
+    const send = async (path: string, payload: object = {}, key?: string) => {
+      const [status, body] = await t.post(path, payload, key)
+      expect([path, status < 300 ? 'done' : body]).toEqual([path, 'done'])
+      return body
+    }
+    const read = async (): Promise<any[]> => (await t.get('/ledger?limit=200'))[1].entries
+    const step = new Map((await read()).map((e) => [`${e.kind} ${e.entryId}`, 0]))
+    let n = 0
+    /** One press, five milliseconds after the one before, and which entries it wrote. */
+    const press = async (...sent: Parameters<typeof send>) => {
+      clock.advance(5)
+      n += 1
+      const body = await send(...sent)
+      for (const e of await read()) if (!step.has(`${e.kind} ${e.entryId}`)) step.set(`${e.kind} ${e.entryId}`, n)
+      return body
+    }
+
+    const order = await press('/lab-orders', { planId: 'tp-03', procedureIds: ['pr-08'], labName: 'Labo A', sentOn: '2026-09-01', dueOn: '2026-09-04' })
+    const visit = await press('/visits', { personId: 'u-pat01', reason: 'Check' })
+    const deposit = await press('/patients/u-pat03/deposits', { amountVnd: 1_000_000, method: 'Cash', planId: 'tp-03' }, 'd-1')
+    await press(`/lab-orders/${order.id}/receive`, { returnedOn: '2026-09-04' })
+    await press(`/visits/${visit.id}/seat`, { chairId: 'ch-02', doctorUserId: 'u-doc01' })
+    await press(`/deposits/${deposit.id}/allocations`, { invoiceLineId: 'il-08', amountVnd: 100_000 }, 'u-1')
+    const booked = await press('/appointments', { personId: 'u-pat01', doctorId: 'st-doc01', chairId: 'ch-02', durationMinutes: 30, date: '2026-09-10', time: '09:00' })
+    await press(`/lab-orders/${order.id}/fit`, { fittedOn: '2026-09-04' })
+    await press('/invoices/inv-05/payments', { amountVnd: 100_000, method: 'Cash', timing: 'PostChair' }, 'p-1')
+    await press(`/visits/${visit.id}/leave-chair`, { note: 'Done.' })
+    await press('/inventory-items/it-comp-a2/batches', { lotNumber: 'L-1', expiryDate: '2028-01-31', quantity: 1, unitCostVnd: 95_000 })
+    await press('/procedures/pr-07/session-records', { performedBy: 'st-doc01' })
+    await press(`/appointments/${booked.id}/cancel`, { expectedScheduledAt: booked.scheduledAt, expectedChairId: 'ch-02', reason: 'Travelling' })
+    await press('/plans', { personId: 'u-pat01', doctorId: 'st-doc01', title: 'Next', paymentMode: 'PerSession' })
+    await press('/follow-up-tasks/ft-02/attempts', { channel: 'Phone', outcome: 'NoAnswer', nextDate: '2026-09-05', nextTime: '10:00' })
+    await press(`/visits/${visit.id}/close`)
+
+    const made = (await read()).filter((e) => step.get(`${e.kind} ${e.entryId}`) !== 0)
+    expect(new Set(made.map((e) => e.at)).size).toBe(1)
+    const steps = made.map((e) => step.get(`${e.kind} ${e.entryId}`) ?? 0)
+    expect(steps).toEqual([...steps].sort((a, b) => b - a))
+    // A kind added to the ledger later has to be given its full time, and a press here.
+    expect([...new Set(made.map((e) => e.kind))].sort()).toEqual(ENTRY_KINDS.filter((k) => k !== 'SessionAssistant').sort())
   })
 })
 
