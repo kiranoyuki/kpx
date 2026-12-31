@@ -20,7 +20,8 @@ agree, start, record the result, then invoice, then collect.
   window there was before.
 - **"BN đồng ý" stays a button of its own,** and has no window. When several wait, one button is for all of them.
 - **"Làm xong" starts and finishes the work in one entry.** "Đã làm gì" is filled in from the service and the tooth, and can be
-  changed before it is saved.
+  changed before it is saved. Several finished together are each written down for their own doctor, and nobody is said to
+  have helped who was not chosen. The same session is refused a second time, from the plan's page as well.
 - **"⋯" has the rest:** BN từ chối, Đặt lịch, Gửi labo, Đổi dịch vụ, Xoá and so on, in the windows of the plan's page.
 - One scaling is one row for all the teeth that need it.
 - What was finished today stays on its row, so that a mistake is seen.
