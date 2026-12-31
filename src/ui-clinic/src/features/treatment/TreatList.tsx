@@ -75,6 +75,7 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, onTo
   const orders = useLabOrders({ personId }).data?.orders ?? []
   const [panel, setPanel] = useState<Panel>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const [notes, setNotes] = useState<RowTools['notes']>({})
 
   const livePlans = plans.filter((x) => x.record.inUse && isLive(x)).length
   const waiting = unplanned(chart)
@@ -85,7 +86,10 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, onTo
   const lacksReason = ({ plan: of, item }: Work) => item.isSpecial && of.justification === null
   const ready = works.filter((w) => w.item.status === 'Accepted' && !lacksReason(w))
 
-  /** One entry, then the whole page at once as it is after it. What was refused is said, and the page read again: somebody else may have been first. */
+  // The last of them was finished on another screen.
+  if (panel?.kind === 'doneAll' && ready.length === 0) setPanel(null)
+
+  /** One entry, then the whole page at once as it is after it, with what is open elsewhere on it still open. What was refused is said, and the page read again: somebody else may have been first. */
   const run = async (what: string, entry: () => Promise<unknown>, said: () => Parameters<typeof message.success>[0]) => {
     setBusy(what)
     try {
@@ -95,7 +99,7 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, onTo
       setBusy(null)
       return void message.error(refusalText(error))
     }
-    await reloadThen(queryClient, () => { setBusy(null); setPanel(null) })
+    await reloadThen(queryClient, () => { setBusy(null); setPanel((now) => (now !== null && now.kind !== 'doneAll' && now.for === what ? null : now)) })
     void message.success(said())
   }
 
@@ -109,7 +113,7 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, onTo
     const procedures = linesOf(pickedFor(teeth, service), service, open, gone).map((line) => ({ ...line, serviceCategoryId: service.id }))
     const lead = leaderOf(people, finding)
     let made: string[] = []
-    const undo = () => void run(FOOT, async () => {
+    const undo = () => void run('undo', async () => {
       for (const id of made) await send(`/procedures/${id}/decisions`, { fromStatus: 'Proposed', toStatus: 'Skipped', reason: p('why.mistake'), doneBy: plan?.doctorUserId ?? lead?.userId })
     }, () => t('undone'))
     void run(row?.key ?? FOOT, async () => {
@@ -167,7 +171,8 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, onTo
   )
 
   const tools: RowTools = {
-    chart, orders, forms, panel, setPanel, busy, onTooth, add, agree, askDelete, noteOf, shortOf, lacksReason, finder,
+    chart, orders, forms, panel, setPanel, busy, onTooth, add, agree, askDelete, noteOf, shortOf, lacksReason, finder, notes,
+    onNote: (session, note) => setNotes((all) => ({ ...all, [session]: note })),
     severalPlans: new Set(rows.flatMap((r) => r.works.map((w) => w.plan.id))).size > 1,
     find: (key) => touch(() => setPanel({ kind: 'find', for: key })),
     drop: (w, reason, doneBy) => void run(w.item.id, () => send(`/procedures/${w.item.id}/decisions`, { fromStatus: w.item.status, toStatus: 'Skipped', reason, doneBy }), () => t('deleted')),
@@ -188,7 +193,7 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, onTo
     >
       {instead ?? (
         <>
-          {panel?.kind === 'doneAll' && ready.length > 0 && <DoneForm works={ready} shortOf={shortOf} noteOf={noteOf} onClose={() => setPanel(null)} />}
+          {panel?.kind === 'doneAll' && ready.length > 0 && <DoneForm works={ready} shortOf={shortOf} noteOf={noteOf} notes={notes} onNote={tools.onNote} onClose={() => setPanel(null)} />}
           {rows.length === 0 ? <Empty>{t('none')}</Empty> : <ul className="k-treat">{rows.map((r) => <Row key={r.key} row={r} tools={tools} />)}</ul>}
           <div className="k-addhere">
             {panel?.kind === 'find' && panel.for === FOOT ? finder() : <Button icon={<span aria-hidden="true">+</span>} onClick={() => tools.find(FOOT)}>{t('withoutTooth')}</Button>}
