@@ -1,4 +1,4 @@
-/** Services to add with one press: the two that suit a condition best, or any found by typing part of its name. */
+/** The list "+ Thêm dịch vụ điều trị" opens on a row: what suits the condition, under its own heading, then every other service. */
 
 import { Button, Input } from 'antd'
 import { useState } from 'react'
@@ -12,7 +12,7 @@ import { planMessages } from '../planning/messages'
 import { findServices, type Service } from '../planning/suggest'
 import { treatMessages } from './messages'
 
-export function Offer({ service, busy, onAdd }: { service: Service; busy: boolean; onAdd: (service: Service) => void }) {
+function Offer({ service, busy, onAdd }: { service: Service; busy: boolean; onAdd: (service: Service) => void }) {
   const p = useT(planMessages)
   const nameOf = useServiceName()
   const seesMoney = useSeesMoney()
@@ -24,23 +24,28 @@ export function Offer({ service, busy, onAdd }: { service: Service; busy: boolea
   )
 }
 
-/** `services`: those that suit first. `onWindow`: the whole form, for what one press cannot say. */
-export function Finder({ services, what, busy, onAdd, onWindow, onClose }: { services: readonly Service[]; what: string; busy: boolean; onAdd: (service: Service) => void; onWindow: () => void; onClose: () => void }) {
+/** `suited`: what suits what is wrong (`need`, in words). `onWindow`: the whole form, for what one press cannot say. */
+export function Finder({ suited, others, need, what, busy, onAdd, onWindow, onClose }: { suited: readonly Service[]; others: readonly Service[]; need: string; what: string; busy: boolean; onAdd: (service: Service) => void; onWindow: () => void; onClose: () => void }) {
   const t = useT(treatMessages)
   const d = useT(deskMessages)
   const p = useT(planMessages)
   const [typed, setTyped] = useState('')
-  const found = findServices(services, typed)
+  const [fit, rest] = [findServices(suited, typed), findServices(others, typed)]
+  const first = fit[0] ?? rest[0]
+  const offers = (list: readonly Service[]) => list.map((s) => <Offer key={s.id} service={s} busy={busy} onAdd={onAdd} />)
   return (
     <div className="k-finds" data-testid="find-service" onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
       <Input
-        type="search" autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('find', { n: services.length })} aria-label={t('findLabel')}
-        onPressEnter={() => { if (typed.trim() !== '' && found[0] !== undefined && !busy) onAdd(found[0]) }}
+        type="search" autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('find', { n: suited.length + others.length })} aria-label={t('findLabel')}
+        onPressEnter={() => { if (typed.trim() !== '' && first !== undefined && !busy) onAdd(first) }}
       />
       {/* From its top again for each word typed. */}
       <div key={typed} role="group" aria-label={t('offers', { what })}>
-        {found.map((s) => <Offer key={s.id} service={s} busy={busy} onAdd={onAdd} />)}
-        {found.length === 0 && <p className="k-dim">{p('noService')}</p>}
+        {fit.length > 0 && <h3>{t('suits', { need })}</h3>}
+        {offers(fit)}
+        {fit.length > 0 && rest.length > 0 && <h3>{t('others')}</h3>}
+        {offers(rest)}
+        {first === undefined && <p className="k-dim">{p('noService')}</p>}
       </div>
       <div className="k-row" style={{ justifyContent: 'space-between' }}><button type="button" className="k-link" onClick={onWindow}>{t('window')}</button><Button onClick={onClose}>{d('dialog.close')}</Button></div>
     </div>

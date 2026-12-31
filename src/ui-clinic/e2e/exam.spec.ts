@@ -169,7 +169,8 @@ test('a service is added beside the exam of its tooth, and the exam under way is
   await choose(page, 'Lung lay')
 
   await expect(page).toHaveURL(new RegExp(`/patients/${id}/record/45$`))
-  await page.getByTestId('record-row').locator('.k-offer').first().click()
+  await page.getByTestId('record-row').getByRole('button', { name: 'Add a service', exact: true }).click()
+  await page.getByTestId('find-service').locator('.k-offer').first().click()
   await expect(page.getByTestId('work')).toHaveCount(1)
   await expect(lines(page)).toHaveCount(1)
 

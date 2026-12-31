@@ -113,7 +113,7 @@ test('a new record starts empty, and once it is saved the old one can only be re
   await expect(rows(page)).toHaveCount(1)
   await expect(tooth(page, '26')).toHaveAccessibleName(/^Tooth 26, Nứt răng/)
   await expect(tooth(page, '26')).toBeDisabled()
-  for (const name of ['Exam', 'Add a service without a tooth', 'Another service…']) await expect(button(page, name)).toHaveCount(0)
+  for (const name of ['Exam', 'Add a service without a tooth', 'Add a service']) await expect(button(page, name)).toHaveCount(0)
   await main(page).getByRole('link', { name: 'Go to the record in use' }).click()
   await expect(button(page, 'Exam')).toBeVisible()
 

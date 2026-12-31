@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 /**
  * "Điều trị" on a patient's page (`decisions.md`, 2026-12-31): a tooth, what is
- * wrong with it and its services on one row, and one press for what is usual.
+ * wrong with it and its services on one row, and one button to add one.
  * Each test registers its own patient, because the dev DB persists.
  */
 
@@ -12,6 +12,13 @@ const dialog = (page: Page) => page.getByRole('dialog')
 const rows = (page: Page) => page.getByTestId('record-row')
 const row = (page: Page, code: string) => rows(page).filter({ has: page.getByRole('button', { name: code, exact: true }) })
 const button = (page: Page, name: string | RegExp) => main(page).getByRole('button', { name, exact: true })
+const addTo = (page: Page, code: string) => row(page, code).getByRole('button', { name: 'Add a service', exact: true })
+/** The list open on a row. */
+const offers = (page: Page) => page.getByTestId('find-service')
+async function add(page: Page, code: string, service: RegExp) {
+  await addTo(page, code).click()
+  await offers(page).getByRole('button', { name: service }).first().click()
+}
 
 async function post<T = { id: string }>(page: Page, path: string, data: object): Promise<T> {
   const answer = await page.request.post(`/api/clinic${path}`, { headers: AS, data })
@@ -30,13 +37,13 @@ async function patient(page: Page, findings: object[]): Promise<string> {
 }
 const decay = (toothCode: string, surfaces: string) => ({ toothCode, surfaces, conditionType: 'Caries' })
 
-test('two fillings: each added with one press, then agreed to and done together', async ({ page }) => {
+test('two fillings: each added from its row, then agreed to and done together', async ({ page }) => {
   const id = await patient(page, [decay('46', 'MO'), decay('36', 'O')])
-  // What suits that cavity is offered first, and the plan is made with it, led by who found it.
-  await row(page, '46').getByRole('button', { name: /Composite xoang II Nhỏ/ }).click()
+  // The plan is made with the first one, led by who found it.
+  await add(page, '46', /Composite xoang II Nhỏ/)
   await expect(row(page, '46')).toContainText('Awaiting patient')
   await expect(page.getByText('Service added.')).toBeVisible()
-  await row(page, '36').getByRole('button', { name: /Composite xoang I Nhỏ/ }).click()
+  await add(page, '36', /Composite xoang I Nhỏ/)
   await expect(row(page, '36')).toContainText('Awaiting patient')
   const { plans } = await read<{ plans: Array<{ id: string; doctorName: string }> }>(page, `/patients/${id}/plans`)
   expect(plans.map((p) => p.doctorName)).toEqual(['Lâm Thị Quỳnh'])
@@ -57,14 +64,52 @@ test('two fillings: each added with one press, then agreed to and done together'
   await expect(page.getByRole('button', { name: /^Tooth 36, Đã trám ở PK O/ })).toBeVisible()
 })
 
+test('no service stands on a tooth before one is chosen, and what suits it comes first once the list is open', async ({ page }) => {
+  await patient(page, [decay('46', 'MO')])
+  await expect(row(page, '46')).toContainText('Not in any plan')
+  await expect(row(page, '46')).not.toContainText('Composite')
+  await addTo(page, '46').click()
+  await expect(offers(page).getByRole('heading')).toHaveText(['Suits răng sâu MO', 'Other services'])
+  // All that suit the cavity, not the first two of them.
+  const suit = offers(page).locator('.k-offer:not(h3 ~ h3 ~ .k-offer)')
+  await expect(suit).toHaveCount(6)
+  for (const name of await suit.allTextContents()) expect(name).toContain('xoang II ')
+
+  // What is typed is looked for in both; nothing suitable left, no heading.
+  await offers(page).getByRole('searchbox').fill('DV00065')
+  await expect(offers(page).getByRole('heading')).toHaveText(['Suits răng sâu MO'])
+  await offers(page).getByRole('searchbox').fill('implant')
+  await expect(offers(page).getByRole('heading')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(addTo(page, '46')).toBeVisible()
+})
+
+test('of two conditions on one tooth, the second keeps its button when the first has its service', async ({ page }) => {
+  await patient(page, [decay('46', 'MO'), { toothCode: '46', conditionType: 'Calculus' }])
+  const on = (what: string) => rows(page).filter({ hasText: what }).getByRole('button', { name: 'Add a service', exact: true })
+  await on('Răng sâu MO').click()
+  await offers(page).getByRole('button', { name: /Composite xoang II Nhỏ/ }).first().click()
+  await expect(page.getByTestId('work')).toHaveCount(1)
+  await expect(on('Răng sâu MO')).toHaveCount(0)
+  await expect(on('Vôi răng')).toBeVisible()
+})
+
+test('on a phone, the names in the open list can be read in full', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await patient(page, [decay('46', 'MO')])
+  await addTo(page, '46').click()
+  const cut = () => offers(page).locator('.k-offer').evaluateAll((all) => all.filter((one) => one.scrollHeight > one.clientHeight + 1).length)
+  await expect(offers(page).locator('.k-offer')).not.toHaveCount(0)
+  expect(await cut()).toBe(0)
+})
+
 test('a service just added is taken off again, or deleted with one press for the reason', async ({ page }) => {
   await patient(page, [decay('46', 'MO')])
-  const offer = row(page, '46').getByRole('button', { name: /Composite xoang II Nhỏ/ })
-  await offer.click()
+  await add(page, '46', /Composite xoang II Nhỏ/)
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(row(page, '46')).toContainText('Not in any plan')
 
-  await offer.click()
+  await add(page, '46', /Composite xoang II Nhỏ/)
   await row(page, '46').getByRole('button', { name: /^More for/ }).click()
   await page.getByRole('menuitem', { name: 'Delete' }).click()
   await row(page, '46').getByRole('button', { name: 'Added by mistake' }).click()
@@ -75,7 +120,7 @@ test('a service just added is taken off again, or deleted with one press for the
 test('any service is found by typing, changed for another, and one that needs more opens its window', async ({ page }) => {
   await patient(page, [{ toothCode: '25', conditionType: 'Pulpitis' }])
   const find = page.getByRole('searchbox', { name: 'Find a service' })
-  await row(page, '25').getByRole('button', { name: 'Another service…' }).click()
+  await addTo(page, '25').click()
   await expect(find).toBeFocused()
   await find.fill('DV00097')
   await page.keyboard.press('Enter')
@@ -97,7 +142,9 @@ test('one scaling is one row for every tooth that needs it', async ({ page }) =>
   await patient(page, [{ toothCode: '31', conditionType: 'Calculus' }, { toothCode: '41', conditionType: 'Calculus' }])
   await expect(rows(page)).toHaveCount(1)
   await expect(rows(page)).toContainText('2 teeth')
-  await rows(page).getByRole('button', { name: /^Lấy vôi răng/ }).first().click()
+  await rows(page).getByRole('button', { name: 'Add a service', exact: true }).click()
+  await expect(offers(page).getByRole('heading')).toHaveText(['Suits vôi răng', 'Other services'])
+  await offers(page).getByRole('button', { name: /^Lấy vôi răng/ }).first().click()
   await expect(rows(page)).toContainText('Awaiting patient')
   await expect(rows(page)).toHaveCount(1)
 })
@@ -169,7 +216,7 @@ test('what is typed stays while something else is saved, and the last one finish
   const note = page.getByRole('textbox', { name: 'What was done, 14' })
   await row(page, '14').getByRole('button', { name: 'Mark as done' }).click()
   await note.fill('Three canals.')
-  await row(page, '46').locator('.k-offer').first().click()
+  await add(page, '46', /Composite xoang II Nhỏ/)
   await expect(row(page, '46')).toContainText('Awaiting patient')
   await expect(note).toHaveValue('Three canals.')
   await page.getByRole('button', { name: 'Undo' }).click()
@@ -186,7 +233,7 @@ test('what is typed stays while something else is saved, and the last one finish
   await expect(page.getByTestId('done-form')).toBeHidden()
   await expect(page.getByText(/has been saved already/)).toBeVisible()
   await expect(page.getByTestId('work').filter({ hasText: '2/2 sessions' })).toHaveCount(1)
-  await expect(row(page, '46').locator('.k-offer').first()).toBeEnabled()
+  await expect(addTo(page, '46')).toBeEnabled()
 })
 
 test('an answer lost on the way does not write a session down twice', async ({ page }) => {

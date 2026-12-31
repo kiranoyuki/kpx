@@ -5,6 +5,29 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-31 — No service stands on a tooth before one is chosen
+
+**Was.** On "Điều trị", a tooth without a service showed the two services that suit it best, with their prices, and one press
+added one (2026-12-31, below). They looked like services the tooth already had, and they were only the first two: six suit a
+cavity on the chewing and front side of a molar.
+
+**Now.** The owner's ruling, on a mockup:
+
+- **One button, "+ Thêm dịch vụ điều trị", in their place.** The tooth keeps the red "Chưa có dịch vụ". A tooth whose work is
+  finished has the same button, where it had a small link.
+- **It opens the list of services on the same row.** What suits the condition comes first, under "Hợp với …", and every other
+  service after it, under "Dịch vụ khác". Searching looks in both.
+- A usual filling takes one press more. "Hoàn tác" still takes the service off again.
+
+Decided while building it, for the owner to change:
+
+- The open list does not close a result being written on another tooth.
+- Long names in the list are shown in full. They were cut off, mostly on a phone.
+
+**Consequences.** Screens only. The rest of "Điều trị" stays as it was ruled the same day.
+
+---
+
 ## 2026-12-31 — The clinic adds, renames and removes its own chairs
 
 **Was.** The five chairs were the ones the database was made with. Nobody could add one, give it another name or take it
@@ -44,6 +67,7 @@ agree, start, record the result, then invoice, then collect.
 - **One tab, "Điều trị", in place of "Tình trạng răng" and "Dịch vụ".** Each row is a tooth, what is wrong with it, and its
   services. The old address of "Dịch vụ" leads there.
 - **One press adds a service.** The two that suit the condition best are offered beside it, and any other is found by typing.
+  (The two offers were replaced by a button the same day, above.)
   "Hoàn tác" takes it off again. What one press cannot say (a bridge, a jaw, a number, a special service's reason) opens the
   window there was before.
 - **"BN đồng ý" stays a button of its own,** and has no window. When several wait, one button is for all of them.

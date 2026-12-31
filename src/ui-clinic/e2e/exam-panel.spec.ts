@@ -81,7 +81,7 @@ test('one tooth is examined beside the list, and saved it gives its place back t
   await expect(page).toHaveURL(new RegExp(`/patients/${id}/record$`))
   const row = page.getByTestId('record-row').filter({ hasText: 'Răng sâu O' })
   await expect(row).toContainText('Cold hurts')
-  await expect(row.locator('.k-offer')).toHaveCount(2)
+  await expect(row.getByRole('button', { name: 'Add a service', exact: true })).toBeVisible()
 
   // What is on record is corrected from the same panel.
   await row.getByRole('button', { name: '46', exact: true }).click()

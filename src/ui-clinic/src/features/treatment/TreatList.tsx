@@ -1,7 +1,7 @@
 /**
  * "Răng và dịch vụ" on a patient's page: every condition of the record in use and
  * the services for it, and all that is done about them, without leaving the row.
- * One press for what is usual; "⋯" has the rest, in the windows of the plan's page
+ * "+ Thêm dịch vụ điều trị" opens the services on the row; "⋯" has the rest, in the windows of the plan's page
  * (`decisions.md`, 2026-12-31).
  */
 
@@ -21,6 +21,7 @@ import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
 import type { ChartFinding, PatientChart } from '../clinical/api'
 import { isCurrent, unplanned } from '../clinical/teeth'
+import { useFindingWords } from '../clinical/useFindingWords'
 import { useLabOrders } from '../lab/api'
 import { planMessages } from '../planning/messages'
 import { isLive } from '../planning/openPlan'
@@ -36,8 +37,8 @@ import { usePatientMoney, usePlanPages } from './reads'
 import { isOpenWork, treatRows, type TreatRow, type Work } from './rows'
 import { Row, type RowTools } from './TreatRow'
 
-/** What is open under a row, one at a time. `for`: a row, a service, or the foot of the list. */
-export type Panel = { kind: 'find' | 'done' | 'delete'; for: string } | { kind: 'doneAll' } | null
+/** What is open under a service, one at a time. `for`: the service. */
+export type Panel = { kind: 'done' | 'delete'; for: string } | { kind: 'doneAll' } | null
 /** What the whole form for adding a service opens with. */
 export interface AddWith { tooth?: string; finding?: ChartFinding; service?: string }
 
@@ -76,9 +77,12 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, at, 
   const queryClient = useQueryClient()
   const people = usePeople()
   const forms = usePlanForms()
+  const words = useFindingWords()
   const orders = useLabOrders({ personId }).data?.orders ?? []
   const money = usePatientMoney(useSeesMoney() ? personId : null).data
   const [panel, setPanel] = useState<Panel>(null)
+  /** The row, or the foot, whose list of services is open. Beside a panel: a result being written stays on the screen. */
+  const [finding, setFinding] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [notes, setNotes] = useState<RowTools['notes']>({})
 
@@ -104,7 +108,7 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, at, 
       setBusy(null)
       return void message.error(refusalText(error))
     }
-    await reloadThen(queryClient, () => { setBusy(null); setPanel((now) => (now !== null && now.kind !== 'doneAll' && now.for === what ? null : now)) })
+    await reloadThen(queryClient, () => { setBusy(null); setFinding((now) => (now === what ? null : now)); setPanel((now) => (now !== null && now.kind !== 'doneAll' && now.for === what ? null : now)) })
     void message.success(said())
   }
 
@@ -162,26 +166,29 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, at, 
     w.item.plannedSessions > 1 && t('session', { n: nth, total: w.item.plannedSessions }),
   ].filter(Boolean).join(', ')
 
-  /** What suits the tooth first, then the rest of the list. */
-  const suited = (row: TreatRow | undefined): Service[] => {
-    const best = row === undefined ? [] : hints(services, row.findings.filter(isCurrent), row.teeth)
+  /** What suits the conditions still without a service, or else those on the teeth now; then the rest, with what is for a tooth like this first. */
+  const offered = (row: TreatRow | undefined) => {
+    const open = row?.findings.filter((f) => waiting.some((x) => x.id === f.id)) ?? []
+    const needs = open.length > 0 ? open : row?.findings.filter(isCurrent) ?? []
+    const suited = hints(services, needs, row?.teeth ?? [])
     const suits = (s: Service) => (row === undefined || row.teeth.length !== 1 ? !byTooth(s) : byTooth(s) && row.teeth.every((code) => fits(s, code)))
-    return [...best, ...services.filter((s) => !best.includes(s)).sort((a, b) => Number(suits(b)) - Number(suits(a)))]
+    const need = [...new Set(needs.map((f) => (row?.teeth.length === 1 ? words.state(f) : f.conditionName)))].join(', ')
+    // Inside a sentence now, unless it is an abbreviation.
+    return { suited, others: services.filter((s) => !suited.includes(s)).sort((a, b) => Number(suits(b)) - Number(suits(a))), need: need.replace(/^\p{Lu}(?!\p{Lu})/u, (x) => x.toLowerCase()) }
   }
   const finder = (row?: TreatRow) => (
     <Finder
-      services={suited(row)} what={row?.teeth.join(', ') ?? t('mouth')} busy={busy !== null} onAdd={(s) => add(s, row)} onClose={() => setPanel(null)}
-      onWindow={() => touch(() => { const finding = row?.findings.find(isCurrent); setPanel(null); onWindow({ ...(row?.teeth.length === 1 && row.teeth[0] !== undefined ? { tooth: row.teeth[0] } : {}), ...(finding === undefined ? {} : { finding }) }) })}
+      {...offered(row)} what={row?.teeth.join(', ') ?? t('mouth')} busy={busy !== null} onAdd={(s) => add(s, row)} onClose={() => setFinding(null)}
+      onWindow={() => touch(() => { const finding = row?.findings.find(isCurrent); setFinding(null); onWindow({ ...(row?.teeth.length === 1 && row.teeth[0] !== undefined ? { tooth: row.teeth[0] } : {}), ...(finding === undefined ? {} : { finding }) }) })}
     />
   )
 
   const tools: RowTools = {
-    chart, orders, forms, paid: paidOf(money?.invoices ?? [], money?.unbilled ?? []), panel, setPanel, busy, at, onTooth, add, agree, askDelete, noteOf, shortOf, lacksReason, finder, notes,
+    chart, orders, forms, paid: paidOf(money?.invoices ?? [], money?.unbilled ?? []), panel, setPanel, finding, busy, at, onTooth, agree, askDelete, noteOf, shortOf, lacksReason, finder, notes,
     onNote: (session, note) => setNotes((all) => ({ ...all, [session]: note })),
     severalPlans: new Set(rows.flatMap((r) => r.works.map((w) => w.plan.id))).size > 1,
-    find: (key) => touch(() => setPanel({ kind: 'find', for: key })),
+    find: (key) => touch(() => setFinding(key)),
     drop: (w, reason, doneBy) => void run(w.item.id, () => send(`/procedures/${w.item.id}/decisions`, { fromStatus: w.item.status, toStatus: 'Skipped', reason, doneBy }), () => t('deleted')),
-    best: (row) => hints(services, row.findings.filter((f) => waiting.some((x) => x.id === f.id)), row.teeth).slice(0, 2),
   }
 
   return (
@@ -201,7 +208,7 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, at, 
           {panel?.kind === 'doneAll' && ready.length > 0 && <DoneForm works={ready} shortOf={shortOf} noteOf={noteOf} notes={notes} onNote={tools.onNote} onClose={() => setPanel(null)} />}
           {rows.length === 0 ? <Empty>{t('none')}</Empty> : <ul className="k-treat">{rows.map((r) => <Row key={r.key} row={r} tools={tools} />)}</ul>}
           <div className="k-addhere">
-            {panel?.kind === 'find' && panel.for === FOOT ? finder() : <Button icon={<span aria-hidden="true">+</span>} onClick={() => tools.find(FOOT)}>{t('withoutTooth')}</Button>}
+            {finding === FOOT ? finder() : <Button icon={<span aria-hidden="true">+</span>} onClick={() => tools.find(FOOT)}>{t('withoutTooth')}</Button>}
           </div>
         </>
       )}
