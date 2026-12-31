@@ -7,31 +7,13 @@
 import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 
-import { Icon, type IconName } from '../shared/components/Icon'
+import { Icon } from '../shared/components/Icon'
 import { useClinic } from '../shared/desk/api'
 import { useT } from '../shared/i18n/messages'
 import { canOpen, useViewRole } from '../shared/role/viewRole'
 import { shellMessages } from './messages'
+import { NAV, type Badges } from './places'
 
-interface Badges {
-  pendingRequests: number
-  lowStock: number
-  lateLabOrders: number
-}
-
-/** `starts`: the first of the places for running the clinic, under a line. */
-const NAV: ReadonlyArray<{ to: string; label: keyof typeof shellMessages.en; icon: IconName; badge?: keyof Badges; starts?: true }> = [
-  { to: '/', label: 'nav.today', icon: 'home' },
-  { to: '/plans', label: 'nav.plans', icon: 'plans' },
-  { to: '/patients', label: 'nav.patients', icon: 'people' },
-  { to: '/calendar', label: 'nav.calendar', icon: 'calendar', badge: 'pendingRequests' },
-  { to: '/labo', label: 'nav.labo', icon: 'flask', badge: 'lateLabOrders' },
-  { to: '/cashier', label: 'nav.cashier', icon: 'wallet', starts: true },
-  { to: '/stock', label: 'nav.stock', icon: 'box', badge: 'lowStock' },
-  { to: '/prices', label: 'nav.prices', icon: 'tag' },
-  { to: '/staff', label: 'nav.staff', icon: 'staff' },
-  { to: '/ledger', label: 'nav.ledger', icon: 'book' },
-]
 /** What fits along the bottom of a phone; a role with no more places than that has them all there. */
 const ON_PHONE = 5
 const PHONE_FIRST = ['/', '/patients', '/calendar', '/labo']

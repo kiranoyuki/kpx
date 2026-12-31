@@ -46,6 +46,13 @@ export const phoneOf = (phone: string): string => phone.replace(/^(0\d{3})(\d{3}
 /** Lower case, no diacritics: "Lan Anh" finds "lân ánh". */
 export const plain = (text: string): string => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
 
+/** Whether a patient is who is being looked for, by name or phone number, as typed. */
+export const patientFinder = (typed: string): ((p: { fullName: string; phone: string }) => boolean) => {
+  const wanted = plain(typed.trim())
+  const digits = wanted.replace(/\D/g, '')
+  return (p) => plain(p.fullName).includes(wanted) || (digits !== '' && p.phone.replace(/\D/g, '').includes(digits))
+}
+
 interface Option { label?: unknown; /** Other words it is found by; its first is its short name. */ search?: string | undefined }
 /**
  * For a select that is typed into, without accents. What is typed comes first

@@ -51,7 +51,12 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-morebtn, .k-logo, .k-iconbtn.k-mebtn { display: none; }
 .k-page { min-width: 0; }
 .k-bar { position: sticky; top: 0; z-index: 20; height: var(--bar); padding: 0 20px; display: flex; align-items: center; justify-content: flex-end; gap: 6px; background: var(--paper); border-bottom: 1px solid var(--line); }
-.k-bar .health-widget { margin-right: auto; }
+.k-bar .health-widget { flex: none; } .k-bar > :is(.k-find, .health-widget:nth-child(2)) { margin-right: auto; }
+.k-find { flex: 0 1 420px; min-width: 0; height: 34px; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 11px; border: 1px solid var(--line-2); border-radius: 7px; background: var(--paper); color: var(--ink-3); font: inherit; text-align: left; cursor: pointer; } .k-find:hover { border-color: var(--ac); }
+.k-find span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .k-find .k-icon { width: 18px; height: 18px; color: var(--ink-2); } .k-find kbd { border: 1px solid var(--line-2); border-radius: 5px; padding: 0 6px; font: inherit; font-size: 12px; line-height: 19px; color: var(--ink-2); white-space: nowrap; }
+.k-finder .ant-modal-container { padding: 0; overflow: hidden; } .k-finder .ant-modal-body .ant-input-affix-wrapper { padding: 12px 16px; border: solid var(--line); border-width: 0 0 1px; border-radius: 0; outline: 0; box-shadow: none; } .k-finder .ant-input-prefix { margin-right: 12px; color: var(--ink-3); }
+.k-finder ul { list-style: none; margin: 0; padding: 6px; max-height: min(420px, 60vh); overflow-y: auto; } .k-finder li { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 4px 10px; border-radius: 6px; color: var(--ink-2); cursor: pointer; } .k-finder li b { font-weight: 550; color: var(--ink); } .k-finder li small { font-size: 13px; }
+.k-finder li[aria-selected=true] { background: var(--soft); } .k-finder li[aria-selected=true] :is(.k-icon, b) { color: var(--ac-2); } .k-finder .k-empty { margin: 0; }
 .k-me { display: flex; align-items: center; gap: 6px; } .k-me .k-role { width: 168px; margin: 0 2px 0 8px; }
 .k-iconbtn { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 7px; background: none; color: var(--ink-2); cursor: pointer; } .k-iconbtn:hover { background: var(--sunk); color: var(--ink); }
 .k-iconbtn .ant-badge { color: inherit; display: grid; }
@@ -270,7 +275,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
   .k-more .k-nav { grid-auto-flow: row; grid-template-columns: repeat(5, minmax(0, 1fr)); border-radius: 14px 14px 0 0; padding-top: 6px; }
   .k-more .k-nav .k-behind { display: flex; grid-column: 1 / -1; order: -1; flex-direction: row; justify-content: flex-start; gap: 14px; height: 46px; padding: 0 16px; font-size: 14.5px; } .k-more .k-nav .k-behind b { position: static; }
   .k-side :focus-visible { outline-color: var(--ac); }
-  .k-bar { padding: 0 14px; } .k-logo { display: grid; margin-right: auto; background: var(--deep); color: #fff; } .k-bar .health-widget { order: -1; } .k-logo + .health-widget { margin: 0 auto 0 0; }
+  .k-bar { padding: 0 14px; } .k-logo { display: grid; margin-right: auto; background: var(--deep); color: #fff; } .k-bar .k-find { flex: 1; margin: 0 2px 0 6px; } .k-find kbd { display: none; }
   .k-iconbtn.k-mebtn { display: grid; } .k-mebtn[aria-expanded=true] { background: var(--soft); color: var(--ac); }
   .k-me { display: none; } .k-me.k-open { display: grid; gap: 12px; position: absolute; top: calc(100% + 1px); right: 0; left: 0; padding: 16px 14px; background: var(--paper); border-bottom: 1px solid var(--line-2); box-shadow: 0 16px 30px -14px rgb(0 0 0 / .3); justify-items: start; }
   .k-me .k-role { order: -1; width: 100%; margin: 0; } .k-bar .k-role > span, .k-bar .k-me .k-iconbtn > span { position: static; width: auto; height: auto; clip-path: none; } .k-me .k-iconbtn { display: flex; gap: 10px; width: auto; padding: 0 8px 0 0; text-decoration: none; }

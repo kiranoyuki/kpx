@@ -5,7 +5,7 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useState } from 'react'
 
 import { useClinic, usePatientList, type PatientEntry, type PlanEntry } from '../../shared/desk/api'
-import { money, planStage, plain } from '../../shared/desk/format'
+import { money, patientFinder, planStage } from '../../shared/desk/format'
 import { EVERYONE, HereFilter, HereLabel } from '../../shared/desk/Here'
 import { deskMessages } from '../../shared/desk/messages'
 import { Empty, PageHead, PatientLink, Sheet, Status, Waiting, When } from '../../shared/desk/parts'
@@ -27,9 +27,8 @@ export function PatientsPage() {
   const seesMoney = useSeesMoney()
   if (params.has('person')) return <Navigate replace to={`/patients/${params.get('person') ?? ''}`} />
 
-  const wanted = plain(typed.trim())
-  const digits = wanted.replace(/\D/g, '')
-  const matching = (list: PatientEntry[]) => list.filter((p) => plain(p.fullName).includes(wanted) || (digits !== '' && p.phone.replace(/\D/g, '').includes(digits)))
+  const wanted = typed.trim()
+  const matching = (list: PatientEntry[]) => list.filter(patientFinder(typed))
   // The page opens on who is here. Everyone is in the address, so Back from a patient returns to the same list.
   const here = !params.has(EVERYONE)
   const show = (onlyHere: boolean) => setParams(onlyHere ? {} : { [EVERYONE]: '1' })
