@@ -91,7 +91,7 @@ test('a cancelled plan still shows the services it had, and the next service ope
   await expect(page).toHaveURL(/\/patients\/[^/]+\/record$/)
   await expect(page.getByTestId('record-plan')).toHaveText(/^Two services.*Cancelled$/)
   const row = page.getByTestId('record-row').filter({ hasText: 'Răng sâu O' })
-  await expect(row.getByRole('button', { name: 'Add to plan' })).toBeVisible()
+  await expect(row.getByRole('button', { name: 'Another service…' })).toBeVisible()
   await page.goto(`/plans/${planId}/record/16`)
   await expect(page).toHaveURL(/\/patients\/[^/]+\/record\/16$/)
   await page.locator('[data-tooth="16"]').getByRole('button', { name: 'Add to plan' }).click()

@@ -3,25 +3,20 @@
 import { Button } from 'antd'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 
 import { useClinic, type Appointment, type LedgerEntry, type PlanEntry, type PlanPageData } from '../../shared/desk/api'
 import { Empty, Sheet, Status, Waiting, When, Whos } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
 import type { PatientChart } from '../clinical/api'
-import { asksForNew } from '../clinical/exam'
 import { PatientRecord } from '../clinical/PatientRecord'
-import { NewRecordDialog } from '../clinical/RecordHead'
-import { inUseOf, namesWithNew, recordName, recordPath, startRecord } from '../clinical/records'
+import { recordPath } from '../clinical/records'
 import { SessionsDone } from '../clinical/SessionsDone'
 import { LabAtVisit } from '../lab/LabAtVisit'
 import { LedgerList } from '../ledger/LedgerList'
 import { ledgerMessages } from '../ledger/messages'
 import { isLive, openPlanOf } from '../planning/openPlan'
-import { ItemsToRead } from '../planning/PlanItems'
-import { PlanTable } from '../planning/PlanTable'
-import { usePlanForms } from '../planning/usePlanForms'
 import { useAppointmentForms } from '../scheduling/useAppointmentForms'
 import { useBooking } from '../scheduling/useBooking'
 import { patientMessages } from './deskMessages'
@@ -41,30 +36,6 @@ export function TeethTab({ personId, plans, tooth }: { personId: string; plans: 
   if (ready && !shown) setShown(true)
   if (!ready && !shown) return <Waiting query={plans.data === undefined ? plans : query} />
   return <PatientRecord personId={personId} base={recordPath(personId)} tooth={tooth} older={older} plan={plan} onPatient />
-}
-
-/** Every plan with its services to read, and the record each belongs to. They are worked on in the plan. */
-export function ServicesTab({ personId, plans, chart: query }: { personId: string; plans: Plans; chart: UseQueryResult<PatientChart> }) {
-  const t = useT(patientMessages)
-  const forms = usePlanForms()
-  const navigate = useNavigate()
-  const [asking, setAsking] = useState(false)
-  if (plans.data === undefined) return <Waiting query={plans} />
-  if (query.data === undefined) return <Waiting query={query} />
-  const chart = query.data
-  const make = () => {
-    setAsking(false)
-    forms.create(personId, recordName(inUseOf(chart)?.openedAt ?? '', chart.records))
-  }
-  return (
-    <>
-      {/* The first plan is made with its first service, on the record. */}
-      <Sheet title={t('plans')} extra={plans.data.plans.length > 0 && <Button type="primary" onClick={() => (asksForNew(chart) ? setAsking(true) : make())}>{t('newPlan')}</Button>}>
-        <PlanTable plans={plans.data.plans} records={chart.records} under={(p) => <ItemsToRead plan={p} records={chart.records} />} />
-      </Sheet>
-      {asking && <NewRecordDialog names={namesWithNew(chart)} years={chart.away?.years} onWrite={make} onNew={() => { startRecord(chart); void navigate(recordPath(personId)) }} onClose={() => setAsking(false)} />}
-    </>
-  )
 }
 
 export function SessionsTab({ chart }: { chart: UseQueryResult<PatientChart> }) {
