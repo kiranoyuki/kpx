@@ -15,7 +15,7 @@
 
 import { Alert, App, Button } from 'antd'
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { ApiError } from '../../shared/api/client'
 import { send, type PlanPageData } from '../../shared/desk/api'
@@ -91,6 +91,13 @@ export function ExamSheet({ personId, chart, options, plan, exam: { lines, on, i
     return () => window.removeEventListener('beforeunload', warn)
   }, [waiting])
 
+  // Where the user is by the time something is saved: at another tooth, or on another page.
+  const now = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    now.current = at?.code
+    return () => { now.current = undefined }
+  }, [at?.code])
+
   const leave = () => {
     if (!waiting) return onClose()
     modal.confirm({ title: t('leaveTitle', { n: lines.length }), content: t('leaveWhy'), okText: t('leaveOk'), okButtonProps: { danger: true }, cancelText: t('leaveNo'), onOk: onClose })
@@ -160,7 +167,7 @@ export function ExamSheet({ personId, chart, options, plan, exam: { lines, on, i
       void message.success(only === undefined ? t('examSaved', { n: saved.size }) : t('rowSaved', { code: only.toothCode }))
     }
     setSaving(null)
-    if (beside !== undefined && no.size === 0) onClose()
+    if (beside !== undefined && no.size === 0 && now.current === at?.code) onClose()
   }
 
   // A patient's first record opens with their first condition: it is only saved by itself when nothing is found.

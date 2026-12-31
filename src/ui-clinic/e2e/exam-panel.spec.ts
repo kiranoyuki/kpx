@@ -128,3 +128,31 @@ test('from one tooth to several, in an exam of its own that stays open', async (
   await expect(page.getByTestId('pay-slip')).toBeVisible()
   await expect(page.getByTestId('record-row')).toHaveCount(3)
 })
+
+test('a save that takes its time does not bring anybody back from where they went', async ({ page }) => {
+  const { id } = await patient(page)
+  const slowly = async (code: string) => {
+    await tooth(page, code).click()
+    await choose(page, 'Lung lay')
+    let answer = () => {}
+    const held = new Promise<void>((resolve) => { answer = resolve })
+    await page.route('**/findings', async (route) => { await held; await route.continue() }, { times: 1 })
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    return answer
+  }
+  let answer = await slowly('46')
+  await tooth(page, '36').click()
+  answer()
+  await expect(page.getByTestId('record-row').filter({ hasText: 'Lung lay' })).toHaveCount(1)
+  await expect(page.getByText('Tooth 46 saved.')).toBeVisible()
+  await expect(heading(page, '36')).toBeVisible()
+
+  answer = await slowly('26')
+  await page.getByRole('link', { name: /^Appointments/ }).last().click()
+  await expect(page).toHaveURL(new RegExp(`/patients/${id}/appointments$`))
+  const done = page.waitForResponse('**/findings')
+  answer()
+  await done
+  await page.waitForLoadState('networkidle')
+  await expect(page).toHaveURL(new RegExp(`/patients/${id}/appointments$`))
+})
