@@ -31,12 +31,14 @@ import { once } from '../../platform/idempotency.js'
 import type { Clock } from '../../shared/clock.js'
 import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
+import { clinicDateOf } from '../../shared/time.js'
 import { billPlanWithin } from './bill-plan.js'
 import { getInvoice, planForBilling } from './billing.repository.js'
 import { collectWithin, type COLLECT_METHODS } from './collect-invoice.js'
 import { patientOfPerson, payableInvoicesOf } from './deposits.repository.js'
 import { balanceDue } from './domain/settlement.js'
 import { legalNumber, settlementFor } from './get-invoice.js'
+import { toBill } from './to-bill.js'
 
 export interface SettleWorkInput {
   personId: string
@@ -71,8 +73,11 @@ export function settleWork({ input, tx, clock, ids, actingUserId }: SettleWorkDe
       const patient = patientOfPerson(t, input.personId)
       if (patient === undefined) throw notFound('NOT_FOUND')
 
-      for (const { planId } of input.bills) {
-        if (planForBilling(t, planId)?.patient_id !== patient.id) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'bills')
+      for (const { planId, totalVnd } of input.bills) {
+        const plan = planForBilling(t, planId)
+        if (plan?.patient_id !== patient.id) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'bills')
+        // Also when nothing is left of it, because somebody else invoiced it first.
+        if (toBill(t, plan, clinicDateOf(at)).totalVnd !== totalVnd) throw conflict('BILL_TOTAL_CHANGED', undefined, 'bills')
       }
       for (const id of input.invoiceIds) {
         if (getInvoice(t, id)?.patient_id !== patient.id) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'invoiceIds')
@@ -82,6 +87,7 @@ export function settleWork({ input, tx, clock, ids, actingUserId }: SettleWorkDe
       const older = [...new Set(input.invoiceIds)].sort((a, b) => inOrder.indexOf(a) - inOrder.indexOf(b))
       const made = input.bills.map(({ planId, totalVnd }) => {
         const invoice = billPlanWithin(t, { planId, at, ids })
+        // What was made is what was shown, to the đồng.
         if (invoice.totalVnd !== totalVnd) throw conflict('BILL_TOTAL_CHANGED', undefined, 'bills')
         return invoice.id
       })
