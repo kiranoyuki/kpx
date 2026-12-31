@@ -100,6 +100,11 @@ describe('POST /patients/:id/settlements', () => {
     expect(await refused({ bills: [{ planId: 'tp-01', totalVnd: 0 }] }, 'k3')).toMatchObject({ code: 'REFERENCED_ROW_MISSING', field: 'bills' })
     expect(await refused({ invoiceIds: ['inv-01'], payment: cash(1) }, 'k4')).toMatchObject({ code: 'REFERENCED_ROW_MISSING', field: 'invoiceIds' })
     expect([count(t, 'invoice'), count(t, 'payment')]).toEqual([before, paid])
+
+    // Invoiced on another screen meanwhile: nothing is left of what was shown.
+    await t.post('/plans/tp-03/bill', {}, 'k5')
+    expect(await refused({ bills: now, payment: cash(1) }, 'k6')).toMatchObject({ code: 'BILL_TOTAL_CHANGED', field: 'bills' })
+    expect(count(t, 'payment')).toBe(paid)
   })
 
   it('rolls back: when the money cannot be written down there is no invoice either', async () => {
