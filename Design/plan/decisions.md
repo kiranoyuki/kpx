@@ -5,6 +5,34 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2026-12-31 — The clinic adds, renames and removes its own chairs
+
+**Was.** The five chairs were the ones the database was made with. Nobody could add one, give it another name or take it
+away, and they were listed in the order they were put in.
+
+**Now.** The owner's rulings, on a mockup:
+
+- **"+ Thêm ghế" is under the last chair in "Các ghế hôm nay"**, and the name is typed in place, as a card is added in
+  Trello. Pressing a chair's name opens its row to rename or remove it.
+- **A chair can be removed only while no patient is in it.** Its bookings to come keep their day, time and doctor, and
+  move to "Chưa xếp ghế". The question before removing says how many there are.
+- **Chairs are listed by name**, with the numbers in counting order (Ghế 1, Ghế 2, Ghế 10), on every screen.
+- Two chairs cannot have the same name. "ghe 1" is Ghế 1.
+
+Decided while building it, for the owner to change:
+
+- A removed chair is kept, out of sight, because past visits name it. A day it was used still shows it, as "Đã xoá".
+- Adding the name of a removed chair brings that chair back. Giving that name to another chair leaves the removed one as
+  "Ghế 2 (đã xoá)" in old visits.
+- Only Quản lý sees the buttons. Like every role in KPX for now, that hides them and guards nothing.
+- A chair under repair cannot be sat in either. Before, only booking it was refused.
+
+**Consequences.** No change to the tables: a removed chair has the status `Retired`, which was already there. New:
+`POST /chairs`, `POST /chairs/:id`, `DELETE /chairs/:id`, `GET /chairs/:id/bookings` and the code `CHAIR_NAME_TAKEN`.
+`chair.display_order` no longer decides the order of a list of chairs.
+
+---
+
 ## 2026-12-31 — A service is added on the plan's page too, and every service can be found for a tooth
 
 **Was.** The plan's "Dịch vụ" tab only listed and deleted services; adding was on the clinical record (2026-12-27, below).

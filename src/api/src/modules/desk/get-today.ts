@@ -6,11 +6,12 @@ import type { Clock } from '../../shared/clock.js'
 import { addDays, clinicDateOf, clinicTimeOf, instantOfStored } from '../../shared/time.js'
 import { surveyState, type SurveyState } from '../health-survey/survey-state.js'
 import { openCounts } from '../lab/lab.repository.js'
+import { chairsInUse } from '../scheduling/chairs.repository.js'
 import { laneOf, type Lane } from '../visits/who-is-here.js'
 import { getRequestQueue, type QueuedRequest } from '../waitlist/get-request-queue.js'
 import { daySpan } from './clinic-day.js'
 import {
-  appointmentsBetween, chairs, collectedBetween, dueFollowUps, invoices, lowStock, openPlanOf, openVisits, openWaits,
+  appointmentsBetween, collectedBetween, dueFollowUps, invoices, lowStock, openPlanOf, openVisits, openWaits,
 } from './desk.repository.js'
 import { toAppointment, type AppointmentView } from './get-calendar.js'
 import { depositsHeld, invoiceSummaries, unbilledPlans, type InvoiceSummary, type UnbilledPlan } from './get-money.js'
@@ -89,7 +90,7 @@ export function getToday(tx: Transactor, clock: Clock): Today {
       today, now: clinicTimeOf(now), collectedVnd: collectedBetween(t, span.from, span.until), visits,
       upcoming: appointmentsBetween(t, today, addDays(today, 1))
         .filter((a) => (a.status === 'Scheduled' || a.status === 'Confirmed') && a.visit_id === null).map(toAppointment),
-      chairs: chairs(t).map((c) => ({
+      chairs: chairsInUse(t).map((c) => ({
         id: c.id, code: c.code, available: c.status === 'Available', occupied: seated.some((v) => v.status === 'InChair' && v.chair_id === c.id),
       })),
       requests,

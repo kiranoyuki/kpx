@@ -21,6 +21,9 @@ import {
   cancelAppointment, changeChair, getAppointmentChanges, markNoShow,
   recordLateArrival, rescheduleAppointment,
 } from './change-appointment.js'
+import { chairBody } from './chairs.http.js'
+import { getChairBookings, removeChair } from './remove-chair.js'
+import { addChair, renameChair } from './save-chair.js'
 import {
   cancelBody, chairChangeBody, lateArrivalBody, noShowBody, rescheduleBody,
 } from './change-appointment.http.js'
@@ -36,11 +39,23 @@ async function registerScheduling(app: FastifyInstance): Promise<void> {
 
   app.get('/scheduling-options', async () => getSchedulingOptions(app.tx))
 
+  const deps = (request: FastifyRequest) => ({ tx: app.tx, clock: app.clock, ids: app.ids, staffId: attributedTo(request) })
+
+  // The clinic's chairs: added, renamed and removed on "Hôm nay".
+  app.post('/chairs', async (request, reply) => {
+    const { name } = parseRequest(chairBody, request.body)
+    return reply.status(201).send(addChair({ name, tx: app.tx, ids: app.ids }))
+  })
+  app.post('/chairs/:id', async (request) => {
+    const { name } = parseRequest(chairBody, request.body)
+    return renameChair({ id: (request.params as { id: string }).id, name, tx: app.tx })
+  })
+  app.get('/chairs/:id/bookings', async (request) => getChairBookings(app.tx, app.clock, (request.params as { id: string }).id))
+  app.delete('/chairs/:id', async (request) => removeChair({ ...deps(request), chairId: (request.params as { id: string }).id }))
+
   // S3 appointment changes. Rule 134: appointment_change is append-only —
   // these POSTs create history; there is deliberately no PUT/PATCH/DELETE
   // route for it (asserted in appointment-changes.api.test.ts).
-  const deps = (request: FastifyRequest) => ({ tx: app.tx, clock: app.clock, ids: app.ids, staffId: attributedTo(request) })
-
   app.get('/appointments/:id/changes', async (request) => ({
     changes: getAppointmentChanges(app.tx, (request.params as { id: string }).id),
   }))

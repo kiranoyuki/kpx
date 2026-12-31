@@ -221,21 +221,6 @@ export function daySheet(tx: Tx, date: string): DaySheetRow[] {
   )
 }
 
-export interface ChairOptionRow {
-  id: string
-  code: string
-  status: string
-}
-
-export function listChairs(tx: Tx): ChairOptionRow[] {
-  return tx.all<ChairOptionRow>(
-    tx.qb
-      .selectFrom('chair')
-      .select(['id', 'code', 'status'])
-      .orderBy('display_order', 'asc'),
-  )
-}
-
 export interface StaffOptionRow {
   id: string
   full_name: string

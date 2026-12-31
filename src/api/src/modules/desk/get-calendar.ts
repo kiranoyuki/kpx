@@ -5,7 +5,8 @@ import type { Transactor } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import { addDays, clinicDateOf, clinicTimeOf, weekdayOf, type LocalDate } from '../../shared/time.js'
 import { vietnameseName } from '../services/domain/names.js'
-import { appointmentsBetween, chairs, rosterOn, type AppointmentRow } from './desk.repository.js'
+import { allChairs } from '../scheduling/chairs.repository.js'
+import { appointmentsBetween, rosterOn, type AppointmentRow } from './desk.repository.js'
 
 export interface AppointmentView {
   id: string
@@ -45,6 +46,7 @@ export interface Calendar {
   now: string
   date: string
   week: Array<{ date: string; appointments: number }>
+  /** By name. A removed chair (`Retired`) is only there on a day it has bookings. */
   chairs: Array<{ id: string; code: string; status: string }>
   roster: Array<{ doctorId: string; doctor: string; from: string; until: string }>
   appointments: AppointmentView[]
@@ -59,15 +61,16 @@ export function getCalendar(tx: Transactor, clock: Clock, day: LocalDate | null)
   const monday = addDays(date, -((weekdayOf(date) + 6) % 7))
   return tx.read((t) => {
     const week = appointmentsBetween(t, monday, addDays(monday, 7)).filter((a) => !OFF.has(a.status))
+    const booked = week.filter((a) => a.scheduled_at.startsWith(date))
     return {
       today, now: clinicTimeOf(now), date,
       week: Array.from({ length: 7 }, (_, i) => {
         const d = addDays(monday, i)
         return { date: d, appointments: week.filter((a) => a.scheduled_at.startsWith(d)).length }
       }),
-      chairs: chairs(t),
+      chairs: allChairs(t).filter((c) => c.status !== 'Retired' || booked.some((a) => a.chair_id === c.id)),
       roster: rosterOn(t, date, weekdayOf(date)).map((r) => ({ doctorId: r.doctor_id, doctor: r.doctor, from: r.start_time, until: r.end_time })),
-      appointments: week.filter((a) => a.scheduled_at.startsWith(date)).map(toAppointment),
+      appointments: booked.map(toAppointment),
     }
   })
 }
