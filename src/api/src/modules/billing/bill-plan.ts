@@ -11,20 +11,19 @@
  * Runs once per `Idempotency-Key` (`conventions.md` §7).
  */
 
-import type { Transactor } from '@kpx/db'
+import type { Transactor, Tx } from '@kpx/db'
 
 import { once } from '../../platform/idempotency.js'
 import type { Clock } from '../../shared/clock.js'
 import { notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { ErrorCode } from '../../shared/errors/catalogue.js'
 import type { Ids } from '../../shared/ids.js'
-import { clinicDateOf } from '../../shared/time.js'
+import { clinicDateOf, type Instant } from '../../shared/time.js'
 import { addLineWithin } from './add-line.js'
-import { chairChoicesFor, draftOfPlan, insertInvoice, linesOf, planForBilling } from './billing.repository.js'
-import { deferredToday } from './domain/deferred-work.js'
+import { insertInvoice, planForBilling } from './billing.repository.js'
 import type { InvoiceDetail } from './get-invoice.js'
-import { billableOf } from './get-plan-billing.js'
 import { issueWithin } from './issue-invoice.js'
+import { toBill } from './to-bill.js'
 
 export interface BillPlanDeps {
   input: { planId: string; idempotencyKey: string }
@@ -37,26 +36,25 @@ export function billPlan({ input, tx, clock, ids }: BillPlanDeps): InvoiceDetail
   const at = clock.now()
   const { planId } = input
   return tx.write((t) =>
-    once(t, { command: 'bill-plan', key: input.idempotencyKey, request: { planId }, at }, () => {
-      const plan = planForBilling(t, planId)
-      if (plan === undefined) throw notFound('NOT_FOUND')
-      const today = clinicDateOf(at)
-      const billable = billableOf(t, plan, today)
-      const ready = billable.filter((b) => b.problem === null && !deferredToday(chairChoicesFor(t, b.procedureId), today))
-
-      const draft = draftOfPlan(t, plan.id)
-      if (ready.length === 0 && (draft === undefined || linesOf(t, draft.id).length === 0)) {
-        throw unprocessable((billable.find((b) => b.problem !== null)?.problem ?? 'INVOICE_NO_LINES') as ErrorCode)
-      }
-      const invoiceId = draft?.id ?? ids.next()
-      if (draft === undefined) insertInvoice(t, { id: invoiceId, planId: plan.id, patientId: plan.patient_id })
-      for (const item of ready) {
-        const source = item.sessionId === null
-          ? { sessionId: null, procedureId: item.procedureId }
-          : { sessionId: item.sessionId, procedureId: null }
-        addLineWithin(t, { input: { invoiceId, ...source }, at, ids })
-      }
-      return issueWithin(t, { invoiceId, voucherCode: null, discountVnd: null, at, ids })
-    }),
+    once(t, { command: 'bill-plan', key: input.idempotencyKey, request: { planId }, at }, () => billPlanWithin(t, { planId, at, ids })),
   )
+}
+
+/** The same, inside the caller's write (`settle-work.ts`). */
+export function billPlanWithin(t: Tx, { planId, at, ids }: { planId: string; at: Instant; ids: Ids }): InvoiceDetail {
+  const plan = planForBilling(t, planId)
+  if (plan === undefined) throw notFound('NOT_FOUND')
+  const { draftId, lines, ready, problem } = toBill(t, plan, clinicDateOf(at))
+  // Nothing on the draft either: a line waiting there names no procedure.
+  if (ready.length === 0 && !lines.some((l) => l.procedureId === null)) throw unprocessable((problem ?? 'INVOICE_NO_LINES') as ErrorCode)
+
+  const invoiceId = draftId ?? ids.next()
+  if (draftId === null) insertInvoice(t, { id: invoiceId, planId: plan.id, patientId: plan.patient_id })
+  for (const item of ready) {
+    const source = item.sessionId === null
+      ? { sessionId: null, procedureId: item.procedureId }
+      : { sessionId: item.sessionId, procedureId: null }
+    addLineWithin(t, { input: { invoiceId, ...source }, at, ids })
+  }
+  return issueWithin(t, { invoiceId, voucherCode: null, discountVnd: null, at, ids })
 }

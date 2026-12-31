@@ -54,9 +54,18 @@ function redeemable(t: Tx, promotion: PromotionRow, today: LocalDate): boolean {
   return promotion.max_redemptions === null || redemptionsOf(t, promotion.id) < promotion.max_redemptions
 }
 
-export function issueTerms(t: Tx, invoice: InvoiceRow, voucherCode: string | null, today: LocalDate): IssueTerms {
-  const lines = linesOf(t, invoice.id)
-  const subtotalVnd = lines.reduce((total, l) => total + l.line_total, 0)
+/** A line on an invoice, or one that would be on it. */
+export interface TermsLine { id: string; lineTotalVnd: Vnd; vatRate: number; vatIncluded: boolean }
+
+export const termsLinesOf = (t: Tx, invoiceId: string): TermsLine[] =>
+  linesOf(t, invoiceId).map((l) => ({ id: l.id, lineTotalVnd: l.line_total, vatRate: l.vat_rate, vatIncluded: l.vat_included === 1 }))
+
+export const issueTerms = (t: Tx, invoice: InvoiceRow, voucherCode: string | null, today: LocalDate): IssueTerms =>
+  termsFor(t, { planId: invoice.treatment_plan_id, lines: termsLinesOf(t, invoice.id), voucherCode, today })
+
+/** The same for lines nobody has put on an invoice yet (`to-bill.ts`). */
+export function termsFor(t: Tx, { planId, lines, voucherCode, today }: { planId: string; lines: readonly TermsLine[]; voucherCode: string | null; today: LocalDate }): IssueTerms {
+  const subtotalVnd = lines.reduce((total, l) => total + l.lineTotalVnd, 0)
   const options: DiscountSource[] = []
 
   let voucher: IssueTerms['voucher'] = null
@@ -71,7 +80,7 @@ export function issueTerms(t: Tx, invoice: InvoiceRow, voucherCode: string | nul
     }
   }
 
-  for (const proposal of proposalsOf(t, invoice.treatment_plan_id)) {
+  for (const proposal of proposalsOf(t, planId)) {
     if (proposal.status !== 'Approved' || proposal.expires_on === null || proposal.expires_on < today) continue
     const terms = termsOf(proposal.discount_type, proposal.discount_value)
     options.push({ kind: 'approved', id: proposal.id, code: null, terms, discountVnd: discountGranted(terms, subtotalVnd) })
@@ -79,17 +88,17 @@ export function issueTerms(t: Tx, invoice: InvoiceRow, voucherCode: string | nul
 
   const chosen = steepest(options) ?? null
   const shares = spreadDiscount(
-    lines.map((l) => l.line_total),
+    lines.map((l) => l.lineTotalVnd),
     chosen?.discountVnd ?? 0,
   )
   const priced = lines.map((l, i) => {
     const discountVnd = shares[i] ?? 0
     return {
       id: l.id,
-      lineTotalVnd: l.line_total,
+      lineTotalVnd: l.lineTotalVnd,
       discountVnd,
-      vatVnd: lineVat(l.line_total, discountVnd, percentToBasisPoints(l.vat_rate), l.vat_included === 1),
-      vatIncluded: l.vat_included === 1,
+      vatVnd: lineVat(l.lineTotalVnd, discountVnd, percentToBasisPoints(l.vatRate), l.vatIncluded),
+      vatIncluded: l.vatIncluded,
     }
   })
 

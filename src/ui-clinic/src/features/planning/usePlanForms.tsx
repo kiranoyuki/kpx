@@ -31,8 +31,9 @@ export function usePlanForms() {
   const book = useBooking()
   const seesMoney = useSeesMoney()
 
-  const itemName = (i: PlanItem): string =>
-    [nameOf(i.service, i.serviceVi), i.material, ...where(i)].filter(Boolean).join(', ')
+  /** `beside`: the teeth stand next to it already. */
+  const itemName = (i: PlanItem, beside = false): string =>
+    [nameOf(i.service, i.serviceVi), i.material, ...where(beside && i.toothScope !== 'Bridge' ? { ...i, teeth: [] } : i)].filter(Boolean).join(', ')
   const userOf = (staffId: Values[string]) => people.find((p) => p.staffId === staffId)?.userId
   /** Work at the chair is entered for whoever did it. */
   const treated = (v: Values): Values => ({ ...v, doneBy: userOf(v['performedBy']) })
@@ -115,8 +116,8 @@ export function usePlanForms() {
     move: (p: PlanPageData, i: PlanItem, title: string, why: string) => ask({
       title, ok: title, done: t('moveDone'), intro: t('moveIntro', { item: itemName(i) }), fields: [], submit: () => send(`/procedures/${i.id}/moves`, { reason: why, doneBy: p.doctorUserId }),
     }),
-    /** "Xoá": the item leaves the plan for good, and the history keeps it. `swap`: the condition another service is chosen for next, on the record. */
-    remove: async (p: PlanPageData, i: PlanItem, chart: PatientChart, swap?: ChartFinding) => {
+    /** "Xoá": the item leaves the plan for good, and the history keeps it. `swap`: the condition another service is chosen for next, on the record, or where `next` leads. */
+    remove: async (p: PlanPageData, i: PlanItem, chart: PatientChart, swap?: ChartFinding, next?: () => void) => {
       const credits = await removal(p, i)
       const waits = waitsAgain(chart, i.id).join(', ')
       const [mistake, another, patient] = [t('why.mistake'), t('why.another'), t('why.patient')]
@@ -131,7 +132,7 @@ export function usePlanForms() {
           if ([mistake, another, patient].includes(String(changed['reason']))) set({ doneBy: changed['reason'] === patient ? p.personId : p.doctorUserId })
         },
         submit: (v) => decide(i, 'Skipped', v),
-        then: () => { if (swap !== undefined) void navigate(`/plans/${p.id}/record/${swap.toothCode}`, { state: { addFor: swap.id } }) },
+        then: () => { if (next !== undefined) next(); else if (swap !== undefined) void navigate(`/plans/${p.id}/record/${swap.toothCode}`, { state: { addFor: swap.id } }) },
       })
     },
     book: (p: PlanPageData, i: PlanItem) => void book({
@@ -151,7 +152,8 @@ export function usePlanForms() {
         title: i.plannedSessions > 1 ? t('session', { n, total: i.plannedSessions }) : t('result'), ok: n >= i.plannedSessions ? t('sessionLast') : t('sessionSave'), done: t('sessionDone'),
         intro: price === null ? itemName(i) : `${itemName(i)}. ${t('quote', { amount: money(price) })}`,
         fields: [justify(p, i.isSpecial && i.openSession === null), { kind: 'area', name: 'progressNote', label: t('whatDone') }, performer(i.openSession?.performedBy ?? p.doctorId), helper(i.openSession?.assistantId)],
-        submit: (v) => send(`/procedures/${i.id}/session-records`, treated(v)),
+        // Left empty, nobody helped, whoever the session was opened with.
+        submit: (v) => send(`/procedures/${i.id}/session-records`, { ...treated(v), assistantId: v['assistantId'] ?? null, sessionsDone: i.sessionsDone }),
       })
     },
   }

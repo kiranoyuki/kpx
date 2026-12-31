@@ -9,7 +9,7 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
-import { useClinic, type PlanEntry, type PlanItem, type PlanPageData } from '../../shared/desk/api'
+import { type PlanEntry, type PlanItem, type PlanPageData } from '../../shared/desk/api'
 import { dayOf, money } from '../../shared/desk/format'
 import { Empty, Sheet, Status, Waiting, When } from '../../shared/desk/parts'
 import { ON_TEETH } from '../../shared/desk/useItemWords'
@@ -70,17 +70,8 @@ function NoItems({ plan, records }: { plan: PlanEntry; records: readonly ChartRe
   return <Empty>{t('noItems')} {isLive(plan) && <WhereToAdd plan={plan} records={records} />}</Empty>
 }
 
-/** A plan's items to read, under its line on the patient's page. What is done about one is done on the plan. */
-export function ItemsToRead({ plan, records }: { plan: PlanEntry; records: readonly ChartRecord[] }) {
-  const query = useClinic<PlanPageData>(`/plans/${plan.id}`)
-  const orders = useLabOrders({ planId: plan.id }).data?.orders ?? []
-  if (query.data === undefined) return <div className="k-pad"><Waiting query={query} /></div>
-  const items = itemsOf(query.data)
-  if (items.length === 0) return <NoItems plan={plan} records={records} />
-  return <ul className="k-list">{items.map((i) => <li key={i.id} data-testid="service"><ItemFacts item={i} orders={orders} /></li>)}</ul>
-}
-
-function ItemFacts({ item, orders, children }: { item: PlanItem; orders: readonly LabOrder[]; children?: ReactNode }) {
+/** `beside`: the teeth stand next to it already. `more`: what else there is to say after its price. */
+export function ItemFacts({ item, orders, beside = false, more, children }: { item: PlanItem; orders: readonly LabOrder[]; beside?: boolean; more?: ReactNode; children?: ReactNode }) {
   const t = useT(planMessages)
   const appointments = useAppointmentForms()
   const seesMoney = useSeesMoney()
@@ -88,7 +79,7 @@ function ItemFacts({ item, orders, children }: { item: PlanItem; orders: readonl
   const visit = item.nextVisit
   return (
     <div>
-      <b className={item.status === 'Skipped' ? 'k-strike' : ''}>{itemName(item)}</b> {item.isSpecial && <span className="k-flag">{t('special')}</span>}
+      <b className={item.status === 'Skipped' ? 'k-strike' : ''}>{itemName(item, beside)}</b> {item.isSpecial && <span className="k-flag">{t('special')}</span>}
       <div className="k-row k-sub" style={{ gap: '2px 14px' }}>
         <Status of="proc" value={item.status} />
         {item.serviceCode !== null && <span className="k-num">{item.serviceCode}</span>}
@@ -96,9 +87,10 @@ function ItemFacts({ item, orders, children }: { item: PlanItem; orders: readonl
         {seesMoney && <span className="k-num">{item.isFree ? t('free') : item.priceVnd === null ? t('noPrice') : money(item.priceVnd)}{item.vatAddedVnd > 0 && ` ${t('vatAdded', { amount: money(item.vatAddedVnd) })}`}</span>}
         {visit !== null && <button type="button" className="k-link k-sub" onClick={() => void appointments.openOn(visit.date, visit.id)}><When date={visit.date} time={visit.time} /></button>}
         <WhereAtLab procedureId={item.id} orders={orders} />
+        {more}
       </div>
       {item.doctorNote !== null && item.doctorNote !== '' && <div className="k-sub">{item.doctorNote}</div>}
-      {item.teeth.length > 0 && !ON_TEETH.includes(item.toothScope) && <div className="k-sub">{t('forTeeth', { codes: item.teeth.map((x) => x.toothCode).join(', ') })}</div>}
+      {!beside && item.teeth.length > 0 && !ON_TEETH.includes(item.toothScope) && <div className="k-sub">{t('forTeeth', { codes: item.teeth.map((x) => x.toothCode).join(', ') })}</div>}
       {children}
     </div>
   )

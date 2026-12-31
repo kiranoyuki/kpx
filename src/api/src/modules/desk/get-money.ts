@@ -3,8 +3,8 @@
 import type { Transactor, Tx } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
-import { clinicDateOf, instantOfStored } from '../../shared/time.js'
-import { billableOf } from '../billing/get-plan-billing.js'
+import { clinicDateOf, instantOfStored, type LocalDate } from '../../shared/time.js'
+import { toBill, type BillLine } from '../billing/to-bill.js'
 import { heldDeposits, invoiceLines, invoices, plansWithWork, type InvoiceRow } from './desk.repository.js'
 
 export interface InvoiceSummary {
@@ -16,7 +16,7 @@ export interface InvoiceSummary {
   patient: string
   planId: string
   plan: string
-  lines: Array<{ description: string; amountVnd: number }>
+  lines: Array<{ description: string; amountVnd: number; procedureId: string | null }>
   discountVnd: number
   /** The part of the total that is VAT. */
   vatVnd: number
@@ -31,7 +31,7 @@ export function invoiceSummaries(t: Tx, rows: readonly InvoiceRow[]): InvoiceSum
   return rows.map((r) => ({
     id: r.id, number: r.number, status: r.status, date: r.issued_at === null ? '' : clinicDateOf(instantOfStored(r.issued_at)),
     personId: r.person_id, patient: r.patient, planId: r.plan_id, plan: r.plan,
-    lines: lines.filter((l) => l.invoice_id === r.id).map((l) => ({ description: l.description, amountVnd: Number(l.line_total) })),
+    lines: lines.filter((l) => l.invoice_id === r.id).map((l) => ({ description: l.description, amountVnd: Number(l.line_total), procedureId: l.procedure_id })),
     discountVnd: Number(r.discount), vatVnd: Number(r.vat), totalVnd: Number(r.total),
     paidVnd: Number(r.total) - Number(r.balance), leftVnd: Number(r.balance),
   }))
@@ -42,17 +42,18 @@ export interface UnbilledPlan {
   plan: string
   personId: string
   patient: string
-  items: Array<{ description: string; amountVnd: number | null; problem: string | null }>
-  /** With VAT; items that cannot be priced yet are not in it. */
+  items: BillLine[]
+  /** What the plan's approved discount takes off today. */
+  discountVnd: number
+  /** What the invoice will come to, VAT and discount included; items that cannot be priced yet are not in it. */
   amountVnd: number
 }
 
 /** Work that could be invoiced today, by plan. Only finished or agreed work, never a guess at the rest. */
-export function unbilledPlans(t: Tx, today: string, personId?: string): UnbilledPlan[] {
+export function unbilledPlans(t: Tx, today: LocalDate, personId?: string): UnbilledPlan[] {
   return plansWithWork(t).filter((p) => personId === undefined || p.person_id === personId).flatMap((p) => {
-    const items = billableOf(t, p, today).map((b) => ({ description: b.description, amountVnd: b.amountVnd, problem: b.problem }))
-    if (items.length === 0) return []
-    return [{ planId: p.id, plan: p.title, personId: p.person_id, patient: p.patient, items, amountVnd: items.reduce((n, i) => n + (i.amountVnd ?? 0), 0) }]
+    const { lines: items, discountVnd, totalVnd: amountVnd } = toBill(t, p, today)
+    return items.length === 0 ? [] : [{ planId: p.id, plan: p.title, personId: p.person_id, patient: p.patient, items, discountVnd, amountVnd }]
   })
 }
 

@@ -8,7 +8,7 @@ import { Button } from 'antd'
 import { useEffect, useRef } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 
-import { useClinic, type Appointment, type InvoiceSummary, type LedgerEntry, type PlanEntry, type UnbilledPlan } from '../../shared/desk/api'
+import { useClinic, type Appointment, type LedgerEntry, type PatientMoney, type PlanEntry } from '../../shared/desk/api'
 import { allergyOf, money } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { Empty, Face, Sheet, Waiting, When } from '../../shared/desk/parts'
@@ -19,7 +19,7 @@ import { UnbilledList } from '../cashier/CashierPage'
 import { useMoneyForms } from '../cashier/useMoneyForms'
 import type { PatientChart } from '../clinical/api'
 import { recordMessages } from '../clinical/recordMessages'
-import { useChart, useWholeChart } from '../clinical/records'
+import { recordPath, useChart, useWholeChart } from '../clinical/records'
 import { isCurrent, isTreated, unplanned } from '../clinical/teeth'
 import { useFindingWords } from '../clinical/useFindingWords'
 import { useLabOrders, type LabOrder } from '../lab/api'
@@ -32,23 +32,19 @@ import { PlanTable } from '../planning/PlanTable'
 import { useAppointmentForms } from '../scheduling/useAppointmentForms'
 import { patientMessages } from './deskMessages'
 import { HealthSheet } from './HealthSheet'
-import { AppointmentsTab, EntriesTab, ServicesTab, SessionsTab, TeethTab, type Plans } from './PatientTabs'
+import { AppointmentsTab, EntriesTab, SessionsTab, TeethTab, type Plans } from './PatientTabs'
 import { SurveySheet } from './SurveySheet'
 import type { PatientPageData } from './usePatientForms'
 
-interface Patient extends PatientPageData {
+interface Patient extends PatientPageData, PatientMoney {
   dateOfBirth: string | null
   referralSource: string | null
   inClinic: boolean
   appointments: Appointment[]
-  invoices: InvoiceSummary[]
-  unbilled: UnbilledPlan[]
-  owedVnd: number
-  depositVnd: number
 }
 
 /** The word in the address; the first tab has none. */
-const TABS = ['all', 'health', 'record', 'services', 'sessions', 'payments', 'pictures', 'labo', 'appointments', 'entries'] as const
+const TABS = ['all', 'health', 'record', 'sessions', 'pictures', 'labo', 'appointments', 'entries'] as const
 type Tab = (typeof TABS)[number]
 
 export function PatientPage() {
@@ -64,22 +60,20 @@ function OnePatient({ personId }: { personId: string }) {
   const chart = useChart(personId)
   const whole = useWholeChart(personId)
   const orders = useLabOrders({ personId })
-  const seesMoney = useSeesMoney()
-  const tabs = TABS.filter((x) => x !== 'payments' || seesMoney)
-  const tab = at === '' ? 'all' : tabs.find((x) => x === at && x !== 'all')
+  const tab = at === '' ? 'all' : TABS.find((x) => x === at && x !== 'all')
+  // Its services and its money are beside the teeth now (`decisions.md`, 2026-12-31).
+  if (at === 'services' || at === 'payments') return <Navigate replace to={recordPath(personId)} />
   if (tab === undefined) return <Navigate replace to={`/patients/${personId}`} />
   if (query.data === undefined) return <Waiting query={query} />
 
   const p = query.data
   return (
     <>
-      <Card patient={p} plans={plans} chart={chart.data} orders={orders.data?.orders ?? []} tabs={tabs} tab={tab} />
+      <Card patient={p} plans={plans} chart={chart.data} orders={orders.data?.orders ?? []} tab={tab} />
       {tab === 'all' && <Overview patient={p} plans={plans} chart={chart} />}
       {tab === 'health' && <div className="k-stack"><HealthSheet personId={p.id} /><SurveySheet personId={p.id} /></div>}
       {tab === 'record' && <TeethTab personId={p.id} plans={plans} tooth={tooth} />}
-      {tab === 'services' && <ServicesTab personId={p.id} plans={plans} chart={chart} />}
       {tab === 'sessions' && <SessionsTab chart={whole} />}
-      {tab === 'payments' && <div className="k-stack"><Money patient={p} /></div>}
       {tab === 'pictures' && <PicturesTab personId={p.id} chart={chart} />}
       {tab === 'labo' && <PatientLab person={p} plans={plans} orders={orders} records={chart.data?.records} />}
       {tab === 'appointments' && <AppointmentsTab personId={p.id} patient={p.fullName} appointments={p.appointments} />}
@@ -88,7 +82,7 @@ function OnePatient({ personId }: { personId: string }) {
   )
 }
 
-function Card({ patient: p, plans, chart, orders, tabs, tab }: { patient: Patient; plans: Plans; chart: PatientChart | undefined; orders: readonly LabOrder[]; tabs: readonly Tab[]; tab: Tab }) {
+function Card({ patient: p, plans, chart, orders, tab }: { patient: Patient; plans: Plans; chart: PatientChart | undefined; orders: readonly LabOrder[]; tab: Tab }) {
   const t = useT(patientMessages)
   const r = useT(recordMessages)
   const l = useT(labMessages)
@@ -106,10 +100,10 @@ function Card({ patient: p, plans, chart, orders, tabs, tab }: { patient: Patien
   const figures: ReadonlyArray<[string, number | undefined]> = [
     [t('value'), value], [t('paid'), p.invoices.reduce((n, i) => n + i.paidVnd, 0)], [t('owes'), p.owedVnd], [t('holding'), p.depositVnd],
   ]
-  // What waits behind a tab is said on it.
+  const waits = chart === undefined ? 0 : unplanned(chart).length
+  // What waits behind a tab is said on it: teeth without a service first, then finished work to be paid for.
   const waiting: Partial<Record<Tab, { n: number; what: string; look: string }>> = {
-    record: { n: chart === undefined ? 0 : unplanned(chart).length, what: r('unplanned'), look: 'k-count' },
-    payments: { n: p.unbilled.length, what: t('unbilled'), look: 'k-count k-warn' },
+    record: waits > 0 || !seesMoney ? { n: waits, what: r('unplanned'), look: 'k-count' } : { n: p.unbilled.reduce((n, u) => n + u.items.length, 0), what: t('unbilled'), look: 'k-count k-warn' },
     labo: { n: orders.filter((o) => o.state === 'Late' || o.state === 'Back').length, what: l('needs'), look: orders.some((o) => o.state === 'Late') ? 'k-count' : 'k-count k-warn' },
   }
   return (
@@ -127,7 +121,7 @@ function Card({ patient: p, plans, chart, orders, tabs, tab }: { patient: Patien
           )}
         </div>
         <nav ref={row} className="k-tabs" aria-label={t('tabs')}>
-          {tabs.map((x) => {
+          {TABS.map((x) => {
             const w = waiting[x]
             return <Link key={x} to={x === 'all' ? `/patients/${p.id}` : `/patients/${p.id}/${x}`} aria-current={x === tab ? 'page' : undefined}>{t(`tab.${x}`)}{w !== undefined && w.n > 0 && <> <b className={w.look} title={w.what}>{w.n}</b></>}</Link>
           })}
