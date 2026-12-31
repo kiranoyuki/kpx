@@ -426,10 +426,11 @@ export function insertSession(tx: Tx, session: NewSession): void {
 }
 
 /** Who did an open session; null keeps what is written. */
-export function setSessionStaff(tx: Tx, id: string, staff: { performedBy: string | null; assistantId: string | null }): void {
+/** A doctor of null and an assistant of undefined stay as they are. */
+export function setSessionStaff(tx: Tx, id: string, staff: { performedBy: string | null; assistantId: string | null | undefined }): void {
   const set = {
     ...(staff.performedBy === null ? {} : { performed_by: staff.performedBy }),
-    ...(staff.assistantId === null ? {} : { assistant_id: staff.assistantId }),
+    ...(staff.assistantId === undefined ? {} : { assistant_id: staff.assistantId }),
   }
   if (Object.keys(set).length === 0) return
   tx.run(tx.qb.updateTable('procedure_session').set(set).where('id', '=', id).where('status', '=', 'Scheduled'))

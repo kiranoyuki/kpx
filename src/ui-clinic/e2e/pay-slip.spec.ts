@@ -131,9 +131,31 @@ test('an answer lost on the way does not take the money twice', async ({ page })
   // It arrives and is saved; only the answer is lost.
   await page.route('**/settlements', async (route) => { await route.fetch(); await route.abort() }, { times: 1 })
   await take(page).click()
+  await expect(slip(page).getByRole('alert')).toBeVisible()
   await expect(slip(page).getByRole('checkbox')).toHaveCount(0)
   await expect(take(page)).toHaveCount(0)
   await expect(page.getByTestId('figures')).toContainText('Collected200.000 đ')
+})
+
+test('work that somebody else invoiced first is refused in sight, and what was paid before does not stand in for it', async ({ page }) => {
+  const { id, planId } = await patient(page)
+  await openPage(page, id)
+  await take(page).click()
+  await expect(slip(page).getByRole('status')).toContainText('Collected 200.000 đ')
+  await page.getByRole('button', { name: 'Finish session 1/2' }).click()
+  await page.getByTestId('done-form').getByRole('button', { name: 'Save' }).click()
+  await expect(slip(page).getByTestId('due')).toHaveText('1.750.000 đ')
+  await page.waitForLoadState('networkidle')
+
+  await post(page, `/plans/${planId}/bill`, {})
+  await take(page).click()
+  await expect(slip(page).getByRole('alert')).toContainText('The new amount is shown now.')
+  await expect(slip(page).getByRole('status')).toHaveCount(0)
+  // It is owed on their invoice now, and paid when it is ticked.
+  await slip(page).getByRole('checkbox').click()
+  await take(page).click()
+  await expect(slip(page).getByRole('status')).toContainText('Collected 1.750.000 đ')
+  await expect(slip(page).getByRole('alert')).toHaveCount(0)
 })
 
 test('a doctor sees what waits for payment, and no amount', async ({ page }) => {

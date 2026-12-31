@@ -208,6 +208,8 @@ export const CATALOGUE = {
   SESSION_NOT_OPEN: { rule: null, en: 'that session is already closed', vi: 'buổi điều trị đó đã đóng' },
   /** One open session per procedure: complete the open one before starting another */
   SESSION_ALREADY_OPEN: { rule: null, en: 'this procedure already has an open session; complete it first', vi: 'thủ thuật này đang có một buổi điều trị mở; hãy hoàn tất buổi đó trước' },
+  /** The screen says how many sessions it saw done; it is another number by now (clinical/record-session.ts) */
+  SESSION_ALREADY_RECORDED: { rule: null, en: 'this session has been saved already; look at what is recorded now', vi: 'buổi này đã được lưu rồi; hãy xem lại nội dung đã ghi' },
 
   // ---- Visit operations rules 90-96 (module 12; slice S7) -------------------
   /** Rule 90 — a booked visit must be for the person the appointment is for */
