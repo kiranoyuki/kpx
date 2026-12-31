@@ -50,3 +50,25 @@ test.describe('on a phone', () => {
     await expect(signOut).toBeVisible()
   })
 })
+
+test('the open list of roles stays where it is when the page behind it scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 500 })
+  await page.goto('/cashier')
+  await expect(page.getByRole('heading', { name: 'Cashier', level: 1 })).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await page.getByRole('combobox', { name: 'Viewing as' }).click()
+  const doctor = page.locator('.ant-select-item-option').filter({ hasText: 'Doctor' })
+  // Still opening until its place is the same twice.
+  await expect(async () => {
+    const [first, second] = [await doctor.boundingBox(), await page.waitForTimeout(100).then(() => doctor.boundingBox())]
+    expect(first).toEqual(second)
+  }).toPass()
+  const [before, after] = await doctor.evaluate((el) => {
+    const top = () => el.getBoundingClientRect().top
+    const was = top()
+    window.scrollTo(0, 40)
+    return [was, top()]
+  })
+  expect(await page.evaluate(() => window.scrollY)).toBe(40)
+  expect(after).toBe(before)
+})
