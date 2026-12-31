@@ -8,6 +8,7 @@ import { queryClient } from '../src/app/queryClient'
 import { EntryDialogs } from '../src/shared/desk/EntryDialog'
 import { ChairsToday } from '../src/features/today/ChairsToday'
 import type { Today } from '../src/shared/desk/api'
+import { setViewRole } from '../src/shared/role/viewRole'
 
 const visit = (id: string, patient: string, time: string, chairId: string | null, status = 'Scheduled') => ({
   id, patient, time, chairId, status, personId: id, date: '2099-01-05', scheduledAt: `2099-01-05 ${time}:00`, durationMinutes: 60, chair: chairId, doctor: 'Trần Văn Minh', doctorId: 'd1', service: null, serviceVi: null, notes: 'Đau răng', planId: null, arrived: false,
@@ -26,7 +27,7 @@ beforeEach(() => {
     return new Response(JSON.stringify({ today: day.today, now: day.now, date: day.today, week: [], roster: [], chairs: CHAIRS, appointments }), { headers: { 'content-type': 'application/json' } })
   }))
 })
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); setViewRole('Manager') })
 
 describe('the chairs on Hôm nay', () => {
   it('shows each visit on its chair, who sits there now, and what has no chair yet', async () => {
@@ -38,13 +39,14 @@ describe('the chairs on Hôm nay', () => {
     expect(rows[1]).toHaveTextContent('Ghế 2Out of use')
     expect(rows[2]).toHaveTextContent('No chair yetKhang')
     // 10:30 is a quarter of the way from 08:00 to 18:00.
-    expect(within(rows[0] as HTMLElement).getByRole('button')).toHaveStyle({ left: '25%' })
+    expect(within(rows[0] as HTMLElement).getByRole('button', { name: /Đau răng/ })).toHaveStyle({ left: '25%' })
 
     fireEvent.click(screen.getByRole('button', { name: '10:30 Bùi Thanh Hà, Đau răng' }))
     expect(await screen.findByRole('dialog')).toHaveTextContent('10:30–11:30')
   })
 
-  it.each([['on a day without bookings', []], ['when the calendar does not answer', null]])('is not there %s', async (_, booked) => {
+  it.each([['on a day without bookings, for Lễ tân', []], ['when the calendar does not answer', null]])('is not there %s', async (_, booked) => {
+    if (booked !== null) setViewRole('Receptionist')
     appointments = booked
     show()
     await vi.waitFor(() => expect(queryClient.getQueryCache().getAll().some((q) => q.state.fetchStatus === 'idle' && q.state.status !== 'pending' && JSON.stringify(q.queryKey).includes('/desk/calendar'))).toBe(true), { timeout: 5000 })

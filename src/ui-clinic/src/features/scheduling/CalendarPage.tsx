@@ -39,8 +39,8 @@ export function CalendarPage() {
   const day = query.data
   const usable = day.chairs.filter((c) => c.status === 'Available')
   const columns = [
-    ...day.chairs.map((c) => ({ id: c.id as string | null, name: c.code, down: c.status !== 'Available' })),
-    ...(day.appointments.some((a) => a.chairId === null) ? [{ id: null, name: t('noChair'), down: false }] : []),
+    ...day.chairs.map((c) => ({ id: c.id as string | null, name: c.code, down: c.status !== 'Available', removed: c.status === 'Retired' })),
+    ...(day.appointments.some((a) => a.chairId === null) ? [{ id: null, name: t('noChair'), down: false, removed: false }] : []),
   ]
   const now = minutesOf(day.now)
   /** An empty quarter hour: press it to book from there. "Đặt lịch" is the way in for the keyboard. */
@@ -86,7 +86,7 @@ export function CalendarPage() {
         <Sheet scroll>
           <div className="k-cal" style={{ gridTemplateColumns: `48px repeat(${String(columns.length)}, minmax(150px, 1fr))` }}>
             <div className="k-top" style={{ borderLeft: 0 }} />
-            {columns.map((c) => <div key={c.name} className="k-top">{c.name}{c.down && <small>{t('repair')}</small>}</div>)}
+            {columns.map((c) => <div key={c.name} className="k-top">{c.name}{c.down && <small>{t(c.removed ? 'removed' : 'repair')}</small>}</div>)}
             <div className="k-hrs">{HOURS.map((h) => <span key={h} style={{ top: top(h * 60) }}>{h}:00</span>)}</div>
             {columns.map((c) => (
               <div key={c.name} className={`k-col${c.down ? ' k-down' : ''}`}>
