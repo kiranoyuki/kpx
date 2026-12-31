@@ -32,6 +32,9 @@ agree, start, record the result, then invoice, then collect.
 - **The amount pressed is the amount taken.** If it changed on another screen meanwhile, nothing is taken and the new amount
   is shown first.
 - A row says "Đã thu" or "Chưa thu đủ" once its work is on an invoice. The invoices are listed under the teeth, closed.
+- **A tooth pressed on the chart is examined beside the list,** where "Thu tiền" stands, and the list stays where it is.
+  "Lưu" saves what was marked and gives the place back. How much waits to be paid stays in sight above it. "Khám nhiều răng"
+  is the exam there was, on a page of its own that stays open after saving (2026-12-27, below).
 - **Lễ tân and Quản lý take the money.** Bác sĩ sees which work waits for payment, without amounts.
 
 The plan's own page stays as it was, and so does an older hồ sơ, which is only read.

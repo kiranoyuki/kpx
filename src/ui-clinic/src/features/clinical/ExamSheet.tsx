@@ -6,13 +6,16 @@
  * and the exam stays open until it is closed. What is not saved yet is kept while
  * another page is looked at.
  *
+ * On the patient's page one tooth is examined beside the list of teeth, which stays
+ * where it is; saved, the panel closes (`ToothPanel.tsx`; `decisions.md`, 2026-12-31).
+ *
  * "Hồ sơ mới" is the same exam on an empty chart, saved whole, with or without
  * anything found: that is when it takes over from the record before it.
  */
 
 import { Alert, App, Button } from 'antd'
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { ApiError } from '../../shared/api/client'
 import { send, type PlanPageData } from '../../shared/desk/api'
@@ -31,6 +34,7 @@ import { Odontogram } from './Odontogram'
 import { recordMessages } from './recordMessages'
 import { saveExam, saveRecord } from './saveExam'
 import { drawnAs, isCurrent, isMilk } from './teeth'
+import { ToothPanel } from './ToothPanel'
 import { Badge, ToothArt, ToothRing } from './ToothDrawing'
 import { useConditionTypes } from './useConditionTypes'
 import { useExaminer } from './useExaminer'
@@ -56,11 +60,13 @@ interface ExamProps {
   onAdd: (toothCode: string, finding?: ChartFinding) => void
   onEdit: (finding: ChartFinding) => void
   onClose: () => void
+  /** Only the chosen tooth, next to a chart that is there already; with what stands above it, which can ask to leave as well. */
+  beside?: ((leave: () => void) => ReactNode) | undefined
 }
 
 const reasonOf = (error: unknown): string => (error instanceof ApiError && error.code !== 'NETWORK_ERROR' ? error.message : errorText(error))
 
-export function ExamSheet({ personId, chart, options, plan, exam: { lines, on, isNew }, newName, onLines, planned, anyPlan, tooth: at, onTooth, milkOn, onMilk, onAdd, onEdit, onClose }: ExamProps) {
+export function ExamSheet({ personId, chart, options, plan, exam: { lines, on, isNew }, newName, onLines, planned, anyPlan, tooth: at, onTooth, milkOn, onMilk, onAdd, onEdit, onClose, beside }: ExamProps) {
   const t = useT(recordMessages)
   const language = useLanguage()
   const { message, modal } = App.useApp()
@@ -84,6 +90,13 @@ export function ExamSheet({ personId, chart, options, plan, exam: { lines, on, i
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [waiting])
+
+  // Where the user is by the time something is saved: at another tooth, or on another page.
+  const now = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    now.current = at?.code
+    return () => { now.current = undefined }
+  }, [at?.code])
 
   const leave = () => {
     if (!waiting) return onClose()
@@ -141,7 +154,7 @@ export function ExamSheet({ personId, chart, options, plan, exam: { lines, on, i
     keep(row.line === undefined ? [...lines, { ...changing(row.was), ...patch }] : lines.map((f) => (f === row.line ? { ...f, ...patch } : f)))
   }
 
-  /** Saves these and stays: the tooth, the list and what else is not saved are as they were. */
+  /** Saves these and stays: the tooth, the list and what else is not saved are as they were. Beside the list there is nothing to stay for once all is saved. */
   const save = async (which: readonly ChartFinding[], what: string) => {
     setSaving(what)
     const { saved, refused: no } = await saveExam({ personId, on, chart, lines: which, doneBy: examiner.doneBy, post: send })
@@ -154,6 +167,7 @@ export function ExamSheet({ personId, chart, options, plan, exam: { lines, on, i
       void message.success(only === undefined ? t('examSaved', { n: saved.size }) : t('rowSaved', { code: only.toothCode }))
     }
     setSaving(null)
+    if (beside !== undefined && no.size === 0 && now.current === at?.code) onClose()
   }
 
   // A patient's first record opens with their first condition: it is only saved by itself when nothing is found.
@@ -180,6 +194,46 @@ export function ExamSheet({ personId, chart, options, plan, exam: { lines, on, i
   const drawn = withExam(chart, lines, options.teeth)
   const marks = drawn.findings.filter((f) => f.toothCode === at?.code && isCurrent(f)).map((f) => ({ ...f, layer: drawnAs(drawn, f) }))
   const milkNeeded = (at !== null && isMilk(at.code)) || rows.some((r) => isMilk(r.now.toothCode))
+  const inHand = (
+    <div className={at === null ? 'k-armed' : 'k-armed k-one'} aria-live="polite">
+      {at !== null && (
+        <div className="k-atooth">
+          <ToothArt code={at.code} marks={marks} types={types} />
+          <ToothRing alone code={at.code} marks={marks} types={types} onFace={armed?.type.bySurface === true ? (surface) => pressed(at.code, surface) : undefined} />
+          <div>
+            <h3 className="k-big">{t('tooth', { code: at.code })}</h3><div className="k-sub">{language === 'vi' ? at.nameVi : at.name}</div>
+            <button type="button" className="k-link k-sub" onClick={() => onTooth(null)}>{t('manyTeeth')}</button>
+          </div>
+        </div>
+      )}
+      {armed === null ? <p className="k-sub">{at === null ? t('examHow') : t('examOne')}</p> : (
+        <>
+          <div className="k-row"><Badge type={armed.type}>{armed.badge}</Badge><b>{armed.name}</b><span className="k-sub">{at === null ? (armed.type.bySurface ? t('pressSurfaces') : t('pressTeeth')) : armed.type.bySurface && t('pressRing', { code: at.code })}</span></div>
+          <GradePicker value={line === undefined ? grade : line.grade} onChange={(n) => (line === undefined ? setGrade(n) : change(line, { grade: n }))} />
+        </>
+      )}
+    </div>
+  )
+  const conditions = <ConditionList types={options.conditionTypes} chosen={new Set(armed === null ? onList : [...onList, armed.key])} onChoose={choose} focus />
+  const problems = (
+    <>
+      {why.size > 0 && <Alert type="error" showIcon title={[...why].map(([reason, which]) => <div key={reason}>{t('refused', { which: which.join('; '), why: reason })}</div>)} style={{ margin: '12px 16px' }} />}
+      {notSaved !== null && <Alert type="error" showIcon title={<span className="k-why">{notSaved}</span>} style={{ margin: '12px 16px' }} />}
+    </>
+  )
+  if (beside !== undefined && at !== null) return (
+    <>
+      {beside(leave)}
+      <Sheet title={t('exam')} extra={<Button onClick={leave} disabled={busy}>{t('close')}</Button>}>
+        <ToothPanel at={at.code} chart={chart} rows={rows} busy={busy} onChange={(row, patch) => change(row.now, patch)} onDrop={(f) => keep(lines.filter((x) => x !== f))} onEdit={onEdit} inHand={inHand} conditions={conditions} />
+        <div className="k-examfoot">
+          {problems}
+          <Examiner {...examiner} />
+          <Button type="primary" block disabled={!waiting || busy} loading={busy} onClick={() => void save(lines, 'all')}>{lines.length > 1 ? t('saveAll', { n: lines.length }) : t('saveRow')}</Button>
+        </div>
+      </Sheet>
+    </>
+  )
   return (
     <Sheet
       title={isNew ? t('newExam', { name: newName ?? '' }) : t('exam')}
@@ -187,25 +241,8 @@ export function ExamSheet({ personId, chart, options, plan, exam: { lines, on, i
     >
       <div className="k-exam">
         <div className="k-examside">
-          <div className={at === null ? 'k-armed' : 'k-armed k-one'} aria-live="polite">
-            {at !== null && (
-              <div className="k-atooth">
-                <ToothArt code={at.code} marks={marks} types={types} />
-                <ToothRing alone code={at.code} marks={marks} types={types} onFace={armed?.type.bySurface === true ? (surface) => pressed(at.code, surface) : undefined} />
-                <div>
-                  <h3 className="k-big">{t('tooth', { code: at.code })}</h3><div className="k-sub">{language === 'vi' ? at.nameVi : at.name}</div>
-                  <button type="button" className="k-link k-sub" onClick={() => onTooth(null)}>{t('manyTeeth')}</button>
-                </div>
-              </div>
-            )}
-            {armed === null ? <p className="k-sub">{at === null ? t('examHow') : t('examOne')}</p> : (
-              <>
-                <div className="k-row"><Badge type={armed.type}>{armed.badge}</Badge><b>{armed.name}</b><span className="k-sub">{at === null ? (armed.type.bySurface ? t('pressSurfaces') : t('pressTeeth')) : armed.type.bySurface && t('pressRing', { code: at.code })}</span></div>
-                <GradePicker value={line === undefined ? grade : line.grade} onChange={(n) => (line === undefined ? setGrade(n) : change(line, { grade: n }))} />
-              </>
-            )}
-          </div>
-          <ConditionList types={options.conditionTypes} chosen={new Set(armed === null ? onList : [...onList, armed.key])} onChoose={choose} focus />
+          {inHand}
+          {conditions}
         </div>
         <Odontogram
           chart={drawn} planned={planned} anyPlan={anyPlan} selected={at?.code} milk={milkOn || milkNeeded}
@@ -216,8 +253,7 @@ export function ExamSheet({ personId, chart, options, plan, exam: { lines, on, i
         chart={chart} drawn={drawn} rows={rows} at={at?.code} plan={plan} saving={saving} refused={refused} whole={isNew} onTooth={onTooth} onAdd={onAdd} onEdit={onEdit}
         onChange={(row, patch) => change(row.now, patch)} onDrop={(f) => keep(lines.filter((x) => x !== f))} onSave={(f) => void save([f], f.id)}
       />
-      {why.size > 0 && <Alert type="error" showIcon title={[...why].map(([reason, which]) => <div key={reason}>{t('refused', { which: which.join('; '), why: reason })}</div>)} style={{ margin: '12px 16px' }} />}
-      {notSaved !== null && <Alert type="error" showIcon title={<span className="k-why">{notSaved}</span>} style={{ margin: '12px 16px' }} />}
+      {problems}
       <div className="k-examfoot">
         <Examiner {...examiner} />
         <div className="k-row">

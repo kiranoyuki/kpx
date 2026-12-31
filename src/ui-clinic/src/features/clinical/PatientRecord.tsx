@@ -25,11 +25,11 @@ import { RecordPictures } from '../pictures/RecordPictures'
 import { AddService } from '../planning/AddService'
 import { RecordPlans } from '../planning/RecordPlans'
 import { usePlanForms } from '../planning/usePlanForms'
-import { InvoicesMade, PaySlip } from '../treatment/PaySlip'
+import { InvoicesMade, PaySlip, ToPay } from '../treatment/PaySlip'
 import { TreatList, type AddWith } from '../treatment/TreatList'
 import type { ChartFinding, ChartProcedure, ClinicalOptions, ClinicalTrail, ClinicalTrailEntry, PatientChart } from './api'
 import { ByCondition, ByTabs } from './ByCondition'
-import { blank, NO_EXAM, unsaved, type Exam } from './exam'
+import { blank, NO_EXAM, unsaved, withExam, type Exam } from './exam'
 import { ExamSheet } from './ExamSheet'
 import { FindingDialog } from './FindingDialog'
 import { Odontogram } from './Odontogram'
@@ -163,16 +163,22 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
   /** The patient's page in use: the money beside the teeth. */
   const treating = onPatient && canWrite
 
+  /** One tooth is examined beside the list; several, or a new record, on a page of their own. */
+  const beside = treating && atTooth && !toWrite && !exam && !draft.isNew
+  const examSheet = {
+    personId, options, plan, milkOn, onMilk: setMilkOn, exam: draft, onLines: (lines: readonly ChartFinding[]) => change({ ...draft, lines, on: started ? draft.on : inUse?.id ?? null }),
+    onAdd: (code: string, finding?: ChartFinding) => add(finding === undefined ? { tooth: code } : { tooth: code, finding }), onEdit: setEditing,
+    onClose: () => { unsaved.delete(personId); setDraft(NO_EXAM); setExam(false); goTo(null) },
+  }
+
   // An exam not saved yet is never out of sight, whichever way the page is come back to.
-  if (canWrite && !toWrite && (exam || started || atTooth)) return (
+  if (canWrite && !toWrite && !beside && (exam || started || atTooth)) return (
     <>
       {windows}
       <ExamSheet
-        key={draft.isNew ? 'new' : 'exam'} personId={personId} chart={draft.isNew ? blank(chart) : chart} options={options} plan={plan} planned={draft.isNew ? undefined : planned} anyPlan={onPatient} milkOn={milkOn} onMilk={setMilkOn}
-        exam={draft} newName={draft.isNew || chart.record === null ? names.next : undefined} onLines={(lines) => change({ ...draft, lines, on: started ? draft.on : inUse?.id ?? null })}
-        tooth={selected ?? null} onTooth={(code) => { setExam(code === null); goTo(code) }}
-        onAdd={(code, finding) => add(finding === undefined ? { tooth: code } : { tooth: code, finding })} onEdit={setEditing}
-        onClose={() => { unsaved.delete(personId); setDraft(NO_EXAM); setExam(false); goTo(null) }}
+        key={draft.isNew ? 'new' : 'exam'} {...examSheet} chart={draft.isNew ? blank(chart) : chart} planned={draft.isNew ? undefined : planned} anyPlan={onPatient}
+        newName={draft.isNew || chart.record === null ? names.next : undefined}
+        tooth={selected ?? null} onTooth={(code) => { setExam(code === null || treating); goTo(code) }}
       />
     </>
   )
@@ -191,13 +197,13 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
             </div>
           )}
         >
-          <Odontogram chart={chart} planned={planned} anyPlan={onPatient} selected={undefined} milk={milkOn || milkNeeded} onPick={canWrite ? pick : undefined} />
+          <Odontogram chart={beside ? withExam(chart, draft.lines, options.teeth) : chart} planned={planned} anyPlan={onPatient} selected={beside ? tooth : undefined} milk={milkOn || milkNeeded || (beside && isMilk(selected.code))} onPick={beside ? goTo : canWrite ? pick : undefined} />
         </Sheet>
 
         {treating ? (
           <TreatList
             personId={personId} chart={chart} plan={plan} withMistakes={wrongShown} tools={tools} instead={by === 'condition' && rows.length > 0 ? <ByCondition lines={current} onPick={pick} /> : undefined}
-            onTooth={pick} onWindow={add} touch={touch}
+            at={beside ? tooth : undefined} onTooth={beside ? goTo : pick} onWindow={add} touch={touch}
           />
         ) : <Sheet title={t('findings')} extra={<div className="k-row">{tools}</div>}>
           {rows.length === 0 ? <Empty>{chart.record === null ? t('noFindings') : t('nothingFound')}</Empty> : by === 'condition' ? <ByCondition lines={current} onPick={canWrite ? pick : undefined} /> : (
@@ -241,7 +247,8 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
       </div>
       <aside className="k-stack">
         {!onPatient && <HealthSheet personId={personId} link />}
-        {treating ? <PaySlip personId={personId} /> : recent}
+        {beside ? <ExamSheet {...examSheet} chart={chart} tooth={selected} onTooth={(code) => { if (code === null) setExam(true); goTo(code) }} beside={(leave) => <ToPay personId={personId} onOpen={leave} />} />
+          : treating ? <PaySlip personId={personId} /> : recent}
       </aside>
     </div>
   )
