@@ -36,6 +36,8 @@ interface AddServiceProps {
   tooth: string | undefined
   /** The condition it was asked for; none when only the tooth was. */
   finding: ChartFinding | undefined
+  /** Chosen already, and it needs more than one press can say. */
+  service?: string | undefined
   chart: PatientChart
   clinical: ClinicalOptions
   onClose: () => void
@@ -48,7 +50,7 @@ export function AddService(props: AddServiceProps) {
   return <AddServiceForm {...props} groups={options.data.groups} services={options.data.services} />
 }
 
-function AddServiceForm({ personId, plan: usual, tooth, finding, chart, clinical, groups, services, onClose }: AddServiceProps & Pick<PlanningOptions, 'groups' | 'services'>) {
+function AddServiceForm({ personId, plan: usual, tooth, finding, service, chart, clinical, groups, services, onClose }: AddServiceProps & Pick<PlanningOptions, 'groups' | 'services'>) {
   const t = useT(planMessages)
   const r = useT(recordMessages)
   const words = useFindingWords()
@@ -61,7 +63,7 @@ function AddServiceForm({ personId, plan: usual, tooth, finding, chart, clinical
   const other = useClinic<PlanPageData>(into === NEW || into === usual?.id ? null : `/plans/${into}`).data
   const plan = into === NEW ? undefined : into === usual?.id ? usual : other?.id === into ? other : undefined
   const loading = into !== NEW && plan === undefined
-  const [picked, setPicked] = useState(() => (tooth === undefined ? NOTHING : pickTooth(NOTHING, tooth, services, open)))
+  const [picked, setPicked] = useState(() => ({ ...(tooth === undefined ? NOTHING : pickTooth(NOTHING, tooth, services, open)), serviceId: service ?? null }))
   const [title, setTitle] = useState(() => t('planOn', { date: fullDate(todayHere()) }))
   const [paymentMode, setPaymentMode] = useState('PerSession')
   const [editing, setEditing] = useState(false)

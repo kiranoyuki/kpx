@@ -8,12 +8,11 @@ import { Input } from 'antd'
 import { useState } from 'react'
 
 import type { PlanningOptions } from '../../shared/desk/api'
-import { plain } from '../../shared/desk/format'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
 import { planMessages } from './messages'
 import { byTooth, type Picked } from './pick'
-import { fits, type Service } from './suggest'
+import { findServices, fits, type Service } from './suggest'
 
 export function ServicePicker({ groups: filed, services, suggested, picked, onPick }: { groups: PlanningOptions['groups']; services: readonly Service[]; suggested: readonly Service[]; picked: Picked; onPick: (picked: Picked) => void }) {
   const t = useT(planMessages)
@@ -23,25 +22,25 @@ export function ServicePicker({ groups: filed, services, suggested, picked, onPi
   const suits = (s: Service): boolean => picked.teeth.length === 0 || (byTooth(s) && picked.teeth.every((code) => fits(s, code)))
   const every = [...services].sort((a, b) => Number(suits(b)) - Number(suits(a)))
   const groups = [{ key: 'Suggested', name: t('suggested'), list: suggested }, ...filed.map(({ id, name }) => ({ key: id, name, list: every.filter((s) => s.group === id) }))].filter((g) => g.list.length > 0)
-  const words = plain(typed).split(/\s+/).filter(Boolean)
+  const searching = typed.trim() !== ''
   const group = groups.find((g) => g.key === picked.group) ?? (suggested.length > 0 ? groups[0] : groups.find((g) => g.key === 'Filling') ?? groups[0])
-  const list = words.length === 0 ? group?.list ?? [] : every.filter((s) => { const text = plain(`${s.code ?? ''} ${s.name} ${s.nameVi ?? ''}`); return words.every((w) => text.includes(w)) })
+  const list = searching ? findServices(every, typed) : group?.list ?? []
   const choose = (s: Service) => onPick({ ...picked, serviceId: s.id, areas: [] })
 
   return (
     <div className="k-svc">
       <div className="k-svcgroups" role="group" aria-label={t('groups')}>
         {groups.map(({ key, name, list: { length } }) => (
-          <button key={key} type="button" aria-pressed={words.length === 0 && key === group?.key} onClick={() => { setTyped(''); onPick({ ...picked, group: key }) }}>{name} <small>{length}</small></button>
+          <button key={key} type="button" aria-pressed={!searching && key === group?.key} onClick={() => { setTyped(''); onPick({ ...picked, group: key }) }}>{name} <small>{length}</small></button>
         ))}
       </div>
       <div className="k-svclist">
         <Input
           type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('findService', { n: every.length })} aria-label={t('findServiceLabel')}
-          onPressEnter={() => { if (words.length > 0 && list[0] !== undefined) choose(list[0]) }}
+          onPressEnter={() => { if (searching && list[0] !== undefined) choose(list[0]) }}
         />
         {/* A new list for each group, so it starts at its top. */}
-        <div key={words.length > 0 ? 'found' : group?.key} className="k-svcrows" role="group" aria-label={t('service')}>
+        <div key={searching ? 'found' : group?.key} className="k-svcrows" role="group" aria-label={t('service')}>
           {list.map((s) => (
             <button key={s.id} type="button" aria-pressed={s.id === picked.serviceId} onClick={() => choose(s)}>
               <span>{nameOf(s.name, s.nameVi)}</span><small>{[s.code, t.value('scope', s.toothScope), s.isSpecial && t('special').toLowerCase()].filter(Boolean).join(', ')}</small>

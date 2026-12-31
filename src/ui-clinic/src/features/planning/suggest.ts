@@ -4,6 +4,7 @@
  */
 
 import type { PlanningOptions } from '../../shared/desk/api'
+import { plain } from '../../shared/desk/format'
 import type { ChartFinding } from '../clinical/api'
 import { isMilk, isUpper } from '../clinical/teeth'
 
@@ -38,6 +39,12 @@ export function suggestions(services: readonly Service[], need: Need): Service[]
   // A milk or a wisdom tooth is pulled, or its root treated, by the services meant for it.
   const own = suit.filter((s) => s.meantFor !== null)
   return own.length > 0 && need.usualWork !== 'Filling' ? own : suit
+}
+
+/** Those with every word typed in their name or their number, without accents; all of them while nothing is typed. */
+export function findServices(services: readonly Service[], typed: string): readonly Service[] {
+  const words = plain(typed).split(/\s+/).filter(Boolean)
+  return words.length === 0 ? services : services.filter((s) => { const text = plain(`${s.code ?? ''} ${s.name} ${s.nameVi ?? ''}`); return words.every((w) => text.includes(w)) })
 }
 
 /** What to offer first for the chosen teeth: what suits all that need something, or else any of them. */
