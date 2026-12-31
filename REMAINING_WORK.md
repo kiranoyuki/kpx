@@ -39,6 +39,8 @@ To deliver them:
 
 | From | Gap | What it would take |
 |---|---|---|
+| "Điều trị" (2026-12-31) | A service booked for a later day can be finished today; the booking it had stays on the calendar. It was so on the plan's page too. | Offer to take the booking off when the work is saved. |
+| "Điều trị" (2026-12-31) | "Giảm giá" beside the payment opens the plan's window, because a discount needs a reason and an end date. | The owner's word on a quick one, for example 5% or 10% with a usual reason. |
 | Several clinical records (2026-12-28) | Two hồ sơ of one patient cannot be laid side by side, and a hồ sơ cannot be printed. | The owner left both out of the first version: a page of its own for each. |
 | Pictures (2026-12-28) | The pictures are in a folder on the clinic's one server, and the backup made before an upgrade holds only the database. | Before real patients' pictures: a daily copy of the folder somewhere else, or a private cloud store, and real login. |
 | Pictures (2026-12-28) | DICOM films and 3D scans are refused, and patients do not see their pictures on their own site. | The owner's word: they chose pictures only for now. |

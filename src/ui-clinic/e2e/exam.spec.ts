@@ -159,7 +159,7 @@ test('going back leaves the tooth, but never an exam that is not saved', async (
   await expect(tooth(page, '36')).toHaveAccessibleName('Tooth 36, Nứt răng')
 })
 
-test('the first service can be added from the tooth, and the exam under way is not lost to the new plan', async ({ page }) => {
+test('a service is added beside the exam of its tooth, and the exam under way is not lost to the new plan', async ({ page }) => {
   const stamp = String(Date.now()).slice(-8)
   const post = async (path: string, data: object) => (await (await page.request.post(`/api/clinic${path}`, { headers: AS, data })).json()) as { id: string }
   const { id } = await post('/patients', { fullName: `Exam ${stamp}`, phone: `08${stamp}` })
@@ -168,18 +168,15 @@ test('the first service can be added from the tooth, and the exam under way is n
   await tooth(page, '45').click()
   await choose(page, 'Lung lay')
 
-  const dialog = page.getByRole('dialog')
-  await rowsOf(page, '45').getByRole('button', { name: 'Add to plan' }).click()
-  await dialog.getByTestId('add-service').getByRole('button', { name: /DV\d+/ }).first().click()
-  await dialog.getByRole('button', { name: 'Add to plan' }).click()
-  await expect(dialog).toBeHidden()
-  await expect(page.getByTestId('tooth-item')).toHaveCount(1)
+  await expect(page).toHaveURL(new RegExp(`/patients/${id}/record/45$`))
+  await page.getByTestId('record-row').locator('.k-offer').first().click()
+  await expect(page.getByTestId('work')).toHaveCount(1)
   await expect(lines(page)).toHaveCount(1)
 
-  // Saved, the exam goes on where it was.
-  await save(page, 1)
-  await expect(page).toHaveURL(new RegExp(`/patients/${id}/record/45$`))
-  await expect(exam(page)).toBeVisible()
+  // Saved, there is nothing to stay for: the list beside it has the tooth.
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(exam(page)).toHaveCount(0)
+  await expect(page).toHaveURL(new RegExp(`/patients/${id}/record$`))
   await expect(tooth(page, '45')).toHaveAccessibleName('Tooth 45, Còn chân răng, Lung lay, has a service')
 })
 

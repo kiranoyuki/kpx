@@ -37,6 +37,7 @@ export interface RowTools {
   /** What is being saved: a row, a service, or `all`. */
   busy: string | null
   severalPlans: boolean
+  at: string | undefined
   onTooth: (toothCode: string) => void
   find: (key: string) => void
   finder: (row: TreatRow) => ReactNode
@@ -70,7 +71,7 @@ export function Row({ row, tools }: { row: TreatRow; tools: RowTools }) {
       </div>
     ))
   return (
-    <li data-testid="record-row" className={row.stands === 'Past' ? 'k-off' : undefined}>
+    <li data-testid="record-row" className={[row.stands === 'Past' && 'k-off', tools.at !== undefined && row.teeth.includes(tools.at) && 'k-here'].filter(Boolean).join(' ') || undefined}>
       <div className="k-num">
         {only === undefined ? <span className="k-dim">{t('mouth')}</span> : row.teeth.length === 1 ? <button type="button" className="k-link" onClick={() => tools.onTooth(only)}><b>{only}</b></button>
           : <><b>{t('manyTeeth', { n: row.teeth.length })}</b><div className="k-sub">{row.teeth.join(', ')}</div></>}

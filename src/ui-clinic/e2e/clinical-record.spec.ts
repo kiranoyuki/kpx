@@ -144,7 +144,8 @@ test('the patient page lists the record and opens it on its own tab, with a plan
   await page.goto(`/patients/${personId}`)
   await page.getByRole('link', { name: '36', exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`/patients/${personId}/record/36$`))
-  await expect(main(page).getByRole('button', { name: 'Add to plan' }).first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tooth 36', exact: true })).toBeVisible()
+  await expect(page.getByTestId('record-row').getByRole('button', { name: /Composite xoang I Nhỏ/ })).toBeVisible()
 })
 
 test('the first service makes the plan, and the next ones join it', async ({ page }) => {

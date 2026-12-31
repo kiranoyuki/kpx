@@ -189,6 +189,14 @@ function Slip({ personId, patient, plans }: { personId: string; patient: Patient
   }
 }
 
+/** While a tooth is examined in its place: how much waits on the slip, and the way back to it. */
+export function ToPay({ personId, onOpen }: { personId: string; onOpen: () => void }) {
+  const t = useT(payMessages)
+  const unbilled = usePatientMoney(useSeesMoney() ? personId : null).data?.unbilled ?? []
+  const due = billsOf(unbilled).reduce((n, u) => n + u.amountVnd, 0)
+  return due > 0 && <button type="button" className="k-topay" onClick={onOpen}><span>{t('title')}</span><b className="k-num">{money(due)}</b></button>
+}
+
 /** Closed, unless money has to be given back. */
 export function InvoicesMade({ personId }: { personId: string }) {
   const t = useT(payMessages)

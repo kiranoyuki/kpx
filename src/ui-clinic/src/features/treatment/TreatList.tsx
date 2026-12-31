@@ -52,6 +52,8 @@ interface TreatListProps {
   /** Shown instead of the rows: the same conditions, each with its teeth. */
   instead: ReactNode
   tools: ReactNode
+  /** The tooth being examined beside the list. */
+  at: string | undefined
   onTooth: (toothCode: string) => void
   onWindow: (what: AddWith) => void
   /** Asks first when the record is an old one to write on. */
@@ -66,7 +68,7 @@ export function TreatList(props: TreatListProps) {
   return <List {...props} services={options.data.services} plans={plans.data} />
 }
 
-function List({ personId, chart, plan, withMistakes, instead, tools: extra, onTooth, onWindow, touch, services, plans }: TreatListProps & { services: readonly Service[]; plans: readonly PlanPageData[] }) {
+function List({ personId, chart, plan, withMistakes, instead, tools: extra, at, onTooth, onWindow, touch, services, plans }: TreatListProps & { services: readonly Service[]; plans: readonly PlanPageData[] }) {
   const t = useT(treatMessages)
   const p = useT(planMessages)
   const d = useT(deskMessages)
@@ -170,7 +172,7 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, onTo
   )
 
   const tools: RowTools = {
-    chart, orders, forms, paid: paidOf(money?.invoices ?? [], money?.unbilled ?? []), panel, setPanel, busy, onTooth, add, agree, askDelete, noteOf, shortOf, lacksReason, finder,
+    chart, orders, forms, paid: paidOf(money?.invoices ?? [], money?.unbilled ?? []), panel, setPanel, busy, at, onTooth, add, agree, askDelete, noteOf, shortOf, lacksReason, finder,
     severalPlans: new Set(rows.flatMap((r) => r.works.map((w) => w.plan.id))).size > 1,
     find: (key) => touch(() => setPanel({ kind: 'find', for: key })),
     drop: (w, reason, doneBy) => void run(w.item.id, () => send(`/procedures/${w.item.id}/decisions`, { fromStatus: w.item.status, toStatus: 'Skipped', reason, doneBy }), () => t('deleted')),
