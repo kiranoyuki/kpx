@@ -7,7 +7,7 @@ import { z } from 'zod'
 
 import type { CompleteSessionInput } from './complete-session.js'
 import type { CorrectSessionInput } from './correct-session.js'
-import { optionalId, optionalText } from '../../platform/http/fields.js'
+import { id, optionalId, optionalText } from '../../platform/http/fields.js'
 import type { StartSessionInput } from './start-session.js'
 
 export const startSessionBody = z.object({
@@ -35,7 +35,8 @@ export const completeSessionBody = z.object({
 
 export const recordSessionBody = z.object({
   performedBy: optionalId,
-  assistantId: optionalId,
+  /** Null: nobody helped. Left out: whoever the session was opened with. */
+  assistantId: z.preprocess((value) => (value === '' ? undefined : value), id.nullish()),
   progressNote: optionalText(2000),
   nextStepNote: optionalText(1000),
   clinicalJustification: optionalText(2000),

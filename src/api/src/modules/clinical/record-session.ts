@@ -6,7 +6,8 @@
  *
  * The names given here win over the ones written when the session was opened:
  * they are typed after the work, by someone who knows who did it. Leaving them
- * out keeps what is there, or the plan's doctor.
+ * out keeps what is there, or the plan's doctor. An assistant of null means that
+ * nobody helped, also when the session was opened with a name.
  */
 
 import type { Transactor } from '@kpx/db'
@@ -19,7 +20,7 @@ import { completeSessionWithin, type CompletedSession } from './complete-session
 import { startSessionWithin } from './start-session.js'
 
 export interface RecordSessionDeps {
-  input: { procedureId: string; performedBy: string | null; assistantId: string | null; progressNote: string | null; nextStepNote: string | null; clinicalJustification?: string | null }
+  input: { procedureId: string; performedBy: string | null; assistantId: string | null | undefined; progressNote: string | null; nextStepNote: string | null; clinicalJustification?: string | null }
   tx: Transactor
   clock: Clock
   ids: Ids
@@ -36,12 +37,12 @@ export function recordSession({ input, tx, clock, ids, actingUserId, recordedBy 
     if (open !== undefined) {
       for (const field of ['performedBy', 'assistantId'] as const) {
         const staffId = input[field]
-        if (staffId !== null && staffNameOf(t, staffId) === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, field)
+        if (staffId != null && staffNameOf(t, staffId) === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, field)
       }
       setSessionStaff(t, open.id, { performedBy: input.performedBy, assistantId: input.assistantId })
     }
     const sessionId = open?.id ?? startSessionWithin(t, {
-      input: { procedureId: input.procedureId, performedBy: input.performedBy, assistantId: input.assistantId, nextStepNote: null, clinicalJustification: input.clinicalJustification ?? null },
+      input: { procedureId: input.procedureId, performedBy: input.performedBy, assistantId: input.assistantId ?? null, nextStepNote: null, clinicalJustification: input.clinicalJustification ?? null },
       at, ids, actingUserId, recordedBy,
     }).id
     return completeSessionWithin(t, {
