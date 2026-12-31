@@ -42,8 +42,9 @@ import { previewIssue } from './issue-terms.js'
 import { openInvoice } from './open-invoice.js'
 import { recordPayment } from './record-payment.js'
 import { refundPayment } from './refund-payment.js'
-import { allocationsBody, collectBody, paymentBody, toPaymentInput } from './record-payment.http.js'
+import { allocationsBody, collectBody, paymentBody, settleBody, toPaymentInput, toSettleInput } from './record-payment.http.js'
 import { removeLine } from './remove-line.js'
+import { settleWork } from './settle-work.js'
 
 /** Behind the billing group's role guard (`platform/auth/permissions.ts`, slice S14). */
 export const billingRoutes = routeGroup('billing', registerBilling)
@@ -127,6 +128,15 @@ async function registerBilling(app: FastifyInstance): Promise<void> {
       tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: attributedTo(request),
     })
     return reply.status(201).send(invoice)
+  })
+
+  // Money-changing: an Idempotency-Key header is required (conventions.md §7).
+  app.post('/patients/:id/settlements', async (request, reply) => {
+    const { id } = parseRequest(idParam, request.params)
+    const key = idempotencyKeyOf(request.headers)
+    const body = parseRequest(settleBody, request.body)
+    const deps = { tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: attributedTo(request) }
+    return reply.status(201).send(settleWork({ ...deps, input: toSettleInput(id, body, key) }))
   })
 
   // Money-changing: an Idempotency-Key header is required (conventions.md §7).

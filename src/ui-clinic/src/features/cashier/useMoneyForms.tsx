@@ -49,7 +49,7 @@ export function useMoneyForms() {
       const key = newKey()
       ask({
         title: t('bill'), ok: t('bill'), done: t('billed'),
-        intro: <>{t('billIntro', { patient: u.patient, plan: u.plan, amount: money(u.amountVnd) })}{u.items.map((x, i) => <div key={i}>{x.description}: <span className="k-num">{x.amountVnd === null ? t('unpriced') : money(x.amountVnd)}</span></div>)}{t('receipt')}</>,
+        intro: <>{t('billIntro', { patient: u.patient, plan: u.plan, amount: money(u.amountVnd) })}{u.items.map((x, i) => <div key={i}>{x.description}: <span className="k-num">{x.amountVnd === null ? t('unpriced') : money(x.amountVnd)}</span></div>)}{u.discountVnd > 0 && <div>{t('off', { amount: money(u.discountVnd) })}</div>}{t('receipt')}</>,
         fields: [], submit: () => send(`/plans/${u.planId}/bill`, {}, key),
       })
     },

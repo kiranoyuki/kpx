@@ -148,6 +148,8 @@ export const CATALOGUE = {
   INVOICE_NOT_PAYABLE: { rule: null, en: 'only an issued invoice can take a payment', vi: 'chỉ hoá đơn đã phát hành mới nhận thanh toán' },
   /** A payment may not exceed the balance still due */
   PAYMENT_EXCEEDS_BALANCE: { rule: null, en: 'that is more than the balance still due on this invoice', vi: 'số tiền đó lớn hơn số còn phải trả của hoá đơn này' },
+  /** The desk sends the total it showed; it is another by now (billing/settle-work.ts) */
+  BILL_TOTAL_CHANGED: { rule: null, en: 'the amount to invoice has changed since it was shown; check the new amount and try again', vi: 'số tiền cần lập hoá đơn đã thay đổi so với lúc hiển thị; hãy xem lại số tiền mới rồi thử lại' },
   /** A draft's lines are taken off, not credited */
   INVOICE_NOT_ISSUED: { rule: null, en: 'only an issued invoice is credited; take a line off a draft instead', vi: 'chỉ ghi giảm trên hoá đơn đã phát hành; với hoá đơn nháp, hãy bỏ dòng đó ra' },
   /** A credit line is not itself credited */
