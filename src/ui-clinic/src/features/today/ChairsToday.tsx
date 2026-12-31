@@ -42,7 +42,7 @@ export function ChairsToday({ day }: { day: Today }) {
     const says = `${a.time} ${a.patient}, ${forms.aboutOf(a)}`
     return (
       <button
-        key={a.id} type="button" className={`k-ev k-${a.status}${labAt(a.id).missing.length > 0 ? ' k-nolab' : ''}${until - from < 45 ? ' k-brief' : ''}`} style={{ left: along(from), width: `calc(${along(OPENS + until - from)} - 3px)` }}
+        key={a.id} type="button" className={`k-ev k-${a.status}${labAt(a.id).missing.length > 0 ? ' k-nolab' : ''}${until - from <= 45 ? ' k-brief' : ''}`} style={{ left: along(from), width: `calc(${along(OPENS + until - from)} - 3px)` }}
         title={says} aria-label={says} onClick={() => forms.open(a, usable)}
       >
         <span>{called(a.patient, until - from)}</span>
