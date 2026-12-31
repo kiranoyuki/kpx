@@ -52,6 +52,27 @@ export interface LedgerRow {
   helper_was_name: string | null
 }
 
+/**
+ * When an entry was written, to the millisecond. The view cuts its time to the second, and the seed has whole
+ * seconds only: `strftime` gives both one form. The columns are those of `v_ledger`, one for each kind.
+ */
+const EXACT_TIME = sql<string>`strftime('%Y-%m-%d %H:%M:%f', CASE l.kind
+  WHEN 'Plan' THEN (SELECT decided_at FROM plan_decision WHERE id = l.entry_id)
+  WHEN 'Procedure' THEN (SELECT decided_at FROM procedure_decision WHERE id = l.entry_id)
+  WHEN 'Session' THEN (SELECT completed_at FROM procedure_session WHERE id = l.entry_id)
+  WHEN 'Payment' THEN (SELECT paid_at FROM payment WHERE id = l.entry_id)
+  WHEN 'Deposit' THEN (SELECT received_at FROM deposit WHERE id = l.entry_id)
+  WHEN 'DepositUse' THEN (SELECT allocated_at FROM deposit_allocation WHERE id = l.entry_id)
+  WHEN 'Appointment' THEN (SELECT created_at FROM appointment WHERE id = l.entry_id)
+  WHEN 'AppointmentChange' THEN (SELECT changed_at FROM appointment_change WHERE id = l.entry_id)
+  WHEN 'CheckIn' THEN (SELECT arrived_at FROM visit WHERE id = l.entry_id)
+  WHEN 'Handover' THEN (SELECT coalesce(accepted_at, sent_at) FROM visit_handover WHERE id = l.entry_id)
+  WHEN 'CheckOut' THEN (SELECT closed_at FROM visit WHERE id = l.entry_id)
+  WHEN 'Stock' THEN (SELECT logged_at FROM inventory_log WHERE id = l.entry_id)
+  WHEN 'Contact' THEN (SELECT attempted_at FROM contact_attempt WHERE id = l.entry_id)
+  WHEN 'Lab' THEN (SELECT recorded_at FROM lab_order_event WHERE id = l.entry_id)
+END)`
+
 function ledgerQuery(tx: Tx, f: LedgerFilter) {
   let q = tx.qb
     .selectFrom('v_ledger as l')
@@ -84,9 +105,8 @@ export function listLedger(tx: Tx, filter: LedgerFilter, limit: number): LedgerR
         'b.id as by_id', 'b.full_name as by_name', 'b.role as by_role', 'w.full_name as was_name', 'fix.reason as fix_reason',
         'h.id as helper_id', 'h.full_name as helper_name', 'h.role as helper_role', 'l.helper_kind as helper_kind', 'hw.full_name as helper_was_name',
       ])
-      // Two entries of one second keep the order things happen in: the plan last, and decisions by their full time, which the view cuts to the second.
-      .orderBy('l.at', 'desc').orderBy(sql`l.kind = 'Plan'`, 'desc').orderBy('l.number', 'desc')
-      .orderBy(sql`(SELECT d.decided_at FROM procedure_decision d WHERE l.kind = 'Procedure' AND d.id = l.entry_id)`, 'desc').orderBy('l.entry_id', 'desc')
+      // The newest first, to the millisecond. What one press wrote has one time: there the plan stands over its services.
+      .orderBy('l.at', 'desc').orderBy(EXACT_TIME, 'desc').orderBy(sql`l.kind = 'Plan'`, 'desc').orderBy('l.number', 'desc').orderBy('l.entry_id', 'desc')
       .limit(limit),
   )
 }
