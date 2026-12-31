@@ -119,3 +119,71 @@ test('a session is done with its number, and what was refused stays with the rea
   await expect(row(page, '25')).toContainText('1/2 sessions')
   await expect(row(page, '25').getByRole('button', { name: 'Finish session 2/2' })).toBeVisible()
 })
+
+/** A plan led by this doctor with these services, agreed to. */
+async function agreed(page: Page, personId: string, doctorId: string, items: object[]): Promise<string[]> {
+  const plan = await post(page, '/plans', { personId, doctorId, title: `With ${doctorId}`, paymentMode: 'PerSession' })
+  const ids: string[] = []
+  for (const item of items) ids.push((await post(page, `/plans/${plan.id}/procedures`, item)).id)
+  await post(page, `/plans/${plan.id}/acceptances`, { procedureIds: ids })
+  return ids
+}
+const canal = (toothCode: string) => ({ serviceCategoryId: 'sc-05', plannedSessions: 2, teeth: [{ toothCode }] })
+const whoDid = async (page: Page, personId: string, item: string | undefined) => {
+  const chart = await read<{ procedures: Array<{ id: string; sessions: Array<{ performedBy: string; assistantName: string | null }> }> }>(page, `/patients/${personId}/chart`)
+  return chart.procedures.find((p) => p.id === item)?.sessions.map((s) => [s.performedBy, s.assistantName])
+}
+
+test('done together, each service is written down for its own doctor, and nobody is said to have helped unasked', async ({ page }) => {
+  const id = await patient(page, [{ toothCode: '25', conditionType: 'Pulpitis' }, { toothCode: '14', conditionType: 'Pulpitis' }])
+  const [one] = await agreed(page, id, 'st-doc01', [canal('25')])
+  const [two] = await agreed(page, id, 'st-doc04', [canal('14')])
+  await page.reload()
+  await button(page, 'Mark all 2 as done').click()
+  await expect(page.getByTestId('done-form')).toContainText('Lâm Thị Quỳnh')
+  await expect(page.getByTestId('done-form')).toContainText('Trần Văn Minh')
+  await page.getByRole('button', { name: 'Save all 2' }).click()
+  await expect(page.getByTestId('done-form')).toBeHidden()
+  expect([await whoDid(page, id, one), await whoDid(page, id, two)]).toEqual([[['st-doc01', null]], [['st-doc04', null]]])
+})
+
+test('an assistant named by mistake is taken off when the work is saved', async ({ page }) => {
+  const id = await patient(page, [{ toothCode: '25', conditionType: 'Pulpitis' }])
+  const [item] = await agreed(page, id, 'st-doc01', [canal('25')])
+  await post(page, `/procedures/${item ?? ''}/sessions`, { performedBy: 'st-doc01', assistantId: 'st-ast01' })
+  await page.reload()
+  await button(page, 'Finish session 1/2').click()
+  const helper = page.getByTestId('done-form').locator('.k-who').nth(1)
+  await helper.hover()
+  await helper.locator('.ant-select-clear').click()
+  await expect(helper).toContainText('None')
+  await page.getByTestId('done-form').getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByTestId('done-form')).toBeHidden()
+  expect(await whoDid(page, id, item)).toEqual([['st-doc01', null]])
+})
+
+test('what is typed stays while something else is saved, and the last one finished elsewhere leaves the list usable', async ({ page }) => {
+  const id = await patient(page, [{ toothCode: '25', conditionType: 'Pulpitis' }, { toothCode: '14', conditionType: 'Pulpitis' }, decay('46', 'MO')])
+  const [one, two] = await agreed(page, id, 'st-doc01', [canal('25'), { ...canal('14'), plannedSessions: 1 }])
+  await page.reload()
+  const note = page.getByRole('textbox', { name: 'What was done, 14' })
+  await row(page, '14').getByRole('button', { name: 'Mark as done' }).click()
+  await note.fill('Three canals.')
+  await row(page, '46').locator('.k-offer').first().click()
+  await expect(row(page, '46')).toContainText('Awaiting patient')
+  await expect(note).toHaveValue('Three canals.')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(row(page, '46')).toContainText('Not in any plan')
+  await expect(note).toHaveValue('Three canals.')
+
+  // Another form in between, and the note is still there. Then somebody else finishes both.
+  await button(page, 'Mark all 2 as done').click()
+  await expect(note).toHaveValue('Three canals.')
+  await page.waitForLoadState('networkidle')
+  for (const item of [one, two]) await post(page, `/procedures/${item ?? ''}/session-records`, { progressNote: 'Done.', performedBy: 'st-doc01' })
+  await post(page, `/procedures/${one ?? ''}/session-records`, { progressNote: 'Done.', performedBy: 'st-doc01' })
+  await page.getByRole('button', { name: 'Save all 2' }).click()
+  await expect(page.getByTestId('done-form')).toBeHidden()
+  await expect(page.locator('.ant-message-error')).toBeVisible()
+  await expect(row(page, '46').locator('.k-offer').first()).toBeEnabled()
+})

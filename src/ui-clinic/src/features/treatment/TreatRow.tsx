@@ -46,6 +46,9 @@ export interface RowTools {
   lacksReason: (work: Work) => boolean
   noteOf: (work: Work, nth?: number) => string
   shortOf: (work: Work) => string
+  /** What was typed for "Đã làm gì" and is not saved yet, by service. */
+  notes: Readonly<Record<string, string>>
+  onNote: (itemId: string, note: string | undefined) => void
 }
 
 export function Row({ row, tools }: { row: TreatRow; tools: RowTools }) {
@@ -100,6 +103,8 @@ function OneWork({ row, work, tools }: { row: TreatRow; work: Work; tools: RowTo
   const later = item.nextVisit !== null && item.nextVisit.date !== todayHere()
   const now = row.findings.find(isCurrent)
   const last = chart.procedures.find((x) => x.id === item.id)?.sessions.filter((s) => s.status === 'Completed').at(-1)
+  // Those of the row need not be said again; others do: a root canal for one of a bridge's teeth.
+  const sameTeeth = item.teeth.length === 0 || (item.teeth.length === row.teeth.length && item.teeth.every((x) => row.teeth.includes(x.toothCode)))
   const [mistake, another, patient] = [p('why.mistake'), p('why.another'), p('why.patient')]
 
   const booked = item.status === 'Scheduled' && item.nextVisit !== null
@@ -119,7 +124,7 @@ function OneWork({ row, work, tools }: { row: TreatRow; work: Work; tools: RowTo
   const finish = () => (tools.lacksReason(work) && item.openSession === null ? forms.session(plan, item) : setPanel({ kind: 'done', for: item.id }))
   return (
     <div className="k-onework" data-testid="work">
-      <ItemFacts item={item} orders={tools.orders} beside more={tools.severalPlans && <Link to={`/plans/${plan.id}`}>{plan.title}</Link>}>
+      <ItemFacts item={item} orders={tools.orders} beside={sameTeeth} more={tools.severalPlans && <Link to={`/plans/${plan.id}`}>{plan.title}</Link>}>
         {/* Left as it was filled in, it says nothing new. */}
         {last?.progressNote != null && last.progressNote !== '' && last.progressNote !== tools.noteOf(work, last.sessionNumber) && <div className="k-sub">{last.progressNote}</div>}
       </ItemFacts>
@@ -130,7 +135,7 @@ function OneWork({ row, work, tools }: { row: TreatRow; work: Work; tools: RowTo
           <Dropdown trigger={['click']} placement="bottomRight" autoFocus menu={{ items: others }}><Button className="k-dots3" disabled={busy !== null} aria-label={t('more', { what: name })}>⋯</Button></Dropdown>
         </div>
       ) : item.status === 'Declined' && isLive(plan) && <Button onClick={() => forms.repropose(plan, item)}>{p('repropose')}</Button>}
-      {on === 'done' && <DoneForm works={[work]} shortOf={tools.shortOf} noteOf={(w) => tools.noteOf(w)} onClose={() => setPanel(null)} />}
+      {on === 'done' && <DoneForm works={[work]} shortOf={tools.shortOf} noteOf={(w) => tools.noteOf(w)} notes={tools.notes} onNote={tools.onNote} onClose={() => setPanel(null)} />}
       {on === 'delete' && (
         <div className="k-doneform" role="group" aria-label={t('whyDelete', { what: name })} onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null) }}>
           <b>{t('whyDelete', { what: name })}</b>
