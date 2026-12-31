@@ -172,7 +172,7 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, onTo
 
   const tools: RowTools = {
     chart, orders, forms, panel, setPanel, busy, onTooth, add, agree, askDelete, noteOf, shortOf, lacksReason, finder, notes,
-    onNote: (itemId, note) => setNotes((all) => Object.fromEntries([...Object.entries(all).filter(([id]) => id !== itemId), ...(note === undefined ? [] : [[itemId, note] as const])])),
+    onNote: (session, note) => setNotes((all) => ({ ...all, [session]: note })),
     severalPlans: new Set(rows.flatMap((r) => r.works.map((w) => w.plan.id))).size > 1,
     find: (key) => touch(() => setPanel({ kind: 'find', for: key })),
     drop: (w, reason, doneBy) => void run(w.item.id, () => send(`/procedures/${w.item.id}/decisions`, { fromStatus: w.item.status, toStatus: 'Skipped', reason, doneBy }), () => t('deleted')),

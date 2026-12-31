@@ -229,6 +229,15 @@ describe('recording a session', () => {
     expect(await saved({})).toEqual({ status: 'Completed', performed_by: 'st-doc01', assistant_id: 'st-ast01' })
   })
 
+  it('SESSION_ALREADY_RECORDED: the session a screen still shows as next is not written down twice', async () => {
+    const t = api()
+    const save = async () => { const [status, body] = await t.post('/procedures/pr-08/session-records', { progressNote: 'Done.', sessionsDone: 0 }); return [status, body.error?.code, body.error?.field] }
+    const sessions = () => t.row("SELECT count(*) AS n FROM procedure_session WHERE procedure_id = 'pr-08' AND status = 'Completed'").n
+    expect(await save()).toEqual([201, undefined, undefined])
+    expect(await save()).toEqual([409, 'SESSION_ALREADY_RECORDED', 'sessionsDone'])
+    expect(sessions()).toBe(1)
+  })
+
   it('nobody named: the plan\'s doctor, never a refusal', async () => {
     const t = api()
     const { id, item } = await draft(t)

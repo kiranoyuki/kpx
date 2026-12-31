@@ -46,9 +46,9 @@ export interface RowTools {
   lacksReason: (work: Work) => boolean
   noteOf: (work: Work, nth?: number) => string
   shortOf: (work: Work) => string
-  /** What was typed for "Đã làm gì" and is not saved yet, by service. */
+  /** What was typed for "Đã làm gì" and is not saved yet, by session. */
   notes: Readonly<Record<string, string>>
-  onNote: (itemId: string, note: string | undefined) => void
+  onNote: (session: string, note: string) => void
 }
 
 export function Row({ row, tools }: { row: TreatRow; tools: RowTools }) {
@@ -135,7 +135,7 @@ function OneWork({ row, work, tools }: { row: TreatRow; work: Work; tools: RowTo
           <Dropdown trigger={['click']} placement="bottomRight" autoFocus menu={{ items: others }}><Button className="k-dots3" disabled={busy !== null} aria-label={t('more', { what: name })}>⋯</Button></Dropdown>
         </div>
       ) : item.status === 'Declined' && isLive(plan) && <Button onClick={() => forms.repropose(plan, item)}>{p('repropose')}</Button>}
-      {on === 'done' && <DoneForm works={[work]} shortOf={tools.shortOf} noteOf={(w) => tools.noteOf(w)} notes={tools.notes} onNote={tools.onNote} onClose={() => setPanel(null)} />}
+      {on === 'done' && isOpenWork(work) && <DoneForm works={[work]} shortOf={tools.shortOf} noteOf={tools.noteOf} notes={tools.notes} onNote={tools.onNote} onClose={() => setPanel(null)} />}
       {on === 'delete' && (
         <div className="k-doneform" role="group" aria-label={t('whyDelete', { what: name })} onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null) }}>
           <b>{t('whyDelete', { what: name })}</b>

@@ -8,19 +8,27 @@
  * they are typed after the work, by someone who knows who did it. Leaving them
  * out keeps what is there, or the plan's doctor. An assistant of null means that
  * nobody helped, also when the session was opened with a name.
+ *
+ * The screen can say how many sessions were done when it was read. If that is
+ * another number by now, the same work was saved on another screen, or by this
+ * one with its answer lost, and it is not written down twice.
+ *
+ * | Code                       | Field          | Status |
+ * |----------------------------|----------------|--------|
+ * | `SESSION_ALREADY_RECORDED` | `sessionsDone` | 409    |
  */
 
 import type { Transactor } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
-import { notFound, unprocessable } from '../../shared/errors/AppError.js'
+import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
-import { openSessionOf, procedureContext, setSessionStaff, staffNameOf } from './clinical.repository.js'
+import { completedSessionCount, openSessionOf, procedureContext, setSessionStaff, staffNameOf } from './clinical.repository.js'
 import { completeSessionWithin, type CompletedSession } from './complete-session.js'
 import { startSessionWithin } from './start-session.js'
 
 export interface RecordSessionDeps {
-  input: { procedureId: string; performedBy: string | null; assistantId: string | null | undefined; progressNote: string | null; nextStepNote: string | null; clinicalJustification?: string | null }
+  input: { procedureId: string; performedBy: string | null; assistantId: string | null | undefined; progressNote: string | null; nextStepNote: string | null; clinicalJustification?: string | null; sessionsDone?: number | undefined }
   tx: Transactor
   clock: Clock
   ids: Ids
@@ -32,6 +40,7 @@ export interface RecordSessionDeps {
 export function recordSession({ input, tx, clock, ids, actingUserId, recordedBy = actingUserId }: RecordSessionDeps): CompletedSession {
   return tx.write((t) => {
     if (procedureContext(t, input.procedureId) === undefined) throw notFound('NOT_FOUND')
+    if (input.sessionsDone !== undefined && input.sessionsDone !== completedSessionCount(t, input.procedureId)) throw conflict('SESSION_ALREADY_RECORDED', undefined, 'sessionsDone')
     const at = clock.now()
     const open = openSessionOf(t, input.procedureId)
     if (open !== undefined) {

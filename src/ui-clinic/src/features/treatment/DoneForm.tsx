@@ -21,10 +21,11 @@ interface DoneFormProps {
   works: readonly Work[]
   /** "46", or what the service is called. */
   shortOf: (w: Work) => string
-  noteOf: (w: Work) => string
-  /** What was typed, by service: kept by the list, so it is still there when another form was open in between. */
+  /** What its nth session is filled in with. */
+  noteOf: (w: Work, nth: number) => string
+  /** What was typed, by session: kept by the list, so it is still there when another form was open in between. */
   notes: Readonly<Record<string, string>>
-  onNote: (itemId: string, note: string | undefined) => void
+  onNote: (session: string, note: string) => void
   onClose: () => void
 }
 
@@ -36,6 +37,11 @@ export function DoneForm({ works, shortOf, noteOf, notes, onNote, onClose }: Don
   const queryClient = useQueryClient()
   const people = usePeople()
   const form = useRef<HTMLFormElement>(null)
+  // The session it was opened for, whatever is saved meanwhile: an answer can get lost on the way.
+  const [seen] = useState<ReadonlyMap<string, number>>(() => new Map(works.map((w) => [w.item.id, w.item.sessionsDone])))
+  const doneOf = ({ item }: Work) => seen.get(item.id) ?? item.sessionsDone
+  const keyOf = (w: Work) => `${w.item.id} ${String(doneOf(w))}`
+  const saysOf = (w: Work) => notes[keyOf(w)] ?? noteOf(w, doneOf(w) + 1)
   const [doctor, setDoctor] = useState<string>()
   const [assistant, setAssistant] = useState<string | null>()
   const [saving, setSaving] = useState(false)
@@ -53,13 +59,12 @@ export function DoneForm({ works, shortOf, noteOf, notes, onNote, onClose }: Don
     for (const w of works) {
       try {
         const performedBy = doctorOf(w)
-        await send(`/procedures/${w.item.id}/session-records`, { progressNote: notes[w.item.id] ?? noteOf(w), performedBy, assistantId: assistantOf(w), doneBy: people.find((x) => x.staffId === performedBy)?.userId })
-        onNote(w.item.id, undefined)
+        await send(`/procedures/${w.item.id}/session-records`, { progressNote: saysOf(w), performedBy, assistantId: assistantOf(w), sessionsDone: doneOf(w), doneBy: people.find((x) => x.staffId === performedBy)?.userId })
       } catch (error) {
         const why = works.length === 1 ? refusalText(error) : t('notSaved', { what: shortOf(w), why: refusalText(error) })
         // Those before it are saved, and leave the form.
         await reloadThen(queryClient, () => { setProblem(why); setSaving(false) })
-        // It was the last one, and somebody else finished it: the form is gone, but not the reason.
+        // It is finished already, on another screen or by this one: the form is gone, but not the reason.
         if (form.current === null) void message.error(why, 8)
         return
       }
@@ -80,7 +85,7 @@ export function DoneForm({ works, shortOf, noteOf, notes, onNote, onClose }: Don
       {works.map((w, i) => (
         <div key={w.item.id} className={works.length > 1 ? 'k-noteline' : undefined}>
           {works.length > 1 && <b className="k-num">{shortOf(w)}</b>}
-          <Input.TextArea autoSize autoFocus={i === 0} aria-label={t('whatFor', { what: shortOf(w) })} value={notes[w.item.id] ?? noteOf(w)} onChange={(e) => onNote(w.item.id, e.target.value)} />
+          <Input.TextArea autoSize autoFocus={i === 0} aria-label={t('whatFor', { what: shortOf(w) })} value={saysOf(w)} onChange={(e) => onNote(keyOf(w), e.target.value)} />
         </div>
       ))}
       {problem !== null && <Alert type="error" showIcon title={problem} />}

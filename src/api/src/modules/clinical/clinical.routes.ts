@@ -140,7 +140,7 @@ async function registerClinical(app: FastifyInstance): Promise<void> {
     const body = parseRequest(recordSessionBody, request.body ?? {})
     const session = recordSession({
       input: {
-        procedureId: id, performedBy: body.performedBy ?? null, assistantId: body.assistantId,
+        procedureId: id, performedBy: body.performedBy ?? null, assistantId: body.assistantId, sessionsDone: body.sessionsDone,
         progressNote: body.progressNote ?? null, nextStepNote: body.nextStepNote ?? null,
         clinicalJustification: body.clinicalJustification ?? null,
       },

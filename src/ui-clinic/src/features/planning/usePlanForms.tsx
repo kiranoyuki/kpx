@@ -153,7 +153,7 @@ export function usePlanForms() {
         intro: price === null ? itemName(i) : `${itemName(i)}. ${t('quote', { amount: money(price) })}`,
         fields: [justify(p, i.isSpecial && i.openSession === null), { kind: 'area', name: 'progressNote', label: t('whatDone') }, performer(i.openSession?.performedBy ?? p.doctorId), helper(i.openSession?.assistantId)],
         // Left empty, nobody helped, whoever the session was opened with.
-        submit: (v) => send(`/procedures/${i.id}/session-records`, { ...treated(v), assistantId: v['assistantId'] ?? null }),
+        submit: (v) => send(`/procedures/${i.id}/session-records`, { ...treated(v), assistantId: v['assistantId'] ?? null, sessionsDone: i.sessionsDone }),
       })
     },
   }

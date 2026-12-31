@@ -37,6 +37,7 @@ export const recordSessionBody = z.object({
   performedBy: optionalId,
   /** Null: nobody helped. Left out: whoever the session was opened with. */
   assistantId: z.preprocess((value) => (value === '' ? undefined : value), id.nullish()),
+  sessionsDone: z.number().int().min(0).optional(),
   progressNote: optionalText(2000),
   nextStepNote: optionalText(1000),
   clinicalJustification: optionalText(2000),
