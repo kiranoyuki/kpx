@@ -10,7 +10,7 @@ import { Empty, Sheet, Status, Waiting, When, Whos } from '../../shared/desk/par
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
 import type { PatientChart } from '../clinical/api'
-import { unsaved } from '../clinical/exam'
+import { asksForNew } from '../clinical/exam'
 import { PatientRecord } from '../clinical/PatientRecord'
 import { NewRecordDialog } from '../clinical/RecordHead'
 import { inUseOf, namesWithNew, recordName, recordPath, startRecord } from '../clinical/records'
@@ -43,7 +43,7 @@ export function TeethTab({ personId, plans, tooth }: { personId: string; plans: 
   return <PatientRecord personId={personId} base={recordPath(personId)} tooth={tooth} older={older} plan={plan} onPatient />
 }
 
-/** Every plan with its services to read, and the record each belongs to. They are worked on in the plan, and added on the record. */
+/** Every plan with its services to read, and the record each belongs to. They are worked on in the plan. */
 export function ServicesTab({ personId, plans, chart: query }: { personId: string; plans: Plans; chart: UseQueryResult<PatientChart> }) {
   const t = useT(patientMessages)
   const forms = usePlanForms()
@@ -56,13 +56,10 @@ export function ServicesTab({ personId, plans, chart: query }: { personId: strin
     setAsking(false)
     forms.create(personId, recordName(inUseOf(chart)?.openedAt ?? '', chart.records))
   }
-  // Back after a year or more, a new record is offered first, unless the one in use is being written on already.
-  const under = unsaved.get(personId)
-  const offer = chart.away !== null && (under === undefined || under.isNew || under.lines.length === 0)
   return (
     <>
       {/* The first plan is made with its first service, on the record. */}
-      <Sheet title={t('plans')} extra={plans.data.plans.length > 0 && <Button type="primary" onClick={() => (offer ? setAsking(true) : make())}>{t('newPlan')}</Button>}>
+      <Sheet title={t('plans')} extra={plans.data.plans.length > 0 && <Button type="primary" onClick={() => (asksForNew(chart) ? setAsking(true) : make())}>{t('newPlan')}</Button>}>
         <PlanTable plans={plans.data.plans} records={chart.records} under={(p) => <ItemsToRead plan={p} records={chart.records} />} />
       </Sheet>
       {asking && <NewRecordDialog names={namesWithNew(chart)} years={chart.away?.years} onWrite={make} onNew={() => { startRecord(chart); void navigate(recordPath(personId)) }} onClose={() => setAsking(false)} />}

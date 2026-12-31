@@ -128,5 +128,11 @@ export const NO_EXAM: Exam = { lines: [], on: null, isNew: false }
 /** Exams started and not saved, by person: looking at another page and coming back loses nothing. */
 export const unsaved = new Map<string, Exam>()
 
+/** Back after a year or more, a new record is offered before anything is added, unless the one in use is being written on already. */
+export function asksForNew(chart: PatientChart): boolean {
+  const under = unsaved.get(chart.personId)
+  return chart.away !== null && (under === undefined || under.isNew || under.lines.length === 0)
+}
+
 /** What a new record is drawn on: nothing comes from the one before. */
 export const blank = (chart: PatientChart): PatientChart => ({ ...chart, findings: [], procedureTeeth: [], procedures: [] })

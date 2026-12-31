@@ -77,7 +77,8 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-sheet { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); min-width: 0; }
 .k-sheet > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 9px var(--x); border-bottom: 1px solid var(--line); }
 .k-pad { padding: var(--x); }
-.k-empty { padding: 18px var(--x); color: var(--ink-3); }
+.k-empty { padding: 18px var(--x); color: var(--ink-3); } .k-footnote { padding: 0 var(--x) 12px; color: var(--ink-3); font-size: 12px; } .k-planorders + .k-footnote { padding-top: 12px; }
+.k-addhere { padding: 12px var(--x); border-top: 1px solid var(--line); }
 .k-list { list-style: none; margin: 0; padding: 0; }
 .k-list > li { padding: 8px var(--x); display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
 .k-list > li + li { border-top: 1px solid var(--line); }
