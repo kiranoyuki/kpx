@@ -98,6 +98,14 @@ export interface UnbilledPlan {
   amountVnd: number
 }
 
+/** Part of what `/desk/patients/:id` says. */
+export interface PatientMoney {
+  invoices: InvoiceSummary[]
+  unbilled: UnbilledPlan[]
+  owedVnd: number
+  depositVnd: number
+}
+
 export interface OnlineRequest {
   id: string
   reference: string
