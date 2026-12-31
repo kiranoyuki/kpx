@@ -27,13 +27,13 @@ export function StockPage() {
       <PageHead title={t('title')}><Button type="primary" onClick={forms.add}>{t('add')}</Button></PageHead>
       <Sheet scroll>
         {items.length === 0 ? <Empty>{t('none')}</Empty> : (
-          <table>
+          <table className="k-cards">
             <thead><tr><th>{t('item')}</th><th className="k-r">{t('onHand')}</th><th>{t('lots')}</th><th /></tr></thead>
             <tbody>
               {[...items].sort((a, b) => Number(short(b)) - Number(short(a))).map((i) => (
                 <tr key={i.id} data-testid="stock-row">
                   <td><b>{i.name}</b><div className="k-sub">{t('min', { n: i.reorderAt, unit: i.unit })}</div></td>
-                  <td className="k-r k-num"><b>{i.onHand}</b> {i.unit}{short(i) && <div><span className={`k-flag${i.onHand > 0 ? '' : ' k-red'}`}>{t(i.onHand > 0 ? 'low' : 'out')}</span></div>}</td>
+                  <td className="k-r k-num" data-label={t('onHand')}><b>{i.onHand}</b> {i.unit}{short(i) && <div><span className={`k-flag${i.onHand > 0 ? '' : ' k-red'}`}>{t(i.onHand > 0 ? 'low' : 'out')}</span></div>}</td>
                   <td>
                     {i.lots.length === 0 ? <span className="k-dim">{t('noLots')}</span> : i.lots.map((l) => (
                       <div key={l.id} className="k-sub k-num">{t('lot', { lot: l.lotNumber, n: l.remaining, date: fullDate(l.expiryDate) })} {l.expiryDate < today ? <span className="k-flag k-red">{t('expired')}</span> : l.expiryDate < shiftDay(today, 30) && <span className="k-flag">{t('soon')}</span>}</div>

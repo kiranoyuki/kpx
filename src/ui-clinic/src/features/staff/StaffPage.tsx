@@ -55,14 +55,14 @@ export function StaffPage() {
       {query.data === undefined ? <Waiting query={query} /> : (
         <Sheet scroll>
           {shown.length === 0 ? <Empty>{t('nobody')}</Empty> : (
-            <table className="k-stafftable">
+            <table className="k-cards k-stafftable">
               <thead><tr><th>{t('col.name')}</th><th>{t('col.role')}</th><th>{t('col.status')}</th><th className="k-r">{t('col.entries', { m })}</th><th className="k-r">{t('col.commission', { m })}</th><th className="k-r">{t('col.pay')}</th><th><span className="k-sr">{t('edit')}</span></th></tr></thead>
               <tbody>
                 {shown.map((s) => (
                   <tr key={s.id} className={s.working ? '' : 'k-off'} data-testid="staff-row">
                     <td><Link to={`/staff/${s.id}`}><b>{s.fullName}</b></Link> {sameNumber(staff, s.phone, s.id) !== undefined && <span className="k-flag">{t('sameNumber')}</span>}<div className="k-sub k-num">{phoneOf(s.phone)}</div></td>
                     <td><Who role={s.role} name={d.value('role', s.role)} /></td><td><Standing status={s.employmentStatus} /></td>
-                    <td className="k-r k-num">{s.entries}</td><td className="k-r k-num">{money(s.commissionVnd)}</td><td className="k-r k-num">{money(s.payVnd)}</td>
+                    <td className="k-r k-num" data-label={t('col.entries', { m })}>{s.entries}</td><td className="k-r k-num" data-label={t('col.commission', { m })}>{money(s.commissionVnd)}</td><td className="k-r k-num" data-label={t('col.pay')}>{money(s.payVnd)}</td>
                     <td className="k-r"><button type="button" className="k-link k-sub" aria-label={`${t('edit')} ${s.fullName}`} onClick={() => forms.editById(s.id)}>{t('edit')}</button></td>
                   </tr>
                 ))}

@@ -21,5 +21,5 @@ export function HereFilter({ on, count, onChange }: { on: boolean; count: number
 
 export function HereLabel({ lane }: { lane: Lane | null | undefined }) {
   const t = useT(deskMessages)
-  return lane == null ? null : <span className="k-wherenow">{t.value('lane', lane)}</span>
+  return lane == null ? null : <span className={`k-wherenow k-at-${lane}`}>{t.value('lane', lane)}</span>
 }

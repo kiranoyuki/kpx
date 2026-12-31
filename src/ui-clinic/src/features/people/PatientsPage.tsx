@@ -8,7 +8,7 @@ import { useClinic, usePatientList, type PatientEntry, type PlanEntry } from '..
 import { money, patientFinder, planStage } from '../../shared/desk/format'
 import { EVERYONE, HereFilter, HereLabel } from '../../shared/desk/Here'
 import { deskMessages } from '../../shared/desk/messages'
-import { Empty, PageHead, PatientLink, Sheet, Status, Waiting, When } from '../../shared/desk/parts'
+import { Empty, Face, PageHead, PatientLink, Sheet, Status, Waiting, When } from '../../shared/desk/parts'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
@@ -48,17 +48,17 @@ export function PatientsPage() {
         <Sheet scroll>
           {elsewhere > 0 ? <Empty>{t('elsewhere', { n: elsewhere })} <button type="button" className="k-link" onClick={() => show(false)}>{t('showAll')}</button></Empty>
           : shown.length === 0 ? <Empty>{here && wanted === '' ? d('here.none') : t('none')}</Empty> : (
-            <table>
+            <table className="k-cards">
               <thead><tr><th>{t('col.patient')}</th><th>{t('col.plans')}</th><th>{t('col.next')}</th>{seesMoney && <th className="k-r">{t('col.owed')}</th>}</tr></thead>
               <tbody>
                 {shown.map((p) => {
                   const open = plans.filter((x) => x.personId === p.id && ['Draft', 'PendingApproval', 'Active'].includes(x.status))
                   return (
                     <tr key={p.id} data-testid="patient-row">
-                      <td><b><PatientLink id={p.id} name={p.fullName} /></b> <HereLabel lane={p.here?.lane} /><div className="k-sub k-num">{p.phone}</div></td>
-                      <td>{open.length === 0 ? <span className="k-dim">{t('nothing')}</span> : open.map((x) => <div key={x.id}><Link to={`/plans/${x.id}`}>{x.title}</Link> <Status of="plan" value={planStage(x)} /></div>)}</td>
-                      <td>{p.next === null ? <span className="k-dim">{t('notBooked')}</span> : <><When date={p.next.date} time={p.next.time} /><div className="k-sub">{nameOf(p.next.service, p.next.serviceVi) || p.next.notes || t('consultation')}</div></>}</td>
-                      {seesMoney && <td className="k-r k-num">{p.owedVnd > 0 ? money(p.owedVnd) : <span className="k-dim">0 đ</span>}</td>}
+                      <td><div className="k-named"><Face name={p.fullName} /><div><b><PatientLink id={p.id} name={p.fullName} /></b> <HereLabel lane={p.here?.lane} /><div className="k-sub k-num">{p.phone}</div></div></div></td>
+                      <td data-label={t('col.plans')}>{open.length === 0 ? <span className="k-dim">{t('nothing')}</span> : open.map((x) => <div key={x.id}><Link to={`/plans/${x.id}`}>{x.title}</Link> <Status of="plan" value={planStage(x)} /></div>)}</td>
+                      <td data-label={t('col.next')}>{p.next === null ? <span className="k-dim">{t('notBooked')}</span> : <><When date={p.next.date} time={p.next.time} /><div className="k-sub">{nameOf(p.next.service, p.next.serviceVi) || p.next.notes || t('consultation')}</div></>}</td>
+                      {seesMoney && <td className="k-r k-num" data-label={t('col.owed')}>{p.owedVnd > 0 ? money(p.owedVnd) : <span className="k-dim">0 đ</span>}</td>}
                     </tr>
                   )
                 })}

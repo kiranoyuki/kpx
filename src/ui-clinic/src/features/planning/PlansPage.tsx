@@ -7,7 +7,7 @@ import { useClinic, type PlanList } from '../../shared/desk/api'
 import { phoneOf } from '../../shared/desk/format'
 import { HERE, HereFilter, HereLabel } from '../../shared/desk/Here'
 import { deskMessages } from '../../shared/desk/messages'
-import { Empty, PageHead, PatientLink, Sheet, Waiting } from '../../shared/desk/parts'
+import { Empty, Face, PageHead, PatientLink, Sheet, Waiting } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
 import { planMessages } from './messages'
 import { PlanSearch } from './PlanSearch'
@@ -87,7 +87,7 @@ export function PlansPage() {
                     const ended = (['Completed', 'Cancelled'] as const).filter((key) => p.ended[key] > 0)
                     return (
                       <li key={p.personId} data-testid="here-without-plan">
-                        <div><b><PatientLink id={p.personId} name={p.fullName} /></b> <span className="k-sub k-num">{phoneOf(p.phone)}</span> <HereLabel lane={p.lane} /></div>
+                        <div className="k-named"><Face name={p.fullName} /><div><b><PatientLink id={p.personId} name={p.fullName} /></b> <span className="k-sub k-num">{phoneOf(p.phone)}</span> <HereLabel lane={p.lane} /></div></div>
                         {ended.length === 0 ? <span className="k-sub">{t('noPlanYet')} <Link to={`/patients/${p.personId}/record`}>{t('record')}</Link></span>
                           : ended.map((key) => <button key={key} type="button" className="k-link k-sub" onClick={() => show({ tab: key })}>{t('seeIn', { n: p.ended[key], tab: nameOf(key) })}</button>)}
                       </li>
