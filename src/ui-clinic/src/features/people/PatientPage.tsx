@@ -19,7 +19,7 @@ import { UnbilledList } from '../cashier/CashierPage'
 import { useMoneyForms } from '../cashier/useMoneyForms'
 import type { PatientChart } from '../clinical/api'
 import { recordMessages } from '../clinical/recordMessages'
-import { useChart, useWholeChart } from '../clinical/records'
+import { recordPath, useChart, useWholeChart } from '../clinical/records'
 import { isCurrent, isTreated, unplanned } from '../clinical/teeth'
 import { useFindingWords } from '../clinical/useFindingWords'
 import { useLabOrders, type LabOrder } from '../lab/api'
@@ -32,7 +32,7 @@ import { PlanTable } from '../planning/PlanTable'
 import { useAppointmentForms } from '../scheduling/useAppointmentForms'
 import { patientMessages } from './deskMessages'
 import { HealthSheet } from './HealthSheet'
-import { AppointmentsTab, EntriesTab, ServicesTab, SessionsTab, TeethTab, type Plans } from './PatientTabs'
+import { AppointmentsTab, EntriesTab, SessionsTab, TeethTab, type Plans } from './PatientTabs'
 import { SurveySheet } from './SurveySheet'
 import type { PatientPageData } from './usePatientForms'
 
@@ -48,7 +48,7 @@ interface Patient extends PatientPageData {
 }
 
 /** The word in the address; the first tab has none. */
-const TABS = ['all', 'health', 'record', 'services', 'sessions', 'payments', 'pictures', 'labo', 'appointments', 'entries'] as const
+const TABS = ['all', 'health', 'record', 'sessions', 'payments', 'pictures', 'labo', 'appointments', 'entries'] as const
 type Tab = (typeof TABS)[number]
 
 export function PatientPage() {
@@ -67,6 +67,8 @@ function OnePatient({ personId }: { personId: string }) {
   const seesMoney = useSeesMoney()
   const tabs = TABS.filter((x) => x !== 'payments' || seesMoney)
   const tab = at === '' ? 'all' : tabs.find((x) => x === at && x !== 'all')
+  // Its services are beside the teeth now (`decisions.md`, 2026-12-31).
+  if (at === 'services') return <Navigate replace to={recordPath(personId)} />
   if (tab === undefined) return <Navigate replace to={`/patients/${personId}`} />
   if (query.data === undefined) return <Waiting query={query} />
 
@@ -77,7 +79,6 @@ function OnePatient({ personId }: { personId: string }) {
       {tab === 'all' && <Overview patient={p} plans={plans} chart={chart} />}
       {tab === 'health' && <div className="k-stack"><HealthSheet personId={p.id} /><SurveySheet personId={p.id} /></div>}
       {tab === 'record' && <TeethTab personId={p.id} plans={plans} tooth={tooth} />}
-      {tab === 'services' && <ServicesTab personId={p.id} plans={plans} chart={chart} />}
       {tab === 'sessions' && <SessionsTab chart={whole} />}
       {tab === 'payments' && <div className="k-stack"><Money patient={p} /></div>}
       {tab === 'pictures' && <PicturesTab personId={p.id} chart={chart} />}

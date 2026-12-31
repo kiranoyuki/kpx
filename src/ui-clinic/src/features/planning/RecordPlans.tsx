@@ -1,5 +1,6 @@
 /** Which clinical record a plan belongs to, and which plans a record has (`decisions.md`, 2026-12-28). */
 
+import { Button } from 'antd'
 import { Link } from 'react-router-dom'
 
 import { useClinic, type PlanEntry } from '../../shared/desk/api'
@@ -25,13 +26,13 @@ export function WhereToAdd({ plan, records }: { plan: Pick<PlanEntry, 'id' | 'pe
   return <>{!plan.record.inUse && `${t('takesNoMore')} `}<Link to={plan.record.inUse ? `/plans/${plan.id}/record` : recordPath(plan.personId)}>{t('addOn', { name: recordName(inUse.openedAt, records) })}</Link></>
 }
 
-/** The plans of the record being read. */
-export function RecordPlans({ chart, record }: { chart: PatientChart; record: ChartRecord }) {
+/** The plans of the record being read. `onNew`: another one beside those there; the first is made with its first service. */
+export function RecordPlans({ chart, record, onNew }: { chart: PatientChart; record: ChartRecord; onNew?: (() => void) | undefined }) {
   const t = useT(planMessages)
   const query = useClinic<{ plans: PlanEntry[] }>(`/patients/${chart.personId}/plans`)
   const plans = query.data?.plans.filter((p) => p.record.id === record.id)
   return (
-    <Sheet title={t('ofRecord', { name: recordName(record.openedAt, chart.records) })}>
+    <Sheet title={t('ofRecord', { name: recordName(record.openedAt, chart.records) })} extra={onNew !== undefined && plans !== undefined && plans.length > 0 && <Button onClick={onNew}>{t('new')}</Button>}>
       {plans === undefined ? <div className="k-pad"><Waiting query={query} /></div> : plans.length === 0 ? <Empty>{record.inUse ? t('noneOnRecord') : t('noneOnOld')}</Empty> : (
         <ul className="k-list">
           {plans.map((p) => (

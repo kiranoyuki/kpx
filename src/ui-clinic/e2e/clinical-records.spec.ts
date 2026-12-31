@@ -48,6 +48,9 @@ async function threeYearsOn(page: Page): Promise<void> {
   })
 }
 
+/** A page that is still reading the chart when its test ends is not a failure. */
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }))
+
 async function choose(page: Page, name: string): Promise<void> {
   await page.getByRole('searchbox', { name: 'Find a condition' }).fill(name)
   await page.getByRole('group', { name: 'Condition', exact: true }).getByRole('button', { name: new RegExp(`${name}$`) }).click()
@@ -80,8 +83,8 @@ test('a new record starts empty, and once it is saved the old one can only be re
   await expect(page.getByTestId('exam-line')).toContainText('Save the record first')
 
   // Still there after a look at another page. The old one can still be written on until this is saved.
-  await page.getByRole('link', { name: 'Services', exact: true }).click()
-  await page.getByRole('link', { name: /^Teeth/ }).click()
+  await page.getByRole('link', { name: 'Overview', exact: true }).click()
+  await page.getByRole('link', { name: /^Treatment( \d+)?$/ }).click()
   await expect(page.getByTestId('exam-line')).toHaveCount(1)
   await main(page).getByRole('button', { name: /^Save record/ }).click()
 
@@ -110,7 +113,7 @@ test('a new record starts empty, and once it is saved the old one can only be re
   await expect(rows(page)).toHaveCount(1)
   await expect(tooth(page, '26')).toHaveAccessibleName(/^Tooth 26, Nứt răng/)
   await expect(tooth(page, '26')).toBeDisabled()
-  for (const name of ['Exam', 'Add item', 'Add to plan']) await expect(button(page, name)).toHaveCount(0)
+  for (const name of ['Exam', 'Add a service without a tooth', 'Another service…']) await expect(button(page, name)).toHaveCount(0)
   await main(page).getByRole('link', { name: 'Go to the record in use' }).click()
   await expect(button(page, 'Exam')).toBeVisible()
 
@@ -132,14 +135,11 @@ test('a new record starts empty, and once it is saved the old one can only be re
   await expect(page).toHaveURL(new RegExp(`/patients/${id}/record$`))
 
   // A service here goes into a plan of its own, and both plans say which record they belong to.
-  await button(page, 'Add item').click()
-  await expect(dialog(page).getByTestId('new-plan')).toBeVisible()
-  await dialog(page).getByRole('searchbox', { name: 'Find a service' }).fill('Consultation')
+  await button(page, 'Add a service without a tooth').click()
+  await main(page).getByRole('searchbox', { name: 'Find a service' }).fill('Consultation')
   await page.keyboard.press('Enter')
-  await dialog(page).getByRole('button', { name: 'Add to plan' }).click()
-  await expect(dialog(page)).toBeHidden()
   await expect(page.getByTestId('record-plan')).toHaveText(/^Treatment \d\d\/\d\d\/\d{4}Items: 1, not done: 1/)
-  await page.getByRole('link', { name: 'Services', exact: true }).click()
+  await page.getByRole('link', { name: 'Overview', exact: true }).click()
   await expect(page.getByTestId('plan-row')).toHaveCount(2)
   const old = page.getByTestId('plan-row').filter({ hasText: 'The old plan' }).getByRole('link', { name: /^Record/ })
   await expect(old).toHaveAttribute('href', /\?record=/)
@@ -177,16 +177,17 @@ test('after years away, writing on the old record is asked about first, once', a
   await expect(dialog(page)).toBeHidden()
   await expect(page).toHaveURL(new RegExp(`/patients/${id}/record$`))
 
-  await button(page, 'Add item').click()
+  await button(page, 'Add a service without a tooth').click()
   await dialog(page).getByRole('button', { name: /^Write on record/ }).click()
-  await expect(page.getByTestId('add-service')).toBeVisible()
+  await expect(page.getByTestId('find-service')).toBeVisible()
   await page.keyboard.press('Escape')
+  await expect(page.getByTestId('find-service')).toBeHidden()
   await tooth(page, '16').click()
   await expect(main(page).getByRole('heading', { name: 'Exam', exact: true })).toBeVisible()
   await expect(dialog(page)).toBeHidden()
 
   // The same before another plan.
-  await page.goto(`/patients/${id}/services`)
+  await page.goto(`/patients/${id}/record`)
   await button(page, 'New plan').click()
   await dialog(page).getByRole('button', { name: /^Write on record/ }).click()
   await expect(dialog(page)).toContainText(/Belongs to record \d\d\/\d{4}, the one in use\./)

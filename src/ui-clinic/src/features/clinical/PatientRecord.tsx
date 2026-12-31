@@ -4,6 +4,9 @@
  * plan and of the patient's page, which works in the plan that is open; with none,
  * the first item opens one.
  *
+ * On the patient's page the services are worked on here as well, beside what they
+ * are for (`TreatList.tsx`; `decisions.md`, 2026-12-31).
+ *
  * A patient can have several. Only the last is written on; an older one is the
  * same page without anything to press (`decisions.md`, 2026-12-28).
  */
@@ -21,6 +24,8 @@ import { usePictures } from '../pictures/api'
 import { RecordPictures } from '../pictures/RecordPictures'
 import { AddService } from '../planning/AddService'
 import { RecordPlans } from '../planning/RecordPlans'
+import { usePlanForms } from '../planning/usePlanForms'
+import { TreatList, type AddWith } from '../treatment/TreatList'
 import type { ChartFinding, ChartProcedure, ClinicalOptions, ClinicalTrail, ClinicalTrailEntry, PatientChart } from './api'
 import { ByCondition, ByTabs } from './ByCondition'
 import { blank, NO_EXAM, unsaved, type Exam } from './exam'
@@ -54,6 +59,7 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
   const t = useT(recordMessages)
   const words = useFindingWords()
   const forms = useRecordForms(chart)
+  const newPlan = usePlanForms().create
   const navigate = useNavigate()
   const { message } = App.useApp()
   const inUse = inUseOf(chart)
@@ -68,11 +74,11 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
   // "Đổi dịch vụ" on the plan leads here, to choose another service for this condition.
   const asked = (useLocation().state as { addFor?: string } | null)?.addFor
   // `opensPlan`: there was no plan when the window opened. One that arrives meanwhile does not change what is being filled in.
-  const [adding, setAdding] = useState<{ tooth?: string; finding?: ChartFinding; opensPlan: boolean } | null>(() => {
+  const [adding, setAdding] = useState<AddWith & { opensPlan: boolean } | null>(() => {
     const finding = chart.findings.find((f) => f.id === asked)
     return finding === undefined || !canWrite ? null : { tooth: finding.toothCode, finding, opensPlan: plan === undefined }
   })
-  const add = (to: { tooth?: string; finding?: ChartFinding }) => setAdding({ ...to, opensPlan: plan === undefined })
+  const add = (to: AddWith) => setAdding({ ...to, opensPlan: plan === undefined })
 
   // Back after a year or more: writing on the record in use is asked about first, once.
   const [writes, setWrites] = useState(false)
@@ -124,6 +130,13 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
   const wrong = chart.findings.filter((f) => f.status === 'EnteredInError').length
   const rows = chart.findings.filter((f) => f.status !== 'Replaced' && (wrongShown || f.status !== 'EnteredInError')).sort((a, b) => rank(a) - rank(b) || b.observedAt.localeCompare(a.observedAt) || byPlace(a, b))
 
+  const tools = (
+    <>
+      {wrong > 0 && by === 'tooth' && <button type="button" className="k-link k-sub" onClick={() => setWrongShown(!wrongShown)}>{wrongShown ? t('hideWrong') : t('showWrong', { n: wrong })}</button>}
+      {rows.length > 0 && <ByTabs by={by} onChange={setBy} />}
+    </>
+  )
+
   // A tooth pressed, or come to by its address, waits for the answer as well.
   const toWrite = asking?.go !== undefined || (away !== null && atTooth)
   const windows = (
@@ -135,7 +148,7 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
           onClose={() => { setAsking(null); if (atTooth) goTo(null) }}
         />
       )}
-      {adding !== null && <AddService personId={personId} plan={adding.opensPlan ? undefined : plan} tooth={adding.tooth} finding={adding.finding} chart={chart} clinical={options} onClose={() => { setAdding(null); if (asked !== undefined) goTo(tooth ?? null) }} />}
+      {adding !== null && <AddService personId={personId} plan={adding.opensPlan ? undefined : plan} tooth={adding.tooth} finding={adding.finding} service={adding.service} chart={chart} clinical={options} onClose={() => { setAdding(null); if (asked !== undefined) goTo(tooth ?? null) }} />}
       {editing !== null && (
         <FindingDialog
           key={editing.id} finding={editing} chart={chart} nameOf={forms.fullName} options={options} doctorUserId={plan?.doctorUserId}
@@ -159,33 +172,29 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
     </>
   )
   return (
-    <div className="k-split">
+    <div className={onPatient ? 'k-split k-treating' : 'k-split'}>
       {windows}
       <div className="k-stack">
-        {onPatient && chart.records.length > 0 && <RecordRow chart={chart} onNew={askNew} />}
         {canWrite && chart.away !== null && <div className="k-notice k-row" style={{ justifyContent: 'space-between' }}><span><b>{t('backNotice', { n: chart.away.years })}</b> {t('backAdvice')}</span>{!onPatient && <Button onClick={askNew}>{t('newRecord')}</Button>}</div>}
         {!canWrite && <OnlyToRead personId={personId} />}
         <Sheet
-          title={t('chart')}
+          title={t('chart')} beside={onPatient && chart.records.length > 0 && <RecordRow chart={chart} onNew={askNew} />}
           extra={(
             <div className="k-row">
               {!milkNeeded && <button type="button" className="k-link k-sub" onClick={() => setMilkOn(!milkOn)}>{milkOn ? t('hideMilk') : t('showMilk')}</button>}
-              {canWrite && <><Button onClick={() => touch(() => add({}))}>{t('addItem')}</Button><Button type="primary" onClick={() => touch(() => setExam(true))}>{t('exam')}</Button></>}
+              {canWrite && <>{!onPatient && <Button onClick={() => touch(() => add({}))}>{t('addItem')}</Button>}<Button type={onPatient ? 'default' : 'primary'} onClick={() => touch(() => setExam(true))}>{t(onPatient ? 'examMany' : 'exam')}</Button></>}
             </div>
           )}
         >
           <Odontogram chart={chart} planned={planned} anyPlan={onPatient} selected={undefined} milk={milkOn || milkNeeded} onPick={canWrite ? pick : undefined} />
         </Sheet>
 
-        <Sheet
-          title={t('findings')}
-          extra={(
-            <div className="k-row">
-              {wrong > 0 && by === 'tooth' && <button type="button" className="k-link k-sub" onClick={() => setWrongShown(!wrongShown)}>{wrongShown ? t('hideWrong') : t('showWrong', { n: wrong })}</button>}
-              <ByTabs by={by} onChange={setBy} />
-            </div>
-          )}
-        >
+        {onPatient && canWrite ? (
+          <TreatList
+            personId={personId} chart={chart} plan={plan} withMistakes={wrongShown} tools={tools} instead={by === 'condition' && rows.length > 0 ? <ByCondition lines={current} onPick={pick} /> : undefined}
+            onTooth={pick} onWindow={add} touch={touch}
+          />
+        ) : <Sheet title={t('findings')} extra={<div className="k-row">{tools}</div>}>
           {rows.length === 0 ? <Empty>{chart.record === null ? t('noFindings') : t('nothingFound')}</Empty> : by === 'condition' ? <ByCondition lines={current} onPick={canWrite ? pick : undefined} /> : (
             <div className="k-scroll">
               <table>
@@ -216,9 +225,9 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
               </table>
             </div>
           )}
-        </Sheet>
+        </Sheet>}
         <RecordPictures chart={chart} />
-        {onPatient && chart.record !== null && <RecordPlans chart={chart} record={chart.record} />}
+        {onPatient && chart.record !== null && <RecordPlans chart={chart} record={chart.record} onNew={canWrite ? () => touch(() => newPlan(personId, recordName(inUse?.openedAt ?? '', chart.records))) : undefined} />}
         {!onPatient && <SessionsDone chart={canWrite ? whole : chart} planId={plan?.id} />}
       </div>
       <aside className="k-stack">
