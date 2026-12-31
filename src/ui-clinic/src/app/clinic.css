@@ -284,7 +284,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
   :root { --foot: calc(57px + env(safe-area-inset-bottom)); }
   .k-shell { padding: 0 0 var(--foot); }
   .k-side { inset: auto 0 0; width: auto; padding: 0; overflow: visible; background: none; } .k-side .k-brand { display: none; }
-  .k-side.k-more { inset: 0; background: rgb(21 36 80 / .45); justify-content: flex-end; }
+  .k-side.k-more { inset: 0; background: rgb(10 35 35 / .45); justify-content: flex-end; }
   .k-nav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; padding: 0 4px env(safe-area-inset-bottom); background: var(--paper); border-top: 1px solid var(--line); }
   .k-nav a, .k-nav .k-morebtn { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 56px; margin: 0; padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 12px; font-weight: 550; cursor: pointer; }
   .k-nav a > span { opacity: 1; } .k-nav :is(a:hover, a[aria-current], .k-here) { background: none; color: var(--ac); }
@@ -343,7 +343,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-pictile.k-fresh .k-shot { animation: k-fresh 2.6s ease-out; } @keyframes k-fresh { from { box-shadow: 0 0 0 4px #9ccfae; } to { box-shadow: 0 0 0 4px transparent; } }
 .k-nopics { margin: 16px; border: 1.5px dashed var(--line-2); border-radius: 8px; padding: 26px 16px; display: grid; gap: 10px; justify-items: center; text-align: center; color: var(--ink-2); }
 .k-drop { position: relative; min-width: 0; }
-.k-dropsays { position: absolute; inset: 0; z-index: 2; border: 2px dashed var(--ac); border-radius: var(--r); background: rgb(232 237 253 / .95); color: var(--ac); font-weight: 650; font-size: 16px; display: grid; justify-items: center; align-items: start; text-align: center; padding: 72px 16px; } .k-dropsays span { position: sticky; top: 40vh; }
+.k-dropsays { position: absolute; inset: 0; z-index: 2; border: 2px dashed var(--ac); border-radius: var(--r); background: rgb(226 242 240 / .95); color: var(--ac); font-weight: 650; font-size: 16px; display: grid; justify-items: center; align-items: start; text-align: center; padding: 72px 16px; } .k-dropsays span { position: sticky; top: 40vh; }
 .k-addpics .ant-modal-body { max-height: calc(100vh - 176px); overflow-y: auto; margin: 0 -24px; padding: 0 24px; } .k-addpics .ant-modal-title small { display: block; font-size: 13px; font-weight: 400; color: var(--ink-2); } .k-addpics .ant-modal-footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .k-addpics .ant-modal-footer > span { margin-right: auto; }
 .k-dropzone { border: 1.5px dashed var(--line-2); border-radius: 8px; padding: 40px 16px; display: grid; gap: 10px; justify-items: center; text-align: center; background: var(--sunk); } .k-dropzone p { margin: 0; } .k-dropzone.k-small { padding: 12px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; text-align: left; } .k-over .k-dropzone { border-color: var(--ac); background: var(--fix-bg); }
 .k-picall { display: grid; grid-template-columns: 146px minmax(0, 1fr) 196px; gap: 12px 16px; } .k-field .k-label { font-size: 13px; font-weight: 600; color: var(--ink-2); } .k-picall .k-seg button { min-height: 32px; }
