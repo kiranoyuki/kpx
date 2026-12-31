@@ -23,12 +23,15 @@ import { DoneForm } from './DoneForm'
 import { treatMessages } from './messages'
 import { Offer } from './Offers'
 import { isOpenWork, type TreatRow, type Work } from './rows'
+import { payMessages } from './payMessages'
 import type { Panel } from './TreatList'
 
 export interface RowTools {
   chart: PatientChart
   orders: readonly LabOrder[]
   forms: ReturnType<typeof usePlanForms>
+  /** Empty for who sees no money. */
+  paid: ReadonlyMap<string, 'Paid' | 'Owed'>
   panel: Panel
   setPanel: (panel: Panel) => void
   /** What is being saved: a row, a service, or `all`. */
@@ -90,10 +93,12 @@ function OneWork({ row, work, tools }: { row: TreatRow; work: Work; tools: RowTo
   const t = useT(treatMessages)
   const p = useT(planMessages)
   const d = useT(deskMessages)
+  const m = useT(payMessages)
   const labs = useLabForms()
   const { chart, forms, panel, setPanel, busy } = tools
   const { plan, item } = work
   const name = forms.itemName(item)
+  const paid = tools.paid.get(item.id)
   const on = panel !== null && panel.kind !== 'doneAll' && panel.for === item.id ? panel.kind : null
   const step = item.plannedSessions > 1 ? t('finishNth', { n: item.sessionsDone + 1, total: item.plannedSessions }) : t('finish')
   // Booked for another day: it can be done today all the same, but that is not what is waited for.
@@ -119,7 +124,7 @@ function OneWork({ row, work, tools }: { row: TreatRow; work: Work; tools: RowTo
   const finish = () => (tools.lacksReason(work) && item.openSession === null ? forms.session(plan, item) : setPanel({ kind: 'done', for: item.id }))
   return (
     <div className="k-onework" data-testid="work">
-      <ItemFacts item={item} orders={tools.orders} beside more={tools.severalPlans && <Link to={`/plans/${plan.id}`}>{plan.title}</Link>}>
+      <ItemFacts item={item} orders={tools.orders} beside more={<>{paid !== undefined && <span className={paid === 'Owed' ? 'k-bad' : undefined}>{m(paid === 'Owed' ? 'rowOwed' : 'rowPaid')}</span>}{tools.severalPlans && <Link to={`/plans/${plan.id}`}>{plan.title}</Link>}</>}>
         {/* Left as it was filled in, it says nothing new. */}
         {last?.progressNote != null && last.progressNote !== '' && last.progressNote !== tools.noteOf(work, last.sessionNumber) && <div className="k-sub">{last.progressNote}</div>}
       </ItemFacts>

@@ -4,8 +4,8 @@
  * plan and of the patient's page, which works in the plan that is open; with none,
  * the first item opens one.
  *
- * On the patient's page the services are worked on here as well, beside what they
- * are for (`TreatList.tsx`; `decisions.md`, 2026-12-31).
+ * On the patient's page the services are worked on and paid here as well, beside
+ * what they are for (`TreatList.tsx`, `PaySlip.tsx`; `decisions.md`, 2026-12-31).
  *
  * A patient can have several. Only the last is written on; an older one is the
  * same page without anything to press (`decisions.md`, 2026-12-28).
@@ -25,6 +25,7 @@ import { RecordPictures } from '../pictures/RecordPictures'
 import { AddService } from '../planning/AddService'
 import { RecordPlans } from '../planning/RecordPlans'
 import { usePlanForms } from '../planning/usePlanForms'
+import { InvoicesMade, PaySlip } from '../treatment/PaySlip'
 import { TreatList, type AddWith } from '../treatment/TreatList'
 import type { ChartFinding, ChartProcedure, ClinicalOptions, ClinicalTrail, ClinicalTrailEntry, PatientChart } from './api'
 import { ByCondition, ByTabs } from './ByCondition'
@@ -158,6 +159,10 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
     </>
   )
 
+  const recent = <RecentEntries personId={personId} chart={canWrite ? whole : chart} itemName={forms.fullName} />
+  /** The patient's page in use: the money beside the teeth. */
+  const treating = onPatient && canWrite
+
   // An exam not saved yet is never out of sight, whichever way the page is come back to.
   if (canWrite && !toWrite && (exam || started || atTooth)) return (
     <>
@@ -189,7 +194,7 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
           <Odontogram chart={chart} planned={planned} anyPlan={onPatient} selected={undefined} milk={milkOn || milkNeeded} onPick={canWrite ? pick : undefined} />
         </Sheet>
 
-        {onPatient && canWrite ? (
+        {treating ? (
           <TreatList
             personId={personId} chart={chart} plan={plan} withMistakes={wrongShown} tools={tools} instead={by === 'condition' && rows.length > 0 ? <ByCondition lines={current} onPick={pick} /> : undefined}
             onTooth={pick} onWindow={add} touch={touch}
@@ -226,13 +231,17 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
             </div>
           )}
         </Sheet>}
-        <RecordPictures chart={chart} />
-        {onPatient && chart.record !== null && <RecordPlans chart={chart} record={chart.record} onNew={canWrite ? () => touch(() => newPlan(personId, recordName(inUse?.openedAt ?? '', chart.records))) : undefined} />}
-        {!onPatient && <SessionsDone chart={canWrite ? whole : chart} planId={plan?.id} />}
+        <div className="k-stack k-later">
+          {treating && <InvoicesMade personId={personId} />}
+          <RecordPictures chart={chart} />
+          {onPatient && chart.record !== null && <RecordPlans chart={chart} record={chart.record} onNew={canWrite ? () => touch(() => newPlan(personId, recordName(inUse?.openedAt ?? '', chart.records))) : undefined} />}
+          {!onPatient && <SessionsDone chart={canWrite ? whole : chart} planId={plan?.id} />}
+          {treating && recent}
+        </div>
       </div>
       <aside className="k-stack">
         {!onPatient && <HealthSheet personId={personId} link />}
-        <RecentEntries personId={personId} chart={canWrite ? whole : chart} itemName={forms.fullName} />
+        {treating ? <PaySlip personId={personId} /> : recent}
       </aside>
     </div>
   )

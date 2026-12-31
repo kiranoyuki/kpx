@@ -24,6 +24,14 @@ agree, start, record the result, then invoice, then collect.
 - **"⋯" has the rest:** BN từ chối, Đặt lịch, Gửi labo, Đổi dịch vụ, Xoá and so on, in the windows of the plan's page.
 - One scaling is one row for all the teeth that need it.
 - What was finished today stays on its row, so that a mistake is seen.
+- **"Thu tiền" stands beside the teeth, in place of the tab "Thanh toán".** It has what is finished and on no invoice yet,
+  and what is still owed, which is paid only when it is ticked. One press makes the invoices and takes the money, in one
+  entry: either both are saved or neither. "Chỉ lập hoá đơn, thu sau" makes the invoice alone. A part can be paid, in cash,
+  by transfer, by card or out of the deposit.
+- **The amount pressed is the amount taken.** If it changed on another screen meanwhile, nothing is taken and the new amount
+  is shown first.
+- A row says "Đã thu" or "Chưa thu đủ" once its work is on an invoice. The invoices are listed under the teeth, closed.
+- **Lễ tân and Quản lý take the money.** Bác sĩ sees which work waits for payment, without amounts.
 
 The plan's own page stays as it was, and so does an older hồ sơ, which is only read.
 

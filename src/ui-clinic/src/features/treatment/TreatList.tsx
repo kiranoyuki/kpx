@@ -18,6 +18,7 @@ import { reloadThen } from '../../shared/desk/reload'
 import { ON_TEETH } from '../../shared/desk/useItemWords'
 import { refusalText } from '../../shared/forms/fieldErrors'
 import { useT } from '../../shared/i18n/messages'
+import { useSeesMoney } from '../../shared/role/viewRole'
 import type { ChartFinding, PatientChart } from '../clinical/api'
 import { isCurrent, unplanned } from '../clinical/teeth'
 import { useLabOrders } from '../lab/api'
@@ -29,10 +30,11 @@ import { usePlanForms } from '../planning/usePlanForms'
 import { DoneForm } from './DoneForm'
 import { treatMessages } from './messages'
 import { Finder } from './Offers'
+import { paidOf } from './pay'
 import { leaderOf, pickedFor, saysEnough } from './quickAdd'
+import { usePatientMoney, usePlanPages } from './reads'
 import { isOpenWork, treatRows, type TreatRow, type Work } from './rows'
 import { Row, type RowTools } from './TreatRow'
-import { usePlanPages } from './usePlanPages'
 
 /** What is open under a row, one at a time. `for`: a row, a service, or the foot of the list. */
 export type Panel = { kind: 'find' | 'done' | 'delete'; for: string } | { kind: 'doneAll' } | null
@@ -73,6 +75,7 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, onTo
   const people = usePeople()
   const forms = usePlanForms()
   const orders = useLabOrders({ personId }).data?.orders ?? []
+  const money = usePatientMoney(useSeesMoney() ? personId : null).data
   const [panel, setPanel] = useState<Panel>(null)
   const [busy, setBusy] = useState<string | null>(null)
 
@@ -167,7 +170,7 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, onTo
   )
 
   const tools: RowTools = {
-    chart, orders, forms, panel, setPanel, busy, onTooth, add, agree, askDelete, noteOf, shortOf, lacksReason, finder,
+    chart, orders, forms, paid: paidOf(money?.invoices ?? [], money?.unbilled ?? []), panel, setPanel, busy, onTooth, add, agree, askDelete, noteOf, shortOf, lacksReason, finder,
     severalPlans: new Set(rows.flatMap((r) => r.works.map((w) => w.plan.id))).size > 1,
     find: (key) => touch(() => setPanel({ kind: 'find', for: key })),
     drop: (w, reason, doneBy) => void run(w.item.id, () => send(`/procedures/${w.item.id}/decisions`, { fromStatus: w.item.status, toStatus: 'Skipped', reason, doneBy }), () => t('deleted')),
