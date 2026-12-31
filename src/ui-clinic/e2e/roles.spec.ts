@@ -54,8 +54,8 @@ test('the receptionist sees Today and Appointments, and opens a patient and thei
   await page.getByTestId('visit-card').getByRole('link', { name: 'Phạm Thị Ngọc' }).click()
   await expect(page.getByRole('heading', { name: 'Phạm Thị Ngọc', level: 1 })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Invoices' })).toBeVisible()
-  // The list behind this page is hidden, so the way back is Today.
-  await page.getByRole('link', { name: 'Back to Today' }).click()
+  // The list of patients is hidden from this role: the menu leads back to Today.
+  await places(page).filter({ hasText: 'Today' }).click()
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
 
   await page.goto('/patients')
@@ -104,6 +104,6 @@ test('the doctor opens a plan from the patient, and the way back is Patients', a
   await page.getByTestId('patient-row').locator('a[href="/plans/tp-02"]').click()
   await expect(page).toHaveURL(/\/plans\/tp-02$/)
   await expect(page.getByTestId('plan-track')).toBeVisible()
-  await page.locator('.k-main').getByRole('link', { name: 'Back to Patients' }).click()
+  await places(page).filter({ hasText: 'Patients' }).click()
   await expect(page.getByRole('heading', { name: 'Patients', level: 1 })).toBeVisible()
 })

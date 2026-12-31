@@ -2,7 +2,7 @@ import { defineMessages } from '../../shared/i18n/messages'
 
 export const patientMessages = defineMessages({
   en: {
-    title: 'Patients', register: 'Register a patient', search: 'Name or phone number', none: 'No patient found. Check the phone number or register them.', all: 'All patients',
+    title: 'Patients', register: 'Register a patient', search: 'Name or phone number', none: 'No patient found. Check the phone number or register them.',
     elsewhere: 'Not in the clinic now. Found among all patients: {n}.', showAll: 'Show everyone',
     'col.patient': 'Patient', 'col.plans': 'Open plans', 'col.next': 'Next appointment', 'col.owed': 'Owed', nothing: 'None', notBooked: 'Not booked',
     born: 'born {year}', source: 'heard of us through {source}', here: 'In the clinic', book: 'Book', newPlan: 'New plan', plans: 'Treatment plans',
@@ -14,7 +14,7 @@ export const patientMessages = defineMessages({
     value: 'Value of services', paid: 'Collected', entries: 'Everything recorded', 'col.time': 'Time', 'col.service': 'Service', 'col.people': 'Doctor', 'col.chair': 'Chair', 'col.status': 'Status', minutes: '{n} minutes', noChair: 'No chair yet',
   },
   vi: {
-    title: 'Bệnh nhân', register: 'Đăng ký bệnh nhân', search: 'Tên hoặc số điện thoại', none: 'Không tìm thấy bệnh nhân. Kiểm tra lại số điện thoại hoặc đăng ký mới.', all: 'Tất cả bệnh nhân',
+    title: 'Bệnh nhân', register: 'Đăng ký bệnh nhân', search: 'Tên hoặc số điện thoại', none: 'Không tìm thấy bệnh nhân. Kiểm tra lại số điện thoại hoặc đăng ký mới.',
     elsewhere: 'Hiện không ở phòng khám. Tìm thấy {n} trong mọi bệnh nhân.', showAll: 'Xem mọi bệnh nhân',
     'col.patient': 'Bệnh nhân', 'col.plans': 'Dịch vụ đang mở', 'col.next': 'Lịch hẹn tới', 'col.owed': 'Còn nợ', nothing: 'Không có', notBooked: 'Chưa hẹn',
     born: 'sinh năm {year}', source: 'biết đến qua {source}', here: 'Đang ở phòng khám', book: 'Đặt lịch', newPlan: 'Kế hoạch mới', plans: 'Dịch vụ điều trị',

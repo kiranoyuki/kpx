@@ -191,7 +191,6 @@ test('the first service makes the plan, and the next ones join it', async ({ pag
   // A film treats nothing: the window says the condition stays, and it does.
   await row('16').getByRole('button', { name: 'Add to plan' }).click()
   await expect(plan).toHaveCount(0)
-  await dialog(page).getByRole('checkbox', { name: /^Show services/ }).check()
   await dialog(page).getByRole('button', { name: /^X-quang/ }).click()
   await dialog(page).getByRole('group', { name: 'Service', exact: true }).getByRole('button').first().click()
   await expect(dialog(page)).toContainText('This service does not treat “')

@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 /**
  * A service is added under the plan's services too, and with a tooth chosen
- * every service can still be found (`decisions.md`, 2026-12-31).
+ * every service can still be found; the page is headed by the patient's name
+ * (`decisions.md`, 2026-12-31).
  */
 
 const AS = { 'X-Acting-User': 'u-mgr01' }
@@ -74,4 +75,17 @@ test('a closed plan has nothing to add with, and the labo box says why nothing c
   await expect(why).toBeVisible()
   const [above, below] = [await none.boundingBox(), await why.boundingBox()]
   expect(below?.y ?? 0).toBeGreaterThan(above?.y ?? Infinity)
+})
+
+test("a plan's page is headed by the patient, whose name leads to their page; neither page points back to its list", async ({ page }) => {
+  const { personId } = await openPlan(page)
+  const main = page.getByRole('main')
+  const name = main.getByRole('link', { name: /^On the plan \d+$/ })
+  const [above, title] = [await name.boundingBox(), await main.getByRole('heading', { name: 'Two services', level: 1 }).boundingBox()]
+  expect(above?.y ?? Infinity).toBeLessThan(title?.y ?? 0)
+  await expect(main.getByRole('link', { name: 'All plans' })).toHaveCount(0)
+  await name.click()
+  await expect(page).toHaveURL(new RegExp(`/patients/${personId}$`))
+  await expect(main.getByRole('heading', { name: /^On the plan/, level: 1 })).toBeVisible()
+  await expect(main.getByRole('link', { name: 'All patients' })).toHaveCount(0)
 })

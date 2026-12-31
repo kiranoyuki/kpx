@@ -73,14 +73,19 @@ export function BackLink({ to, label }: { to: string; label: string }) {
   return canOpen(role, to) ? <Link className="k-back" to={to}>{label}</Link> : <HomeLink className="k-back" />
 }
 
-export function PageHead({ title, sub, back, children }: { title: string; sub?: ReactNode; back?: { to: string; label: string }; children?: ReactNode }) {
+/** `patient`: whose page it is, named over the title and as easy to see. */
+export function PageHead({ title, sub, back, patient, children }: { title: string; sub?: ReactNode; back?: { to: string; label: string }; patient?: { id: string; name: string }; children?: ReactNode }) {
   useEffect(() => { document.title = `${title} · KPX` }, [title])
   return (
     <div className="k-head">
-      <div>
-        {back !== undefined && <BackLink {...back} />}
-        <h1>{title}</h1>
-        {sub !== undefined && <div className="k-sub">{sub}</div>}
+      <div className={patient === undefined ? undefined : 'k-named k-whose'}>
+        {patient !== undefined && <Face name={patient.name} />}
+        <div>
+          {back !== undefined && <BackLink {...back} />}
+          {patient !== undefined && <b><PatientLink {...patient} /></b>}
+          <h1>{title}</h1>
+          {sub !== undefined && <div className="k-sub">{sub}</div>}
+        </div>
       </div>
       {children !== undefined && <div className="k-row">{children}</div>}
     </div>

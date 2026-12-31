@@ -68,7 +68,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-head > div:first-child { min-width: 0; }
 .k-back { display: inline-flex; align-items: center; gap: 7px; font-weight: 550; margin-bottom: 4px; } .k-back::before { content: ''; width: 7px; height: 7px; margin-left: 3px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(45deg); }
 .k-face { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--soft); color: var(--ac-2); font-size: 11.5px; font-style: normal; font-weight: 650; } .k-face::before { content: attr(data-letters); }
-.k-named { display: flex; align-items: center; gap: 11px; min-width: 0; } .k-named > div { min-width: 0; }
+.k-named { display: flex; align-items: center; gap: 11px; min-width: 0; } .k-named > div { min-width: 0; } .k-whose .k-face { width: 42px; height: 42px; font-size: 15px; } .k-whose > div > b { font-size: 19px; line-height: 1.35; font-weight: 650; letter-spacing: -.01em; } .k .k-whose h1 { font-size: 16px; } .k .k-whose b > a { color: var(--ac-2); text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, var(--ac) 45%, transparent); text-underline-offset: 4px; } .k .k-whose b > a:hover { text-decoration-color: currentColor; }
 .k-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .k-stack { display: grid; gap: 12px; min-width: 0; }
 .k-split { display: grid; grid-template-columns: minmax(0, 1fr) 336px; gap: 12px; align-items: start; }
@@ -122,7 +122,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 :is(.k-tabs, .k-whoshow) :is(button, a) { border: 0; background: none; font: inherit; font-weight: 550; line-height: 20px; padding: 3px 11px; border-radius: 6px; cursor: pointer; color: var(--ink-2); white-space: nowrap; text-decoration: none; } :is(.k-tabs, .k-whoshow) :is(button, a):hover { color: var(--ink); text-decoration: none; }
 :is(.k-tabs, .k-whoshow) :is([aria-pressed=true], [aria-current]) { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgb(20 25 40 / .16); }
 /* A patient's card, with the tabs of their page in its foot. */
-.k-patient { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); margin: 8px 0 12px; overflow: hidden; } .k-patient .k-face { width: 42px; height: 42px; font-size: 15px; } .k-allergy { white-space: normal; }
+.k-patient { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); margin: 0 0 12px; overflow: hidden; } .k-patient .k-face { width: 42px; height: 42px; font-size: 15px; } .k-allergy { white-space: normal; }
 .k-patient > div { display: flex; flex-wrap: wrap; gap: 14px 32px; justify-content: space-between; align-items: center; padding: 11px var(--x); }
 /* These are a page each, so they look like tabs of the card, not like a choice beside a list. */
 .k-patient > .k-tabs { width: auto; margin: 0; padding: 0 5px; gap: 0 4px; border-radius: 0; background: none; border-top: 1px solid var(--line); flex-wrap: wrap; }

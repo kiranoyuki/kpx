@@ -2,7 +2,7 @@ import { defineMessages } from '../../shared/i18n/messages'
 
 export const planMessages = defineMessages({
   en: {
-    title: 'Treatment plans', new: 'New plan', all: 'All plans',
+    title: 'Treatment plans', new: 'New plan',
     'tab.open': 'Open', search: 'Search patient name, phone or treatment', noMatch: 'No plan here matches “{search}”.', seeIn: 'See {n} in {tab}', hasService: 'Has service: {service}', pages: 'Pages', range: '{from}–{to} of {total} plans',
     'col.patient': 'Patient and plan', 'col.plan': 'Plan', 'col.status': 'Status', 'col.done': 'Done', 'col.next': 'Next step', 'col.value': 'Value',
     alsoHere: 'Also in the clinic, with no open plan', noPlanYet: 'No plan yet.', record: 'Clinical record',
@@ -39,7 +39,7 @@ export const planMessages = defineMessages({
     bill: 'Create invoice', billed: 'Invoice created.', ready: 'Ready to invoice: {amount}',
   },
   vi: {
-    title: 'Dịch vụ điều trị', new: 'Kế hoạch mới', all: 'Tất cả dịch vụ điều trị',
+    title: 'Dịch vụ điều trị', new: 'Kế hoạch mới',
     'tab.open': 'Đang mở', search: 'Tìm tên bệnh nhân, số điện thoại hoặc điều trị', noMatch: 'Không có kế hoạch nào khớp “{search}” ở mục này.', seeIn: 'Xem {n} ở {tab}', hasService: 'Có dịch vụ: {service}', pages: 'Trang', range: '{from}–{to} trong {total} kế hoạch',
     'col.patient': 'Bệnh nhân và dịch vụ', 'col.plan': 'Dịch vụ', 'col.status': 'Trạng thái', 'col.done': 'Đã xong', 'col.next': 'Việc tiếp theo', 'col.value': 'Giá trị',
     alsoHere: 'Cũng ở phòng khám, không có dịch vụ đang mở', noPlanYet: 'Chưa có dịch vụ.', record: 'Hồ sơ lâm sàng',

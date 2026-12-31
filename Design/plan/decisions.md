@@ -17,6 +17,9 @@ With a tooth chosen, the add window left out the services that are not for it, u
 - **The add window lists every service, whatever tooth is chosen,** and the search finds them all. What is for the tooth
   comes first, and what suits its condition is still suggested. The box is gone.
 - "Không có kế hoạch nào đang mở để gửi thêm" is a footnote in the "Labo" box, not beside its title.
+- **A plan's page is headed by the patient's name,** over the plan's, larger, and drawn as the link it is.
+- "Tất cả bệnh nhân" and "Tất cả dịch vụ điều trị" are gone from the top of a patient's and a plan's page. The menu leads to
+  both lists, and "Mọi bệnh nhân" there shows everyone.
 
 **Consequences.** No change to the API or the database.
 

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 /**
  * The plan's own tab: services are decided on, worked and deleted there, and
- * added only on the clinical record (`decisions.md`, 2026-12-27).
+ * another is added under the last (`decisions.md`, 2026-12-27 and 2026-12-31).
  */
 
 const AS = { 'X-Acting-User': 'u-mgr01' }
@@ -32,10 +32,10 @@ async function openPlan(page: Page): Promise<{ planId: string; name: string }> {
 
 test('a service is deleted with one press for the reason, and its tooth waits again on the record', async ({ page }) => {
   const { planId, name } = await openPlan(page)
-  // Nothing on this tab adds.
+  // One button adds, in a window: the chart and the clinic's list are not on the tab itself.
   await expect(page.getByRole('group', { name: 'Tooth chart' })).toHaveCount(0)
   await expect(page.getByRole('searchbox', { name: 'Find a service' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^Add/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Add/ })).toHaveText(['+Add item'])
 
   const remove = (service: string) => items(page).filter({ hasText: service }).getByRole('button', { name: 'Delete' }).click()
   const ok = () => dialog(page).locator('.ant-modal-footer').getByRole('button', { name: 'Delete' }).click()

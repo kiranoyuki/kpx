@@ -88,14 +88,15 @@ test('both lists show who is in the clinic, until the visit is finished', async 
 })
 
 for (const role of ['Manager', 'Doctor']) {
-  test(`${role}: patients opens on who is here, and "All patients" on everyone`, async ({ page }) => {
+  test(`${role}: patients opens on who is here, also from a patient's page, and "Everyone" shows the others`, async ({ page }) => {
     await page.addInitScript((r) => { sessionStorage.setItem('kpx.viewRole', r) }, role)
     await page.goto('/patients')
     await expect(page.getByRole('button', { name: /^In the clinic \d+$/ })).toHaveAttribute('aria-pressed', 'true')
 
     await page.goto('/patients/u-pat02')
-    await page.getByRole('link', { name: 'All patients' }).click()
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Patients/ }).click()
     await expect(page.getByRole('heading', { name: 'Patients', level: 1 })).toBeVisible()
+    await page.getByRole('button', { name: 'Everyone', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Everyone', exact: true })).toHaveAttribute('aria-pressed', 'true')
   })
 }
