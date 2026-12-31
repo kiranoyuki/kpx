@@ -70,7 +70,8 @@ export function PictureViewer({ chart, pictures, id, among, onGo, onMoved, onClo
   }
 
   return (
-    <Modal open width={1240} className="k-dialog k-viewer" style={{ top: 16 }} footer={null} onCancel={onClose} destroyOnHidden title={t.value('type', p.type)}>
+    // Open at once, without AntD's opening step: when that ended it took the cursor out of a form already open over the picture.
+    <Modal open transitionName="" width={1240} className="k-dialog k-viewer" style={{ top: 16 }} footer={null} onCancel={onClose} destroyOnHidden title={t.value('type', p.type)}>
       <div ref={body} className="k-view" data-testid="picture-viewer">
         {other === undefined ? (
           <Look key={p.id} picture={p} onCompare={mate === undefined ? undefined : () => setWithId(mate.id)}>

@@ -1,25 +1,25 @@
 import type { ThemeConfig } from 'antd'
 
-/** AntD in the clinic's ink and paper, so dialogs and the older pages match `clinic.css`. */
+/** AntD in the clinic's colours and font, so dialogs and the older pages match `clinic.css`. */
 export const CLINIC_THEME: ThemeConfig = {
   token: {
-    colorPrimary: '#17202e',
-    colorInfo: '#1f55b5',
-    colorLink: '#1f55b5',
-    colorError: '#b3261e',
-    colorSuccess: '#1d6b3c',
-    colorWarning: '#8a5a00',
-    colorWarningBg: '#fff5dc',
+    colorPrimary: '#0b7570',
+    colorInfo: '#0b7570',
+    colorLink: '#0b7570',
+    colorError: '#b8281f',
+    colorSuccess: '#1a7443',
+    colorWarning: '#825500',
+    colorWarningBg: '#fff1d1',
     colorWarningBorder: '#e3c06a',
-    colorText: '#17202e',
-    colorTextSecondary: '#4b5768',
-    colorBorder: '#c3cad4',
-    colorBorderSecondary: '#dde1e7',
-    colorBgLayout: '#eef0f3',
-    // The chosen line of a list: made from the ink it would be dark under dark words.
-    controlItemBgActive: '#e6e9ee',
-    controlItemBgActiveHover: '#dde1e7',
+    colorText: '#1a1d21',
+    colorTextSecondary: '#4f565f',
+    colorBorder: '#ced2d9',
+    colorBorderSecondary: '#e4e6ea',
+    colorBgLayout: '#fff',
     borderRadius: 6,
-    fontFamily: '"Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", sans-serif',
+    fontSize: 13.5,
+    // The smallest words stay readable: made from the size above they would be under 12.
+    fontSizeSM: 12.5,
+    fontFamily: '"Inter Variable", "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", sans-serif',
   },
 }

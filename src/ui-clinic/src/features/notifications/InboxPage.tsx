@@ -67,7 +67,7 @@ function Entry({ entry: e, onRead, reading }: { entry: InboxEntry; onRead: () =>
   return (
     <List.Item
       data-testid="inbox-entry"
-      style={{ background: unread ? '#f0f7ff' : undefined, paddingInline: 12 }}
+      style={{ background: unread ? 'var(--soft)' : undefined, paddingInline: 12 }}
       actions={unread
         ? [<Button key="read" size="small" loading={reading} onClick={onRead} aria-label={t('read.aria', { title: e.title })}>{t('read.button')}</Button>]
         : e.addressed === 'direct' ? [<Text key="read" type="secondary">{t('read.done')}</Text>] : []}
