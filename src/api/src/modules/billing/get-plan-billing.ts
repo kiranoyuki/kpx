@@ -37,10 +37,14 @@ import { describeWork, priceWork } from './price-work.js'
 
 export interface BillableItem {
   sessionId: string | null
+  /** Null when the whole service is billed at once. */
+  sessionNumber: number | null
   procedureId: string
   description: string
   /** Null when it cannot be priced yet; `problem` says why. */
   lineTotalVnd: number | null
+  /** A percentage, as an invoice's line stores it. */
+  vatRate: number | null
   /** The part of it that is VAT. */
   vatVnd: number | null
   amountVnd: number | null
@@ -66,9 +70,9 @@ function item(
   session: { id: string; number: number } | undefined,
 ): BillableItem {
   const priced = priceWork(tx, work, today)
-  const base = { sessionId: session?.id ?? null, procedureId: work.procedure_id }
+  const base = { sessionId: session?.id ?? null, sessionNumber: session?.number ?? null, procedureId: work.procedure_id }
   if (!priced.ok) {
-    return { ...base, description: describeWork(work, { toothCodes: null, surfaces: null }, session), lineTotalVnd: null, vatVnd: null, amountVnd: null, problem: priced.code }
+    return { ...base, description: describeWork(work, { toothCodes: null, surfaces: null }, session), lineTotalVnd: null, vatRate: null, vatVnd: null, amountVnd: null, problem: priced.code }
   }
   const charge: Charge | undefined =
     session === undefined
@@ -76,11 +80,11 @@ function item(
       : sessionCharge(priced.unitPriceVnd, priced.quantity, work.planned_sessions, session.number)
   const description = describeWork(work, priced, session)
   if (charge === undefined) {
-    return { ...base, description, lineTotalVnd: null, vatVnd: null, amountVnd: null, problem: 'LINE_SESSION_BEYOND_PLAN' }
+    return { ...base, description, lineTotalVnd: null, vatRate: null, vatVnd: null, amountVnd: null, problem: 'LINE_SESSION_BEYOND_PLAN' }
   }
   const lineTotalVnd = multiply(charge.unitPriceVnd, charge.quantity)
   const vatVnd = lineVat(lineTotalVnd, 0, priced.vatBasisPoints, true)
-  return { ...base, description, lineTotalVnd, vatVnd, amountVnd: lineCharge({ lineTotalVnd, discountVnd: 0, vatVnd, vatIncluded: true }), problem: null }
+  return { ...base, description, lineTotalVnd, vatRate: priced.vatRate, vatVnd, amountVnd: lineCharge({ lineTotalVnd, discountVnd: 0, vatVnd, vatIncluded: true }), problem: null }
 }
 
 /** What the plan could be billed for now: agreed work when it is paid up front, else each finished session. */

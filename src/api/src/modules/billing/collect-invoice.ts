@@ -23,6 +23,7 @@ import { once } from '../../platform/idempotency.js'
 import type { Clock } from '../../shared/clock.js'
 import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
+import type { Instant } from '../../shared/time.js'
 import { getInvoice, linesOf } from './billing.repository.js'
 import { depositUse, heldDepositsOf, lineFunded } from './deposits.repository.js'
 import { applyDepositWithin } from './deposits.js'
@@ -63,44 +64,52 @@ export function collectInvoice({ input, tx, clock, ids, actingUserId }: CollectI
   const at = clock.now()
   const { idempotencyKey, ...request } = input
   return tx.write((t) =>
-    once(t, { command: 'collect-invoice', key: idempotencyKey, request, at }, () => {
-      const invoice = getInvoice(t, input.invoiceId)
-      if (invoice === undefined) throw notFound('NOT_FOUND')
-      if (!PAYABLE.has(invoice.status)) throw conflict('INVOICE_NOT_PAYABLE')
-      if (input.amountVnd > balanceDue(invoice.total, settlementFor(t, invoice.id))) {
-        throw unprocessable('PAYMENT_EXCEEDS_BALANCE', undefined, 'amountVnd')
-      }
-      const parts = spread(t, invoice.id, input.amountVnd)
-      if (input.method !== 'Deposit') {
-        return recordPaymentWithin(t, {
-          input: {
-            invoiceId: invoice.id, amountVnd: input.amountVnd, method: input.method, referenceNumber: input.referenceNumber,
-            notes: null, timing: 'PostChair', visitId: null, allocations: parts,
-          },
-          at, ids, actingUserId,
-        })
-      }
-
-      const held = heldDepositsOf(t, invoice.patient_id).map((d) => {
-        const use = depositUse(t, d.id)
-        return { id: d.id, left: depositRemaining({ amountVnd: d.amount_vnd, allocatedVnd: use.allocated, refundedVnd: use.refunded }) }
-      })
-      if (input.amountVnd > held.reduce((n, d) => n + d.left, 0)) {
-        throw unprocessable('DEPOSIT_ALLOCATION_EXCEEDS_BALANCE', undefined, 'amountVnd')
-      }
-      for (const part of parts) {
-        let need = part.amountVnd
-        for (const deposit of held) {
-          const amountVnd = Math.min(need, deposit.left)
-          if (amountVnd === 0) continue
-          applyDepositWithin(t, { input: { depositId: deposit.id, invoiceLineId: part.invoiceLineId, amountVnd, note: null }, at, ids, actingUserId })
-          deposit.left -= amountVnd
-          need -= amountVnd
-        }
-      }
-      const detail = getInvoiceDetail(t, invoice.id)
-      if (detail === undefined) throw notFound('NOT_FOUND')
-      return detail
-    }),
+    once(t, { command: 'collect-invoice', key: idempotencyKey, request, at }, () => collectWithin(t, { input: request, at, ids, actingUserId })),
   )
+}
+
+/** The same, inside the caller's write (`settle-work.ts`). */
+export function collectWithin(t: Tx, { input, at, ids, actingUserId }: {
+  input: Omit<CollectInvoiceDeps['input'], 'idempotencyKey'>
+  at: Instant
+  ids: Ids
+  actingUserId: string
+}): InvoiceDetail {
+  const invoice = getInvoice(t, input.invoiceId)
+  if (invoice === undefined) throw notFound('NOT_FOUND')
+  if (!PAYABLE.has(invoice.status)) throw conflict('INVOICE_NOT_PAYABLE')
+  if (input.amountVnd > balanceDue(invoice.total, settlementFor(t, invoice.id))) {
+    throw unprocessable('PAYMENT_EXCEEDS_BALANCE', undefined, 'amountVnd')
+  }
+  const parts = spread(t, invoice.id, input.amountVnd)
+  if (input.method !== 'Deposit') {
+    return recordPaymentWithin(t, {
+      input: {
+        invoiceId: invoice.id, amountVnd: input.amountVnd, method: input.method, referenceNumber: input.referenceNumber,
+        notes: null, timing: 'PostChair', visitId: null, allocations: parts,
+      },
+      at, ids, actingUserId,
+    })
+  }
+
+  const held = heldDepositsOf(t, invoice.patient_id).map((d) => {
+    const use = depositUse(t, d.id)
+    return { id: d.id, left: depositRemaining({ amountVnd: d.amount_vnd, allocatedVnd: use.allocated, refundedVnd: use.refunded }) }
+  })
+  if (input.amountVnd > held.reduce((n, d) => n + d.left, 0)) {
+    throw unprocessable('DEPOSIT_ALLOCATION_EXCEEDS_BALANCE', undefined, 'amountVnd')
+  }
+  for (const part of parts) {
+    let need = part.amountVnd
+    for (const deposit of held) {
+      const amountVnd = Math.min(need, deposit.left)
+      if (amountVnd === 0) continue
+      applyDepositWithin(t, { input: { depositId: deposit.id, invoiceLineId: part.invoiceLineId, amountVnd, note: null }, at, ids, actingUserId })
+      deposit.left -= amountVnd
+      need -= amountVnd
+    }
+  }
+  const detail = getInvoiceDetail(t, invoice.id)
+  if (detail === undefined) throw notFound('NOT_FOUND')
+  return detail
 }
