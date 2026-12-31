@@ -1,13 +1,14 @@
-/** The shell: the places the chosen role sees, how much is waiting in them, the role, and the way out. */
+/** The shell: the menu at the side, and along the top the language, the inbox, the role and the way out. */
 
 import { Button } from 'antd'
-import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { InboxBadge } from '../features/notifications/InboxBadge'
 import { HealthWidget } from '../features/system/HealthWidget'
 import { setSignedOut, useSignedOut } from '../shared/api/actingUser'
+import { Icon } from '../shared/components/Icon'
 import { LanguageSwitcher } from '../shared/components/LanguageSwitcher'
-import { useClinic } from '../shared/desk/api'
 import { EntryDialogs } from '../shared/desk/EntryDialog'
 import { leaving } from '../shared/desk/leaving'
 import { useT } from '../shared/i18n/messages'
@@ -15,25 +16,7 @@ import { patientSite } from '../shared/patientSite'
 import { RolePicker } from '../shared/role/RolePicker'
 import { canOpen, homeOf, useViewRole } from '../shared/role/viewRole'
 import { shellMessages } from './messages'
-
-interface Badges {
-  pendingRequests: number
-  lowStock: number
-  lateLabOrders: number
-}
-
-const NAV: ReadonlyArray<{ to: string; label: keyof typeof shellMessages.en; badge?: keyof Badges }> = [
-  { to: '/', label: 'nav.today' },
-  { to: '/plans', label: 'nav.plans' },
-  { to: '/patients', label: 'nav.patients' },
-  { to: '/calendar', label: 'nav.calendar', badge: 'pendingRequests' },
-  { to: '/labo', label: 'nav.labo', badge: 'lateLabOrders' },
-  { to: '/cashier', label: 'nav.cashier' },
-  { to: '/stock', label: 'nav.stock', badge: 'lowStock' },
-  { to: '/prices', label: 'nav.prices' },
-  { to: '/staff', label: 'nav.staff' },
-  { to: '/ledger', label: 'nav.ledger' },
-]
+import { SideMenu } from './SideMenu'
 
 export function AppLayout() {
   const t = useT(shellMessages)
@@ -41,12 +24,11 @@ export function AppLayout() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const signedOut = useSignedOut()
-  const badges = useClinic<Badges>(signedOut ? null : '/desk/badges').data
 
   if (signedOut) {
     return (
       <div className="k k-gate">
-        <div className="k-brand" style={{ padding: 0 }}>KPX<span>{t('clinic')}</span></div>
+        <div className="k-brand"><i><Icon name="tooth" /></i><div>KPX<span>{t('clinic')}</span></div></div>
         <h1>{t('gate')}</h1>
         <RolePicker label={t('gate.role')} size="large" />
         <Button type="primary" size="large" onClick={() => { void navigate(homeOf(role), { replace: true }); setSignedOut(false) }}>{t('gate.enter')}</Button>
@@ -58,25 +40,34 @@ export function AppLayout() {
   return (
     <EntryDialogs>
       <div className="k k-shell">
-        <aside className="k-side">
-          <div className="k-brand">KPX<span>{t('clinic')}</span></div>
-          <nav className="k-nav" aria-label={t('nav.label')}>
-            {NAV.filter(({ to }) => canOpen(role, to)).map(({ to, label, badge }) => {
-              const waiting = badge === undefined ? 0 : (badges?.[badge] ?? 0)
-              return <NavLink key={to} to={to} end={to === '/'}>{t(label)}{waiting > 0 && <b>{waiting}</b>}</NavLink>
-            })}
-          </nav>
-          <div className="k-me">
-            <RolePicker label={t('viewingAs')} />
-            {role === 'Manager' && <><a href={patientSite()} target="_blank" rel="noopener">{t('patientSite')}</a><InboxBadge /></>}
-            <button type="button" className="k-link" onClick={() => leaving(() => setSignedOut(true))}>{t('signOut')}</button>
-            <LanguageSwitcher />
-            <HealthWidget />
-          </div>
-        </aside>
-        <main className="k-main">{canOpen(role, pathname) ? <Outlet /> : <Navigate replace to={homeOf(role)} />}</main>
+        <SideMenu />
+        <div className="k-page">
+          <TopBar />
+          <main className="k-main">{canOpen(role, pathname) ? <Outlet /> : <Navigate replace to={homeOf(role)} />}</main>
+        </div>
       </div>
     </EntryDialogs>
+  )
+}
+
+function TopBar() {
+  const t = useT(shellMessages)
+  const role = useViewRole()
+  // On a phone the role, the language and the way out wait behind one button.
+  const [open, setOpen] = useState(false)
+  return (
+    <header className="k-bar">
+      <i className="k-logo" aria-hidden="true"><Icon name="tooth" /></i>
+      <HealthWidget />
+      {role === 'Manager' && <InboxBadge />}
+      <button type="button" className="k-iconbtn k-mebtn" aria-expanded={open} aria-label={t('account')} onClick={() => setOpen(!open)}><Icon name="account" /></button>
+      <div className={open ? 'k-me k-open' : 'k-me'}>
+        <LanguageSwitcher />
+        {role === 'Manager' && <a className="k-iconbtn" href={patientSite()} target="_blank" rel="noopener" title={t('patientSite')}><Icon name="site" /><span>{t('patientSite')}</span></a>}
+        <RolePicker label={t('viewingAs')} />
+        <button type="button" className="k-iconbtn" title={t('signOut')} onClick={() => leaving(() => setSignedOut(true))}><Icon name="leave" /><span>{t('signOut')}</span></button>
+      </div>
+    </header>
   )
 }
 

@@ -5,6 +5,7 @@
  * the older AntD pages are untouched; `theme.ts` gives them the same colours.
  */
 *, *::before, *::after { box-sizing: border-box; }
+html { scroll-padding-top: 64px; }
 :root {
   color-scheme: light;
   --bg: #fff; --paper: #fff; --sunk: #f5f6f8; --line: #e4e6ea; --line-2: #ced2d9;
@@ -13,6 +14,8 @@
   --bs: #1f55b5; --dd: #0a6f69; --lt: #8f5200; --tn: #872f70; --bn: #4a5568; --ql: #1a1d21;
   --bad: #b8281f; --bad-bg: #fdeae8; --warn: #825500; --warn-bg: #fff1d1; --good: #1a7443; --good-bg: #e4f5eb; --fix-bg: #e8f0fe;
   --r: 8px; --x: 14px;
+  /* The top bar, and on a phone the menu along the bottom: what sticks to the edge of the page stops there. */
+  --bar: 53px; --foot: 0px;
 }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "Inter Variable", "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", sans-serif; }
 .k h1, .k h2, .k h3, .k p { margin: 0; }
@@ -27,16 +30,33 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-dim { color: var(--ink-3); } .k-sub { color: var(--ink-2); font-size: 13px; } .k-bad { color: var(--bad); } .k-strike { text-decoration: line-through; color: var(--ink-3); }
 .k-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-.k-shell { display: grid; grid-template-columns: 212px minmax(0, 1fr); min-height: 100vh; }
-.k-side { background: var(--paper); border-right: 1px solid var(--line); padding: 18px 12px; display: flex; flex-direction: column; gap: 18px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
-.k-brand { padding: 0 10px; font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
-.k-brand span { display: block; font-size: 13px; font-weight: 400; color: var(--ink-3); letter-spacing: 0; }
-.k-nav { display: flex; flex-direction: column; gap: 2px; }
-.k-nav a { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; text-decoration: none; color: var(--ink-2); font-weight: 500; white-space: nowrap; }
-.k-nav a:hover { background: var(--sunk); color: var(--ink); }
-.k-nav a[aria-current] { background: var(--ac); color: #fff; }
-.k-nav b { font-weight: 600; font-size: 12px; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); text-align: center; }
-.k-me { margin-top: auto; padding: 12px 10px 0; border-top: 1px solid var(--line); font-size: 13px; display: grid; gap: 8px; justify-items: start; }
+.k-icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.k-shell { padding-left: 60px; min-height: 100vh; }
+.k-side { position: fixed; inset: 0 auto 0 0; z-index: 30; width: 60px; padding: 12px 10px; display: flex; flex-direction: column; gap: 12px; overflow: hidden auto; scrollbar-width: none; background: var(--deep); color: #fff; white-space: nowrap; transition: width .14s; }
+.k-brand { display: flex; align-items: center; gap: 12px; padding-left: 4px; font-weight: 700; font-size: 15px; line-height: 1.25; }
+.k-brand i, .k-logo { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: #fff; color: var(--deep); flex: none; } .k-brand span { display: block; font-size: 12.5px; font-weight: 400; color: var(--on-deep); }
+.k-side .k-brand > div, .k-nav a > span { opacity: 0; transition: opacity .14s; }
+.k-nav { display: flex; flex-direction: column; gap: 3px; }
+.k-nav a { position: relative; display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 10px; border-radius: 7px; text-decoration: none; color: var(--on-deep); font-weight: 550; flex: none; }
+.k-nav a:hover { background: rgb(255 255 255 / .1); color: #fff; }
+.k-nav a[aria-current] { background: #fff; color: var(--deep); }
+.k-nav .k-starts { margin-top: 17px; } .k-nav .k-starts::before { content: ''; position: absolute; inset: -10px 0 auto; height: 1px; background: rgb(255 255 255 / .18); }
+.k-nav b { position: absolute; left: 25px; top: 0; font-weight: 600; font-size: 12px; min-width: 18px; line-height: 18px; padding: 0 4px; border-radius: 9px; background: var(--warn-bg); color: var(--warn); text-align: center; }
+/* It lies over the page while it is open, so nothing on the page moves. It waits a moment, for a pointer that only passes. */
+@media (hover: hover) and (min-width: 761px) {
+  .k-side:is(:hover, :has(:focus-visible)):not(.k-chose) { width: 216px; box-shadow: 12px 0 30px -12px rgb(0 0 0 / .4); transition-delay: .09s; }
+  .k-side:is(:hover, :has(:focus-visible)):not(.k-chose) :is(.k-brand > div, .k-nav a > span) { opacity: 1; transition-delay: .09s; } .k-side:is(:hover, :has(:focus-visible)):not(.k-chose) .k-nav b { left: auto; right: 10px; top: 10px; }
+}
+.k-side :focus-visible { outline-color: #fff; outline-offset: -3px; } .k-nav a[aria-current]:focus-visible { outline-color: var(--ac); }
+.k-morebtn, .k-logo, .k-iconbtn.k-mebtn { display: none; }
+.k-page { min-width: 0; }
+.k-bar { position: sticky; top: 0; z-index: 20; height: var(--bar); padding: 0 20px; display: flex; align-items: center; justify-content: flex-end; gap: 6px; background: var(--paper); border-bottom: 1px solid var(--line); }
+.k-bar .health-widget { margin-right: auto; }
+.k-me { display: flex; align-items: center; gap: 6px; } .k-me .k-role { width: 168px; margin: 0 2px 0 8px; }
+.k-iconbtn { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 7px; background: none; color: var(--ink-2); cursor: pointer; } .k-iconbtn:hover { background: var(--sunk); color: var(--ink); }
+.k-iconbtn .ant-badge { color: inherit; display: grid; }
+/* Their names are for the pointer's hint and for screen readers; on a phone they are written out. */
+.k-bar .k-iconbtn > span:not(.ant-badge), .k-bar .k-role > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .k-main { padding: 16px 20px 56px; min-width: 0; max-width: 1480px; width: 100%; }
 .k-head { display: flex; flex-wrap: wrap; gap: 12px 20px; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
 .k-head > div:first-child { min-width: 0; }
@@ -191,7 +211,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-condlist button { display: flex; width: 100%; gap: 8px; align-items: center; text-align: left; border: 0; background: none; color: inherit; font: inherit; border-radius: 6px; padding: 4px 6px; min-height: 30px; cursor: pointer; break-inside: avoid; } .k-condlist button:hover { background: var(--sunk); } .k-condlist button[aria-pressed=true] { background: var(--ac); color: #fff; } .k-condlist .k-badge { min-width: 28px; flex: none; }
 .k-armed { min-height: 104px; padding: 12px var(--x); border-bottom: 1px solid var(--line); display: grid; gap: 8px; align-content: center; } .k-armed b { font-size: 15px; } .k .k-armed h3 { font-size: 18px; } .k-armed.k-one { min-height: 124px; }
 .k-examlines { border-top: 1px solid var(--line); } .k-examlines > .k-row { padding: 12px var(--x); justify-content: space-between; }
-.k-examfoot { position: sticky; bottom: 0; z-index: 1; background: var(--paper); border-top: 1px solid var(--line); padding: 12px var(--x); border-radius: 0 0 var(--r) var(--r); display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.k-examfoot { position: sticky; bottom: var(--foot); z-index: 1; background: var(--paper); border-top: 1px solid var(--line); padding: 12px var(--x); border-radius: 0 0 var(--r) var(--r); display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
 .k table.k-lines th, .k table.k-lines td { padding: 6px 10px; vertical-align: middle; } .k table.k-lines :is(th, td):first-child { padding-left: var(--x); } .k table.k-lines :is(th, td):last-child { padding-right: var(--x); }
 /* Every tooth marked, one under the other: its picture, then a row for each condition. */
 .k table.k-marked td { border-top-color: var(--line); } .k table.k-marked tbody + tbody { border-top: 1px solid var(--line-2); } .k table.k-marked tr > td:first-child:not(.k-pic) { padding-left: 10px; }
@@ -226,18 +246,37 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 
 .k-role { width: 100%; display: grid; gap: 5px; } .k-role > span { font-size: 12px; color: var(--ink-3); }
 .k-role > div { display: flex; align-items: center; gap: 8px; } .k-role .ant-select { flex: 1; min-width: 0; }
-.k-gate { max-width: 440px; margin: 12vh auto 0; padding: 0 20px; display: grid; gap: 18px; }
+.k-gate { max-width: 440px; margin: 12vh auto 0; padding: 0 20px; display: grid; gap: 18px; } .k-gate .k-brand { padding: 0; } .k-gate .k-brand i { background: var(--deep); color: #fff; } .k-gate .k-brand span { color: var(--ink-3); }
 .k-big { font-size: 18px; font-weight: 600; }
 
+/* A tablet has no pointer to open the menu with: the names stand under the icons. */
+@media (hover: none) and (min-width: 761px) {
+  .k-shell { padding-left: 84px; } .k-side { width: 84px; padding-inline: 6px; }
+  .k-side .k-brand { justify-content: center; padding: 0; } .k-side .k-brand > div { display: none; }
+  .k-nav a { flex-direction: column; justify-content: center; gap: 3px; height: 54px; padding: 0 2px; } .k-nav a > span { opacity: 1; font-size: 11.5px; line-height: 1.15; white-space: normal; text-align: center; }
+  .k-nav b { left: 44px; top: 2px; }
+}
+/* A phone: the menu along the bottom, and everything else about the person behind one button. */
+@media (max-width: 760px) {
+  :root { --foot: calc(57px + env(safe-area-inset-bottom)); }
+  .k-shell { padding: 0 0 var(--foot); }
+  .k-side { inset: auto 0 0; width: auto; padding: 0; overflow: visible; background: none; } .k-side .k-brand { display: none; }
+  .k-side.k-more { inset: 0; background: rgb(10 35 35 / .45); justify-content: flex-end; }
+  .k-nav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; padding: 0 4px env(safe-area-inset-bottom); background: var(--paper); border-top: 1px solid var(--line); }
+  .k-nav a, .k-nav .k-morebtn { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 56px; margin: 0; padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 12px; font-weight: 550; cursor: pointer; }
+  .k-nav a > span { opacity: 1; } .k-nav :is(a:hover, a[aria-current], .k-here) { background: none; color: var(--ac); }
+  .k-nav b { left: calc(50% + 5px); top: 3px; } .k-morebtn b:empty { min-width: 9px; height: 9px; top: 8px; background: var(--warn); }
+  .k-nav .k-starts { margin: 0; } .k-nav .k-starts::before, .k-nav .k-behind { display: none; }
+  .k-more .k-nav { grid-auto-flow: row; grid-template-columns: repeat(5, minmax(0, 1fr)); border-radius: 14px 14px 0 0; padding-top: 6px; }
+  .k-more .k-nav .k-behind { display: flex; grid-column: 1 / -1; order: -1; flex-direction: row; justify-content: flex-start; gap: 14px; height: 46px; padding: 0 16px; font-size: 14.5px; } .k-more .k-nav .k-behind b { position: static; }
+  .k-side :focus-visible { outline-color: var(--ac); }
+  .k-bar { padding: 0 14px; } .k-logo { display: grid; margin-right: auto; background: var(--deep); color: #fff; } .k-bar .health-widget { order: -1; } .k-logo + .health-widget { margin: 0 auto 0 0; }
+  .k-iconbtn.k-mebtn { display: grid; } .k-mebtn[aria-expanded=true] { background: var(--soft); color: var(--ac); }
+  .k-me { display: none; } .k-me.k-open { display: grid; gap: 12px; position: absolute; top: calc(100% + 1px); right: 0; left: 0; padding: 16px 14px; background: var(--paper); border-bottom: 1px solid var(--line-2); box-shadow: 0 16px 30px -14px rgb(0 0 0 / .3); justify-items: start; }
+  .k-me .k-role { order: -1; width: 100%; margin: 0; } .k-bar .k-role > span, .k-bar .k-me .k-iconbtn > span { position: static; width: auto; height: auto; clip-path: none; } .k-me .k-iconbtn { display: flex; gap: 10px; width: auto; padding: 0 8px 0 0; text-decoration: none; }
+}
 @media (max-width: 1120px) { .k-split { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 900px) {
-  .k-shell { display: block; }
-  .k-side { position: static; height: auto; padding: 12px 16px 8px; gap: 10px; border-right: 0; border-bottom: 1px solid var(--line); }
-  .k-brand { padding: 0; } .k-brand span { display: inline; margin-left: 8px; }
-  .k-nav { flex-direction: row; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 6px; }
-  .k-me .k-role { width: 240px; }
-  .k-me { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
-  .k-main { padding: 18px 16px 56px; }
   .k-patient > .k-tabs { flex-wrap: nowrap; padding-right: 40px; mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
   .k-board, .k-halves { grid-template-columns: minmax(0, 1fr); }
   .k-exam { grid-template-columns: minmax(0, 1fr); } .k-exam .k-conds { border-right: 0; border-bottom: 1px solid var(--line); } .k-condlist { height: 210px; }
@@ -308,22 +347,21 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-totals.ant-descriptions .ant-descriptions-view > table { table-layout: auto; }
 
 /* Bảng giá: groups beside the prices, and what is typed kept in sight until it is saved. */
-.k-prices { display: flex; flex-direction: column; min-height: calc(100vh - 72px); }
+.k-prices { display: flex; flex-direction: column; min-height: calc(100vh - var(--bar) - 72px); }
 .k-pricegrid { display: grid; grid-template-columns: 212px minmax(0, 1fr); gap: 16px; align-items: start; flex: 1; }
-.k-pricegrid .k-svcgroups { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; } .k-pricegrid .k-svcgroups button { padding: 6px 9px; } .k-pricegrid .k-svcgroups button > span { min-width: 0; overflow-wrap: anywhere; } .k-pricegrid .k-svcgroups hr { border: 0; border-top: 1px solid var(--line-2); margin: 5px 9px; } .k-pricegrid .k-svcgroups [aria-pressed=true] small { color: #d3ebe8; } .k-pricegrid .k-svcgroups .k-plus { justify-content: flex-start; color: var(--ink-2); font-weight: 550; }
+.k-pricegrid .k-svcgroups { position: sticky; top: calc(var(--bar) + 12px); max-height: calc(100vh - var(--bar) - 24px); overflow-y: auto; } .k-pricegrid .k-svcgroups button { padding: 6px 9px; } .k-pricegrid .k-svcgroups button > span { min-width: 0; overflow-wrap: anywhere; } .k-pricegrid .k-svcgroups hr { border: 0; border-top: 1px solid var(--line-2); margin: 5px 9px; } .k-pricegrid .k-svcgroups [aria-pressed=true] small { color: #d3ebe8; } .k-pricegrid .k-svcgroups .k-plus { justify-content: flex-start; color: var(--ink-2); font-weight: 550; }
 .k-prices .k-whoshow { max-width: 100%; overflow-x: auto; }
 .k-pricetable { table-layout: fixed; } .k-pricetable th:nth-child(2) { width: 112px; } .k-pricetable th:nth-child(3) { width: 178px; } .k-pricetable th:nth-child(4) { width: 112px; } .k-pricetable th:nth-child(5) { width: 84px; } .k-pricetable td:last-child .k-link { display: block; margin-left: auto; line-height: 1.65; }
-.k .k-pricetable thead th { position: sticky; top: 0; z-index: 2; background: var(--paper); box-shadow: 0 1px 0 var(--line); } .k .k-pricetable thead th:first-child { border-radius: var(--r) 0 0; } .k .k-pricetable thead th:last-child { border-radius: 0 var(--r) 0 0; }
+.k .k-pricetable thead th { position: sticky; top: var(--bar); z-index: 2; background: var(--paper); box-shadow: 0 1px 0 var(--line); } .k .k-pricetable thead th:first-child { border-radius: var(--r) 0 0; } .k .k-pricetable thead th:last-child { border-radius: 0 var(--r) 0 0; }
 .k .k-pricetable :is(th, td) { padding-inline: 8px; } .k .k-pricetable :is(th, td):first-child { padding-left: var(--x); } .k .k-pricetable :is(th, td):last-child { padding-right: var(--x); }
 .k .k-pricetable td { padding-block: 8px; overflow-wrap: anywhere; } .k .k-pricetable td:not(:nth-child(3)) { padding-top: 13px; }
 .k .k-pricetable .k-pricegroup th { background: var(--sunk); color: var(--ink); font-weight: 650; border-top: 1px solid var(--line); padding-block: 8px; }
-.k-price { width: 100%; min-height: 32px; scroll-margin: 64px 0 96px; font: inherit; font-variant-numeric: tabular-nums; text-align: right; color: inherit; background: var(--paper); border: 1px solid var(--line-2); border-radius: 6px; padding: 4px 11px; } .k-price::placeholder { color: var(--ink-3); } .k-price:hover { border-color: var(--ink-3); } .k-price:disabled { background: var(--sunk); color: var(--ink-3); } .k-price:disabled::placeholder { color: transparent; } .k-fresh td { background: var(--good-bg); } .k-typed .k-price { border-color: var(--bs); background: var(--fix-bg); font-weight: 600; }
+.k-price { width: 100%; min-height: 32px; scroll-margin: 110px 0 96px; font: inherit; font-variant-numeric: tabular-nums; text-align: right; color: inherit; background: var(--paper); border: 1px solid var(--line-2); border-radius: 6px; padding: 4px 11px; } .k-price::placeholder { color: var(--ink-3); } .k-price:hover { border-color: var(--ink-3); } .k-price:disabled { background: var(--sunk); color: var(--ink-3); } .k-price:disabled::placeholder { color: transparent; } .k-fresh td { background: var(--good-bg); } .k-typed .k-price { border-color: var(--bs); background: var(--fix-bg); font-weight: 600; }
 .k-hint { font-size: 12px; color: var(--ink-3); margin-top: 3px; font-variant-numeric: tabular-nums; } .k-hint.k-ask { color: var(--warn); font-weight: 600; } .k-dialog .k-hint { display: block; }
-.k-savebar { position: sticky; bottom: 0; z-index: 5; margin: 20px -20px -56px; padding: 12px 20px; background: var(--paper); border-top: 1px solid var(--line-2); box-shadow: 0 -8px 22px -14px rgb(23 32 46 / .35); display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; } .k-savebar > b { margin-right: auto; } .k-savebar label { display: flex; gap: 8px; align-items: center; white-space: nowrap; color: var(--ink-2); }
+.k-savebar { position: sticky; bottom: var(--foot); z-index: 5; margin: 20px -20px -56px; padding: 12px 20px; background: var(--paper); border-top: 1px solid var(--line-2); box-shadow: 0 -8px 22px -14px rgb(23 32 46 / .35); display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; } .k-savebar > b { margin-right: auto; } .k-savebar label { display: flex; gap: 8px; align-items: center; white-space: nowrap; color: var(--ink-2); }
 .k-pricelog { border: 1px solid var(--line); border-radius: var(--r); } .k-pricelog > li { display: grid; grid-template-columns: 118px minmax(0, 1fr) auto; gap: 2px 14px; align-items: baseline; padding: 10px 14px; } .k-pricelog small { display: block; font-size: 13px; color: var(--ink-3); } .k-pricelog .k-link { font-size: 13px; }
 @media (max-width: 900px) {
   .k-pricegrid { grid-template-columns: minmax(0, 1fr); } .k-pricegrid .k-svcgroups { position: static; display: flex; flex-wrap: nowrap; overflow-x: auto; } .k-pricegrid .k-svcgroups button { white-space: nowrap; flex: none; } .k-pricegrid .k-svcgroups hr { display: none; }
-  .k-savebar { margin: 16px -16px -56px; padding: 12px 16px; }
 }
 @media (max-width: 720px) {
   .k .k-pricetable, .k .k-pricetable tbody { display: block; } .k .k-pricetable thead { display: none; } .k .k-pricetable .k-pricegroup, .k .k-pricetable .k-pricegroup th { display: block; }
@@ -366,3 +404,5 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
   .k .k-labcosts, .k-labcosts :is(tbody, tr) { display: block; } .k-labcosts thead { display: none; } .k .k-labcosts tr.k-opens { border-top: 1px solid var(--line); display: grid; gap: 4px; padding: 10px var(--x); } .k .k-labcosts tr.k-opens > td { display: block; border: 0; padding: 0 0 0 32px !important; text-align: left; } .k .k-labcosts td[data-label]::before { content: attr(data-label) ': '; color: var(--ink-3); font-weight: 400; } .k-labcosts .k-arrow { left: -8px; top: -6px; } .k .k-labcosts tr.k-opens:hover > td { background: none; }
   .k .k-labcosts .k-under > td { display: block; } .k .k-labcosts .k-labtotal { display: flex; justify-content: space-between; border-top: 1px solid var(--line); } .k .k-labtotal td { border: 0; }
 }
+/* Last, so that they hold over the edges set above. */
+@media (max-width: 760px) { .k-main { padding: 14px 14px 40px; } .k-savebar { margin: 16px -14px -40px; padding: 12px 14px; } }
