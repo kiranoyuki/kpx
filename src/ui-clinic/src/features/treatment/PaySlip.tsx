@@ -108,6 +108,7 @@ function Slip({ personId, patient, plans }: { personId: string; patient: Patient
   const settle = async (what: 'pay' | 'bill') => {
     setSaving(what)
     setProblem(null)
+    setSettled(null)
     try {
       const answer = await send<Settled>(`/patients/${personId}/settlements`, {
         bills: bills.map((u) => ({ planId: u.planId, totalVnd: u.amountVnd })),
@@ -157,6 +158,8 @@ function Slip({ personId, patient, plans }: { personId: string; patient: Patient
           ))}
           {open.n > 0 && <li className="k-dim"><span>{t('open', { n: open.n })}</span>{open.vnd > 0 && <span className="k-num">{money(open.vnd)}</span>}</li>}
         </ul>
+        {/* Also when nothing is left to pay: that is what somebody else did, or this one with its answer lost. */}
+        {problem !== null && <Alert type="error" showIcon title={problem} style={{ margin: '12px 16px 0' }} />}
         {due === 0 && bills.length === 0 ? <p className="k-pad k-sub">{t(debts.length > 0 ? 'pick' : settled === null ? 'nothing' : 'allDone')}</p> : (
           <form className="k-pad k-stack" onSubmit={(e) => { e.preventDefault(); if (amount > 0 && amount <= most && saving === null) void settle('pay') }}>
             <div className="k-due"><span>{t('toPay')} <span className="k-sub">{t('withVat')}</span></span><b className="k-num" data-testid="due">{money(due)}</b></div>
@@ -175,7 +178,6 @@ function Slip({ personId, patient, plans }: { personId: string; patient: Patient
                 {amount > most ? <p className="k-sub k-bad" role="alert">{t('tooMuch')}</p> : amount < due && <p className="k-sub">{t('leaves', { amount: money(due - amount) })}</p>}
               </>
             )}
-            {problem !== null && <Alert type="error" showIcon title={problem} />}
             {due > 0 && <Button type="primary" htmlType="submit" className="k-take" block loading={saving === 'pay'} disabled={amount <= 0 || amount > most || saving === 'bill'}>{t('take', { amount: money(amount) })}</Button>}
             {bills.length > 0 && <p className="k-sub k-c">{due > 0 && <>{t('alongside')}<br /></>}<button type="button" className="k-link" disabled={saving !== null} onClick={() => void settle('bill')}>{t('only')}</button></p>}
           </form>
