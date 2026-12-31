@@ -562,6 +562,8 @@ export const CATALOGUE = {
   DISCOUNT_ALREADY_EXPIRED: { rule: null, en: 'the last day of the discount is already past', vi: 'ngày cuối áp dụng giảm giá đã qua' },
   /** `ck_attribution_changes_person` */
   ATTRIBUTION_UNCHANGED: { rule: null, en: 'that person is already on this entry', vi: 'dòng này đang ghi đúng người đó rồi' },
+  /** Compared without case, accents or spacing; a removed chair's name is free again */
+  CHAIR_NAME_TAKEN: { rule: null, en: 'there is already a chair with this name', vi: 'đã có ghế tên này' },
   CHAIR_OCCUPIED: { rule: null, en: 'someone is in that chair now', vi: 'ghế này đang có người' },
   PLAN_SPECIAL_JUSTIFICATION_REQUIRED: { rule: null, en: 'a special procedure needs a clinical justification', vi: 'thủ thuật đặc biệt cần có căn cứ lâm sàng' },
   /** `ck_plan_dates` */

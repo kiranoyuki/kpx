@@ -371,10 +371,6 @@ export function rosterOn(tx: Tx, date: string, weekday: number): ScheduleRow[] {
   )
 }
 
-export function chairs(tx: Tx): Array<{ id: string; code: string; status: string }> {
-  return tx.all<{ id: string; code: string; status: string }>(tx.qb.selectFrom('chair').select(['id', 'code', 'status']).orderBy('display_order'))
-}
-
 export function lowStock(tx: Tx): Array<{ id: string; name: string; unit: string; on_hand: number; reorder_at: number }> {
   return tx.all<{ id: string; name: string; unit: string; on_hand: number; reorder_at: number }>(
     tx.qb.selectFrom('inventory_item').select(['id', 'name', 'unit', 'quantity_on_hand as on_hand', 'reorder_threshold as reorder_at'])

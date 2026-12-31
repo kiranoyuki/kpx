@@ -13,7 +13,8 @@ import type { Transactor } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import { clinicDateOf } from '../../shared/time.js'
 import { moment, type ClinicMoment } from './get-queue.js'
-import { listChairs, listReadinessBoard, type ReadinessBoardRow } from './visits.repository.js'
+import { chairsInUse } from '../scheduling/chairs.repository.js'
+import { listReadinessBoard, type ReadinessBoardRow } from './visits.repository.js'
 
 export interface ReadinessCheck {
   id: string
@@ -88,6 +89,6 @@ export function getReadinessBoard(tx: Transactor, clock: Clock, date: string | n
     date: day,
     today,
     appointments: listReadinessBoard(t, day).map(toEntry),
-    chairs: listChairs(t),
+    chairs: chairsInUse(t).map(({ id, code }) => ({ id, code })),
   }))
 }

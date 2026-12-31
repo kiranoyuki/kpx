@@ -9,7 +9,8 @@ import type { Transactor } from '@kpx/db'
 
 import type { Clock } from '../../shared/clock.js'
 import { addDays, addMinutes, clinicDateOf, clinicTimeOf, toLocalTime, weekdayOf, type LocalDate } from '../../shared/time.js'
-import { appointmentsBetween, chairs, rosterOn } from './desk.repository.js'
+import { chairsInUse } from '../scheduling/chairs.repository.js'
+import { appointmentsBetween, rosterOn } from './desk.repository.js'
 
 export interface FreeSlotInput {
   /** `staff_profile.id` */
@@ -35,7 +36,7 @@ export function getFreeSlot(tx: Transactor, clock: Clock, input: FreeSlotInput):
   const today = clinicDateOf(now)
   const first = input.from === null || input.from < today ? today : input.from
   return tx.read((t) => {
-    const usable = chairs(t).filter((c) => c.status === 'Available')
+    const usable = chairsInUse(t).filter((c) => c.status === 'Available')
     for (let i = 0; i < DAYS_AHEAD; i += 1) {
       const date = addDays(first, i)
       const windows = rosterOn(t, date, weekdayOf(date)).filter((r) => r.doctor_id === input.doctorId)

@@ -10,7 +10,8 @@
 
 import type { Transactor } from '@kpx/db'
 
-import { listChairs, listStaffByRole } from './scheduling.repository.js'
+import { chairsInUse } from './chairs.repository.js'
+import { listStaffByRole } from './scheduling.repository.js'
 
 export interface ChairOption {
   id: string
@@ -39,7 +40,7 @@ function isBookable(employmentStatus: string): boolean {
 
 export function getSchedulingOptions(tx: Transactor): SchedulingOptions {
   return tx.read((t) => ({
-    chairs: listChairs(t).map((chair) => ({
+    chairs: chairsInUse(t).map((chair) => ({
       id: chair.id,
       code: chair.code,
       status: chair.status,

@@ -372,12 +372,6 @@ export function listQueueReadiness(tx: Tx): QueueReadinessRow[] {
   )
 }
 
-export function listChairs(tx: Tx): Array<{ id: string; code: string }> {
-  return tx.all<{ id: string; code: string }>(
-    tx.qb.selectFrom('chair').select(['id', 'code']).orderBy('display_order'),
-  )
-}
-
 // ---- Handover to the chair (slice S8.3) -------------------------------------
 
 export interface HandoverRow {
@@ -425,10 +419,6 @@ export interface ChairEntryRow {
 
 export function setVisitChair(tx: Tx, visitId: string, chairId: string): void {
   tx.run(tx.qb.updateTable('visit').set({ chair_id: chairId }).where('id', '=', visitId))
-}
-
-export function chairExists(tx: Tx, id: string): boolean {
-  return tx.get<{ id: string }>(tx.qb.selectFrom('chair').select('id').where('id', '=', id)) !== undefined
 }
 
 /** The visit sitting in this chair right now. */

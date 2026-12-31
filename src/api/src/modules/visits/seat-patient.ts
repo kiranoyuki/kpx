@@ -10,6 +10,7 @@
  * |------|--------------------------------|--------------|
  * | —    | `VISIT_NOT_WAITING`            | the patient is already in the chair or past it |
  * | 94   | `VISIT_NEW_ISSUE_NOT_ASSESSED` | a new issue still waits for its assessment |
+ * | 1    | `CHAIR_NOT_AVAILABLE`          | the chair is under repair, or removed |
  * | —    | `CHAIR_OCCUPIED`               | someone else is in that chair now |
  *
  * Rules 92 and 93 hold by construction: the chair is recorded Ready and the
@@ -21,12 +22,12 @@ import type { Transactor } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import { conflict, notFound, unprocessable } from '../../shared/errors/AppError.js'
 import type { Ids } from '../../shared/ids.js'
+import { getChair } from '../scheduling/scheduling.repository.js'
 import { chairEntryRefusal } from './domain/chair-entry.js'
 import { BEFORE_CHAIR } from './send-to-chair.js'
 import {
   acceptHandoverRow,
   chairEntryFactsOf,
-  chairExists,
   getAppointmentForVisit,
   getReadinessOfAppointment,
   getVisit,
@@ -68,7 +69,9 @@ export function seatPatient({ input, tx, clock, ids, staffId }: SeatPatientDeps)
 
     const chairId = input.chairId ?? visit.chair_id
     if (chairId === null) throw unprocessable('REQUIRED_FIELD_MISSING', undefined, 'chairId')
-    if (!chairExists(t, chairId)) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'chairId')
+    const chair = getChair(t, chairId)
+    if (chair === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'chairId')
+    if (chair.status !== 'Available') throw conflict('CHAIR_NOT_AVAILABLE', undefined, 'chairId')
     if (visitInChair(t, chairId) !== undefined) throw conflict('CHAIR_OCCUPIED', undefined, 'chairId')
 
     const at = clock.now()
