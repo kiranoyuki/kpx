@@ -137,7 +137,7 @@ test('the patient page lists the record and opens it on its own tab, with a plan
   await page.getByRole('link', { name: 'Open record' }).click()
   await expect(page).toHaveURL(new RegExp(`/patients/${personId}/record$`))
   await expect(tooth(page, '36')).toBeVisible()
-  await expect(page.getByTestId('record-row').getByRole('button', { name: /Composite xoang I Nhỏ/ })).toBeVisible()
+  await expect(page.getByTestId('record-row').getByRole('button', { name: 'Add a service', exact: true })).toBeVisible()
 
   // With one it is the same tab, and what is added goes into that plan.
   await runningPlan(page, personId)
@@ -145,7 +145,8 @@ test('the patient page lists the record and opens it on its own tab, with a plan
   await page.getByRole('link', { name: '36', exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`/patients/${personId}/record/36$`))
   await expect(page.getByRole('heading', { name: 'Tooth 36', exact: true })).toBeVisible()
-  await expect(page.getByTestId('record-row').getByRole('button', { name: /Composite xoang I Nhỏ/ })).toBeVisible()
+  await page.getByTestId('record-row').getByRole('button', { name: 'Add a service', exact: true }).click()
+  await expect(page.getByTestId('find-service').getByRole('button', { name: /Composite xoang I Nhỏ/ }).first()).toBeVisible()
 })
 
 test('the first service makes the plan, and the next ones join it', async ({ page }) => {

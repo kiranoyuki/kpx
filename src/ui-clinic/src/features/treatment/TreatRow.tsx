@@ -17,11 +17,9 @@ import { ItemCheck } from '../planning/ItemCheck'
 import { planMessages } from '../planning/messages'
 import { isLive } from '../planning/openPlan'
 import { ItemFacts } from '../planning/PlanItems'
-import type { Service } from '../planning/suggest'
 import type { usePlanForms } from '../planning/usePlanForms'
 import { DoneForm } from './DoneForm'
 import { treatMessages } from './messages'
-import { Offer } from './Offers'
 import { isOpenWork, type TreatRow, type Work } from './rows'
 import { payMessages } from './payMessages'
 import type { Panel } from './TreatList'
@@ -34,6 +32,8 @@ export interface RowTools {
   paid: ReadonlyMap<string, 'Paid' | 'Owed'>
   panel: Panel
   setPanel: (panel: Panel) => void
+  /** The row whose list of services is open. */
+  finding: string | null
   /** What is being saved: a row, a service, or `all`. */
   busy: string | null
   severalPlans: boolean
@@ -41,9 +41,6 @@ export interface RowTools {
   onTooth: (toothCode: string) => void
   find: (key: string) => void
   finder: (row: TreatRow) => ReactNode
-  /** The two services to offer first. */
-  best: (row: TreatRow) => Service[]
-  add: (service: Service, row: TreatRow) => void
   agree: (works: readonly Work[], what: string) => void
   askDelete: (work: Work) => Promise<void>
   drop: (work: Work, reason: string, doneBy: string) => void
@@ -59,9 +56,8 @@ export function Row({ row, tools }: { row: TreatRow; tools: RowTools }) {
   const t = useT(treatMessages)
   const r = useT(recordMessages)
   const words = useFindingWords()
-  const { chart, panel, busy } = tools
+  const { chart, busy } = tools
   const [only] = row.teeth
-  const finding = panel?.kind === 'find' && panel.for === row.key
   const flag = (f: ChartFinding) => (f.status === 'EnteredInError' ? r('wrong') : isTreated(chart, f) ? r('resolved') : f.status === 'Monitoring' ? r('watching') : null)
   const here = row.findings.some(isCurrent)
   const open = row.works.some(isOpenWork)
@@ -82,12 +78,7 @@ export function Row({ row, tools }: { row: TreatRow; tools: RowTools }) {
       <div>{said}{row.waits && <span className="k-flag k-red">{r('unplanned')}</span>}</div>
       <div className="k-works">
         {row.works.map((w) => <OneWork key={w.item.id} row={row} work={w} tools={tools} />)}
-        {finding ? tools.finder(row) : (
-          <>
-            {row.waits && tools.best(row).map((s) => <Offer key={s.id} service={s} busy={busy !== null} onAdd={() => tools.add(s, row)} />)}
-            {here && !open && <div><button type="button" className="k-link" onClick={() => tools.find(row.key)}>{row.waits && tools.best(row).length > 0 ? t('another') : t('addOne')}</button></div>}
-          </>
-        )}
+        {tools.finding === row.key ? tools.finder(row) : here && !open && <Button icon={<span aria-hidden="true">+</span>} disabled={busy !== null} onClick={() => tools.find(row.key)}>{t('addOne')}</Button>}
       </div>
     </li>
   )
