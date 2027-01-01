@@ -109,11 +109,6 @@ CREATE TABLE service_category (
     warranty_days             INTEGER CHECK (warranty_days IS NULL OR warranty_days > 0),
     -- what this service leaves on the chart once completed
     resulting_condition_type  TEXT REFERENCES condition_type(code),
-    -- what it is usually for, in condition_type's words; the plan suggests by it
-    usual_work                TEXT CHECK (usual_work IS NULL OR usual_work IN (
-                                  'Filling','Cervical','Build','Endodontic','Extraction','Scaling','Curettage','Desensitise')),
-    -- the cavity a filling is for (xoang I to V)
-    cavity_class              TEXT CHECK (cavity_class IS NULL OR cavity_class IN ('I','II','III','IV','V')),
     -- the only teeth it makes sense on; NULL: any
     meant_for                 TEXT CHECK (meant_for IS NULL OR meant_for IN ('Milk','Wisdom','UpperWisdom','LowerWisdom')),
     is_active                 INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0,1)),

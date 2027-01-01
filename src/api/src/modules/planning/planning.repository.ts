@@ -412,8 +412,6 @@ export interface ServiceOptionRow {
   resulting_condition_type: string | null
   code: string | null
   service_group: string | null
-  usual_work: string | null
-  cavity_class: string | null
   meant_for: string | null
 }
 
@@ -422,7 +420,7 @@ export function listServices(tx: Tx): ServiceOptionRow[] {
     tx.qb
       .selectFrom('service_category')
       .select(['id', 'name', 'description', 'requires_material_choice', 'pricing_basis', 'is_special', 'tooth_scope', 'resulting_condition_type'])
-      .select(['code', 'service_group', 'usual_work', 'cavity_class', 'meant_for'])
+      .select(['code', 'service_group', 'meant_for'])
       .where('is_active', '=', 1)
       .orderBy('display_order', 'asc'),
   )

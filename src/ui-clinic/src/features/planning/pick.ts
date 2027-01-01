@@ -1,18 +1,15 @@
-/**
- * Adding items to a plan: what the chosen service, teeth and places come to.
- * What the record says is still open on those teeth is what the items are for.
- */
+/** Adding items to a plan: what the chosen service, teeth and places come to. */
 
 import { ON_TEETH } from '../../shared/desk/useItemWords'
 import type { ChartFinding } from '../clinical/api'
 import { byPlace, isUpper } from '../clinical/teeth'
-import { fits, hints, sameWork, type Service } from './suggest'
+import { fits, type Service } from './services'
 
 export type Role = 'Abutment' | 'Pontic'
 
 export interface Picked {
   teeth: readonly string[]
-  /** The part of the list on screen; null: what is suggested, if anything is. */
+  /** The group on screen; null: all of them. */
   group: string | null
   serviceId: string | null
   areas: readonly string[]
@@ -28,12 +25,12 @@ export const PLACES: Readonly<Record<string, readonly string[]>> = { Arch: JAW, 
 
 export const byTooth = (s: Service): boolean => ON_TEETH.includes(s.toothScope)
 
-/** Choosing a tooth again lets it go. A service that is not for these teeth gives way, and what is suggested for them comes up. */
-export function pickTooth(was: Picked, code: string, services: readonly Service[], open: readonly ChartFinding[]): Picked {
+/** Choosing a tooth again lets it go. A service that cannot be done on these teeth gives way; one for the whole mouth, as a scaling, is then for these. */
+export function pickTooth(was: Picked, code: string, services: readonly Service[]): Picked {
   const teeth = (was.teeth.includes(code) ? was.teeth.filter((x) => x !== code) : [...was.teeth, code]).map((toothCode) => ({ toothCode })).sort(byPlace).map((x) => x.toothCode)
   const service = services.find((s) => s.id === was.serviceId)
-  if (service !== undefined && byTooth(service) && teeth.every((x) => fits(service, x))) return { ...was, teeth }
-  return { ...NOTHING, teeth, group: hints(services, open, teeth).length > 0 ? null : was.group }
+  if (service !== undefined && (!byTooth(service) || teeth.every((x) => fits(service, x)))) return { ...was, teeth }
+  return { ...NOTHING, teeth, group: was.group }
 }
 
 /** A tooth that is not there is replaced by the bridge; the others carry it. */
@@ -49,34 +46,25 @@ export const inArea = (code: string, area: string): boolean => (area === 'Upper'
 
 export interface Line { area?: string; teeth: Array<{ toothCode: string; role?: Role; addressesConditionId?: string }> }
 
-/** What a service can put right; the rest is only noted, or already in the mouth. */
-const CURED = ['Care', 'Gone']
-
-/** The items to add, one entry each. `asked`: the condition the service was chosen beside. */
-export function linesOf(picked: Picked, service: Service | undefined, open: readonly ChartFinding[], gone: ReadonlySet<string>, asked?: ChartFinding): Line[] {
+/**
+ * The items to add, one entry each, for the teeth the doctor chose and no others.
+ * `asked`: the conditions they are for. Each goes with its own tooth; nothing else on a tooth is taken along.
+ */
+export function linesOf(picked: Picked, service: Service | undefined, asked: readonly ChartFinding[], gone: ReadonlySet<string>): Line[] {
   if (service === undefined) return []
-  const link = (f: ChartFinding | undefined) => (f === undefined ? {} : { addressesConditionId: f.id })
+  const link = (toothCode: string) => { const f = asked.find((x) => x.toothCode === toothCode); return f === undefined ? {} : { addressesConditionId: f.id } }
   if (byTooth(service)) {
-    const teeth = picked.teeth.map((toothCode) => {
-      const here = open.filter((f) => f.toothCode === toothCode)
-      // The condition it was chosen beside; else the one it suits; or the only one there, if the work changes the tooth. A film treats nothing.
-      const beside = asked !== undefined && asked.toothCode === toothCode && CURED.includes(asked.layer) && (service.resultingConditionType !== null || sameWork(service, asked)) ? asked : undefined
-      const treats = beside ?? here.find((f) => sameWork(service, f)) ?? (service.resultingConditionType !== null && here.length === 1 ? here[0] : undefined)
-      return { toothCode, ...link(treats), ...(service.toothScope === 'Bridge' ? { role: roleOf(picked, toothCode, gone) } : {}) }
-    })
+    const teeth = picked.teeth.map((toothCode) => ({ toothCode, ...link(toothCode), ...(service.toothScope === 'Bridge' ? { role: roleOf(picked, toothCode, gone) } : {}) }))
     return service.toothScope === 'SingleTooth' ? teeth.map((tooth) => ({ teeth: [tooth] })) : teeth.length === 0 ? [] : [{ teeth }]
   }
-  // One scaling is for every tooth it takes the tartar from.
-  const all = open.filter((f, i) => sameWork(service, f) && open.findIndex((x) => x.toothCode === f.toothCode && sameWork(service, x)) === i)
-  const on = (these: readonly ChartFinding[]) => these.map((f) => ({ toothCode: f.toothCode, ...link(f) }))
-  if (PLACES[service.toothScope] === undefined) return [{ teeth: on(all) }]
-  return picked.areas.map((area) => ({ area, teeth: on(all.filter((f) => inArea(f.toothCode, area))) }))
+  // One scaling is for every tooth chosen, or for the mouth when none is.
+  const on = (codes: readonly string[]) => codes.map((toothCode) => ({ toothCode, ...link(toothCode) }))
+  if (PLACES[service.toothScope] === undefined) return [{ teeth: on(picked.teeth) }]
+  return picked.areas.map((area) => ({ area, teeth: on(picked.teeth.filter((code) => inArea(code, area))) }))
 }
 
-/** What is open on the chosen teeth and stays open once these items are added, as the record will tell it (`itemsFor` in `teeth.ts`): a film treats nothing. */
-export function stillOpen(picked: Picked, service: Service, lines: readonly Line[], open: readonly ChartFinding[], asked?: ChartFinding): ChartFinding[] {
-  const needOf = (id: string) => (asked?.id === id ? asked : open.find((f) => f.id === id))?.usualWork
-  const treats = (f: ChartFinding) => lines.some((line) => line.teeth.some(({ toothCode, addressesConditionId: id }) => toothCode === f.toothCode
-    && (id === f.id || (f.surfaces === null && f.usualWork !== null && f.usualWork === service.usualWork && (id === undefined || needOf(id) === f.usualWork)) || (id === undefined && service.resultingConditionType !== null))))
-  return lines.length === 0 ? [] : open.filter((f) => picked.teeth.includes(f.toothCode) && !treats(f))
+/** What waits for a service on the chosen teeth and still does once these items are added. */
+export function stillOpen(picked: Picked, lines: readonly Line[], open: readonly ChartFinding[]): ChartFinding[] {
+  const treats = new Set(lines.flatMap((line) => line.teeth.map((x) => x.addressesConditionId)))
+  return lines.length === 0 ? [] : open.filter((f) => picked.teeth.includes(f.toothCode) && !treats.has(f.id))
 }

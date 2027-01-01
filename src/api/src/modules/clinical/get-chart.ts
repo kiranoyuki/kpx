@@ -55,8 +55,6 @@ export interface ChartFinding {
   conditionType: string
   conditionName: string
   layer: Layer
-  /** The kind of work it usually needs: the plan suggests services by it. */
-  usualWork: string | null
   status: string
   /** S1 to S4, on decay. */
   decayLevel: number | null
@@ -118,10 +116,6 @@ export interface ChartProcedure {
   area: string | null
   quantity: number
   toothScope: string
-  /** It changes the teeth it is done on: false for a film, a bracket, a scaling. */
-  leavesSomething: boolean
-  /** The kind of work it is, in the words of a condition's own. */
-  usualWork: string | null
   status: string
   plannedSessions: number
   /** A tooth can still be linked to it (`domain/tooth-links.ts`). */
@@ -185,7 +179,6 @@ export function getPatientChart(tx: Transactor, personId: string, recordId?: str
         conditionType: row.condition_type,
         conditionName: row.condition_name,
         layer: row.layer,
-        usualWork: row.usual_work,
         status: row.status,
         decayLevel: row.decay_level,
         grade: row.grade,
@@ -222,8 +215,6 @@ export function getPatientChart(tx: Transactor, personId: string, recordId?: str
         area: row.area,
         quantity: row.quantity,
         toothScope: row.tooth_scope,
-        leavesSomething: row.leaves !== null,
-        usualWork: row.usual_work,
         status: row.status,
         plannedSessions: row.planned_sessions,
         linkable: toothLinkRefusal(row.status, row.plan_status) === null,
@@ -278,8 +269,6 @@ export interface ClinicalOptions {
     layer: Layer
     bySurface: boolean
     drawing: string | null
-    /** The kind of work it usually needs; null for none. */
-    usualWork: string | null
     searchWords: string | null
     /** False: shown where it was recorded, no longer offered. */
     offered: boolean
@@ -310,7 +299,6 @@ export function getClinicalOptions(tx: Transactor): ClinicalOptions {
       layer: row.layer,
       bySurface: row.by_surface === 1,
       drawing: row.drawing,
-      usualWork: row.usual_work,
       searchWords: row.search_words,
       offered: row.is_active === 1,
     })),

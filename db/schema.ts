@@ -206,7 +206,6 @@ export interface ConditionType {
   layer: string;
   name_vi: string;
   search_words: string | null;
-  usual_work: string | null;
 }
 
 export interface ContactAttempt {
@@ -704,7 +703,6 @@ export interface ReceptionistPerformanceLog {
 export interface ServiceCategory {
   added_at: string | null;
   added_by: string | null;
-  cavity_class: string | null;
   code: string | null;
   description: string | null;
   display_order: Generated<number>;
@@ -720,7 +718,6 @@ export interface ServiceCategory {
   service_group: string | null;
   shown_to_patients: Generated<number>;
   tooth_scope: Generated<string>;
-  usual_work: string | null;
   vat_rate: Generated<number>;
   warranty_days: number | null;
 }

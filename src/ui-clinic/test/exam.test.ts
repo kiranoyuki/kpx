@@ -5,7 +5,7 @@ import { choicesOf } from '../src/features/clinical/conditions'
 import { changing, entriesOn, examRows, lineOf, openOn, press, pressAgain, put, tidy, withExam } from '../src/features/clinical/exam'
 
 const type = (value: string, over: Partial<ConditionType> = {}): ConditionType => ({
-  value, name: value, badge: value, group: 'Tooth', layer: 'Care', bySurface: false, drawing: null, usualWork: null, searchWords: null, offered: true, ...over,
+  value, name: value, badge: value, group: 'Tooth', layer: 'Care', bySurface: false, drawing: null, searchWords: null, offered: true, ...over,
 })
 const TYPES = [type('Mobility'), type('Caries', { name: 'Răng sâu', group: 'Surface', bySurface: true })]
 const choice = (key: string) => {
@@ -93,7 +93,7 @@ describe('the chart during an exam', () => {
 
   it('keeps what was treated, or marked as a mistake, apart from the new line', () => {
     const treated = chart({
-      procedures: [{ id: 'filling', planId: 'x', onRecord: true, planTitle: 'Plan', planStatus: 'Active', sequence: 1, service: 'Filling', serviceVi: null, material: null, area: null, quantity: 1, toothScope: 'SingleTooth', leavesSomething: true, usualWork: 'Filling', status: 'Completed', plannedSessions: 1, linkable: false, unlinkable: false, sessions: [], materials: [] }],
+      procedures: [{ id: 'filling', planId: 'x', onRecord: true, planTitle: 'Plan', planStatus: 'Active', sequence: 1, service: 'Filling', serviceVi: null, material: null, area: null, quantity: 1, toothScope: 'SingleTooth', status: 'Completed', plannedSessions: 1, linkable: false, unlinkable: false, sessions: [], materials: [] }],
       procedureTeeth: [{ id: 'l', procedureId: 'filling', toothCode: '17', surfaces: 'O', addressesConditionId: 'old', role: null, service: 'Filling', procedureStatus: 'Completed', planned: true }],
     })
     expect(withExam(treated, found, [back]).findings.map((f) => f.id)).toEqual(['old', '17-Caries'])

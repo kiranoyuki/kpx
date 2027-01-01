@@ -72,6 +72,13 @@ const withoutGroups = () => {
     DROP TABLE service_group;`)
   db.pragma('foreign_keys = ON')
 }
+const SUGGESTIONS = '2027-01-01-no-suggested-services'
+/** As it was while KPX kept what a condition needs and what a service is for. */
+const KINDS = "'Filling','Cervical','Build','Endodontic','Extraction','Scaling','Curettage','Desensitise'"
+const withSuggestions = (...tables: string[]) => {
+  for (const table of tables) db.exec(`ALTER TABLE ${table} ADD COLUMN usual_work TEXT CHECK (usual_work IS NULL OR usual_work IN (${KINDS}))`)
+  if (tables.includes('service_category')) db.exec("ALTER TABLE service_category ADD COLUMN cavity_class TEXT CHECK (cavity_class IS NULL OR cavity_class IN ('I','II','III','IV','V'))")
+}
 const contents = () => TABLES.map((table) => db.prepare(`SELECT * FROM ${table} ORDER BY id`).all())
 
 describe('2026-12-23-patient-decides', () => {
@@ -183,9 +190,10 @@ describe('2026-12-26-clinic-services', () => {
     db.pragma('foreign_keys = ON')
   }
 
-  it('ends, with the ones for the picker and the price list, as a fresh build is; every price, plan item and rule still has its own', () => {
+  it('ends, with those after it, as a fresh build is; every price, plan item and rule still has its own', () => {
     const fresh = [plainSchema(), rows()]
     before()
+    withSuggestions('condition_type')
     expect(plainSchema()).not.toEqual(fresh[0])
 
     const ran = upgrade(SERVICES)
@@ -193,6 +201,7 @@ describe('2026-12-26-clinic-services', () => {
     expect(upgrade('2026-12-26-service-picker').status).toBe(0)
     expect(upgrade(PRICE_LIST).status).toBe(0)
     expect(upgrade(GROUPS).status).toBe(0)
+    expect(upgrade(SUGGESTIONS).status).toBe(0)
     expect(plainSchema()).toEqual(fresh[0])
     expect(rows()).toEqual(fresh[1])
   })
@@ -466,5 +475,31 @@ describe('2026-12-30-lab-orders', () => {
     expect(upgrade(LABS)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
     expect([plainSchema(), corrections(), ledger()]).toEqual(was)
     expect(db.prepare('SELECT name FROM lab').pluck().all()).toEqual(['Labo An Phú'])
+  })
+})
+
+describe(SUGGESTIONS, () => {
+  const rows = () => ['condition_type', 'service_category', 'treatment_procedure', 'procedure_tooth', 'price_list'].map((table) => db.prepare(`SELECT * FROM ${table} ORDER BY 1`).all())
+
+  it('ends with the schema a fresh build has, and every condition, service, price and plan item as it was; run again it changes nothing', () => {
+    const fresh = [plainSchema(), rows()]
+    withSuggestions('condition_type', 'service_category')
+    db.exec("UPDATE condition_type SET usual_work = 'Filling' WHERE code = 'Caries'; UPDATE service_category SET usual_work = 'Filling', cavity_class = 'I' WHERE id = 'dv00065'")
+    expect(plainSchema()).not.toEqual(fresh[0])
+
+    const ran = upgrade(SUGGESTIONS)
+    expect([ran.status, ran.stderr]).toEqual([0, ''])
+    expect([plainSchema(), rows()]).toEqual(fresh)
+
+    expect(upgrade(SUGGESTIONS)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
+    expect([plainSchema(), rows()]).toEqual(fresh)
+  })
+
+  it('changes nothing when one of them cannot be taken out', () => {
+    withSuggestions('condition_type', 'service_category')
+    db.exec('CREATE INDEX held ON service_category(cavity_class)')
+    const was = [plainSchema(), rows()]
+    expect(upgrade(SUGGESTIONS)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
+    expect([plainSchema(), rows()]).toEqual(was)
   })
 })

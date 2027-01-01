@@ -756,7 +756,7 @@ The catalog of dental services/procedures the clinic offers.
 | requiredChairTypeId | UUID | FK → ChairType; **nullable — null means any chair will do**. Set it where the work genuinely needs the equipment: an implant needs the surgical position, a scale does not |
 | warrantyDays | int | nullable — the window within which failure is presumed worth investigating. **Advisory only**: it flags a claim as in or out of window, it never decides fault |
 | resultingConditionType | string | FK → ConditionType; nullable — the `ToothCondition` this service leaves behind when completed (FilledHere, Crown, Implant, Extracted …), so the chart updates itself rather than being re-drawn by hand. A Bridge leaves an abutment or a pontic, by each tooth's role |
-| usualWork, cavityClass, meantFor | enum | nullable — what it is usually for, in `ConditionType.usualWork`'s words; the cavity (I to V) a filling is for; the only teeth it makes sense on (milk, wisdom). The plan suggests by them, nothing is refused by them |
+| meantFor | enum | nullable — the only teeth it makes sense on (milk, wisdom). They come first in the list for such a tooth, nothing is refused by it. What a service is *for* is not kept: the doctor says so, for each patient |
 | isActive | bool | false: stopped. It cannot be chosen any more, and who has it keeps it |
 | displayOrder | int | the clinic's own order; a new one goes last |
 | shownToPatients | bool | whether patients can read about it and ask for it on their own site. A price alone does not put it there |

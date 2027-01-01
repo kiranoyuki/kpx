@@ -3,7 +3,7 @@
 import type { PlanPageData, StaffPerson } from '../../shared/desk/api'
 import type { ChartFinding } from '../clinical/api'
 import { byTooth, NOTHING, PLACES, type Picked } from '../planning/pick'
-import type { Service } from '../planning/suggest'
+import type { Service } from '../planning/services'
 
 export const pickedFor = (teeth: readonly string[], service: Service): Picked => ({ ...NOTHING, teeth, serviceId: service.id })
 

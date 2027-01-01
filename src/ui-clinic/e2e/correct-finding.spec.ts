@@ -102,8 +102,6 @@ test('a filling can still suit, or give way to another service', async ({ page }
   await expect(dialog(page)).toContainText('Add an item for tooth 16')
   const form = page.getByTestId('add-service')
   await expect(form).toContainText('Gãy răng')
-  await expect(form.getByRole('button', { name: /^Suggested/ })).toHaveAttribute('aria-pressed', 'true')
-  await expect(form.getByRole('group', { name: 'Service', exact: true }).getByRole('button').first()).toContainText('Phục hồi thân răng')
   await page.keyboard.press('Escape')
   await expect(dialog(page)).toBeHidden()
   await page.reload()

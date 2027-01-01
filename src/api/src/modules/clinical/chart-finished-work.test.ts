@@ -72,14 +72,13 @@ describe('finished work on the chart', () => {
     expect(trail).toEqual([{ action: 'Created', recorded_by: 'u-doc01' }, { action: 'Updated', recorded_by: 'u-doc01' }])
   })
 
-  it('an item that names no finding resolves the open problems on its tooth, not what is only watched or noted', () => {
+  it('an item the doctor planned for no finding treats none, and its result is still charted', () => {
     const { db, deps } = setup()
     chart(deps, {})
-    chart(deps, { conditionType: 'TiltedBuccal', surfaces: null })
     chart(deps, { conditionType: 'Sensitivity', surfaces: null, status: 'Monitoring' })
     finish(deps, item(deps, 'sc-03', { toothCode: '26', surfaces: 'MO' }))
 
-    expect(onTooth(db, '26')).toEqual(expect.arrayContaining([['Caries', 'O', 'Resolved'], ['Sensitivity', null, 'Monitoring'], ['TiltedBuccal', null, 'Active'], ['Filling', 'MO', 'Active']]))
+    expect(onTooth(db, '26')).toEqual(expect.arrayContaining([['Caries', 'O', 'Active'], ['Sensitivity', null, 'Monitoring'], ['Filling', 'MO', 'Active']]))
   })
 
   it('a filling planned for a loose tooth leaves the wear beside it open', () => {
@@ -142,22 +141,21 @@ describe('finished work on the chart', () => {
 })
 
 describe('treatedBy', () => {
-  const caries: CurrentFinding = { id: 'a', toothCode: '26', surfaces: 'O', conditionType: 'Caries', layer: 'Care', status: 'Active', usualWork: 'Filling' }
-  const on = (id: string, conditionType: string, usualWork: string | null): CurrentFinding => ({ ...caries, id, surfaces: null, conditionType, usualWork })
+  const on = (id: string, conditionType: string, layer: CurrentFinding['layer'] = 'Care'): CurrentFinding => ({ id, toothCode: '26', surfaces: null, conditionType, layer, status: 'Active' })
+  const [tartar, plaque, gap, filling] = [on('t', 'Calculus'), on('p', 'Plaque'), on('g', 'Missing', 'Gone'), on('f', 'FilledHere', 'Fixed')]
+  const treated = (addressesConditionId: string | null, { result = null, needed = [] }: { result?: Parameters<typeof treatedBy>[0]['result']; needed?: string[] } = {}) =>
+    treatedBy({ result, addressesConditionId, current: [tartar, plaque, gap, filling], stillNeeded: new Set(needed) }).map((f) => f.id)
 
-  it('a service that leaves nothing behind treats only the finding it names', () => {
-    const tooth = { result: null, usualWork: null, current: [caries], stillNeeded: new Set<string>() }
-    expect(treatedBy({ ...tooth, addressesConditionId: null })).toEqual([])
-    expect(treatedBy({ ...tooth, addressesConditionId: 'a' })).toEqual([caries])
+  it('takes the finding it was planned for, and nothing like it beside it', () => {
+    expect([treated('t'), treated('p'), treated(null)]).toEqual([['t'], ['p'], []])
   })
 
-  it('takes what needs the same kind of work along with the finding it names, and nothing else', () => {
-    const [tartar, plaque] = [on('t', 'Calculus', 'Scaling'), on('p', 'Plaque', 'Scaling')]
-    const current = [caries, tartar, plaque, { ...plaque, id: 'w', status: 'Monitoring' }]
-    expect(treatedBy({ result: null, usualWork: 'Scaling', addressesConditionId: 't', current, stillNeeded: new Set() })).toEqual([tartar, plaque])
-    // A second cavity on the tooth is not filled by the first one's filling.
-    expect(treatedBy({ result: null, usualWork: 'Filling', addressesConditionId: 'a', current: [caries, { ...caries, id: 'b', surfaces: 'B' }], stillNeeded: new Set() })).toEqual([caries])
-    // Another item is planned against the plaque, so that one treats it.
-    expect(treatedBy({ result: null, usualWork: 'Scaling', addressesConditionId: 't', current, stillNeeded: new Set(['p']) })).toEqual([tartar])
+  it('leaves it open while other work is still planned for it', () => {
+    expect(treated('t', { needed: ['t'] })).toEqual([])
+  })
+
+  it('what is already in the mouth stays, and a gap is over once something stands there', () => {
+    expect(treated('f', { result: { code: 'PorcelainCrown', layer: 'Fixed' } })).toEqual(['g'])
+    expect(treated(null, { result: { code: 'Extracted', layer: 'Gone' } })).toEqual(['t', 'p', 'g', 'f'])
   })
 })

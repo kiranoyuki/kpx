@@ -22,7 +22,7 @@ async function post<T = { id: string }>(page: Page, path: string, data: object):
   return (await answer.json()) as T
 }
 
-/** The whole form for adding a service, from a row of the patient's page: with one press only the usual is added. */
+/** The whole form for adding a service, from a row of the patient's page. */
 async function window(page: Page, row: Locator): Promise<void> {
   await row.getByRole('button', { name: /^(Another|Add a) service/ }).click()
   await row.getByRole('button', { name: 'Several teeth, sessions, or a note…' }).click()
@@ -65,13 +65,13 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
   await page.getByRole('link', { name: 'Clinical record 1' }).click()
   await tooth(page, '26').click()
 
-  // Into the plan without leaving the record: fillings for that cavity come first.
+  // Into the plan without leaving the record.
   const panel = page.locator('[data-tooth="26"]')
   await expect(panel.getByRole('button', { name: 'Add item' })).toHaveCount(0) // one button to one window
   await panel.getByRole('button', { name: 'Add to plan' }).click()
   await expect(dialog(page)).toContainText('Add an item for tooth 26')
   await expect(page.getByTestId('new-plan')).toHaveCount(0)
-  await expect(dialog(page).getByRole('button', { name: /^Suggested/ })).toHaveAttribute('aria-pressed', 'true')
+  await dialog(page).getByRole('searchbox', { name: 'Find a service' }).fill('dv00065')
   await dialog(page).getByRole('button', { name: /xoang II Lớn DV00065/ }).click()
   await save(page, 'Add to plan')
   await expect(page).toHaveURL(new RegExp(`/plans/${planId}/record/26$`))
@@ -163,7 +163,7 @@ test('the first service makes the plan, and the next ones join it', async ({ pag
   await expect(newPlan).toHaveCount(0)
 
   // Another tooth can join in the window; closing it saves nothing.
-  const row = (code: string) => page.getByTestId('record-row').filter({ has: page.getByRole('button', { name: code, exact: true }) })
+  const row = (code: string) => page.getByTestId('tooth-row').filter({ has: page.getByRole('button', { name: code, exact: true }) })
   await window(page, row('45'))
   await dialog(page).getByRole('combobox', { name: 'Tooth' }).click()
   await page.keyboard.type('46')
@@ -196,14 +196,14 @@ test('the first service makes the plan, and the next ones join it', async ({ pag
   await expect(row('45')).toContainText('Awaiting patient')
   await expect(row('45')).not.toContainText('Not in any plan')
 
-  // A film treats nothing: the window says the condition stays, and it does.
+  // A film for the crack: what it is for is the doctor's to say.
   await window(page, row('16'))
   await expect(plan).toHaveCount(0)
   await dialog(page).getByRole('button', { name: /^X-quang/ }).click()
   await dialog(page).getByRole('group', { name: 'Service', exact: true }).getByRole('button').first().click()
-  await expect(dialog(page)).toContainText('This service does not treat “')
   await save(page, 'Add to plan')
-  await expect(row('16').filter({ hasText: 'Nứt răng' })).toContainText('Not in any plan')
+  await expect(row('16').filter({ hasText: 'Nứt răng' })).toContainText('Chụp X quang chóp')
+  await expect(row('16')).not.toContainText('Not in any plan')
   expect(page.url()).toBe(url)
 
   const { plans } = (await (await page.request.get(`/api/clinic/patients/${personId}/plans`, { headers: AS })).json()) as { plans: unknown[] }

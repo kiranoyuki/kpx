@@ -274,9 +274,7 @@ export interface PlanningOptions {
     unitPriceVnd: number | null
     /** What it leaves on the tooth once done; null for nothing. */
     resultingConditionType: string | null
-    /** What it is usually for, in the words of a condition's own; then the cavity (I to V) and the only teeth. */
-    usualWork: string | null
-    cavityClass: string | null
+    /** The only teeth it makes sense on, such as milk teeth; null for any. */
     meantFor: string | null
   }>
 }

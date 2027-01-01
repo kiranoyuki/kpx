@@ -18,7 +18,7 @@ import { isCurrent } from '../clinical/teeth'
 import { planMessages } from './messages'
 import { byTooth, linesOf, PLACES, roleOf, stillOpen, type Picked } from './pick'
 import { ServicePicker } from './ServicePicker'
-import { hints, type Service } from './suggest'
+import type { Service } from './services'
 import type { NewItem } from './useAddBatch'
 
 interface ServiceFormProps {
@@ -27,8 +27,8 @@ interface ServiceFormProps {
   chart: PatientChart
   /** What the record says still waits for a service. */
   open: readonly ChartFinding[]
-  /** The condition it was asked for; of two on one tooth, the service is for this one. */
-  asked: ChartFinding | undefined
+  /** The conditions the doctor chose it for. */
+  asked: readonly ChartFinding[]
   groups: PlanningOptions['groups']
   services: readonly Service[]
   picked: Picked
@@ -60,11 +60,11 @@ export function ServiceForm({ plan, chart, open, asked, groups, services, picked
 
   const gone = new Set(chart.findings.filter((f) => isCurrent(f) && f.layer === 'Gone').map((f) => f.toothCode))
   const service = services.find((s) => s.id === picked.serviceId)
-  const lines = linesOf(picked, service, open, gone, asked)
+  const lines = linesOf(picked, service, asked, gone)
   const places = service === undefined ? undefined : PLACES[service.toothScope]
   const pieces = service?.toothScope === 'Quantity' ? quantity : 1
   const needsWhy = service?.isSpecial === true && (plan?.justification ?? null) === null
-  const left = service === undefined ? [] : stillOpen(picked, service, lines, open, asked)
+  const left = service === undefined ? [] : stillOpen(picked, lines, open)
 
   const doctors = people.filter((p) => p.role === 'Doctor' && (p.working || p.userId === plan?.doctorUserId)).map((p) => ({ value: p.userId, label: p.name }))
   const units = lines.length * pieces * (service?.pricingBasis === 'PerTooth' && service.toothScope !== 'SingleTooth' ? picked.teeth.length : 1)
@@ -83,7 +83,7 @@ export function ServiceForm({ plan, chart, open, asked, groups, services, picked
 
   return (
     <>
-      <ServicePicker groups={groups} services={services} suggested={hints(services, open, picked.teeth)} picked={picked} onPick={onPick} />
+      <ServicePicker groups={groups} services={services} picked={picked} onPick={onPick} />
       {service !== undefined && (
         <div className="k-chosen" data-testid="chosen-service">
           <b>{nameOf(service.name, service.nameVi)}</b>

@@ -4,7 +4,7 @@ import type { ConditionType } from '../src/features/clinical/api'
 import { choiceOf, choicesOf, searchChoices } from '../src/features/clinical/conditions'
 
 const type = (value: string, over: Partial<ConditionType> = {}): ConditionType => ({
-  value, name: value, badge: value, group: 'Tooth', layer: 'Care', bySurface: false, drawing: null, usualWork: null, searchWords: null, offered: true, ...over,
+  value, name: value, badge: value, group: 'Tooth', layer: 'Care', bySurface: false, drawing: null, searchWords: null, offered: true, ...over,
 })
 const TYPES = [type('Mobility'), type('Caries', { name: 'Răng sâu', group: 'Surface', bySurface: true }), type('Filling', { offered: false })]
 

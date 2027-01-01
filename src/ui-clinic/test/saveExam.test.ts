@@ -5,7 +5,7 @@ import { changing, lineOf } from '../src/features/clinical/exam'
 import { saveExam, saveRecord } from '../src/features/clinical/saveExam'
 import { ApiError } from '../src/shared/api/client'
 
-const type: ConditionType = { value: 'Mobility', name: 'Lung lay', badge: 'LL', group: 'Tooth', layer: 'Care', bySurface: false, drawing: null, usualWork: null, searchWords: null, offered: true }
+const type: ConditionType = { value: 'Mobility', name: 'Lung lay', badge: 'LL', group: 'Tooth', layer: 'Care', bySurface: false, drawing: null, searchWords: null, offered: true }
 const fresh = (code: string): ChartFinding => lineOf(`${code}-Mobility`, code, type)
 const onRecord: ChartFinding = { ...lineOf('f1', '16', type), note: 'Since May' }
 const chart: PatientChart = { personId: 'u', patientId: 'p', patientName: 'Ngọc', openVisit: null, record: null, records: [], away: null, findings: [onRecord], procedures: [], procedureTeeth: [] }

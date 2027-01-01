@@ -237,15 +237,13 @@ export interface PlanningOptions {
     code: string | null
     /** Which of the groups it is filed in. */
     group: string | null
-    /** What it is usually for (`condition_type.usual_work`), the cavity a filling is for, and the only teeth it suits. */
-    usualWork: string | null
-    cavityClass: string | null
+    /** The only teeth it makes sense on, such as milk teeth; null for any. */
     meantFor: string | null
     /** Whether it is added by choosing teeth, a jaw or a sextant, or a number (`service_category.tooth_scope`). */
     toothScope: string
     /** Today's unit price with no material chosen; null when none is in force. */
     unitPriceVnd: number | null
-    /** What it leaves on the tooth when done: the chart picks a service for a finding by it. */
+    /** What it leaves on the tooth when done. */
     resultingConditionType: string | null
   }>
   materials: Array<{ id: string; serviceCategoryId: string; name: string; unitPriceVnd: number | null }>
@@ -278,8 +276,6 @@ export function getPlanningOptions(tx: Transactor, clock: Clock): PlanningOption
       resultingConditionType: row.resulting_condition_type,
       code: row.code,
       group: row.service_group,
-      usualWork: row.usual_work,
-      cavityClass: row.cavity_class,
       meantFor: row.meant_for,
     })),
     materials: listMaterials(t).map((row) => ({

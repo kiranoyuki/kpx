@@ -30,7 +30,7 @@ import {
   latestVersionOf,
   openFindingOf,
   resolveFinding,
-  serviceOutcomeOf,
+  resultOf,
   teethOfProcedure,
 } from './clinical.repository.js'
 import { leftOn, treatedBy, type CurrentFinding } from './domain/finished-work.js'
@@ -44,7 +44,7 @@ export function chartFinishedWork(t: Tx, { procedureId, patientId, at, ids, acti
   ids: Ids
   actingUserId: string
 }): void {
-  const { leaves, usualWork } = serviceOutcomeOf(t, procedureId)
+  const leaves = resultOf(t, procedureId)
   // There is one: the plan this item is in was made in one.
   const recordId = recordInUseOrFirst(t, { patientId, actingUserId, at, ids })
   const stillNeeded = new Set(findingsStillNeedingWork(t, patientId).map((id) => onRecord(t, recordId, id)))
@@ -58,10 +58,10 @@ export function chartFinishedWork(t: Tx, { procedureId, patientId, at, ids, acti
     const left = leftOn(leaves, link.role)
     const result = left === null ? null : (getConditionType(t, left) ?? null)
     const current: CurrentFinding[] = currentFindingsOn(t, recordId, link.tooth_code).map((f) => ({
-      id: f.id, toothCode: f.tooth_code, surfaces: f.surfaces, conditionType: f.condition_type, layer: f.layer, status: f.status, usualWork: f.usual_work,
+      id: f.id, toothCode: f.tooth_code, surfaces: f.surfaces, conditionType: f.condition_type, layer: f.layer, status: f.status,
     }))
     const addressesConditionId = link.addresses_condition_id === null ? null : onRecord(t, recordId, link.addresses_condition_id)
-    const treated = treatedBy({ result, usualWork, addressesConditionId, current, stillNeeded })
+    const treated = treatedBy({ result, addressesConditionId, current, stillNeeded })
     for (const finding of treated) {
       resolveFinding(t, finding.id, at)
       log(finding.id, 'Updated', `Resolved ${describeFinding(finding)}: treated.`, { before: finding.status, after: 'Resolved' })
