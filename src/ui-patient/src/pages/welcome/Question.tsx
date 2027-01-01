@@ -2,7 +2,8 @@ import type { SurveyAnswer, SurveyQuestion } from '../../api'
 import { useSay } from './words'
 
 /** One question: its answers as buttons, and under "Có" what there is to tick and describe. */
-export function Question({ question: q, answer: a, missed, onChange }: { question: SurveyQuestion; answer: SurveyAnswer; missed: boolean; onChange: (next: SurveyAnswer) => void }) {
+/** `last`: what they said last time, when it is something else. */
+export function Question({ question: q, answer: a, last, missed, onChange }: { question: SurveyQuestion; answer: SurveyAnswer; last: string | null; missed: boolean; onChange: (next: SurveyAnswer) => void }) {
   const say = useSay()
   const title = `q-${q.id}`
   const written = q.choices.length === 0
@@ -12,7 +13,7 @@ export function Question({ question: q, answer: a, missed, onChange }: { questio
   return (
     <div className={`w-q${written || q.choices.length > 3 ? ' w-wide' : ''}`} id={q.id}>
       <span className="w-n">{q.number}</span>
-      <h3 id={title}>{q.text}{hint !== null && <small>{hint}</small>}</h3>
+      <h3 id={title}>{q.text}{hint !== null && <small>{hint}</small>}{last !== null && <small className="w-was">{say.lastTime(last)}</small>}</h3>
       {written ? (
         <textarea className="w-in" rows={3} maxLength={500} aria-labelledby={title} placeholder={say.mayBeEmpty} value={a.detail} onChange={(e) => onChange({ ...a, detail: e.target.value })} />
       ) : (

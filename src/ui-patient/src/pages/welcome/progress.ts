@@ -27,9 +27,21 @@ export const isNoted = (q: SurveyQuestion, answers: SurveyAnswers): boolean => {
   return a !== undefined && (isWritten(q) ? a.detail.trim() !== '' : a.choice !== null && q.notice.includes(a.choice))
 }
 
+const moreOf = (q: SurveyQuestion, a: SurveyAnswer): string =>
+  (isWritten(q) || a.choice === q.opensOn ? [...q.options.filter((o) => a.options.includes(o.value)).map((o) => o.label), a.detail.trim()] : []).filter((x) => x !== '').join(', ')
+const labelOf = (q: SurveyQuestion, a: SurveyAnswer): string => q.choices.find((c) => c.value === a.choice)?.label ?? ''
+
 /** The answer in words, without repeating a plain "Có". */
 export function wordsOf(q: SurveyQuestion, a: SurveyAnswer = EMPTY): string {
-  const more = isWritten(q) || a.choice === q.opensOn ? [...q.options.filter((o) => a.options.includes(o.value)).map((o) => o.label), a.detail.trim()].filter((x) => x !== '') : []
-  if (more.length > 0) return more.join(', ')
-  return a.choice === null || a.choice === 'Yes' || a.choice === 'No' ? '' : (q.choices.find((c) => c.value === a.choice)?.label ?? '')
+  const more = moreOf(q, a)
+  return more !== '' ? more : a.choice === 'Yes' || a.choice === 'No' ? '' : labelOf(q, a)
+}
+
+/** The whole answer: "Có: Penicillin". */
+export const saidOf = (q: SurveyQuestion, a: SurveyAnswer = EMPTY): string => [labelOf(q, a), moreOf(q, a)].filter((x) => x !== '').join(': ')
+
+/** What they said last time, where it is not what they say now; null where it is, or where they were not asked. */
+export function saidBefore(q: SurveyQuestion, now: SurveyAnswer | undefined, before: SurveyAnswers): string | null {
+  const last = before[q.id]
+  return last === undefined || saidOf(q, last) === saidOf(q, now) ? null : saidOf(q, last)
 }
