@@ -47,13 +47,13 @@ afterEach(() => {
 })
 
 describe('App', () => {
-  it('opens on Today with the ten places the manager works in', async () => {
+  it('opens on Today with the eleven places the manager works in', async () => {
     api()
     render(<App />)
 
     expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument()
     const links = screen.getByRole('navigation', { name: 'Main' }).querySelectorAll('a')
-    expect([...links].map((a) => a.getAttribute('href'))).toEqual(['/', '/plans', '/patients', '/calendar', '/labo', '/cashier', '/stock', '/prices', '/staff', '/ledger'])
+    expect([...links].map((a) => a.getAttribute('href'))).toEqual(['/', '/plans', '/patients', '/calendar', '/labo', '/cashier', '/stock', '/prices', '/staff', '/ledger', '/questions'])
     expect(await screen.findByText(/1\.500\.000 đ collected/)).toBeInTheDocument()
   })
 
@@ -90,7 +90,7 @@ describe('App', () => {
     await screen.findByRole('heading', { name: 'Today' })
     await pick('Doctor')
 
-    expect(places()).toEqual(['/patients', '/calendar', '/labo', '/ledger'])
+    expect(places()).toEqual(['/patients', '/calendar', '/labo', '/ledger', '/questions'])
     expect(window.location.pathname).toBe('/patients')
   })
 

@@ -15,6 +15,7 @@ import { CalendarPage } from '../features/scheduling/CalendarPage'
 import { CashierPage } from '../features/cashier/CashierPage'
 import { StockPage } from '../features/inventory/StockPage'
 import { PricesPage } from '../features/prices/PricesPage'
+import { QuestionsPage } from '../features/questions/QuestionsPage'
 import { StaffPage, StaffPersonPage } from '../features/staff/StaffPage'
 import { LedgerPage } from '../features/ledger/LedgerPage'
 import { AppointmentsPage } from '../features/scheduling/AppointmentsPage'
@@ -69,6 +70,7 @@ export function App() {
               <Route path="staff" element={behind('people', <StaffPage />)} />
               <Route path="staff/:staffId" element={behind('people', <StaffPersonPage />)} />
               <Route path="ledger" element={behind('ledger', <LedgerPage />)} />
+              <Route path="questions" element={behind('people', <QuestionsPage />)} />
               {/* The detailed pages behind those: linked from them, not in the navigation. */}
               <Route element={<OlderPage />}>
                 <Route path="appointments" element={behind('scheduling', <AppointmentsPage />)} />

@@ -12,7 +12,7 @@ export type ViewRole = (typeof VIEW_ROLES)[number]
 /** The places in the navigation each role sees; the manager sees them all. */
 const PLACES: Readonly<Record<Exclude<ViewRole, 'Manager'>, readonly string[]>> = {
   Receptionist: ['/', '/calendar', '/labo'],
-  Doctor: ['/patients', '/calendar', '/labo', '/ledger'],
+  Doctor: ['/patients', '/calendar', '/labo', '/ledger', '/questions'],
 }
 
 /** The detailed pages behind a place go with the place that links to them. */

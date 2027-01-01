@@ -28,4 +28,5 @@ export const NAV: readonly Place[] = [
   { to: '/prices', label: 'nav.prices', icon: 'tag' },
   { to: '/staff', label: 'nav.staff', icon: 'staff' },
   { to: '/ledger', label: 'nav.ledger', icon: 'book' },
+  { to: '/questions', label: 'nav.questions', icon: 'asks' },
 ]

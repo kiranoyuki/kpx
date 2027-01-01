@@ -324,7 +324,8 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
   .k-side.k-more { inset: 0; background: rgb(10 35 35 / .45); justify-content: flex-end; }
   .k-nav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; padding: 0 4px env(safe-area-inset-bottom); background: var(--paper); border-top: 1px solid var(--line); }
   .k-nav a, .k-nav .k-morebtn { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 56px; margin: 0; padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 12px; font-weight: 550; cursor: pointer; }
-  .k-nav a > span { opacity: 1; } .k-nav :is(a:hover, a[aria-current], .k-here) { background: none; color: var(--ac); }
+  /* A long name takes two lines; the icons stay in one row. */
+  .k-nav a, .k-nav .k-morebtn { justify-content: flex-start; padding-top: 7px; } .k-nav :is(a, .k-morebtn) > span { opacity: 1; white-space: normal; text-align: center; text-wrap: balance; line-height: 1.05; } .k-nav :is(a:hover, a[aria-current], .k-here) { background: none; color: var(--ac); }
   .k-nav b { left: calc(50% + 5px); top: 3px; } .k-morebtn b:empty { min-width: 9px; height: 9px; top: 8px; background: var(--warn); }
   .k-nav .k-starts { margin: 0; } .k-nav .k-starts::before, .k-nav .k-behind { display: none; }
   .k-more .k-nav { grid-auto-flow: row; grid-template-columns: repeat(5, minmax(0, 1fr)); border-radius: 14px 14px 0 0; padding-top: 6px; }
@@ -481,3 +482,11 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 }
 @media (max-width: 760px) { .k-chairs { display: none; } .k-card > .k-row > .ant-btn { flex: 1 0 auto; } }
 @media (max-width: 760px) { .k-days a { display: block; } .k-days a div { text-align: left; } }
+
+/* Câu hỏi tiền sử: the parts of the form beside the questions of one of them; the rest is as on Bảng giá. */
+.k-partlist { display: grid; gap: 1px; align-content: start; } .k-formpart { display: block; padding: 8px 9px 2px; color: var(--ink-3); } .k-partcut { margin: 12px var(--x); }
+.k-questions { list-style: none; margin: 0; padding: 0; } .k-questions li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 2px 12px; padding: 9px var(--x); align-items: center; overflow-wrap: anywhere; } .k-questions li + li { border-top: 1px solid var(--line); } .k-questions li > .k-num { color: var(--ink-3); align-self: start; } .k-questions .k-sub { gap: 3px 8px; margin-top: 2px; }
+.k-q-new { background: var(--good-bg); } .k-q-changed { background: var(--fix-bg); } .k-q-cut { color: var(--ink-3); }
+.k-questions .k-tag:not(.k-quiet) { border-color: transparent; background: var(--soft); color: var(--ac-2); }
+.k-updown { display: flex; } .k-updown button { border: 0; background: none; width: 30px; height: 30px; padding: 0; display: grid; place-items: center; border-radius: 6px; color: var(--ink-2); cursor: pointer; } .k-updown button:hover:enabled { background: var(--sunk); color: var(--ink); } .k-updown button:disabled { opacity: .25; cursor: default; }
+@media (max-width: 760px) { .k-questions li { grid-template-columns: 28px minmax(0, 1fr); } .k-questions li > .k-row { grid-column: 2; } }
