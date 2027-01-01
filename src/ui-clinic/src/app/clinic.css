@@ -165,6 +165,10 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-card + .k-card { margin-top: 9px; }
 .k-qr { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; } .k-qr > .k-stack { flex: 1 1 200px; gap: 10px; } .k-qr p { margin: 0; }
 .k-survey ul { list-style: none; margin: 6px 0 0; padding: 0; } .k-survey li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 72px; gap: 4px 14px; padding: 7px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; } .k-survey li b { font-weight: 600; }
+/* The form filled in again: what is different first, and every form there has been. */
+.k-changes { background: var(--soft); padding: 12px var(--x); border-bottom: 1px solid var(--line); } .k-changes ul { list-style: none; margin: 6px 0 0; padding: 0; } .k-changes li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 2px 14px; padding: 5px 0; overflow-wrap: anywhere; } .k-changes s { color: var(--ink-3); }
+.k-times { list-style: none; margin: 0; padding: 0; } .k-times li { display: grid; grid-template-columns: 96px minmax(0, 1fr) minmax(90px, auto) 40px; gap: 4px 14px; padding: 9px var(--x); align-items: baseline; } .k-times li + li { border-top: 1px solid var(--line); } .k-times .k-link { padding: 0; text-align: right; }
+@media (max-width: 760px) { .k-times li { grid-template-columns: minmax(0, 1fr) auto; } .k-changes li { grid-template-columns: minmax(0, 1fr); } }
 .k-survey-all { width: 100%; border-collapse: collapse; } .k-survey-all caption { text-align: left; font-weight: 600; padding-bottom: 6px; } .k-survey-all td { padding: 6px 8px 6px 0; border-top: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; } .k-survey li small { text-align: right; } .k-survey-all td:first-child { width: 40px; } .k-survey-all td:last-child { width: 34%; font-weight: 550; }
 .k-signature { display: block; width: min(100%, 360px); border: 1px solid var(--line); border-radius: 6px; background: #fff; margin-top: 4px; }
 .k-lane .k-none { border: 1px dashed var(--line-2); border-radius: var(--r); padding: 18px 14px; color: var(--ink-3); }

@@ -5,12 +5,14 @@ import { useQueryClient } from '@tanstack/react-query'
 
 import { send } from '../../shared/desk/api'
 import { useAsk } from '../../shared/desk/entry'
+import { fullDate } from '../../shared/desk/format'
 import { errorText } from '../../shared/forms/fieldErrors'
 import { useT } from '../../shared/i18n/messages'
 import { patientSite } from '../../shared/patientSite'
 import { surveyMessages } from './surveyMessages'
 
-export interface SurveyPerson { personId: string; patient: string }
+/** `since`: the day of the form they signed before, which the new one takes the place of. */
+export interface SurveyPerson { personId: string; patient: string; since?: string }
 
 export function useSurvey() {
   const t = useT(surveyMessages)
@@ -23,7 +25,8 @@ export function useSurvey() {
   const show = (who: SurveyPerson, code: string) => {
     const link = `${patientSite()}/welcome/${code}`
     ask({
-      title: t('title', { patient: who.patient }),
+      title: t(who.since === undefined ? 'title' : 'againTitle', { patient: who.patient }),
+      intro: who.since === undefined ? undefined : t('stillCounts', { date: fullDate(who.since) }),
       fields: [{
         kind: 'node',
         node: (

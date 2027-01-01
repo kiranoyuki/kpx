@@ -133,7 +133,7 @@ export interface VisitCard {
   patient: string
   allergies: string | null
   /** The form a new patient fills in; null when there is nothing to say about it. */
-  survey: { state: 'Missing' } | { state: 'Open'; answered: number; total: number } | { state: 'Signed'; time: string; note: string | null } | null
+  survey: { state: 'Missing' } | { state: 'Open'; answered: number; total: number; /** They have signed one before. */ again?: true } | { state: 'Signed'; time: string; note: string | null } | null
   reason: string
   arrivedDate: string
   arrivedTime: string
