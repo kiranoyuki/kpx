@@ -5,6 +5,36 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2027-01-01 — The doctor writes the questions of the health form
+
+**Was.** The 44 questions were the clinic's paper form, fixed in the program. Changing one word needed a new release.
+
+**Now.** The owner's ruling, on a mockup:
+
+- **A page "Câu hỏi tiền sử" for Bác sĩ and Quản lý.** They add, change, delete and move the questions, and the parts they
+  stand in. Each part is one page on the patient's phone.
+- **One list for every new patient.** Nobody picks questions for one person.
+- **It is about the questions, never about the answers.** A signed form keeps the questions it was signed with, and a form
+  that is already open on a phone keeps its own too.
+- **Nothing changes until "Áp dụng cho phiếu mới" is pressed.** A question to be deleted is only crossed out before that, and
+  the form can be tried on a phone first.
+
+Decided while building it, for the owner to change:
+
+- **A question can fill in "Dị ứng", "Thuốc đang dùng" or "Bệnh nền".** Deleting such a question asks first, because the red
+  allergy warning no longer comes from it. What it already put in a patient's record stays.
+- **A private question never fills in the record,** which everybody can read.
+- **Without an English text the patient reads the Vietnamese one.** What can be ticked and the names of the parts have no
+  English of their own when they are new or renamed (`REMAINING_WORK.md`).
+- **When two people change the list at the same time, the second is told so** and nothing is overwritten.
+- A part without questions is not kept once the list is applied. At least one question has to be left.
+
+**Consequences.** Each list that is applied is a row of `health_question_set`, never changed or deleted; the paper form stays
+version 1 in the program. A question's id is never used twice, so an old answer cannot become the answer to something else.
+Codes `HEALTH_QUESTIONS_CHANGED`, `HEALTH_QUESTIONS_NONE`, `HEALTH_QUESTION_UNKNOWN` and `HEALTH_QUESTION_NO_ITEMS`.
+
+---
+
 ## 2027-01-01 — The patient fills the health form in again, from last time's answers
 
 **Was.** A patient could only be given an empty form of 44 questions a second time, and there was no button for it. What the
