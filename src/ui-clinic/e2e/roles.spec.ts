@@ -62,13 +62,13 @@ test('the receptionist sees Today and Appointments, and opens a patient and thei
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
 })
 
-test('the doctor sees four places and no money on any of them', async ({ page }) => {
+test('the doctor sees five places and no money on any of them', async ({ page }) => {
   await page.goto('/cashier')
   await viewAs(page, 'Doctor')
   await expect(page.getByRole('heading', { name: 'Patients', level: 1 })).toBeVisible()
-  await expect(places(page)).toHaveText([/^Patients/, /^Appointments/, /^Lab/, /^Record book/])
+  await expect(places(page)).toHaveText([/^Patients/, /^Appointments/, /^Lab/, /^Record book/, /^Health questions/])
 
-  for (const path of ['/plans/tp-01', '/plans/tp-02', '/plans/tp-02/record', '/plans/tp-03', '/patients', '/patients/u-pat02', '/patients/u-pat03', '/calendar', '/labo', '/ledger']) {
+  for (const path of ['/plans/tp-01', '/plans/tp-02', '/plans/tp-02/record', '/plans/tp-03', '/patients', '/patients/u-pat02', '/patients/u-pat03', '/calendar', '/labo', '/ledger', '/questions']) {
     await page.goto(path)
     await expect(page.locator('.k-main h1')).toBeVisible()
     await page.waitForLoadState('networkidle')
