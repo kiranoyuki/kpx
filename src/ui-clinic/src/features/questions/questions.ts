@@ -35,6 +35,11 @@ export const startOf = (list: QuestionList): Design => ({
 })
 
 const plain = ({ id, text, short, textEn, kind, items, record, isPrivate }: DraftQuestion): DraftQuestion => ({ id, text, short, textEn, kind, items, record, isPrivate })
+/** In a part whose questions are in the order they had, none has moved. */
+function settled(pages: PagePart[], start: readonly PagePart[]): PagePart[] {
+  const order = (p: PagePart | undefined) => p?.questions.flatMap((q) => (q.id === null ? [] : [q.id])).join()
+  return pages.map((p) => (order(p) === order(start.find((s) => s.key === p.key)) ? { ...p, questions: p.questions.map((q) => ({ ...q, moved: undefined })) } : p))
+}
 /** Everything about a design but how it came to be so. */
 const shape = (d: Design): string => JSON.stringify(d.pages.map((p) => [p.key, p.title, p.cut, p.questions.map((q) => [plain(q), q.cut])]))
 
@@ -53,7 +58,7 @@ export function useDesign(list: QuestionList): { design: Design; change: (to: (p
     design: kept ?? start,
     change: (to) => {
       const now = waiting ?? start
-      const next = { ...now, pages: to(now.pages) }
+      const next = { ...now, pages: settled(to(now.pages), start.pages) }
       keep(now.version === list.version && shape(next) === shape(start) ? null : next)
     },
   }

@@ -96,13 +96,23 @@ describe('the questions new patients are asked', () => {
     expect(waiting()).toBeNull()
   })
 
+  it('one that is back where it was no longer counts, whatever else is waiting', async () => {
+    await show()
+    press('Delete: HIV/AIDS')
+    press('Down: Dị ứng thuốc')
+    expect(waiting()).toHaveTextContent('2 changes')
+    press('Up: Dị ứng thuốc')
+    expect(waiting()).toHaveTextContent('1 changes')
+    expect(row('Dị ứng thuốc?')).not.toHaveTextContent('Changed')
+  })
+
   it('a part can be added, renamed and deleted with what is in it', async () => {
     await show()
     fireEvent.click(screen.getAllByRole('button', { name: '+ Add a part' })[1]!)
     fireEvent.change(within(await dialog()).getByLabelText('Name of the part'), { target: { value: 'Niềng răng' } })
     fireEvent.click(within(await dialog()).getByRole('button', { name: 'Add' }))
     expect(await screen.findByRole('heading', { name: /Niềng răng/ })).toBeInTheDocument()
-    expect(screen.getByText(/This part has no questions/)).toBeInTheDocument()
+    expect(screen.getByText('This part has no questions. An empty part is not kept when the list is applied.')).toBeInTheDocument()
 
     part(/Thói quen/)
     press('Rename')

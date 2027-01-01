@@ -4,7 +4,7 @@ export const questionMessages = defineMessages({
   en: {
     title: 'Health questions', sub: 'New patients answer these. Each part is one page on their phone.', parts: 'Parts of the form', 'part.Medical': 'Medical history', 'part.Dental': 'Dental history',
     addPart: 'Add a part', addPartTo: 'Add a part to {part}', partName: 'Name of the part', partWhy: 'Each part is one page on the patient\'s phone.', add: 'Add', save: 'Save', rename: 'Rename', renameTitle: 'Rename the part',
-    count: '{n} questions', empty: 'This part has no questions. An empty part is not shown to patients.', partCut: 'This part will be deleted with its questions.', keepPart: 'Keep this part',
+    count: '{n} questions', empty: 'This part has no questions. An empty part is not kept when the list is applied.', partCut: 'This part will be deleted with its questions.', keepPart: 'Keep this part',
     cutPart: 'Delete the part', cutPartTitle: 'Delete the part “{title}”?', cutPartWhy: 'Its {n} questions will be deleted too.', cutPartFills: 'They fill in {fills} in the record. Patients will no longer be asked.',
     up: 'Up', down: 'Down', cut: 'Delete', keep: 'Keep', cutTitle: 'Delete “{short}”?', cutQuestion: 'Delete the question', keepIt: 'Keep it',
     cutFills: 'This question fills in {fills} in the record. New forms will not ask it any more, so the doctor has to write that in.', cutAllergy: 'This question fills in {fills} in the record. New forms will not ask it any more, and the red warning will not come from it.',
@@ -19,7 +19,7 @@ export const questionMessages = defineMessages({
   vi: {
     title: 'Câu hỏi tiền sử', sub: 'Bệnh nhân mới trả lời những câu này. Mỗi phần là một trang trên điện thoại.', parts: 'Các phần của phiếu', 'part.Medical': 'Tiền sử y khoa', 'part.Dental': 'Tiền sử nha khoa',
     addPart: 'Thêm phần', addPartTo: 'Thêm phần vào {part}', partName: 'Tên phần', partWhy: 'Mỗi phần là một trang trên điện thoại của bệnh nhân.', add: 'Thêm', save: 'Lưu', rename: 'Đổi tên phần', renameTitle: 'Đổi tên phần',
-    count: '{n} câu', empty: 'Phần này chưa có câu hỏi. Phần trống không hiện cho bệnh nhân.', partCut: 'Phần này sẽ bị xoá cùng các câu hỏi trong đó.', keepPart: 'Giữ lại phần này',
+    count: '{n} câu', empty: 'Phần này chưa có câu hỏi. Phần trống không được giữ lại khi áp dụng.', partCut: 'Phần này sẽ bị xoá cùng các câu hỏi trong đó.', keepPart: 'Giữ lại phần này',
     cutPart: 'Xoá phần', cutPartTitle: 'Xoá phần “{title}”?', cutPartWhy: '{n} câu hỏi trong phần này cũng bị xoá khỏi phiếu mới.', cutPartFills: 'Có câu điền {fills} vào hồ sơ. Những câu đó sẽ không còn được hỏi.',
     up: 'Lên', down: 'Xuống', cut: 'Xoá', keep: 'Giữ lại', cutTitle: 'Xoá câu “{short}”?', cutQuestion: 'Xoá câu hỏi', keepIt: 'Giữ lại',
     cutFills: 'Câu này điền {fills} vào hồ sơ. Xoá đi thì phiếu mới không hỏi câu này nữa, và bác sĩ phải tự ghi.', cutAllergy: 'Câu này điền {fills} vào hồ sơ. Xoá đi thì phiếu mới không hỏi câu này nữa, và cảnh báo đỏ không tự hiện từ câu này.',
