@@ -62,6 +62,29 @@ still counts for the whole tooth, until it is deleted and added again.
 
 ---
 
+## 2027-01-01 — A wage is set from the list of "Nhân sự"
+
+**Was.** The list showed only "Lương tạm tính", what this month comes to. What is agreed with someone, and the way to change
+it, were on that person's own page, so setting everyone's wage meant opening every page. A wage of 0 was refused.
+
+**Now.** The owner's ruling, on a mockup:
+
+- **A column "Mức lương"** holds what is agreed with each person, by the month or by the hour. Pressing it opens the same
+  "Đổi lương" window as on their page, with its first day and its reason.
+- **"Đặt lương" stands there while none is set.**
+- **0 is accepted,** so a wage can be taken away again. It counts as none set. "Lương tạm tính" is then commission and
+  adjustments only.
+
+Decided while building it, for the owner to change:
+
+- A wage that starts on a later day stands under the one in force, with that day.
+- Whoever has left keeps their wage in the list, and it cannot be changed there, as on their page.
+
+**Consequences.** No change to the tables. Each change is still a row of its own, and a month whose pay is approved does not
+change.
+
+---
+
 ## 2026-12-31 — No service stands on a tooth before one is chosen
 
 **Was.** On "Điều trị", a tooth without a service showed the two services that suit it best, with their prices, and one press

@@ -8,7 +8,7 @@ import { deskMessages } from '../../shared/desk/messages'
 import { errorText } from '../../shared/forms/fieldErrors'
 import { useT } from '../../shared/i18n/messages'
 import { staffMessages } from './messages'
-import { oddLength, sameNumber, stretchesOf, type OnePerson, type StaffEntry } from './staff'
+import { hasWage, oddLength, sameNumber, stretchesOf, type OnePerson, type StaffEntry } from './staff'
 import { WeekHours } from './WeekHours'
 
 const ROLES = ['Doctor', 'Assistant', 'Receptionist', 'Accountant'] as const
@@ -81,13 +81,13 @@ export function useStaffForms() {
     })
   }
   const wage = (s: OnePerson) => {
-    const now = s.wages.find((w) => w.state === 'Now')
+    const now = hasWage(s) ? s.wages.find((w) => w.state === 'Now') : undefined
     const from = s.wageOpenFrom > todayHere() ? s.wageOpenFrom : todayHere()
     ask({
-      title: `${t(s.wages.length > 0 ? 'changeWage' : 'setWage')}: ${s.fullName}`, ok: t('save'), done: t('wageSaved'),
+      title: `${t(now === undefined ? 'setWage' : 'changeWage')}: ${s.fullName}`, ok: t('save'), done: t('wageSaved'),
       intro: [now && t('wageNow', { rate: money(now.rateVnd), per: t(`unit.${now.type}`).toLowerCase(), from: fullDate(now.from) }), s.wageOpenFrom > s.joinDate && t('wageOpen', { from: fullDate(s.wageOpenFrom) })].filter(Boolean).join(' '),
       fields: (v) => [
-        { kind: 'money', name: 'rateVnd', label: t('wage'), half: true, value: now?.rateVnd }, per(now?.type ?? 'Monthly'),
+        { kind: 'money', name: 'rateVnd', label: t('wage'), half: true, value: now?.rateVnd }, per(s.wage?.type ?? 'Monthly'),
         { kind: 'date', name: 'from', label: t('wageFrom'), half: true, value: from, from: s.wageOpenFrom },
         // Payroll pays a month whole, by the wage in force on its last day.
         v['type'] === 'Monthly' && text(v['from'])?.endsWith('-01') === false && { kind: 'node', node: <p className="k-sub" style={{ margin: '0 0 14px' }}>{t('wholeMonth', { m: monthYear(String(v['from'])) })}</p> },
@@ -96,6 +96,9 @@ export function useStaffForms() {
       submit: (v) => send(`/staff/${s.id}/wage`, v),
     })
   }
+
+  /** From the list, which does not have all of someone's details. */
+  const byId = (id: string, open: (s: OnePerson) => void) => { read<OnePerson>(`/desk/staff/${id}`).then(open, (error: unknown) => void message.error(errorText(error))) }
 
   return {
     edit,
@@ -107,8 +110,8 @@ export function useStaffForms() {
       fields: [{ kind: 'own', name: 'hours', value: JSON.stringify(s.hours), control: <WeekHours /> }],
       submit: (v) => send(`/staff/${s.id}/hours`, { hours: stretchesOf(v['hours']) }),
     }),
-    /** From the list, which does not have all of someone's details. */
-    editById: (id: string) => { read<OnePerson>(`/desk/staff/${id}`).then(edit, (error: unknown) => void message.error(errorText(error))) },
+    editById: (id: string) => byId(id, edit),
+    wageById: (id: string) => byId(id, wage),
     shift: (s: StaffEntry) => ask({
       title: `${t('shift')}: ${s.fullName}`, ok: t('save'), done: t('shiftSaved'),
       fields: [{ kind: 'date', name: 'date', value: todayHere() }, { kind: 'time', name: 'clockIn', label: t('from'), half: true, value: '08:00' }, { kind: 'time', name: 'clockOut', label: t('until'), half: true, value: '17:00' }],
