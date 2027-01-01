@@ -210,7 +210,16 @@ describe('the tab for the medical history', () => {
   it('asks for the first form in one place', async () => {
     tab({ state: { state: 'Missing' }, signed: null, forms: [] })
     expect(await screen.findByText('This patient has not filled in the form')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Change the questions' })).toHaveAttribute('href', '/questions')
     fireEvent.click(screen.getByRole('button', { name: 'Health form' }))
     expect(await link()).toBeInTheDocument()
+  })
+
+  it('reception is not offered to change the questions', async () => {
+    setViewRole('Receptionist')
+    tab({ state: { state: 'Missing' }, signed: null, forms: [] })
+    expect(await screen.findByText('This patient has not filled in the form')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Change the questions' })).toBeNull()
+    setViewRole('Manager')
   })
 })

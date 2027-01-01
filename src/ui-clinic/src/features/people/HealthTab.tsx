@@ -2,10 +2,13 @@
 
 import { Button } from 'antd'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { fullDate } from '../../shared/desk/format'
 import { Sheet, Waiting } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
+import { canOpen, useViewRole } from '../../shared/role/viewRole'
+import { questionMessages } from '../questions/messages'
 import { HealthSheet } from './HealthSheet'
 import { usePatientSurvey, type FormTime } from './survey'
 import { SurveyLine } from './SurveyLine'
@@ -32,12 +35,16 @@ export function HealthTab({ personId, patient }: { personId: string; patient: st
 
 function NoForm({ personId, patient, state }: { personId: string; patient: string; state: Parameters<typeof SurveyLine>[0]['visit']['survey'] }) {
   const t = useT(surveyMessages)
+  const q = useT(questionMessages)
   const survey = useSurvey()
+  const designs = canOpen(useViewRole(), '/questions')
   return (
     <Sheet title={t('form')}>
       <div className="k-pad k-stack" data-testid="no-form">
         <div><h3>{t('none')}</h3><p className="k-sub">{t('noneWhy')}</p></div>
-        {state?.state === 'Open' ? <SurveyLine visit={{ personId, patient, survey: state }} /> : <div><Button type="primary" onClick={() => void survey.open({ personId, patient })}>{t('open')}</Button></div>}
+        {state?.state === 'Open' ? <SurveyLine visit={{ personId, patient, survey: state }} /> : (
+          <div className="k-row"><Button type="primary" onClick={() => void survey.open({ personId, patient })}>{t('open')}</Button>{designs && <Link className="k-btn" to="/questions">{q('change')}</Link>}</div>
+        )}
       </div>
     </Sheet>
   )
