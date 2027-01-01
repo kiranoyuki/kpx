@@ -34,8 +34,8 @@ function NoForm({ personId, patient, state }: { personId: string; patient: strin
   const t = useT(surveyMessages)
   const survey = useSurvey()
   return (
-    <Sheet title={t('form')} pad>
-      <div className="k-stack" data-testid="no-form">
+    <Sheet title={t('form')}>
+      <div className="k-pad k-stack" data-testid="no-form">
         <div><h3>{t('none')}</h3><p className="k-sub">{t('noneWhy')}</p></div>
         {state?.state === 'Open' ? <SurveyLine visit={{ personId, patient, survey: state }} /> : <div><Button type="primary" onClick={() => void survey.open({ personId, patient })}>{t('open')}</Button></div>}
       </div>
