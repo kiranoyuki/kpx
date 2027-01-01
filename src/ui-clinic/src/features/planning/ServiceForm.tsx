@@ -14,9 +14,10 @@ import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
 import type { ChartFinding, PatientChart } from '../clinical/api'
-import { isCurrent } from '../clinical/teeth'
+import { isCurrent, nowOf } from '../clinical/teeth'
+import { ForWhat } from './ForWhat'
 import { planMessages } from './messages'
-import { byTooth, linesOf, PLACES, roleOf, stillOpen, type Picked } from './pick'
+import { byTooth, choicesOf, linesOf, PLACES, roleOf, type Picked } from './pick'
 import { ServicePicker } from './ServicePicker'
 import type { Service } from './services'
 import type { NewItem } from './useAddBatch'
@@ -27,8 +28,9 @@ interface ServiceFormProps {
   chart: PatientChart
   /** What the record says still waits for a service. */
   open: readonly ChartFinding[]
-  /** The conditions the doctor chose it for. */
-  asked: readonly ChartFinding[]
+  /** The conditions the doctor says it is for, by their ids. */
+  asked: readonly string[]
+  onAsk: (ids: string[]) => void
   groups: PlanningOptions['groups']
   services: readonly Service[]
   picked: Picked
@@ -44,7 +46,7 @@ interface ServiceFormProps {
   children?: ReactNode
 }
 
-export function ServiceForm({ plan, chart, open, asked, groups, services, picked, onPick, onAdd, saving, problem, onClose, loading = false, needs = false, children }: ServiceFormProps) {
+export function ServiceForm({ plan, chart, open, asked: askedIds, onAsk, groups, services, picked, onPick, onAdd, saving, problem, onClose, loading = false, needs = false, children }: ServiceFormProps) {
   const t = useT(planMessages)
   const d = useT(deskMessages)
   const nameOf = useServiceName()
@@ -60,11 +62,13 @@ export function ServiceForm({ plan, chart, open, asked, groups, services, picked
 
   const gone = new Set(chart.findings.filter((f) => isCurrent(f) && f.layer === 'Gone').map((f) => f.toothCode))
   const service = services.find((s) => s.id === picked.serviceId)
+  const current = chart.findings.filter(isCurrent)
+  // One corrected while this is open is asked for as it stands now.
+  const asked = askedIds.flatMap((id) => nowOf(chart, id) ?? []).filter(isCurrent)
   const lines = linesOf(picked, service, asked, gone)
   const places = service === undefined ? undefined : PLACES[service.toothScope]
   const pieces = service?.toothScope === 'Quantity' ? quantity : 1
   const needsWhy = service?.isSpecial === true && (plan?.justification ?? null) === null
-  const left = service === undefined ? [] : stillOpen(picked, lines, open)
 
   const doctors = people.filter((p) => p.role === 'Doctor' && (p.working || p.userId === plan?.doctorUserId)).map((p) => ({ value: p.userId, label: p.name }))
   const units = lines.length * pieces * (service?.pricingBasis === 'PerTooth' && service.toothScope !== 'SingleTooth' ? picked.teeth.length : 1)
@@ -87,7 +91,7 @@ export function ServiceForm({ plan, chart, open, asked, groups, services, picked
       {service !== undefined && (
         <div className="k-chosen" data-testid="chosen-service">
           <b>{nameOf(service.name, service.nameVi)}</b>
-          {left.length > 0 && <div className="k-sub">{t('stillOpen', { what: [...new Set(left.map((f) => `“${f.conditionName}”`))].join(', ') })}</div>}
+          <ForWhat choices={choicesOf(picked, service, current, open, asked)} asked={asked.map((f) => f.id)} onAsk={onAsk} manyTeeth={!byTooth(service) || picked.teeth.length > 1} />
           {service.toothScope === 'Bridge' && picked.teeth.length > 0 && (
             <div className="k-seg" role="group" aria-label={t('roles')}>
               <span>{t('roles')}</span>

@@ -11,6 +11,12 @@ import { blankToUndefined, id, optionalId, optionalText } from '../../platform/h
 /** `/procedures/:id/teeth/:linkId`: a procedure and one of its tooth links. */
 export const procedureToothParams = z.object({ id, linkId: id })
 
+/** The findings on a tooth that the doctor chose a service for; none when it is for none in particular. */
+export const addressesConditionIds = z.array(id).max(30).default([])
+
+/** Which of them has been corrected, and still suits the service. */
+export const confirmProcedureToothBody = z.object({ findingId: id })
+
 /** Which clinical record to look at; the one in use when it is not said. */
 export const chartQuery = z.object({ record: optionalId })
 

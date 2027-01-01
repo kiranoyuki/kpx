@@ -18,7 +18,7 @@ export const itemsOn = (chart: Chart, toothCode: string): ChartProcedure[] =>
   chart.procedures.filter((p) => (p.status !== 'Skipped' || p.planStatus === 'Cancelled') && chart.procedureTeeth.some((x) => x.procedureId === p.id && x.toothCode === toothCode))
 
 /** A finding as it stands: the entry itself, or the last one that took its place. */
-function nowOf(chart: Chart, id: string): ChartFinding | undefined {
+export function nowOf(chart: Chart, id: string): ChartFinding | undefined {
   const next = chart.findings.find((f) => f.replacesId === id)
   return next === undefined ? chart.findings.find((f) => f.id === id) : nowOf(chart, next.id)
 }
@@ -39,8 +39,8 @@ export function itemsFor(chart: Chart, f: ChartFinding): ChartProcedure[] {
   return chart.procedures.filter((p) => {
     if (p.status === 'Skipped' || p.planStatus === 'Cancelled') return false
     const ahead = OPEN_PLAN.includes(p.planStatus) && (OPEN_ITEM.includes(p.status) || p.status === 'Declined')
-    return chart.procedureTeeth.some(({ procedureId, addressesConditionId: id }) => procedureId === p.id && id !== null
-      && (id === f.id ? ahead || p.status === 'Completed' : ahead && nowOf(chart, id)?.id === f.id))
+    return chart.procedureTeeth.some((x) => x.procedureId === p.id
+      && x.addressesConditionIds.some((id) => (id === f.id ? ahead || p.status === 'Completed' : ahead && nowOf(chart, id)?.id === f.id)))
   })
 }
 
@@ -53,9 +53,10 @@ export function toCheck(chart: Chart, itemId: string): { linkId: string; was: Ch
   const item = chart.procedures.find((p) => p.id === itemId)
   if (item === undefined || !OPEN_ITEM.includes(item.status) || !OPEN_PLAN.includes(item.planStatus)) return undefined
   for (const link of chart.procedureTeeth.filter((x) => x.procedureId === itemId)) {
-    const was = chart.findings.find((f) => f.id === link.addressesConditionId)
-    const now = was === undefined ? undefined : nowOf(chart, was.id)
-    if (was !== undefined && now !== undefined && isCurrent(now) && !samePlace(was, now)) return { linkId: link.id, was, now }
+    for (const was of chart.findings.filter((f) => link.addressesConditionIds.includes(f.id))) {
+      const now = nowOf(chart, was.id)
+      if (now !== undefined && isCurrent(now) && !samePlace(was, now)) return { linkId: link.id, was, now }
+    }
   }
   return undefined
 }
@@ -115,6 +116,9 @@ export const byPlace = (a: { toothCode: string }, b: { toothCode: string }): num
 /** Surfaces in the order they are written, with one put on or taken off. */
 export const flip = (surfaces: string, surface: string, tooth: Pick<ChartTooth, 'validSurfaces'>): string =>
   [...tooth.validSurfaces].filter((s) => (s === surface) !== surfaces.includes(s)).join('')
+
+/** Every surface in any of these, once each and in the order they are written. */
+export const allSurfaces = (sets: ReadonlyArray<string | null>): string | null => [...'MOIDBL'].filter((s) => sets.some((x) => x?.includes(s))).join('') || null
 
 /** The same surfaces on another tooth: the biting surface is O at the back and I in front. */
 export const carried = (surfaces: string, tooth: Pick<ChartTooth, 'validSurfaces'>): string =>

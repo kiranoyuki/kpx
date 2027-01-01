@@ -450,13 +450,13 @@ biting surface for its type, wrong order, a duplicate, and an unknown letter.
 
 ### Findings and procedures are many-to-many, both ways
 
-`procedure_tooth.addresses_condition_id` carries it. Because the FK sits on the
-(procedure × tooth) junction, both directions work with no third table:
+`procedure_tooth_condition` carries it: one row for each finding on a tooth that
+the doctor chose the work for.
 
 | Direction | Seed case |
 |-----------|-----------|
 | **One finding, many procedures** | Deep caries on 36 (`tc-07`) needs a **root canal and then a crown**. Both `procedure_tooth` rows point at the same finding |
-| **One procedure, many findings** | A single scaling (`pr-10`) clears calculus on **six teeth** — six rows, each addressing its own tooth's finding |
+| **One procedure, many findings** | A single scaling (`pr-10`) clears calculus on **six teeth** — six rows, each for its own tooth's finding. Two findings on one tooth are two rows with the same `procedure_tooth` |
 
 Two triggers keep it honest: a procedure cannot address another patient's
 finding, nor a finding on a different tooth.

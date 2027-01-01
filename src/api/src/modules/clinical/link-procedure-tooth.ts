@@ -1,15 +1,15 @@
 /**
- * Plan work against a tooth — and, where there is one, against the finding it
- * treats. The junction is many-to-many both ways: a root canal and a crown can
- * address the same caries; one scaling can address six teeth.
+ * Plan work against a tooth, and for the findings on it that the doctor chose it
+ * for: none, one or several. Many-to-many both ways: a root canal and a crown
+ * can be for the same caries; one scaling can be for six teeth.
  *
  * The ported `trg_ptooth_condition_same_patient` and `trg_ptooth_surfaces_valid`:
  *
- * | Rule | Code                          | Field                  | Status |
- * |------|-------------------------------|------------------------|--------|
- * | 17   | `FINDING_OTHER_PATIENT`       | `addressesConditionId` | 422    |
- * | 18   | `FINDING_OTHER_TOOTH`         | `addressesConditionId` | 422    |
- * | 19   | `PROC_TOOTH_SURFACES_INVALID` | `surfaces`             | 422    |
+ * | Rule | Code                          | Field                   | Status |
+ * |------|-------------------------------|-------------------------|--------|
+ * | 17   | `FINDING_OTHER_PATIENT`       | `addressesConditionIds` | 422    |
+ * | 18   | `FINDING_OTHER_TOOTH`         | `addressesConditionIds` | 422    |
+ * | 19   | `PROC_TOOTH_SURFACES_INVALID` | `surfaces`              | 422    |
  *
  * Before any of those, the work must still be planned (`domain/tooth-links.ts`):
  * a procedure that is Completed, Declined or Skipped is
@@ -26,7 +26,7 @@
  * can treat it — and a second row for the same procedure and tooth
  * (`DUPLICATE_VALUE`, the schema's UNIQUE, named on `toothCode`).
  *
- * One insert, so no rollback test.
+ * The link and what it is for are one write, rolled back together.
  */
 
 import type { Transactor, Tx } from '@kpx/db'
@@ -47,7 +47,7 @@ export interface LinkProcedureToothInput {
   procedureId: string
   toothCode: string
   surfaces: string | null
-  addressesConditionId: string | null
+  addressesConditionIds: readonly string[]
   role: 'Primary' | 'Abutment' | 'Pontic' | null
   note: string | null
 }
@@ -77,29 +77,18 @@ export function linkToothWithin(t: Tx, { input, ids }: { input: LinkProcedureToo
   const tooth = getTooth(t, input.toothCode)
   if (tooth === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'toothCode')
 
-  let addressesConditionId: string | null = null
-  if (input.addressesConditionId !== null) {
-    // What was chosen may have been added to since: the work is for how it stands now.
-    const finding = latestVersionOf(t, input.addressesConditionId)
-    if (finding === undefined) {
-      throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'addressesConditionId')
-    }
+  // What was chosen may have been added to since: the work is for how it stands now.
+  const addressesConditionIds = [...new Set(input.addressesConditionIds.map((chosen) => {
+    const finding = latestVersionOf(t, chosen)
+    if (finding === undefined) throw unprocessable('REFERENCED_ROW_MISSING', undefined, 'addressesConditionIds')
     // Rule 17 — work treats this patient's findings, never another's.
-    if (finding.patient_id !== procedure.patient_id) {
-      throw unprocessable('FINDING_OTHER_PATIENT', undefined, 'addressesConditionId')
-    }
+    if (finding.patient_id !== procedure.patient_id) throw unprocessable('FINDING_OTHER_PATIENT', undefined, 'addressesConditionIds')
     // Rule 18 — and on the tooth the finding is on.
-    if (finding.tooth_code !== input.toothCode) {
-      throw unprocessable('FINDING_OTHER_TOOTH', undefined, 'addressesConditionId')
-    }
-    if (finding.clinical_record_id !== procedure.clinical_record_id) {
-      throw unprocessable('FINDING_OTHER_RECORD', undefined, 'addressesConditionId')
-    }
-    if (finding.status === 'EnteredInError') {
-      throw unprocessable('FINDING_ENTERED_IN_ERROR', undefined, 'addressesConditionId')
-    }
-    addressesConditionId = finding.id
-  }
+    if (finding.tooth_code !== input.toothCode) throw unprocessable('FINDING_OTHER_TOOTH', undefined, 'addressesConditionIds')
+    if (finding.clinical_record_id !== procedure.clinical_record_id) throw unprocessable('FINDING_OTHER_RECORD', undefined, 'addressesConditionIds')
+    if (finding.status === 'EnteredInError') throw unprocessable('FINDING_ENTERED_IN_ERROR', undefined, 'addressesConditionIds')
+    return finding.id
+  }))]
 
   // Rule 19 — canonical, and on this tooth's own surfaces.
   if (input.surfaces !== null && !isCanonicalSurfaceSet(tooth.valid_surfaces as ValidSurfaces, input.surfaces)) {
@@ -111,7 +100,7 @@ export function linkToothWithin(t: Tx, { input, ids }: { input: LinkProcedureToo
   }
 
   const id = ids.next()
-  const link = { ...input, id, addressesConditionId }
+  const link = { ...input, id, addressesConditionIds }
   insertProcedureTooth(t, link)
   return link
 }

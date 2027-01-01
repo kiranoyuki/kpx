@@ -96,7 +96,7 @@ describe('where, and how many', () => {
 describe('what they leave on the teeth', () => {
   it('a filling: treated, and filled here', () => {
     const { db, deps } = setup()
-    finish(deps, propose(deps, 'DV00065', { teeth: [{ toothCode: '37', surfaces: null, addressesConditionId: 'tc-08' }] }).id)
+    finish(deps, propose(deps, 'DV00065', { teeth: [{ toothCode: '37', surfaces: null, addressesConditionIds: ['tc-08'] }] }).id)
     expect(onTooth(db, '37')).toEqual([['Caries', 'Resolved'], ['FilledHere', 'Active']])
   })
 
@@ -123,14 +123,14 @@ describe('what they leave on the teeth', () => {
     const { db, deps } = setup()
     recordFindings({ ...deps, input: { personId: 'u-pat03', findings: [{ toothCode: '25', surfaces: null, conditionType: 'Plaque', status: 'Active', decayLevel: null, grade: null, note: null }] } })
     const tartar = recordFindings({ ...deps, input: { personId: 'u-pat03', findings: ['24', '25'].map((toothCode) => ({ toothCode, surfaces: null, conditionType: 'Calculus', status: 'Active' as const, decayLevel: null, grade: null, note: null })) } })
-    finish(deps, propose(deps, 'DV00049', { teeth: tartar.map((f) => ({ toothCode: f.toothCode, surfaces: null, addressesConditionId: f.id })) }).id)
+    finish(deps, propose(deps, 'DV00049', { teeth: tartar.map((f) => ({ toothCode: f.toothCode, surfaces: null, addressesConditionIds: [f.id] })) }).id)
     expect([onTooth(db, '24'), onTooth(db, '25')]).toEqual([[['Calculus', 'Resolved']], [['Calculus', 'Resolved'], ['Plaque', 'Active']]])
   })
 
   it('a bridge keeps its abutments and pontics when a corrected condition moves it', () => {
     const { db, deps } = setup()
     const [gap] = recordFindings({ ...deps, input: { personId: 'u-pat03', findings: [{ toothCode: '25', surfaces: null, conditionType: 'Fracture', status: 'Active', decayLevel: null, grade: null, note: null }] } })
-    const { id } = propose(deps, 'DV00169', { teeth: [{ toothCode: '24', surfaces: null, role: 'Abutment' }, { toothCode: '25', surfaces: null, role: 'Pontic', addressesConditionId: gap?.id ?? '' }] })
+    const { id } = propose(deps, 'DV00169', { teeth: [{ toothCode: '24', surfaces: null, role: 'Abutment' }, { toothCode: '25', surfaces: null, role: 'Pontic', addressesConditionIds: [gap?.id ?? ''] }] })
     correctFinding({ ...deps, input: { findingId: gap?.id ?? '', toothCode: '26', surfaces: null, conditionType: 'Fracture', status: 'Active', decayLevel: null, grade: null, note: null } })
     const moved = moveProcedure({ ...deps, input: { procedureId: id, reason: 'Wrong tooth.' } })
     expect(db.sqlite.prepare('SELECT tooth_code, role FROM procedure_tooth WHERE procedure_id = ? ORDER BY tooth_code').all(moved.id)).toEqual([{ tooth_code: '24', role: 'Abutment' }, { tooth_code: '26', role: 'Pontic' }])

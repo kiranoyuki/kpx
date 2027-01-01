@@ -67,14 +67,14 @@ User — PERSON RECORD (one row per human; credentials optional)
       ├── HealthRecord                                                  │
       ├── PatientMedia (X-rays, CBCT, before/after photos)              │
       ├── ToothCondition ── Tooth   [the odontogram: Active rows = chart]│
-      │    └── ◄── addressesConditionId  (from ProcedureTooth)          │
+      │    └── ◄── ProcedureToothCondition  (why: what it is for)       │
       └── TreatmentPlan                                                 │
            ├── TreatmentProcedure ─── ProcedureInstruction              │
            │    │   status: Proposed → Accepted → … → Completed          │
            │    │   materialOptionId → MaterialOption (changes the price) │
            │    ├── ProcedureDecision  [append-only: who decided, why]   │
            │    ├── ProcedureTooth ── Tooth  (teeth + surfaces)          │
-           │    │    └── addressesConditionId → ToothCondition           │
+           │    │    └── ProcedureToothCondition → ToothCondition       │
            │    ├── ProcedureSupplyList ── InventoryItem                │
            │    └── ProcedureSession  ── Appointment   [THE BILLING UNIT]│
            │         │   sessionNumber, performedBy, assistantId         │
@@ -240,9 +240,7 @@ This is also the read model the chart screen needs: all 52 `Tooth` rows for the 
 ### 8. Findings and procedures are many-to-many, carried on `ProcedureTooth`
 Clinically the relationship runs both ways, and both directions are ordinary. Deep caries on 46 needs a root canal **and then** a crown — one finding, two procedures. A full-mouth scaling clears calculus on twenty teeth — one procedure, twenty findings.
 
-`ProcedureTooth.addressesConditionId` carries it. Because that table is already the (procedure × tooth) junction, and a finding is tooth-scoped, hanging the clinical *why* there gives a full many-to-many link **without a third table**: the root canal and the crown each have a `ProcedureTooth` row on 46 pointing at the same finding, while the scaling has twenty rows each pointing at its own.
-
-The one shape it cannot express is two separate findings on the *same* tooth treated by a single procedure. In practice those are charted as one finding with combined surfaces, so it does not arise often enough to justify a junction table.
+`ProcedureToothCondition` carries it: one row for each finding on a tooth that the doctor chose the work for. The root canal and the crown are both for the same caries on 46, the scaling has twenty teeth each with its own calculus, and one crown can be for two findings on the same tooth. Until 2027-01-01 it was one field on `ProcedureTooth`, which could not say that last one.
 
 A finding resolves when the clinician confirms it, normally once the last procedure addressing it completes — not on the first, since deep caries is not dealt with until the crown is seated.
 

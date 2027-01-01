@@ -42,7 +42,7 @@ const chart = (deps: Deps, finding: Partial<FindingInput>): string =>
   })[0]?.id ?? ''
 
 /** An item on `tp-03`, agreed by the patient. */
-function item(deps: Deps, serviceCategoryId: string, tooth: { toothCode: string; surfaces?: string; addressesConditionId?: string }): string {
+function item(deps: Deps, serviceCategoryId: string, tooth: { toothCode: string; surfaces?: string; addressesConditionIds?: string[] }): string {
   const { id } = proposeProcedure({
     ...deps,
     input: {
@@ -64,7 +64,7 @@ describe('finished work on the chart', () => {
   it('a filling resolves the caries it was planned against and is charted on the same surfaces', () => {
     const { db, deps } = setup()
     const caries = chart(deps, {})
-    finish(deps, item(deps, 'sc-03', { toothCode: '26', addressesConditionId: caries }))
+    finish(deps, item(deps, 'sc-03', { toothCode: '26', addressesConditionIds: [caries] }))
 
     expect(onTooth(db, '26')).toEqual(expect.arrayContaining([['Caries', 'O', 'Resolved'], ['Filling', 'O', 'Active']]))
     // Rule 127: both changes are on the trail, by whoever the work is recorded for.
@@ -81,11 +81,18 @@ describe('finished work on the chart', () => {
     expect(onTooth(db, '26')).toEqual(expect.arrayContaining([['Caries', 'O', 'Active'], ['Sensitivity', null, 'Monitoring'], ['Filling', 'MO', 'Active']]))
   })
 
+  it('a filling chosen for two cavities is charted on the surfaces of both, and treats both', () => {
+    const { db, deps } = setup()
+    const [back, side] = [chart(deps, { surfaces: 'D' }), chart(deps, { surfaces: 'MO', conditionType: 'Chipped' })]
+    finish(deps, item(deps, 'dv00066', { toothCode: '26', addressesConditionIds: [back, side] }))
+    expect(onTooth(db, '26')).toEqual(expect.arrayContaining([['Caries', 'D', 'Resolved'], ['Chipped', 'MO', 'Resolved'], ['FilledHere', 'MOD', 'Active']]))
+  })
+
   it('a filling planned for a loose tooth leaves the wear beside it open', () => {
     const { db, deps } = setup()
     chart(deps, { toothCode: '11', conditionType: 'Abrasion', surfaces: null })
     const loose = chart(deps, { toothCode: '11', conditionType: 'Mobility', surfaces: null })
-    finish(deps, item(deps, 'dv00066', { toothCode: '11', addressesConditionId: loose }))
+    finish(deps, item(deps, 'dv00066', { toothCode: '11', addressesConditionIds: [loose] }))
 
     expect(onTooth(db, '11')).toEqual(expect.arrayContaining([['Abrasion', null, 'Active'], ['Mobility', null, 'Resolved'], ['FilledHere', null, 'Active']]))
   })
@@ -126,7 +133,7 @@ describe('finished work on the chart', () => {
 
   it('rolls back: a chart row that cannot be written leaves the session open and the finding as it was', () => {
     const { db, deps } = setup()
-    const filling = item(deps, 'sc-03', { toothCode: '26', addressesConditionId: chart(deps, {}) })
+    const filling = item(deps, 'sc-03', { toothCode: '26', addressesConditionIds: [chart(deps, {})] })
     const before = deps.ids
     // Every id is fresh until the finding is resolved; the new chart row then collides with a seeded one.
     const ids: Ids = {
@@ -143,19 +150,19 @@ describe('finished work on the chart', () => {
 describe('treatedBy', () => {
   const on = (id: string, conditionType: string, layer: CurrentFinding['layer'] = 'Care'): CurrentFinding => ({ id, toothCode: '26', surfaces: null, conditionType, layer, status: 'Active' })
   const [tartar, plaque, gap, filling] = [on('t', 'Calculus'), on('p', 'Plaque'), on('g', 'Missing', 'Gone'), on('f', 'FilledHere', 'Fixed')]
-  const treated = (addressesConditionId: string | null, { result = null, needed = [] }: { result?: Parameters<typeof treatedBy>[0]['result']; needed?: string[] } = {}) =>
-    treatedBy({ result, addressesConditionId, current: [tartar, plaque, gap, filling], stillNeeded: new Set(needed) }).map((f) => f.id)
+  const treated = (addressesConditionIds: string[], { result = null, needed = [] }: { result?: Parameters<typeof treatedBy>[0]['result']; needed?: string[] } = {}) =>
+    treatedBy({ result, addressesConditionIds, current: [tartar, plaque, gap, filling], stillNeeded: new Set(needed) }).map((f) => f.id)
 
-  it('takes the finding it was planned for, and nothing like it beside it', () => {
-    expect([treated('t'), treated('p'), treated(null)]).toEqual([['t'], ['p'], []])
+  it('takes the findings it was chosen for, one or both, and nothing beside them', () => {
+    expect([treated(['t']), treated(['p']), treated(['t', 'p']), treated([])]).toEqual([['t'], ['p'], ['t', 'p'], []])
   })
 
   it('leaves it open while other work is still planned for it', () => {
-    expect(treated('t', { needed: ['t'] })).toEqual([])
+    expect(treated(['t', 'p'], { needed: ['t'] })).toEqual(['p'])
   })
 
   it('what is already in the mouth stays, and a gap is over once something stands there', () => {
-    expect(treated('f', { result: { code: 'PorcelainCrown', layer: 'Fixed' } })).toEqual(['g'])
-    expect(treated(null, { result: { code: 'Extracted', layer: 'Gone' } })).toEqual(['t', 'p', 'g', 'f'])
+    expect(treated(['f'], { result: { code: 'PorcelainCrown', layer: 'Fixed' } })).toEqual(['g'])
+    expect(treated([], { result: { code: 'Extracted', layer: 'Gone' } })).toEqual(['t', 'p', 'g', 'f'])
   })
 })

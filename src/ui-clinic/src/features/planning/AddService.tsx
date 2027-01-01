@@ -63,6 +63,7 @@ function AddServiceForm({ personId, plan: usual, tooth, findings, service, chart
   const plan = into === NEW ? undefined : into === usual?.id ? usual : other?.id === into ? other : undefined
   const loading = into !== NEW && plan === undefined
   const [picked, setPicked] = useState(() => ({ ...(tooth === undefined ? NOTHING : pickTooth(NOTHING, tooth, services)), serviceId: service ?? null }))
+  const [asked, setAsked] = useState(() => findings.map((f) => f.id))
   const [title, setTitle] = useState(() => t('planOn', { date: fullDate(todayHere()) }))
   const [paymentMode, setPaymentMode] = useState('PerSession')
   const [editing, setEditing] = useState(false)
@@ -103,7 +104,7 @@ function AddServiceForm({ personId, plan: usual, tooth, findings, service, chart
           </Labelled>
         )}
         <ServiceForm
-          plan={plan} chart={chart} open={open} asked={findings} groups={groups} services={services} picked={picked} onPick={setPicked} saving={saving} problem={problem} onClose={onClose}
+          plan={plan} chart={chart} open={open} asked={asked} onAsk={setAsked} groups={groups} services={services} picked={picked} onPick={setPicked} saving={saving} problem={problem} onClose={onClose}
           needs={into === NEW && title.trim() === '' && t('needsPlan')} loading={loading}
           onAdd={(items, doneBy) => void (into === NEW ? add(items, lead.doneBy, { title, doctorId: doctor?.staffId ?? '', paymentMode }, usual !== undefined) : add(items, doneBy))}
         >

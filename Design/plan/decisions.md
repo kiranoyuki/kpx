@@ -17,6 +17,9 @@ What changed, why, and which workflow docs and tests moved with it
   milk tooth's own services on a milk tooth, and nothing for a jaw. That is about the tooth, not about what is wrong with it.
 - **A service is for what it was chosen for,** whatever it is: a film and a crown alike. Chosen for no condition, it is for
   none, and has a row of its own. It no longer counts for the whole tooth.
+- **The add window asks what it is for,** with a box for each condition of the chosen teeth. Only the one it was opened beside is
+  ticked. One service can be for several, also on the same tooth, which KPX could not say before. A service on no tooth in
+  particular, as a scaling, has one box for each condition that waits, with its teeth: "Vôi răng: 16, 31".
 - **Nothing else is treated with it.** A scaling for tartar leaves the plaque beside it, unless it is for that as well.
 
 Kept, because they are about the tooth and not about a guess: pulling a tooth still ends everything on it, a gap is over once
@@ -29,6 +32,8 @@ Decided while building it, for the owner to change:
 
 **Consequences.** `condition_type.usual_work`, `service_category.usual_work` and `service_category.cavity_class` are gone.
 `db/upgrades/2027-01-01-no-suggested-services.sql` takes them out of a database already in use, together with this release.
+What a service is for moved from a field of `procedure_tooth` to a table of its own, `procedure_tooth_condition`;
+`db/upgrades/2027-01-01-several-conditions.sql`, run after the other, moves what is there.
 A service saved before this without a condition no longer counts for the tooth: its condition says "Chưa có dịch vụ" again. This
 overrules what the entries of 2026-12-26 and 2026-12-31 say about suggestions, and the last part of the next one.
 

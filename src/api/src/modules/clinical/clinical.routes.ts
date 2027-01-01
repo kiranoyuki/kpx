@@ -31,7 +31,7 @@ import { correctSession } from './correct-session.js'
 import { getClinicalTrail } from './get-clinical-trail.js'
 import { idParam } from '../../platform/http/fields.js'
 import { getClinicalOptions, getPatientChart } from './get-chart.js'
-import { chartQuery, markFindingBody, procedureToothParams } from './fields.http.js'
+import { chartQuery, confirmProcedureToothBody, markFindingBody, procedureToothParams } from './fields.http.js'
 import { linkProcedureTooth } from './link-procedure-tooth.js'
 import { linkProcedureToothBody, toLinkProcedureToothInput } from './link-procedure-tooth.http.js'
 import { markFindingEnteredInError } from './mark-finding-entered-in-error.js'
@@ -176,7 +176,8 @@ async function registerClinical(app: FastifyInstance): Promise<void> {
   app.post('/procedures/:id/teeth/:linkId/confirmation', async (request) => {
     if (request.principal.kind !== 'staff') throw unauthorized(STAFF_AUTH_REQUIRED)
     const { id, linkId } = parseRequest(procedureToothParams, request.params)
-    return confirmProcedureTooth({ input: { procedureId: id, linkId }, tx: app.tx })
+    const { findingId } = parseRequest(confirmProcedureToothBody, request.body ?? {})
+    return confirmProcedureTooth({ input: { procedureId: id, linkId, findingId }, tx: app.tx })
   })
 
   // procedure_tooth is planning data, not history: a wrong link is removed (domain/tooth-links.ts).

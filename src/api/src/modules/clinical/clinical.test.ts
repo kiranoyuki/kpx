@@ -79,7 +79,7 @@ function chart(db: TestDatabase, findings: Partial<FindingInput>[], deps: { ids?
 
 function link(db: TestDatabase, input: Partial<LinkProcedureToothInput> & Pick<LinkProcedureToothInput, 'procedureId' | 'toothCode'>) {
   return linkProcedureTooth({
-    input: { surfaces: null, addressesConditionId: null, role: null, note: null, ...input },
+    input: { surfaces: null, addressesConditionIds: [], role: null, note: null, ...input },
     tx: db.tx,
     ids: SeqIds('pt-new'),
   })
@@ -180,21 +180,22 @@ describe('recordFindings', () => {
   it('a condition found again on a tooth adds to its line; the old one stays', () => {
     const db = database()
     const [first] = chart(db, [{ toothCode: '26', surfaces: 'O', decayLevel: 1, note: 'Sticky' }])
-    db.sqlite.prepare("INSERT INTO procedure_tooth (id, procedure_id, tooth_code, addresses_condition_id) VALUES ('pt-new', 'pr-08', '26', ?)").run(first?.id)
+    db.sqlite.prepare("INSERT INTO procedure_tooth (id, procedure_id, tooth_code) VALUES ('pt-new', 'pr-08', '26')").run()
+    db.sqlite.prepare("INSERT INTO procedure_tooth_condition (procedure_tooth_id, condition_id) VALUES ('pt-new', ?)").run(first?.id)
 
     const [second] = chart(db, [{ toothCode: '26', surfaces: 'MB', decayLevel: 3 }], { ids: SeqIds('tc-more') })
     expect(second).toMatchObject({ surfaces: 'MOB', decayLevel: 3, note: 'Sticky' })
     const on26 = getPatientChart(db.tx, 'u-pat03')?.findings.filter((f) => f.toothCode === '26').map((f) => [f.id, f.surfaces, f.decayLevel, f.status])
     expect(on26).toEqual(expect.arrayContaining([[first?.id, 'O', 1, 'Replaced'], [second?.id, 'MOB', 3, 'Active']]))
     // Planned for one surface, and now there are three: somebody has to say it still suits.
-    expect(row(db, "SELECT addresses_condition_id AS id FROM procedure_tooth WHERE id = 'pt-new'")).toEqual({ id: first?.id })
+    expect(row(db, "SELECT condition_id AS id FROM procedure_tooth_condition WHERE procedure_tooth_id = 'pt-new'")).toEqual({ id: first?.id })
     expect(db.sqlite.prepare("SELECT entity_id, action FROM clinical_entry_log WHERE entity_id IN (?, ?) ORDER BY rowid").all(first?.id, second?.id)).toEqual([
       { entity_id: first?.id, action: 'Created' }, { entity_id: first?.id, action: 'Updated' }, { entity_id: second?.id, action: 'Created' },
     ])
 
     // An item chosen for the old line is for how it stands now.
     db.sqlite.prepare("DELETE FROM procedure_tooth WHERE id = 'pt-new'").run()
-    expect(link(db, { procedureId: 'pr-08', toothCode: '26', addressesConditionId: first?.id ?? '' }).addressesConditionId).toBe(second?.id)
+    expect(link(db, { procedureId: 'pr-08', toothCode: '26', addressesConditionIds: [first?.id ?? '', second?.id ?? ''] }).addressesConditionIds).toEqual([second?.id])
   })
 
   it('an old line keeps its Mức độ when it grows, until it is given a Phân loại', () => {
@@ -222,7 +223,7 @@ describe('recordFindings', () => {
     // tc-08 is the caries that pr-09, a finished filling, was for.
     const [again] = chart(db, [{ toothCode: '37', surfaces: 'B' }])
     expect(again?.surfaces).toBe('B')
-    expect(row(db, "SELECT status FROM tooth_condition WHERE id = 'tc-08'")).toEqual({ status: 'Active' })
+    expect(row(db, "SELECT status FROM tooth_condition WHERE id = 'tc-08'")).toEqual({ status: 'Resolved' })
   })
 
   it('rolls back: when the new line cannot be logged, the old one is still the open one', () => {
@@ -278,23 +279,45 @@ describe('linkProcedureTooth', () => {
     const db = database()
     const [caries] = chart(db, [{}])
 
-    const linked = link(db, { procedureId: 'pr-08', toothCode: '37', surfaces: 'MO', addressesConditionId: caries?.id ?? null })
+    const linked = link(db, { procedureId: 'pr-08', toothCode: '37', surfaces: 'MO', addressesConditionIds: [caries?.id ?? ''] })
 
-    expect(linked).toMatchObject({ id: 'pt-new-1', toothCode: '37', addressesConditionId: 'tc-new-1' })
+    expect(linked).toMatchObject({ id: 'pt-new-1', toothCode: '37', addressesConditionIds: ['tc-new-1'] })
     const planned = getPatientChart(db.tx, 'u-pat03')?.procedureTeeth.find((p) => p.id === 'pt-new-1')
     expect(planned).toMatchObject({ procedureId: 'pr-08', planned: true, procedureStatus: 'Accepted' })
   })
 
+  it('is for every finding it was chosen for, each once, or for none', () => {
+    const db = database()
+    const [caries, crack] = chart(db, [{}, { conditionType: 'Crack', surfaces: null }])
+    const both = [caries?.id ?? '', crack?.id ?? '']
+    expect(link(db, { procedureId: 'pr-08', toothCode: '37', addressesConditionIds: [...both, both[0] ?? ''] }).addressesConditionIds).toEqual(both)
+    const chosenFor = (of: TestDatabase) => getPatientChart(of.tx, 'u-pat03')?.procedureTeeth.find((p) => p.id === 'pt-new-1')?.addressesConditionIds
+    expect(chosenFor(db)).toEqual(both)
+
+    const other = database()
+    expect(link(other, { procedureId: 'pr-08', toothCode: '37' }).addressesConditionIds).toEqual([])
+    expect(chosenFor(other)).toEqual([])
+  })
+
+  it('one that is refused leaves nothing of the link behind', () => {
+    const db = database()
+    const [caries] = chart(db, [{}])
+    expect(refusal(() => link(db, { procedureId: 'pr-08', toothCode: '37', addressesConditionIds: [caries?.id ?? '', 'tc-01'] })).code).toBe('FINDING_OTHER_PATIENT')
+    db.sqlite.exec("CREATE TRIGGER broken BEFORE INSERT ON procedure_tooth_condition BEGIN SELECT RAISE(ABORT, 'forced'); END")
+    expect(() => link(db, { procedureId: 'pr-08', toothCode: '37', addressesConditionIds: [caries?.id ?? ''] })).toThrow(/forced/)
+    expect(count(db, "SELECT count(*) AS n FROM procedure_tooth WHERE procedure_id = 'pr-08' AND tooth_code = '37'")).toBe(0)
+  })
+
   it("17 — FINDING_OTHER_PATIENT: pp-03's crown cannot treat pp-01's fracture", () => {
     const db = database()
-    const error = refusal(() => link(db, { procedureId: 'pr-08', toothCode: '46', addressesConditionId: 'tc-01' }))
-    expect(error).toMatchObject({ code: 'FINDING_OTHER_PATIENT', field: 'addressesConditionId' })
+    const error = refusal(() => link(db, { procedureId: 'pr-08', toothCode: '46', addressesConditionIds: ['tc-01'] }))
+    expect(error).toMatchObject({ code: 'FINDING_OTHER_PATIENT', field: 'addressesConditionIds' })
   })
 
   it('18 — FINDING_OTHER_TOOTH: the caries on 37 cannot be treated on 47', () => {
     const db = database()
-    const error = refusal(() => link(db, { procedureId: 'pr-08', toothCode: '47', addressesConditionId: 'tc-08' }))
-    expect(error).toMatchObject({ code: 'FINDING_OTHER_TOOTH', field: 'addressesConditionId' })
+    const error = refusal(() => link(db, { procedureId: 'pr-08', toothCode: '47', addressesConditionIds: ['tc-08'] }))
+    expect(error).toMatchObject({ code: 'FINDING_OTHER_TOOTH', field: 'addressesConditionIds' })
   })
 
   it('19 — PROC_TOOTH_SURFACES_INVALID: surfaces in the wrong order', () => {
@@ -305,8 +328,8 @@ describe('linkProcedureTooth', () => {
 
   it('refuses treating a finding entered in error', () => {
     const db = database()
-    const error = refusal(() => link(db, { procedureId: 'pr-08', toothCode: '34', addressesConditionId: 'tc-10' }))
-    expect(error).toMatchObject({ code: 'FINDING_ENTERED_IN_ERROR', field: 'addressesConditionId' })
+    const error = refusal(() => link(db, { procedureId: 'pr-08', toothCode: '34', addressesConditionIds: ['tc-10'] }))
+    expect(error).toMatchObject({ code: 'FINDING_ENTERED_IN_ERROR', field: 'addressesConditionIds' })
   })
 
   it('refuses a second row for the same procedure and tooth, on the tooth', () => {

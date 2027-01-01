@@ -18,7 +18,7 @@ function patient(findings: ChartFinding[], made: Made[], plan: { status?: string
   const of = { id: 'p', status: plan.status ?? 'Active', record: { id: 'cr', openedAt: '', inUse: plan.inUse ?? true } }
   const chart = {
     findings,
-    procedureTeeth: made.flatMap((m) => (m.on ?? []).map(([toothCode, addressesConditionId]) => ({ id: `${m.id}-${toothCode}`, procedureId: m.id, toothCode, surfaces: null, addressesConditionId }))),
+    procedureTeeth: made.flatMap((m) => (m.on ?? []).map(([toothCode, addressesConditionId]) => ({ id: `${m.id}-${toothCode}`, procedureId: m.id, toothCode, surfaces: null, addressesConditionIds: addressesConditionId === null ? [] : [addressesConditionId] }))),
     procedures: plan.inUse === false ? [] : made.map((m) => ({ id: m.id, planId: 'p', planStatus: of.status, status: m.status ?? 'Proposed', sessions: m.doneAt === undefined ? [] : [{ status: 'Completed', completedAt: m.doneAt }] }) as unknown as ChartProcedure),
   } as unknown as PatientChart
   const page = { ...of, procedures: made.map((m) => ({ id: m.id, status: m.status ?? 'Proposed', teeth: (m.on ?? []).map(([toothCode]) => ({ toothCode })) }) as PlanItem) } as PlanPageData

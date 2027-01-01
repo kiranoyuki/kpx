@@ -78,7 +78,8 @@ export interface ChartProcedureTooth {
   procedureId: string
   toothCode: string
   surfaces: string | null
-  addressesConditionId: string | null
+  /** The findings the doctor chose it for; none when it is for none in particular. */
+  addressesConditionIds: string[]
   role: string | null
   service: string
   procedureStatus: string
@@ -196,7 +197,7 @@ export function getPatientChart(tx: Transactor, personId: string, recordId?: str
         procedureId: row.procedure_id,
         toothCode: row.tooth_code,
         surfaces: row.surfaces,
-        addressesConditionId: row.addresses_condition_id,
+        addressesConditionIds: row.condition_ids,
         role: row.role,
         service: row.service,
         procedureStatus: row.procedure_status,

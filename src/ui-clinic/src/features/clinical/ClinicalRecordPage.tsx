@@ -100,7 +100,7 @@ interface LinkValues {
   procedureId: string
   toothCode: string
   surfaces?: string
-  addressesConditionId?: string
+  addressesConditionIds?: string[]
 }
 
 interface StartValues {
@@ -244,14 +244,14 @@ export function ClinicalRecordPage() {
       clinicalApi.linkTooth(values.procedureId, {
         toothCode: values.toothCode,
         surfaces: blank(values.surfaces),
-        addressesConditionId: values.addressesConditionId ?? null,
+        addressesConditionIds: values.addressesConditionIds ?? [],
       }),
     onSuccess: async (link) => {
-      linkForm.resetFields(['procedureId', 'surfaces', 'addressesConditionId'])
+      linkForm.resetFields(['procedureId', 'surfaces', 'addressesConditionIds'])
       await succeed((tr) => tr('notice.linked', { id: shortId(link.id) }))
     },
     onError: (error) => {
-      if (!applyFieldError(linkForm, error, inForm(['procedureId', 'toothCode', 'surfaces', 'addressesConditionId']))) {
+      if (!applyFieldError(linkForm, error, inForm(['procedureId', 'toothCode', 'surfaces', 'addressesConditionIds']))) {
         setPageError(errorText(error))
       }
     },
@@ -556,7 +556,7 @@ export function ClinicalRecordPage() {
                           {p.service} {p.surfaces ?? ''}
                         </span>
                         <Tag color={STATUS_COLOR[p.procedureStatus]}>{t.value('procedure', p.procedureStatus)}</Tag>
-                        {p.addressesConditionId !== null && <Text type="secondary">{t('treats', { id: shortId(p.addressesConditionId) })}</Text>}
+                        {p.addressesConditionIds.map((id) => <Text key={id} type="secondary">{t('treats', { id: shortId(id) })}</Text>)}
                         {unlinkable.has(p.procedureId) && (
                           <Button
                             size="small"
@@ -663,8 +663,9 @@ export function ClinicalRecordPage() {
                       </Form.Item>
                     </Col>
                     <Col span={10}>
-                      <Form.Item label={t('link.treats')} name="addressesConditionId">
+                      <Form.Item label={t('link.treats')} name="addressesConditionIds">
                         <Select
+                          mode="multiple"
                           aria-label={t('link.treats')}
                           allowClear
                           showSearch

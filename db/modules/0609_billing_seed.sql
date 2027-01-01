@@ -117,8 +117,10 @@ INSERT INTO procedure_decision (id, procedure_id, from_status, to_status, decide
 ('d-45', 'pr-13', NULL, 'Proposed', 'u-doc04', '2026-09-01 04:40:00', 'Remedy for tf-01, at no charge.'),
 ('d-46', 'pr-13', 'Proposed', 'Accepted', 'u-rec01', '2026-09-01 04:45:00', 'Patient accepted the free rework.');
 
-INSERT INTO procedure_tooth (id, procedure_id, tooth_code, addresses_condition_id, note) VALUES
-('pt-13','pr-13','46','tc-02','Retained fragment from the original extraction.');
+INSERT INTO procedure_tooth (id, procedure_id, tooth_code, note) VALUES
+('pt-13','pr-13','46','Retained fragment from the original extraction.');
+
+INSERT INTO procedure_tooth_condition (procedure_tooth_id, condition_id) VALUES ('pt-13','tc-02');
 
 
 -- ----------------------------------------------------------- derived values --

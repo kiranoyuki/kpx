@@ -668,13 +668,17 @@ export interface ProcedureSupplyList {
 }
 
 export interface ProcedureTooth {
-  addresses_condition_id: string | null;
   id: string | null;
   note: string | null;
   procedure_id: string;
   role: string | null;
   surfaces: string | null;
   tooth_code: string;
+}
+
+export interface ProcedureToothCondition {
+  condition_id: string;
+  procedure_tooth_id: string;
 }
 
 export interface Promotion {
@@ -1571,6 +1575,7 @@ export interface DB {
   procedure_session: ProcedureSession;
   procedure_supply_list: ProcedureSupplyList;
   procedure_tooth: ProcedureTooth;
+  procedure_tooth_condition: ProcedureToothCondition;
   promotion: Promotion;
   receptionist_performance_log: ReceptionistPerformanceLog;
   service_category: ServiceCategory;

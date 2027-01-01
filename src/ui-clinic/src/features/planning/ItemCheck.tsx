@@ -35,7 +35,7 @@ export function ItemCheck({ plan, item, chart, forms }: { plan: PlanPageData; it
   const keep = async () => {
     setSaving(true)
     try {
-      await send(`/procedures/${item.id}/teeth/${linkId}/confirmation`, {})
+      await send(`/procedures/${item.id}/teeth/${linkId}/confirmation`, { findingId: was.id })
       await queryClient.invalidateQueries()
       void message.success(t('keptDone'))
     } catch (error) {

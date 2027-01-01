@@ -26,14 +26,14 @@ describe('adding services from the record', () => {
     const person = await newcomer(t)
     await t.post(`/patients/${person}/findings`, { findings: [{ toothCode: '45', conditionType: 'RetainedRoot' }] })
     const [, chart] = await t.get(`/patients/${person}/chart`)
-    const [status, made] = await add(t, person, [{ ...visit, teeth: [{ toothCode: '45', addressesConditionId: chart.findings[0].id }] }])
+    const [status, made] = await add(t, person, [{ ...visit, teeth: [{ toothCode: '45', addressesConditionIds: [chart.findings[0].id] }] }])
 
     expect([status, made.planCreated]).toEqual([201, true])
     expect(plansOf(t, person)).toEqual([{ id: made.planId, title: newPlan.title, status: 'Draft', doctor_id: 'st-doc04', payment_mode: 'PerSession' }])
     expect(itemsIn(t, made.planId)).toEqual([made.procedures[0].id])
     expect(t.rows('SELECT to_status, decided_by FROM plan_decision WHERE treatment_plan_id = ?', made.planId)).toEqual([{ to_status: 'Draft', decided_by: 'u-doc04' }])
     expect(t.rows('SELECT to_status, decided_by FROM procedure_decision WHERE procedure_id = ?', made.procedures[0].id)).toEqual([{ to_status: 'Proposed', decided_by: 'u-doc04' }])
-    expect(t.rows('SELECT tooth_code, addresses_condition_id FROM procedure_tooth WHERE procedure_id = ?', made.procedures[0].id)).toEqual([{ tooth_code: '45', addresses_condition_id: chart.findings[0].id }])
+    expect(t.rows('SELECT pt.tooth_code, pc.condition_id FROM procedure_tooth pt JOIN procedure_tooth_condition pc ON pc.procedure_tooth_id = pt.id WHERE pt.procedure_id = ?', made.procedures[0].id)).toEqual([{ tooth_code: '45', condition_id: chart.findings[0].id }])
   })
 
   it('goes into the plan that is open, so there is never a second one', async () => {

@@ -196,14 +196,14 @@ test('the first service makes the plan, and the next ones join it', async ({ pag
   await expect(row('45')).toContainText('Awaiting patient')
   await expect(row('45')).not.toContainText('Not in any plan')
 
-  // A film for the crack: what it is for is the doctor's to say.
+  // A film is for none of them once the tick is taken off: the crack still waits.
   await window(page, row('16'))
   await expect(plan).toHaveCount(0)
   await dialog(page).getByRole('button', { name: /^X-quang/ }).click()
   await dialog(page).getByRole('group', { name: 'Service', exact: true }).getByRole('button').first().click()
+  await dialog(page).getByRole('checkbox', { name: 'Nứt răng' }).uncheck()
   await save(page, 'Add to plan')
-  await expect(row('16').filter({ hasText: 'Nứt răng' })).toContainText('Chụp X quang chóp')
-  await expect(row('16')).not.toContainText('Not in any plan')
+  await expect(row('16').filter({ hasText: 'Nứt răng' })).toContainText('Not in any plan')
   expect(page.url()).toBe(url)
 
   const { plans } = (await (await page.request.get(`/api/clinic/patients/${personId}/plans`, { headers: AS })).json()) as { plans: unknown[] }

@@ -36,7 +36,7 @@ interface Chart {
   patientName: string
   openVisit: { id: string } | null
   findings: Array<{ id: string; toothCode: string; surfaces: string | null; status: string; layer: string }>
-  procedureTeeth: Array<{ procedureId: string; toothCode: string; addressesConditionId: string | null; planned: boolean }>
+  procedureTeeth: Array<{ procedureId: string; toothCode: string; addressesConditionIds: [string] | null; planned: boolean }>
   procedures: Array<{
     id: string
     status: string
@@ -68,7 +68,7 @@ describe('AT03 — chart, plan against the finding, work at the chair', () => {
     const linked = await post(t, `/api/clinic/procedures/${procedureId}/teeth`, {
       toothCode: '37',
       surfaces: 'MO',
-      addressesConditionId: finding?.id,
+      addressesConditionIds: [finding?.id],
     })
     expect(linked.statusCode).toBe(201)
 
@@ -98,7 +98,7 @@ describe('AT03 — chart, plan against the finding, work at the chair', () => {
     expect(chart.findings.find((f) => f.id === finding?.id)).toMatchObject({ toothCode: '37', layer: 'Care', status: 'Resolved' })
     expect(chart.procedureTeeth.find((p) => p.procedureId === procedureId)).toMatchObject({
       toothCode: '37',
-      addressesConditionId: finding?.id,
+      addressesConditionIds: [finding?.id],
       planned: false,
     })
     expect(chart.procedures.find((p) => p.id === procedureId)?.sessions).toEqual([
@@ -145,7 +145,7 @@ describe('the chart', () => {
       ['tc-10', '34', 'EnteredInError'],
       ['tc-09', '35', 'Monitoring'],
       ['tc-07', '36', 'Active'],
-      ['tc-08', '37', 'Active'],
+      ['tc-08', '37', 'Resolved'],
     ])
     // The RCT and the crown are still to do on 36; the filling on 37 is done.
     expect(chart.procedureTeeth.map((p) => [p.procedureId, p.toothCode, p.planned])).toEqual([
@@ -249,29 +249,29 @@ describe('planning work against a tooth', () => {
     const linked = await post(t, '/api/clinic/procedures/pr-08/teeth', {
       toothCode: '37',
       surfaces: 'B',
-      addressesConditionId: caries,
+      addressesConditionIds: [caries],
     })
 
     expect(linked.statusCode).toBe(201)
     const chart = (await get(t, '/api/clinic/patients/u-pat03/chart')).json<Chart>()
     expect(chart.procedureTeeth.find((p) => p.procedureId === 'pr-08' && p.toothCode === '37')).toMatchObject({
-      addressesConditionId: caries,
+      addressesConditionIds: [caries],
       planned: true,
     })
   })
 
-  it('17 — 422 FINDING_OTHER_PATIENT on addressesConditionId', async () => {
+  it('17 — 422 FINDING_OTHER_PATIENT on addressesConditionIds', async () => {
     const t = api()
-    const response = await post(t, '/api/clinic/procedures/pr-08/teeth', { toothCode: '46', addressesConditionId: 'tc-01' })
+    const response = await post(t, '/api/clinic/procedures/pr-08/teeth', { toothCode: '46', addressesConditionIds: ['tc-01'] })
     expect(response.statusCode).toBe(422)
-    expect(response.json()).toMatchObject({ error: { code: 'FINDING_OTHER_PATIENT', field: 'addressesConditionId' } })
+    expect(response.json()).toMatchObject({ error: { code: 'FINDING_OTHER_PATIENT', field: 'addressesConditionIds' } })
   })
 
-  it('18 — 422 FINDING_OTHER_TOOTH on addressesConditionId', async () => {
+  it('18 — 422 FINDING_OTHER_TOOTH on addressesConditionIds', async () => {
     const t = api()
-    const response = await post(t, '/api/clinic/procedures/pr-08/teeth', { toothCode: '47', addressesConditionId: 'tc-08' })
+    const response = await post(t, '/api/clinic/procedures/pr-08/teeth', { toothCode: '47', addressesConditionIds: ['tc-08'] })
     expect(response.statusCode).toBe(422)
-    expect(response.json()).toMatchObject({ error: { code: 'FINDING_OTHER_TOOTH', field: 'addressesConditionId' } })
+    expect(response.json()).toMatchObject({ error: { code: 'FINDING_OTHER_TOOTH', field: 'addressesConditionIds' } })
   })
 
   it('19 — 422 PROC_TOOTH_SURFACES_INVALID on surfaces', async () => {
@@ -351,12 +351,12 @@ describe('the chart inside a treatment plan', () => {
   it('an item is proposed against a finding, and the finding must be on that tooth', async () => {
     const t = api()
     const propose = (toothCode: string) =>
-      post(t, '/api/clinic/plans/tp-03/procedures', { serviceCategoryId: 'sc-05', teeth: [{ toothCode, addressesConditionId: 'tc-07' }] })
+      post(t, '/api/clinic/plans/tp-03/procedures', { serviceCategoryId: 'sc-05', teeth: [{ toothCode, addressesConditionIds: ['tc-07'] }] })
 
-    expect((await propose('37')).json()).toMatchObject({ error: { code: 'FINDING_OTHER_TOOTH', field: 'addressesConditionId' } })
+    expect((await propose('37')).json()).toMatchObject({ error: { code: 'FINDING_OTHER_TOOTH', field: 'addressesConditionIds' } })
     const { id } = (await propose('36')).json() as { id: string }
     const chart = (await get(t, '/api/clinic/patients/u-pat03/chart')).json() as Chart
-    expect(chart.procedureTeeth).toContainEqual(expect.objectContaining({ procedureId: id, toothCode: '36', addressesConditionId: 'tc-07' }))
+    expect(chart.procedureTeeth).toContainEqual(expect.objectContaining({ procedureId: id, toothCode: '36', addressesConditionIds: ['tc-07'] }))
   })
 
   it('the chart names each service in Vietnamese and lists what the work used', async () => {

@@ -26,7 +26,7 @@ async function planned(page: Page): Promise<string> {
   const { id } = await post(page, '/patients', { fullName: `Correct ${stamp}`, phone: `03${stamp}` })
   const { findings } = await post<{ findings: Array<{ id: string }> }>(page, `/patients/${id}/findings`, { findings: [{ toothCode: '16', surfaces: 'O', conditionType: 'Caries' }] })
   const plan = await post(page, '/plans', { personId: id, doctorId: 'st-doc01', title: 'Fillings', paymentMode: 'PerSession' })
-  const item = await post(page, `/plans/${plan.id}/procedures`, { serviceCategoryId: 'sc-03', materialOptionId: 'mo-fill-std', teeth: [{ toothCode: '16', surfaces: 'O', addressesConditionId: findings[0]?.id }] })
+  const item = await post(page, `/plans/${plan.id}/procedures`, { serviceCategoryId: 'sc-03', materialOptionId: 'mo-fill-std', teeth: [{ toothCode: '16', surfaces: 'O', addressesConditionIds: [findings[0]?.id] }] })
   await post(page, `/plans/${plan.id}/acceptances`, { procedureIds: [item.id] })
   return plan.id
 }

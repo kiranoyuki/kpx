@@ -88,7 +88,7 @@ export function pressAgain(was: ChartFinding, lines: readonly ChartFinding[], ch
 /** The line on record that one for this tooth and condition is about. After finished work the same condition is a new line, as the API has it. */
 export function openOn(chart: PatientChart, { toothCode, conditionType }: Pick<ChartFinding, 'toothCode' | 'conditionType'>): ChartFinding | undefined {
   const done = new Set(chart.procedures.filter((p) => p.status === 'Completed').map((p) => p.id))
-  return chart.findings.find((f) => isCurrent(f) && f.toothCode === toothCode && f.conditionType === conditionType && !chart.procedureTeeth.some((x) => x.addressesConditionId === f.id && done.has(x.procedureId)))
+  return chart.findings.find((f) => isCurrent(f) && f.toothCode === toothCode && f.conditionType === conditionType && !chart.procedureTeeth.some((x) => x.addressesConditionIds.includes(f.id) && done.has(x.procedureId)))
 }
 
 /** What a line will say once it is saved: a change as it stands, a condition found again added to what is there. */

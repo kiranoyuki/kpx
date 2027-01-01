@@ -102,7 +102,8 @@ export interface ChartProcedureTooth {
   procedureId: string
   toothCode: string
   surfaces: string | null
-  addressesConditionId: string | null
+  /** What the doctor chose it for, on this tooth; none when it is for none in particular. */
+  addressesConditionIds: string[]
   role: string | null
   service: string
   procedureStatus: string
@@ -201,7 +202,7 @@ export const clinicalApi = {
     apiFetch<{ id: string; status: string }>(`/api/clinic/findings/${enc(findingId)}/entered-in-error`, jsonBody({})),
   linkTooth: (
     procedureId: string,
-    body: { toothCode: string; surfaces: string | null; addressesConditionId: string | null },
+    body: { toothCode: string; surfaces: string | null; addressesConditionIds: string[] },
   ) => apiFetch<{ id: string }>(`/api/clinic/procedures/${enc(procedureId)}/teeth`, jsonBody(body)),
   startSession: (procedureId: string, body: { performedBy: string; assistantId: string | null }) =>
     apiFetch<{ id: string; sessionNumber: number; visitId: string | null; procedureStatus: string }>(

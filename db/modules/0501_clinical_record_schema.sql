@@ -147,20 +147,26 @@ CREATE TABLE tooth_condition (
 );
 
 
--- Which teeth and surfaces a procedure addresses, and WHY.
+-- Which teeth and surfaces a procedure addresses.
 CREATE TABLE procedure_tooth (
     id                     TEXT PRIMARY KEY,
     procedure_id           TEXT NOT NULL REFERENCES treatment_procedure(id) ON DELETE CASCADE,
     tooth_code             TEXT NOT NULL REFERENCES tooth(code),
     surfaces               TEXT,
-    -- the finding this work is treating. Because the FK sits here, on the
-    -- (procedure x tooth) junction, the relationship is many-to-many BOTH ways:
-    -- a root canal and a crown can point at the same caries, and one scaling
-    -- can have twenty rows each addressing its own tooth's calculus.
-    addresses_condition_id TEXT REFERENCES tooth_condition(id) ON DELETE SET NULL,
     role                   TEXT CHECK (role IS NULL OR role IN ('Primary','Abutment','Pontic')),
     note                   TEXT,
     UNIQUE (procedure_id, tooth_code)
+);
+
+
+-- And WHY: the findings on that tooth the doctor chose the work for. Only the
+-- doctor says so, and it may be none. Many-to-many both ways: a root canal and a
+-- crown can be for the same caries, one crown for the crack and the wear of one
+-- tooth, and one scaling for the calculus of twenty teeth.
+CREATE TABLE procedure_tooth_condition (
+    procedure_tooth_id TEXT NOT NULL REFERENCES procedure_tooth(id) ON DELETE CASCADE,
+    condition_id       TEXT NOT NULL REFERENCES tooth_condition(id) ON DELETE CASCADE,
+    PRIMARY KEY (procedure_tooth_id, condition_id)
 );
 
 
@@ -240,7 +246,7 @@ CREATE INDEX idx_cond_tooth        ON tooth_condition(tooth_code);
 CREATE INDEX idx_cond_observed     ON tooth_condition(observed_during_procedure_id);
 CREATE INDEX idx_ptooth_procedure  ON procedure_tooth(procedure_id);
 CREATE INDEX idx_ptooth_tooth      ON procedure_tooth(tooth_code);
-CREATE INDEX idx_ptooth_condition  ON procedure_tooth(addresses_condition_id);
+CREATE INDEX idx_ptcond_condition  ON procedure_tooth_condition(condition_id);
 CREATE INDEX idx_media_patient     ON patient_media(patient_id);
 CREATE INDEX idx_media_record      ON patient_media(clinical_record_id);
 CREATE INDEX idx_media_procedure   ON patient_media(procedure_id);
@@ -293,7 +299,8 @@ SELECT u.full_name AS patient, c.id AS condition_id, c.tooth_code AS tooth,
 FROM tooth_condition c
 JOIN patient_profile pp ON pp.id = c.patient_id
 JOIN app_user u         ON u.id = pp.user_id
-LEFT JOIN procedure_tooth pt      ON pt.addresses_condition_id = c.id
+LEFT JOIN procedure_tooth_condition ptc ON ptc.condition_id = c.id
+LEFT JOIN procedure_tooth pt      ON pt.id = ptc.procedure_tooth_id
 LEFT JOIN treatment_procedure pr  ON pr.id = pt.procedure_id
 LEFT JOIN service_category sc     ON sc.id = pr.service_category_id
 WHERE c.status NOT IN ('EnteredInError','Replaced')

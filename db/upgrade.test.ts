@@ -79,6 +79,13 @@ const withSuggestions = (...tables: string[]) => {
   for (const table of tables) db.exec(`ALTER TABLE ${table} ADD COLUMN usual_work TEXT CHECK (usual_work IS NULL OR usual_work IN (${KINDS}))`)
   if (tables.includes('service_category')) db.exec("ALTER TABLE service_category ADD COLUMN cavity_class TEXT CHECK (cavity_class IS NULL OR cavity_class IN ('I','II','III','IV','V'))")
 }
+const SEVERAL = '2027-01-01-several-conditions'
+/** As it was with room for one condition on each tooth of a service. */
+const withOneCondition = () => db.exec(`DROP VIEW v_finding_treatment;
+  ALTER TABLE procedure_tooth ADD COLUMN addresses_condition_id TEXT REFERENCES tooth_condition(id) ON DELETE SET NULL;
+  UPDATE procedure_tooth SET addresses_condition_id = (SELECT condition_id FROM procedure_tooth_condition WHERE procedure_tooth_id = procedure_tooth.id);
+  DROP TABLE procedure_tooth_condition; CREATE INDEX idx_ptooth_condition ON procedure_tooth(addresses_condition_id);
+  CREATE VIEW v_finding_treatment AS SELECT id FROM tooth_condition;`)
 const contents = () => TABLES.map((table) => db.prepare(`SELECT * FROM ${table} ORDER BY id`).all())
 
 describe('2026-12-23-patient-decides', () => {
@@ -119,9 +126,11 @@ describe('2026-12-26-tooth-conditions', () => {
   const COLUMNS = 'id, patient_id, tooth_code, surfaces, condition_type, status, severity, note, observed_during_procedure_id, observed_by, observed_at, resolved_at'
   const findings = () => db.prepare(`SELECT ${COLUMNS} FROM tooth_condition ORDER BY id`).all()
   const links = () => db.prepare('SELECT * FROM procedure_tooth ORDER BY id').all()
+  const chosenFor = () => db.prepare('SELECT * FROM procedure_tooth_condition ORDER BY 1, 2').all()
 
   /** The two views and the table as they were before the clinic's list, which was before the records. */
   const before = () => {
+    withOneCondition()
     withoutRecords()
     db.pragma('foreign_keys = OFF')
     db.exec(`DROP VIEW v_tooth_chart; DROP VIEW v_finding_treatment;
@@ -136,19 +145,20 @@ describe('2026-12-26-tooth-conditions', () => {
     db.pragma('foreign_keys = ON')
   }
 
-  it('ends, with the one for the records, with the schema a fresh build has, every condition as it was, and every plan item still linked to its own', () => {
+  it('ends, with those after it, with the schema a fresh build has, every condition as it was, and every plan item still linked to its own', () => {
     const fresh = plainSchema()
     const rows = findings()
-    const linked = links()
-    expect(linked.filter((l) => (l as { addresses_condition_id: string | null }).addresses_condition_id !== null)).not.toHaveLength(0)
+    const linked = [links(), chosenFor()]
+    expect(linked[1]).not.toHaveLength(0)
     before()
     expect(plainSchema()).not.toEqual(fresh)
 
     expect(upgrade(CONDITIONS)).toMatchObject({ status: 0 })
     expect(upgrade(RECORDS)).toMatchObject({ status: 0 })
+    expect(upgrade(SEVERAL)).toMatchObject({ status: 0 })
     expect(plainSchema()).toEqual(fresh)
     expect(findings()).toEqual(rows)
-    expect(links()).toEqual(linked)
+    expect([links(), chosenFor()]).toEqual(linked)
   })
 
   it('changes nothing when a condition is one it does not know, or when it has already run', () => {
@@ -501,5 +511,43 @@ describe(SUGGESTIONS, () => {
     const was = [plainSchema(), rows()]
     expect(upgrade(SUGGESTIONS)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
     expect([plainSchema(), rows()]).toEqual(was)
+  })
+})
+
+describe(SEVERAL, () => {
+  const rows = () => ['procedure_tooth', 'procedure_tooth_condition', 'tooth_condition', 'treatment_procedure'].map((table) => db.prepare(`SELECT * FROM ${table} ORDER BY 1, 2`).all())
+  const was = () => [plainSchema(), db.prepare('SELECT * FROM procedure_tooth ORDER BY id').all()]
+
+  it('ends with the schema a fresh build has, and every service for the condition it was for; one for none stays so', () => {
+    db.exec("DELETE FROM procedure_tooth_condition WHERE procedure_tooth_id = 'pt-05'")
+    const fresh = [plainSchema(), rows(), db.prepare('SELECT * FROM v_finding_treatment').all()]
+    withOneCondition()
+    expect(plainSchema()).not.toEqual(fresh[0])
+    expect(db.prepare("SELECT addresses_condition_id FROM procedure_tooth WHERE id IN ('pt-04', 'pt-05') ORDER BY id").pluck().all()).toEqual(['tc-07', null])
+
+    const ran = upgrade(SEVERAL)
+    expect([ran.status, ran.stderr]).toEqual([0, ''])
+    expect([plainSchema(), rows(), db.prepare('SELECT * FROM v_finding_treatment').all()]).toEqual(fresh)
+
+    expect(upgrade(SEVERAL)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
+    expect([plainSchema(), rows()]).toEqual(fresh.slice(0, 2))
+  })
+
+  it('marks a condition treated when all that was planned for it is done, and leaves the others open', () => {
+    const status = () => db.prepare("SELECT status, resolved_at FROM tooth_condition WHERE id IN ('tc-07', 'tc-08') ORDER BY id").raw().all()
+    withOneCondition()
+    // 36 still needs its crown. The patient declined it, and can still be asked again. On 37 the filling is done.
+    db.exec("UPDATE tooth_condition SET status = 'Active', resolved_at = NULL WHERE id = 'tc-08'")
+    db.exec("UPDATE treatment_procedure SET status = 'Declined' WHERE id = 'pr-08'")
+    expect(upgrade(SEVERAL).status).toBe(0)
+    expect(status()).toEqual([['Active', null], ['Resolved', '2026-09-03 03:30:00']])
+  })
+
+  it('changes nothing when the old column cannot be taken out', () => {
+    withOneCondition()
+    db.exec('CREATE VIEW holds AS SELECT addresses_condition_id FROM procedure_tooth')
+    const before = was()
+    expect(upgrade(SEVERAL)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
+    expect(was()).toEqual(before)
   })
 })

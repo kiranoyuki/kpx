@@ -58,7 +58,7 @@ const move = (db: TestDatabase, procedureId: string, ids: Ids = SeqIds('mv')) =>
   moveProcedure({ input: { procedureId, reason: 'Recorded on the wrong tooth.' }, ...by(db, ids) })
 const row = (db: TestDatabase, sql: string, ...args: unknown[]) => db.sqlite.prepare(sql).get(...args)
 const all = (db: TestDatabase, sql: string, ...args: unknown[]) => db.sqlite.prepare(sql).all(...args)
-const workFor = (db: TestDatabase) => all(db, "SELECT id, addresses_condition_id AS finding FROM procedure_tooth WHERE id IN ('pt-04', 'pt-05') ORDER BY id")
+const workFor = (db: TestDatabase) => all(db, "SELECT procedure_tooth_id AS id, condition_id AS finding FROM procedure_tooth_condition WHERE procedure_tooth_id IN ('pt-04', 'pt-05') ORDER BY 1, 2")
 
 describe('correctFinding', () => {
   it('a new entry takes the place of the old one, which stays word for word', () => {
@@ -128,12 +128,12 @@ describe('correctFinding', () => {
 })
 
 describe('the work planned for it', () => {
-  const confirm = (db: TestDatabase, procedureId: string, linkId: string) => confirmProcedureTooth({ input: { procedureId, linkId }, tx: db.tx })
+  const confirm = (db: TestDatabase, procedureId: string, linkId: string, findingId = 'tc-07') => confirmProcedureTooth({ input: { procedureId, linkId, findingId }, tx: db.tx })
 
   it('still suits: the item goes on as it is, for the finding as it stands', () => {
     const db = database()
     correct(db, { surfaces: 'O' })
-    expect(confirm(db, 'pr-08', 'pt-05')).toEqual({ id: 'pt-05', procedureId: 'pr-08', addressesConditionId: 'new-1' })
+    expect(confirm(db, 'pr-08', 'pt-05')).toEqual({ id: 'pt-05', procedureId: 'pr-08', addressesConditionIds: ['new-1'] })
     expect(workFor(db)).toEqual([{ id: 'pt-04', finding: 'tc-07' }, { id: 'pt-05', finding: 'new-1' }])
     expect(row(db, "SELECT status FROM treatment_procedure WHERE id = 'pr-08'")).toEqual({ status: 'Accepted' })
   })
@@ -143,7 +143,7 @@ describe('the work planned for it', () => {
     correct(db, { toothCode: '38' })
     expect(refusal(() => confirm(db, 'pr-08', 'pt-05')).code).toBe('FINDING_OTHER_TOOTH')
     expect(refusal(() => confirm(db, 'pr-07', 'pt-05')).code).toBe('NOT_FOUND')
-    expect(refusal(() => confirm(db, 'pr-09', 'pt-06')).code).toBe('PROC_TOOTH_PROCEDURE_CLOSED')
+    expect(refusal(() => confirm(db, 'pr-09', 'pt-06', 'tc-08')).code).toBe('PROC_TOOTH_PROCEDURE_CLOSED')
     markFindingEnteredInError({ input: { findingId: 'new-1' }, ...by(db, SeqIds('x')) })
     expect(refusal(() => confirm(db, 'pr-08', 'pt-05')).code).toBe('FINDING_NOT_CURRENT')
     expect(refusal(() => move(db, 'pr-08')).code).toBe('FINDING_NOT_CURRENT')
@@ -156,8 +156,43 @@ describe('the work planned for it', () => {
     expect(moved).toMatchObject({ planId: 'tp-03', serviceCategoryId: 'sc-06', materialOptionId: 'mo-crown-pfm', plannedSessions: 2, status: 'Proposed' })
     expect(row(db, "SELECT status FROM treatment_procedure WHERE id = 'pr-08'")).toEqual({ status: 'Skipped' })
     expect(row(db, "SELECT reason FROM procedure_decision WHERE procedure_id = 'pr-08' AND to_status = 'Skipped'")).toEqual({ reason: 'Recorded on the wrong tooth.' })
-    expect(all(db, 'SELECT tooth_code, surfaces, addresses_condition_id AS finding FROM procedure_tooth WHERE procedure_id = ?', moved.id)).toEqual([{ tooth_code: '38', surfaces: null, finding: 'new-1' }])
+    expect(all(db, 'SELECT pt.tooth_code, pt.surfaces, pc.condition_id AS finding FROM procedure_tooth pt JOIN procedure_tooth_condition pc ON pc.procedure_tooth_id = pt.id WHERE pt.procedure_id = ?', moved.id)).toEqual([{ tooth_code: '38', surfaces: null, finding: 'new-1' }])
     expect(refusal(() => move(db, moved.id)).code).toBe('PROC_TOOTH_UP_TO_DATE')
+  })
+
+  describe('of a service for two findings on one tooth', () => {
+    /** The crown `pr-08` is for the caries `tc-07` and this crack. */
+    const both = (db: TestDatabase) => {
+      recordFindings({ input: { personId: 'u-pat03', findings: [{ ...TC_07, surfaces: null, conditionType: 'Crack', decayLevel: null }] }, ...by(db, SeqIds('crack')) })
+      db.sqlite.exec("INSERT INTO procedure_tooth_condition (procedure_tooth_id, condition_id) VALUES ('pt-05', 'crack-1')")
+    }
+    const crown = [{ id: 'pt-04', finding: 'tc-07' }, { id: 'pt-05', finding: 'crack-1' }]
+
+    it('only the corrected one is confirmed, and the other stays as it was', () => {
+      const db = database()
+      both(db)
+      correct(db, { surfaces: 'O' })
+      expect(refusal(() => confirm(db, 'pr-08', 'pt-05', 'new-1')).code).toBe('NOT_FOUND')
+      expect(confirm(db, 'pr-08', 'pt-05').addressesConditionIds).toEqual(['crack-1', 'new-1'])
+      expect(workFor(db)).toEqual([...crown, { id: 'pt-05', finding: 'new-1' }])
+    })
+
+    it('rolls back: when the new one cannot be written, the old one is still there', () => {
+      const db = database()
+      both(db)
+      correct(db, { surfaces: 'O' })
+      db.sqlite.exec("CREATE TRIGGER broken BEFORE INSERT ON procedure_tooth_condition BEGIN SELECT RAISE(ABORT, 'forced'); END")
+      expect(() => confirm(db, 'pr-08', 'pt-05')).toThrow(/forced/)
+      expect(workFor(db)).toEqual([...crown, { id: 'pt-05', finding: 'tc-07' }])
+    })
+
+    it('it moves to the tooth of the corrected one, for that one only', () => {
+      const db = database()
+      both(db)
+      correct(db, { toothCode: '38' })
+      const moved = move(db, 'pr-08')
+      expect(all(db, 'SELECT pt.tooth_code, pc.condition_id AS finding FROM procedure_tooth pt JOIN procedure_tooth_condition pc ON pc.procedure_tooth_id = pt.id WHERE pt.procedure_id = ?', moved.id)).toEqual([{ tooth_code: '38', finding: 'new-1' }])
+    })
   })
 
   it('moves too when the clinic has stopped the service since, or made it special: the patient\'s next yes asks why', () => {
@@ -187,7 +222,7 @@ describe('the work planned for it', () => {
     const db = database()
     recordFindings({ input: { personId: 'u-pat03', findings: [{ ...TC_07, toothCode: '24', surfaces: 'O' }] }, ...by(db, SeqIds('tc-24')) })
     const filling = proposeProcedure({
-      input: { planId: 'tp-03', serviceCategoryId: 'sc-03', materialOptionId: 'mo-fill-std', plannedSessions: 1, doctorNote: null, teeth: [{ toothCode: '24', surfaces: 'O', addressesConditionId: 'tc-24-1' }] },
+      input: { planId: 'tp-03', serviceCategoryId: 'sc-03', materialOptionId: 'mo-fill-std', plannedSessions: 1, doctorNote: null, teeth: [{ toothCode: '24', surfaces: 'O', addressesConditionIds: ['tc-24-1'] }] },
       ...by(db, SeqIds('fill')),
     })
     correct(db, { toothCode: '24', surfaces: 'OD' }, 'tc-24-1')
@@ -226,7 +261,7 @@ describe('over HTTP', () => {
     const corrected = await post(t, '/findings/tc-07/corrections', { toothCode: '36', surfaces: 'O', conditionType: 'Caries', decayLevel: 3 })
     expect(corrected.statusCode).toBe(201)
     const { id } = corrected.json<{ id: string }>()
-    expect((await post(t, '/procedures/pr-08/teeth/pt-05/confirmation')).json()).toMatchObject({ addressesConditionId: id })
+    expect((await post(t, '/procedures/pr-08/teeth/pt-05/confirmation', { findingId: 'tc-07' })).json()).toMatchObject({ addressesConditionIds: [id] })
     expect((await post(t, '/procedures/pr-07/moves')).statusCode).toBe(400)
     expect((await post(t, '/procedures/pr-07/moves', { reason: 'Fewer surfaces.' })).statusCode).toBe(201)
   })

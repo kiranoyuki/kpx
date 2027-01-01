@@ -20,7 +20,7 @@ import { refusalText } from '../../shared/forms/fieldErrors'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
 import type { ChartFinding, PatientChart } from '../clinical/api'
-import { isCurrent, unplanned } from '../clinical/teeth'
+import { allSurfaces, isCurrent, unplanned } from '../clinical/teeth'
 import { useLabOrders } from '../lab/api'
 import { planMessages } from '../planning/messages'
 import { isLive } from '../planning/openPlan'
@@ -158,7 +158,7 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, at, 
 
   const surfacesAt = (w: Work, toothCode: string): string | null => {
     const link = chart.procedureTeeth.find((x) => x.procedureId === w.item.id && x.toothCode === toothCode)
-    return link?.surfaces ?? chart.findings.find((f) => f.id === link?.addressesConditionId)?.surfaces ?? null
+    return link?.surfaces ?? allSurfaces(chart.findings.filter((f) => link?.addressesConditionIds.includes(f.id)).map((f) => f.surfaces))
   }
   const shortOf = ({ item }: Work): string => (ON_TEETH.includes(item.toothScope) && item.teeth.length > 0 ? item.teeth.map((x) => x.toothCode).join(', ') : forms.itemName(item))
   /** What a session is filled in with, the next one unless another is asked for. */

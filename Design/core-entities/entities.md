@@ -669,7 +669,7 @@ Pathology and restorations sit in one list deliberately: a dentist charting a mo
 - `status = Resolved` requires `resolvedAt`. Resolution is confirmed by the clinician, and normally follows the last procedure addressing it reaching Completed.
 - **Rows are append-only.** A finding recorded in error is marked `EnteredInError`, never deleted or edited — a clinical record has to show what was believed at the time, and by whom.
 
-> **A finding links to treatment through `ProcedureTooth.addressesConditionId`, not a field here.** That inversion is what allows *one finding to need several procedures* — deep caries on 46 requiring a root canal and then a crown is two procedures, each with a `ProcedureTooth` row on 46 pointing at the same finding. It also still allows one procedure to resolve many findings: a full-mouth scaling has a `ProcedureTooth` row per tooth, each addressing that tooth's calculus. The relationship is many-to-many in both directions, with no extra junction table, because `ProcedureTooth` already *is* the (procedure × tooth) junction and a finding is tooth-scoped.
+> **A finding links to treatment through `ProcedureToothCondition`, not a field here.** That inversion is what allows *one finding to need several procedures* — deep caries on 46 requiring a root canal and then a crown is two procedures, each with a `ProcedureTooth` row on 46 pointing at the same finding. It also allows one procedure to be for many findings: a full-mouth scaling has a `ProcedureTooth` row per tooth, each for that tooth's calculus, and one crown can be for the crack and the wear of the same tooth. Only the doctor says which (`decisions.md`, 2027-01-01).
 
 **What may write to the record**
 
@@ -709,7 +709,6 @@ Which teeth — and which surfaces — a `TreatmentProcedure` addresses. A junct
 | procedureId | UUID | FK → TreatmentProcedure |
 | toothCode | string | FK → Tooth |
 | surfaces | string | nullable — canonical-ordered subset of `validSurfaces`; null when the whole tooth is treated |
-| addressesConditionId | UUID | FK → ToothCondition; nullable — **the finding this work is treating** |
 | role | enum | nullable — Primary, Abutment, Pontic |
 | note | text | |
 
@@ -729,7 +728,7 @@ A single column would be wrong the first time someone plans a bridge. `role` is 
 
 > A `TreatmentPlan` needs no tooth column of its own — the teeth it covers are the union of its procedures' `ProcedureTooth` rows.
 
-> **`addressesConditionId` is what carries the clinical *why*.** Because this table is already the (procedure × tooth) junction, hanging the finding here gives a full many-to-many link with no third table: several procedures may address one finding, and one procedure may address several. The one shape it cannot express is two separate findings on the *same* tooth treated by a single procedure — in practice those are charted as one finding with combined surfaces.
+> **`ProcedureToothCondition` carries the clinical *why*:** one row for each finding on this tooth that the doctor chose the work for (`procedureToothId` → ProcedureTooth, `conditionId` → ToothCondition, unique together). Several procedures may be for one finding, and one procedure for several, also on the same tooth. No row: it is for none in particular, as a film may be. KPX never fills it in by itself.
 
 **Relationships**
 - N–1 → `TreatmentProcedure`, `Tooth`

@@ -31,6 +31,7 @@ import {
   openFindingOf,
   resolveFinding,
   resultOf,
+  surfacesOn,
   teethOfProcedure,
 } from './clinical.repository.js'
 import { leftOn, treatedBy, type CurrentFinding } from './domain/finished-work.js'
@@ -60,16 +61,15 @@ export function chartFinishedWork(t: Tx, { procedureId, patientId, at, ids, acti
     const current: CurrentFinding[] = currentFindingsOn(t, recordId, link.tooth_code).map((f) => ({
       id: f.id, toothCode: f.tooth_code, surfaces: f.surfaces, conditionType: f.condition_type, layer: f.layer, status: f.status,
     }))
-    const addressesConditionId = link.addresses_condition_id === null ? null : onRecord(t, recordId, link.addresses_condition_id)
-    const treated = treatedBy({ result, addressesConditionId, current, stillNeeded })
+    const addressesConditionIds = link.condition_ids.map((id) => onRecord(t, recordId, id))
+    const treated = treatedBy({ result, addressesConditionIds, current, stillNeeded })
     for (const finding of treated) {
       resolveFinding(t, finding.id, at)
       log(finding.id, 'Updated', `Resolved ${describeFinding(finding)}: treated.`, { before: finding.status, after: 'Resolved' })
     }
 
     if (result === null) continue
-    const named = current.find((f) => f.id === addressesConditionId)
-    const surfaces = result.bySurface ? (link.surfaces ?? named?.surfaces ?? null) : null
+    const surfaces = result.bySurface ? (link.surfaces ?? surfacesOn(t, link.tooth_code, current.filter((f) => addressesConditionIds.includes(f.id)).map((f) => f.surfaces))) : null
     if (current.some((f) => f.conditionType === result.code && f.surfaces === surfaces && !treated.includes(f))) continue
     const id = ids.next()
     insertFinding(t, {

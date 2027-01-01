@@ -348,7 +348,6 @@ cascade that silently destroyed commission history.
 | Patient sign-in fields, staff auth mechanism | open; needs no new columns on `User` |
 | Monthly wage pro-rating mid-period | open; computation only |
 | Periodontal charting | out of scope; slots in as a new entity |
-| Two findings on one tooth, one procedure | the single shape `addressesConditionId` cannot express |
 
 Settled and not to be revisited without cause: **surfaces stay a canonical string**
 (`MOD`), and **one voucher per invoice**.

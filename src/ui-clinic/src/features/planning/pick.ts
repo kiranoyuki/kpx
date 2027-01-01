@@ -44,7 +44,7 @@ const inSextant = (code: string): string => {
 }
 export const inArea = (code: string, area: string): boolean => (area === 'Upper' ? isUpper(code) : area === 'Lower' ? !isUpper(code) : inSextant(code) === area)
 
-export interface Line { area?: string; teeth: Array<{ toothCode: string; role?: Role; addressesConditionId?: string }> }
+export interface Line { area?: string; teeth: Array<{ toothCode: string; role?: Role; addressesConditionIds?: string[] }> }
 
 /**
  * The items to add, one entry each. `asked`: the conditions the doctor chose them
@@ -52,7 +52,7 @@ export interface Line { area?: string; teeth: Array<{ toothCode: string; role?: 
  */
 export function linesOf(picked: Picked, service: Service | undefined, asked: readonly ChartFinding[], gone: ReadonlySet<string>): Line[] {
   if (service === undefined) return []
-  const link = (toothCode: string) => { const f = asked.find((x) => x.toothCode === toothCode); return f === undefined ? {} : { addressesConditionId: f.id } }
+  const link = (toothCode: string) => { const ids = asked.filter((f) => f.toothCode === toothCode).map((f) => f.id); return ids.length === 0 ? {} : { addressesConditionIds: ids } }
   if (byTooth(service)) {
     const teeth = picked.teeth.map((toothCode) => ({ toothCode, ...link(toothCode), ...(service.toothScope === 'Bridge' ? { role: roleOf(picked, toothCode, gone) } : {}) }))
     return service.toothScope === 'SingleTooth' ? teeth.map((tooth) => ({ teeth: [tooth] })) : teeth.length === 0 ? [] : [{ teeth }]
@@ -64,8 +64,15 @@ export function linesOf(picked: Picked, service: Service | undefined, asked: rea
   return picked.areas.map((area) => ({ area, teeth: on(all.filter((code) => inArea(code, area))) }))
 }
 
-/** What waits for a service on the chosen teeth and still does once these items are added. */
-export function stillOpen(picked: Picked, lines: readonly Line[], open: readonly ChartFinding[]): ChartFinding[] {
-  const treats = new Set(lines.flatMap((line) => line.teeth.map((x) => x.addressesConditionId)))
-  return lines.length === 0 ? [] : open.filter((f) => picked.teeth.includes(f.toothCode) && !treats.has(f.id))
+/** One box to tick: a condition of a chosen tooth or, where no teeth are chosen, one condition on every tooth that waits with it. */
+export interface Choice { key: string; findings: readonly ChartFinding[] }
+
+/** What the doctor can say this service is for. `waiting`: the conditions without a service. */
+export function choicesOf(picked: Picked, service: Service, current: readonly ChartFinding[], waiting: readonly ChartFinding[], asked: readonly ChartFinding[]): Choice[] {
+  const has = (list: readonly ChartFinding[], f: ChartFinding) => list.some((x) => x.id === f.id)
+  if (byTooth(service)) {
+    return current.filter((f) => picked.teeth.includes(f.toothCode)).sort((a, b) => byPlace(a, b) || Number(has(waiting, b)) - Number(has(waiting, a))).map((f) => ({ key: f.id, findings: [f] }))
+  }
+  const here = current.filter((f) => (has(waiting, f) || has(asked, f)) && (picked.areas.length === 0 || picked.areas.some((area) => inArea(f.toothCode, area)))).sort(byPlace)
+  return [...new Set(here.map((f) => f.conditionName))].map((name) => ({ key: name, findings: here.filter((f) => f.conditionName === name) }))
 }

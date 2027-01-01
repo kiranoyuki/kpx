@@ -33,3 +33,9 @@ export function isCanonicalSurfaceSet(valid: ValidSurfaces, combo: string): bool
   }
   return true
 }
+
+/** Every surface in any of these, once each and in the tooth's own order; null when there is none. */
+export function allSurfaces(valid: ValidSurfaces, combos: ReadonlyArray<string | null>): string | null {
+  const all = [...valid].filter((s) => combos.some((combo) => combo?.includes(s))).join('')
+  return all === '' ? null : all
+}

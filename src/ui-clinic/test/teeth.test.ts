@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ChartFinding, ChartProcedure, ChartProcedureTooth, PatientChart } from '../src/features/clinical/api'
-import { carried, earlier, itemsFor, itemsOn, teethInPlans, toCheck, toothLook, unplanned, waitsAgain } from '../src/features/clinical/teeth'
+import { allSurfaces, carried, earlier, itemsFor, itemsOn, teethInPlans, toCheck, toothLook, unplanned, waitsAgain } from '../src/features/clinical/teeth'
 
 const finding = (over: Partial<ChartFinding> = {}): ChartFinding => ({
   id: 'f1', toothCode: '26', surfaces: 'O', conditionType: 'Caries', conditionName: 'Răng sâu', layer: 'Care', status: 'Active', decayLevel: null, grade: null, severity: null, note: null,
@@ -10,8 +10,8 @@ const finding = (over: Partial<ChartFinding> = {}): ChartFinding => ({
 const item = (id: string, status: string, planStatus = 'Active'): ChartProcedure => ({
   id, planId: 'p', onRecord: true, planTitle: 'Plan', planStatus, sequence: 1, service: 'Filling', serviceVi: null, material: null, area: null, quantity: 1, toothScope: 'SingleTooth', status, plannedSessions: 1, linkable: true, unlinkable: true, sessions: [], materials: [],
 })
-const link = (procedureId: string, addressesConditionId: string | null, toothCode = '26'): ChartProcedureTooth => ({
-  id: `l-${procedureId}`, procedureId, toothCode, surfaces: null, addressesConditionId, role: null, service: 'Filling', procedureStatus: '', planned: true,
+const link = (procedureId: string, chosenFor: string | string[] | null, toothCode = '26'): ChartProcedureTooth => ({
+  id: `l-${procedureId}`, procedureId, toothCode, surfaces: null, addressesConditionIds: [chosenFor ?? []].flat(), role: null, service: 'Filling', procedureStatus: '', planned: true,
 })
 const chart = (findings: ChartFinding[], procedures: ChartProcedure[] = [], procedureTeeth: ChartProcedureTooth[] = []): PatientChart => ({
   personId: 'u', patientId: 'pp', patientName: 'Ngọc', openVisit: null, record: null, records: [], away: null, findings, procedures, procedureTeeth,
@@ -32,6 +32,7 @@ describe('what no plan covers yet', () => {
     expect(missing(chart([finding()], [item('a', 'Accepted')], [link('a', null)]))).toEqual(['f1'])
     const two = [finding({ id: 'tartar', conditionType: 'Calculus', surfaces: null }), finding({ id: 'plaque', conditionType: 'Plaque', surfaces: null })]
     expect(missing(chart(two, [item('a', 'Accepted')], [link('a', 'tartar')]))).toEqual(['plaque'])
+    expect(missing(chart(two, [item('a', 'Accepted')], [link('a', ['tartar', 'plaque'])]))).toEqual([])
   })
 
   it('a skipped item or a cancelled plan covers nothing; a declined item still stands in an open plan', () => {
@@ -96,6 +97,12 @@ describe('a finding corrected after work was planned for it', () => {
     }
   })
 
+  it('of two conditions it is for, the one that was corrected is asked about', () => {
+    const two = chart([finding({ id: 'loose' }), old, now({ surfaces: 'MO' })], [item('crown', 'Accepted')], [link('crown', ['loose', 'old'])])
+    expect(toCheck(two, 'crown')).toMatchObject({ was: { id: 'old' }, now: { id: 'new' } })
+    expect(missing(two)).toEqual([])
+  })
+
   it('does not ask when only the note differs, it was corrected back, or the item is over', () => {
     expect(toCheck(planned(now({ note: 'x' })), 'crown')).toBeUndefined()
     const back = chart([old, now({ status: 'Replaced', surfaces: 'MO' }), finding({ id: 'back', replacesId: 'new' })], [item('crown', 'Accepted')], [link('crown', 'old')])
@@ -112,4 +119,8 @@ describe('a finding corrected after work was planned for it', () => {
     expect(carried('MO', { validSurfaces: 'MIDBL' })).toBe('MI')
     expect(carried('ID', { validSurfaces: 'MODBL' })).toBe('OD')
   })
+})
+
+it('surfaces are written once each, in the order of the tooth', () => {
+  expect([allSurfaces(['D', 'MO']), allSurfaces(['B', null, 'IB']), allSurfaces([null]), allSurfaces([])]).toEqual(['MOD', 'IB', null, null])
 })

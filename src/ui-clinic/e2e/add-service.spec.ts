@@ -121,26 +121,36 @@ test('a bridge is one item, with the missing tooth as its pontic', async ({ page
   await expect(items(page)).toContainText('#24 abutment, 25 pontic, 26 pontic')
 })
 
-test('no service is suggested, and one is only for the condition it was chosen beside', async ({ page }) => {
+test('no service is suggested, and each is for the conditions that are ticked', async ({ page }) => {
   await openRecord(page, [
     { toothCode: '16', surfaces: 'O', conditionType: 'Caries' }, { toothCode: '16', conditionType: 'Calculus' }, { toothCode: '16', conditionType: 'Plaque' }, { toothCode: '31', conditionType: 'Calculus' },
   ])
   const waiting = tab(page, 'Clinical record').locator('.k-count')
+  const isFor = (name: string | RegExp) => form(page).getByTestId('for-what').getByRole('checkbox', { name })
   await expect(waiting).toHaveText('4')
   await page.getByTestId('record-row').filter({ hasText: 'Răng sâu O' }).getByRole('button', { name: 'Add to plan' }).click()
   await expect(form(page).getByRole('button', { name: /^Suggested/ })).toHaveCount(0)
   await expect(form(page).getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true')
   await find(page).fill('dv00064')
   await page.keyboard.press('Enter')
-  await expect(form(page).getByTestId('chosen-service')).toContainText('This service is not for “Vôi răng”, “Mảng bám răng”.')
+  // Only the one it was opened beside is ticked.
+  await expect(isFor('Răng sâu O')).toBeChecked()
+  await expect(isFor('Vôi răng')).not.toBeChecked()
+  await expect(isFor('Mảng bám răng')).not.toBeChecked()
   await add(page)
   await expect(waiting).toHaveText('3')
 
-  // Tartar on two teeth and plaque beside it: the scaling is for the one it was chosen beside.
-  await page.getByTestId('record-row').filter({ hasText: 'Mảng bám' }).getByRole('button', { name: 'Add to plan' }).click()
+  // A scaling, opened for no tooth: nothing is ticked, and tartar is one box for both teeth.
+  await open(page)
   await find(page).fill('dv00049')
   await page.keyboard.press('Enter')
+  await expect(form(page)).toContainText('Nothing ticked: the service gets a row of its own')
+  await isFor('Vôi răng: 16, 31').check()
+  await isFor('Mảng bám răng').check()
+  await expect(form(page)).not.toContainText('Nothing ticked')
   await add(page)
-  await expect(waiting).toHaveText('2')
-  await expect(page.getByTestId('record-row').filter({ hasText: 'Mảng bám' })).toContainText('Awaiting patient')
+  await expect(waiting).toHaveCount(0)
+  await tab(page, 'Plan').click()
+  await expect(items(page)).toHaveCount(2)
+  await expect(items(page).first()).toContainText('For teeth 16, 31')
 })

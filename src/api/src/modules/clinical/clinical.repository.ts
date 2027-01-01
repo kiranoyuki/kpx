@@ -10,6 +10,7 @@
 import type { Tx } from '@kpx/db'
 
 import type { ConditionType, Layer } from './domain/conditions.js'
+import { allSurfaces, type ValidSurfaces } from './domain/surfaces.js'
 import { OPEN_PLAN_STATUSES, OPEN_PROCEDURE_STATUSES } from './domain/tooth-links.js'
 
 // ---- reads a command checks against ------------------------------------
@@ -86,6 +87,12 @@ export function getTooth(tx: Tx, code: string): ToothRow | undefined {
   return tx.get<ToothRow>(
     tx.qb.selectFrom('tooth').select(['code', 'valid_surfaces']).where('code', '=', code),
   )
+}
+
+/** Every surface in any of these, as they are written on this tooth. */
+export function surfacesOn(tx: Tx, toothCode: string, combos: ReadonlyArray<string | null>): string | null {
+  const tooth = getTooth(tx, toothCode)
+  return tooth === undefined ? null : allSurfaces(tooth.valid_surfaces as ValidSurfaces, combos)
 }
 
 export interface ConditionTypeRow {
@@ -166,10 +173,11 @@ export function openFindingOf(tx: Tx, recordId: string, toothCode: string, condi
       .where('c.status', 'in', ['Active', 'Monitoring'])
       .where((eb) => eb.not(eb.exists(
         eb
-          .selectFrom('procedure_tooth as pt')
+          .selectFrom('procedure_tooth_condition as pc')
+          .innerJoin('procedure_tooth as pt', 'pt.id', 'pc.procedure_tooth_id')
           .innerJoin('treatment_procedure as pr', 'pr.id', 'pt.procedure_id')
           .select('pt.id')
-          .whereRef('pt.addresses_condition_id', '=', 'c.id')
+          .whereRef('pc.condition_id', '=', 'c.id')
           .where('pr.status', '=', 'Completed'),
       )))
       .orderBy('c.observed_at', 'desc')
@@ -231,12 +239,11 @@ export interface ProcedureToothHeadRow {
   id: string
   procedure_id: string
   tooth_code: string
-  addresses_condition_id: string | null
 }
 
 export function getProcedureTooth(tx: Tx, id: string): ProcedureToothHeadRow | undefined {
   return tx.get<ProcedureToothHeadRow>(
-    tx.qb.selectFrom('procedure_tooth').select(['id', 'procedure_id', 'tooth_code', 'addresses_condition_id']).where('id', '=', id),
+    tx.qb.selectFrom('procedure_tooth').select(['id', 'procedure_id', 'tooth_code']).where('id', '=', id),
   )
 }
 
@@ -357,12 +364,22 @@ export function resolveFinding(tx: Tx, id: string, at: string): void {
 /** The old version stays as it was. Work planned against it follows only when it is told to. */
 export function replaceFinding(tx: Tx, id: string, byId: string, workFollows: boolean): void {
   tx.run(tx.qb.updateTable('tooth_condition').set({ status: 'Replaced' }).where('id', '=', id))
-  if (workFollows) tx.run(tx.qb.updateTable('procedure_tooth').set({ addresses_condition_id: byId }).where('addresses_condition_id', '=', id))
+  if (workFollows) tx.run(tx.qb.updateTable('procedure_tooth_condition').set({ condition_id: byId }).where('condition_id', '=', id))
 }
 
-/** Work planned on a tooth is for this version of the finding. */
-export function pointWorkAt(tx: Tx, linkId: string, findingId: string): void {
-  tx.run(tx.qb.updateTable('procedure_tooth').set({ addresses_condition_id: findingId }).where('id', '=', linkId))
+/** What the work on a tooth is for: the findings the doctor chose it for. */
+export function findingsOfLink(tx: Tx, linkId: string): string[] {
+  return tx.all<{ id: string }>(tx.qb.selectFrom('procedure_tooth_condition').select('condition_id as id').where('procedure_tooth_id', '=', linkId).orderBy('condition_id')).map((r) => r.id)
+}
+
+/** Work planned on a tooth is for this version of the finding, once also when it was for both. */
+export function pointWorkAt(tx: Tx, linkId: string, wasId: string, findingId: string): void {
+  tx.run(tx.qb.deleteFrom('procedure_tooth_condition').where('procedure_tooth_id', '=', linkId).where('condition_id', 'in', [wasId, findingId]))
+  insertLinkFindings(tx, linkId, [findingId])
+}
+
+function insertLinkFindings(tx: Tx, linkId: string, findingIds: readonly string[]): void {
+  if (findingIds.length > 0) tx.run(tx.qb.insertInto('procedure_tooth_condition').values(findingIds.map((id) => ({ procedure_tooth_id: linkId, condition_id: id }))))
 }
 
 /** Rule 15's answer to a mistake: the row stays, marked as one. */
@@ -380,7 +397,7 @@ export interface NewProcedureTooth {
   procedureId: string
   toothCode: string
   surfaces: string | null
-  addressesConditionId: string | null
+  addressesConditionIds: readonly string[]
   role: string | null
   note: string | null
 }
@@ -392,11 +409,11 @@ export function insertProcedureTooth(tx: Tx, link: NewProcedureTooth): void {
       procedure_id: link.procedureId,
       tooth_code: link.toothCode,
       surfaces: link.surfaces,
-      addresses_condition_id: link.addressesConditionId,
       role: link.role,
       note: link.note,
     }),
   )
+  insertLinkFindings(tx, link.id, link.addressesConditionIds)
 }
 
 export interface NewSession {
@@ -498,14 +515,14 @@ export function resultOf(tx: Tx, procedureId: string): string | null {
 export function teethOfProcedure(
   tx: Tx,
   procedureId: string,
-): Array<{ tooth_code: string; surfaces: string | null; addresses_condition_id: string | null; role: string | null }> {
-  return tx.all<{ tooth_code: string; surfaces: string | null; addresses_condition_id: string | null; role: string | null }>(
+): Array<{ tooth_code: string; surfaces: string | null; condition_ids: string[]; role: string | null }> {
+  return tx.all<{ id: string; tooth_code: string; surfaces: string | null; role: string | null }>(
     tx.qb
       .selectFrom('procedure_tooth')
-      .select(['tooth_code', 'surfaces', 'addresses_condition_id', 'role'])
+      .select(['id', 'tooth_code', 'surfaces', 'role'])
       .where('procedure_id', '=', procedureId)
       .orderBy('tooth_code'),
-  )
+  ).map(({ id, ...link }) => ({ ...link, condition_ids: findingsOfLink(tx, id) }))
 }
 
 /** What is on one tooth now, by this record: active and watched, not treated or mistaken. */
@@ -525,17 +542,17 @@ export function currentFindingsOn(tx: Tx, recordId: string, toothCode: string): 
 
 /** Findings that work still ahead of the patient is planned against. */
 export function findingsStillNeedingWork(tx: Tx, patientId: string): string[] {
-  return tx.all<{ id: string | null }>(
+  return tx.all<{ id: string }>(
     tx.qb
-      .selectFrom('procedure_tooth as pt')
+      .selectFrom('procedure_tooth_condition as pc')
+      .innerJoin('procedure_tooth as pt', 'pt.id', 'pc.procedure_tooth_id')
       .innerJoin('treatment_procedure as pr', 'pr.id', 'pt.procedure_id')
       .innerJoin('treatment_plan as tp', 'tp.id', 'pr.treatment_plan_id')
-      .select('pt.addresses_condition_id as id')
+      .select('pc.condition_id as id')
       .where('tp.patient_id', '=', patientId)
-      .where('pt.addresses_condition_id', 'is not', null)
       .where('pr.status', 'in', [...OPEN_PROCEDURE_STATUSES])
       .where('tp.status', 'in', [...OPEN_PLAN_STATUSES]),
-  ).flatMap((r) => (r.id === null ? [] : [r.id]))
+  ).map((r) => r.id)
 }
 
 export function deleteProcedureTooth(tx: Tx, id: string): void {
@@ -638,14 +655,24 @@ export interface ProcedureToothRow {
   procedure_id: string
   tooth_code: string
   surfaces: string | null
-  addresses_condition_id: string | null
+  /** The findings it is for. */
+  condition_ids: string[]
   role: string | null
   service: string
   procedure_status: string
 }
 
 export function procedureTeethOf(tx: Tx, patientId: string): ProcedureToothRow[] {
-  return tx.all<ProcedureToothRow>(
+  const chosenFor = new Map<string, string[]>()
+  for (const { link, condition } of tx.all<{ link: string; condition: string }>(
+    tx.qb
+      .selectFrom('procedure_tooth_condition as pc')
+      .innerJoin('tooth_condition as c', 'c.id', 'pc.condition_id')
+      .select(['pc.procedure_tooth_id as link', 'pc.condition_id as condition'])
+      .where('c.patient_id', '=', patientId)
+      .orderBy('pc.condition_id'),
+  )) chosenFor.set(link, [...(chosenFor.get(link) ?? []), condition])
+  return tx.all<Omit<ProcedureToothRow, 'condition_ids'>>(
     tx.qb
       .selectFrom('procedure_tooth as pt')
       .innerJoin('treatment_procedure as pr', 'pr.id', 'pt.procedure_id')
@@ -656,14 +683,13 @@ export function procedureTeethOf(tx: Tx, patientId: string): ProcedureToothRow[]
         'pt.procedure_id as procedure_id',
         'pt.tooth_code as tooth_code',
         'pt.surfaces as surfaces',
-        'pt.addresses_condition_id as addresses_condition_id',
         'pt.role as role',
         'sc.name as service',
         'pr.status as procedure_status',
       ])
       .where('tp.patient_id', '=', patientId)
       .orderBy('pt.tooth_code'),
-  )
+  ).map((row) => ({ ...row, condition_ids: chosenFor.get(row.id) ?? [] }))
 }
 
 export interface PatientProcedureRow {

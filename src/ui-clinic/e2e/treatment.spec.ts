@@ -119,6 +119,27 @@ test('two conditions on one tooth each get a service of their own, and finishing
   await expect(on('Mòn cơ học')).not.toContainText('Treated')
 })
 
+test('one service for two conditions of a tooth, when the doctor ticks both', async ({ page }) => {
+  await patient(page, [{ toothCode: '11', conditionType: 'Abrasion' }, { toothCode: '11', conditionType: 'Mobility' }])
+  await rows(page).filter({ hasText: 'Lung lay' }).getByRole('button', { name: 'Add a service', exact: true }).click()
+  await offers(page).getByRole('button', { name: 'Several teeth, sessions, or a note…' }).click()
+  await dialog(page).getByRole('searchbox').fill('DV00172')
+  await page.keyboard.press('Enter')
+  await expect(dialog(page).getByRole('checkbox', { name: 'Lung lay' })).toBeChecked()
+  await dialog(page).getByRole('checkbox', { name: 'Mòn cơ học' }).check()
+  await dialog(page).getByRole('button', { name: 'Add to plan' }).click()
+  await expect(dialog(page)).toBeHidden()
+  // They share a row with the crown, and are treated together.
+  await expect(rows(page)).toHaveCount(1)
+  await expect(rows(page)).toContainText('Mòn cơ học')
+  await expect(rows(page)).toContainText('Lung lay')
+  await expect(rows(page).getByTestId('work')).toHaveCount(1)
+  await rows(page).getByRole('button', { name: 'Patient agrees', exact: true }).click()
+  await rows(page).getByRole('button', { name: 'Mark as done', exact: true }).click()
+  await page.getByTestId('done-form').getByRole('button', { name: /^Save/ }).click()
+  await expect(rows(page).getByText('Treated')).toHaveCount(2)
+})
+
 test('on a phone, the names in the open list can be read in full', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await patient(page, [decay('46', 'MO')])
@@ -193,7 +214,7 @@ interface OnTeeth { serviceCategoryId: string; plannedSessions: number; teeth: A
 /** A plan led by this doctor with these services, each for what is wrong with its tooth, agreed to. */
 async function agreed(page: Page, personId: string, doctorId: string, items: OnTeeth[]): Promise<string[]> {
   const { findings } = await read<{ findings: Array<{ id: string; toothCode: string }> }>(page, `/patients/${personId}/chart`)
-  const on = (toothCode: string) => ({ toothCode, addressesConditionId: findings.find((f) => f.toothCode === toothCode)?.id })
+  const on = (toothCode: string) => ({ toothCode, addressesConditionIds: findings.filter((f) => f.toothCode === toothCode).map((f) => f.id) })
   const plan = await post(page, '/plans', { personId, doctorId, title: `With ${doctorId}`, paymentMode: 'PerSession' })
   const ids: string[] = []
   for (const item of items) ids.push((await post(page, `/plans/${plan.id}/procedures`, { ...item, teeth: item.teeth.map((x) => on(x.toothCode)) })).id)

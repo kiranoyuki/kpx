@@ -42,7 +42,7 @@ INSERT INTO tooth_condition (id, patient_id, clinical_record_id, tooth_code, sur
 -- pp-03: THE ONE-FINDING-TWO-PROCEDURES CASE.
 -- Deep caries on 36 needs a root canal AND a crown.
 ('tc-07', 'pp-03', 'cr-pp-03', '36', 'MOD', 'Caries', 'Active', 'Severe', 'Deep caries into the pulp chamber. Needs endodontics, then a crown to protect the remaining structure.', 'pr-07', 'u-doc01', '2026-08-28 02:35:00', NULL),
-('tc-08', 'pp-03', 'cr-pp-03', '37', 'MOD', 'Caries', 'Active', 'Moderate', 'Three-surface lesion. Declined at first offer, accepted at review.', 'pr-07', 'u-doc01', '2026-08-28 02:35:00', NULL),
+('tc-08', 'pp-03', 'cr-pp-03', '37', 'MOD', 'Caries', 'Resolved', 'Moderate', 'Three-surface lesion. Declined at first offer, accepted at review.', 'pr-07', 'u-doc01', '2026-08-28 02:35:00', '2026-09-03 03:30:00'),
 -- charted MID-TREATMENT, not at an exam: spotted while working on 36
 ('tc-09', 'pp-03', 'cr-pp-03', '35', NULL, 'Sensitivity', 'Monitoring', 'Mild', 'Reported during the root canal appointment. No caries visible.', 'pr-07', 'u-doc01', '2026-08-28 02:50:00', NULL),
 -- entered in error: charted on the wrong tooth, corrected by a new row, NOT deleted
@@ -50,33 +50,47 @@ INSERT INTO tooth_condition (id, patient_id, clinical_record_id, tooth_code, sur
 
 -- pp-04: THE ONE-PROCEDURE-MANY-FINDINGS CASE.
 -- Calculus on six teeth, all cleared by a single scaling.
-('tc-11', 'pp-04', 'cr-pp-04', '31', NULL, 'Attrition', 'Active', 'Mild', 'Generalised calculus, lower anteriors.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', NULL),
-('tc-12', 'pp-04', 'cr-pp-04', '32', NULL, 'Attrition', 'Active', 'Mild', 'Generalised calculus.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', NULL),
-('tc-13', 'pp-04', 'cr-pp-04', '41', NULL, 'Attrition', 'Active', 'Mild', 'Generalised calculus.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', NULL),
-('tc-14', 'pp-04', 'cr-pp-04', '42', NULL, 'Attrition', 'Active', 'Mild', 'Generalised calculus.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', NULL),
-('tc-15', 'pp-04', 'cr-pp-04', '16', NULL, 'Attrition', 'Active', 'Mild', 'Calculus, upper right molar.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', NULL),
-('tc-16', 'pp-04', 'cr-pp-04', '26', NULL, 'Attrition', 'Active', 'Mild', 'Calculus, upper left molar.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', NULL),
+('tc-11', 'pp-04', 'cr-pp-04', '31', NULL, 'Attrition', 'Resolved', 'Mild', 'Generalised calculus, lower anteriors.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', '2026-09-02 07:30:00'),
+('tc-12', 'pp-04', 'cr-pp-04', '32', NULL, 'Attrition', 'Resolved', 'Mild', 'Generalised calculus.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', '2026-09-02 07:30:00'),
+('tc-13', 'pp-04', 'cr-pp-04', '41', NULL, 'Attrition', 'Resolved', 'Mild', 'Generalised calculus.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', '2026-09-02 07:30:00'),
+('tc-14', 'pp-04', 'cr-pp-04', '42', NULL, 'Attrition', 'Resolved', 'Mild', 'Generalised calculus.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', '2026-09-02 07:30:00'),
+('tc-15', 'pp-04', 'cr-pp-04', '16', NULL, 'Attrition', 'Resolved', 'Mild', 'Calculus, upper right molar.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', '2026-09-02 07:30:00'),
+('tc-16', 'pp-04', 'cr-pp-04', '26', NULL, 'Attrition', 'Resolved', 'Mild', 'Calculus, upper left molar.', 'pr-10', 'u-doc04', '2026-09-02 07:05:00', '2026-09-02 07:30:00'),
 
 -- pp-05 and pp-06: staff patients
 ('tc-17', 'pp-05', 'cr-pp-05', '11', NULL, 'Discolouration', 'Active', 'Moderate', 'Extrinsic staining, coffee. Whitening requested.', 'pr-11', 'u-doc04', '2026-08-31 10:05:00', NULL),
 ('tc-18', 'pp-06', 'cr-pp-06', '47', 'MO', 'Filling', 'Active', NULL, 'Existing composite, placed elsewhere. Sound.', NULL, 'u-rec01', '2026-04-11 02:35:00', NULL);
 
 -- --------------------------------------------------------- procedure ↔ tooth --
-INSERT INTO procedure_tooth (id, procedure_id, tooth_code, surfaces, addresses_condition_id, role, note) VALUES
-('pt-01','pr-02','46',NULL,'tc-01',NULL,'Extraction of the fractured tooth.'),
-('pt-02','pr-03','46',NULL,'tc-02',NULL,'Implant into the preserved socket.'),
-('pt-03','pr-04','46',NULL,'tc-02',NULL,'Crown on the implant fixture.'),
+INSERT INTO procedure_tooth (id, procedure_id, tooth_code, surfaces, role, note) VALUES
+('pt-01','pr-02','46',NULL,NULL,'Extraction of the fractured tooth.'),
+('pt-02','pr-03','46',NULL,NULL,'Implant into the preserved socket.'),
+('pt-03','pr-04','46',NULL,NULL,'Crown on the implant fixture.'),
+('pt-04','pr-07','36','MOD',NULL,'Endodontic access through the caries.'),
+('pt-05','pr-08','36',NULL,NULL,'Crown to protect the endodontically treated tooth.'),
+('pt-06','pr-09','37','MOD',NULL,'Three-surface composite restoration — billed PerSurface, quantity 3.'),
+('pt-07','pr-10','31',NULL,NULL,NULL),
+('pt-08','pr-10','32',NULL,NULL,NULL),
+('pt-09','pr-10','41',NULL,NULL,NULL),
+('pt-10','pr-10','42',NULL,NULL,NULL),
+('pt-11','pr-10','16',NULL,NULL,NULL),
+('pt-12','pr-10','26',NULL,NULL,NULL);
+
+INSERT INTO procedure_tooth_condition (procedure_tooth_id, condition_id) VALUES
+('pt-01','tc-01'),
+('pt-02','tc-02'),
+('pt-03','tc-02'),
 -- ONE FINDING (tc-07), TWO PROCEDURES: the root canal and then the crown
-('pt-04','pr-07','36','MOD','tc-07',NULL,'Endodontic access through the caries.'),
-('pt-05','pr-08','36',NULL, 'tc-07',NULL,'Crown to protect the endodontically treated tooth.'),
-('pt-06','pr-09','37','MOD','tc-08',NULL,'Three-surface composite restoration — billed PerSurface, quantity 3.'),
+('pt-04','tc-07'),
+('pt-05','tc-07'),
+('pt-06','tc-08'),
 -- ONE PROCEDURE (pr-10 scaling), SIX FINDINGS: one row per tooth
-('pt-07','pr-10','31',NULL,'tc-11',NULL,NULL),
-('pt-08','pr-10','32',NULL,'tc-12',NULL,NULL),
-('pt-09','pr-10','41',NULL,'tc-13',NULL,NULL),
-('pt-10','pr-10','42',NULL,'tc-14',NULL,NULL),
-('pt-11','pr-10','16',NULL,'tc-15',NULL,NULL),
-('pt-12','pr-10','26',NULL,'tc-16',NULL,NULL);
+('pt-07','tc-11'),
+('pt-08','tc-12'),
+('pt-09','tc-13'),
+('pt-10','tc-14'),
+('pt-11','tc-15'),
+('pt-12','tc-16');
 
 -- ---------------------------------------------------------------- sessions --
 -- billable_amount is NULL throughout: nothing has been invoiced, so no price

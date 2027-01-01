@@ -152,9 +152,9 @@ describe('an older record is only read', () => {
   it('a service is for a finding of the record its plan was made in', async () => {
     const t = api()
     const [, record] = await newRecord(t, [caries])
-    const onOld = { ...filling, teeth: [{ toothCode: '37', surfaces: 'MO', addressesConditionId: 'tc-08' }] }
-    expect(code(await t.post('/patients/u-pat03/procedure-batches', { newPlan, procedures: [onOld] }))).toEqual([422, 'FINDING_OTHER_RECORD', 'addressesConditionId'])
-    expect(code(await t.post('/procedures/pr-08/teeth', { toothCode: '36', addressesConditionId: record.findings[0].id }))).toEqual([422, 'FINDING_OTHER_RECORD', 'addressesConditionId'])
+    const onOld = { ...filling, teeth: [{ toothCode: '37', surfaces: 'MO', addressesConditionIds: ['tc-08'] }] }
+    expect(code(await t.post('/patients/u-pat03/procedure-batches', { newPlan, procedures: [onOld] }))).toEqual([422, 'FINDING_OTHER_RECORD', 'addressesConditionIds'])
+    expect(code(await t.post('/procedures/pr-08/teeth', { toothCode: '36', addressesConditionIds: [record.findings[0].id] }))).toEqual([422, 'FINDING_OTHER_RECORD', 'addressesConditionIds'])
   })
 })
 
