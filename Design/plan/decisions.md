@@ -5,6 +5,37 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2027-01-01 — The patient fills the health form in again, from last time's answers
+
+**Was.** A patient could only be given an empty form of 44 questions a second time, and there was no button for it. What the
+second form said was added to the health record next to the first: a medicine they had stopped taking, or a pregnancy long
+over, stayed there, and the red allergy warning with it.
+
+**Now.** The owner's ruling, on a mockup:
+
+- **"Khai lại" on the patient's "Tiền sử" tab.** The patient gets a code again and the form is filled in with what they said
+  last time. They go through it, change what is different and sign.
+- **Nobody changes an answer after it is signed.** A new form is the only way, and every form stays as it was signed, to look
+  at under "Các lần khai".
+- **The doctor sees what is different from last time** before anything else.
+- **The last signed form is the one in use.** It takes what the one before it had put in the record out again, and puts its
+  own in. Until it is signed, the one before still counts.
+
+Decided while building it, for the owner to change:
+
+- **Words that staff wrote in the record stay.** Only what a form put there itself is taken out. For this each form signed from
+  now on keeps what it wrote. Of an older form that is worked out from its answers, and only words that are still there
+  exactly as it wrote them are taken out.
+- **Private answers (HIV, mental health, addiction) start empty,** since the phone may be in somebody else's hands.
+- A question whose words have changed since, or a ticked choice that was renamed, starts empty too: the old answer was given
+  to another question.
+
+**Consequences.** One new column, `health_survey.record_added`, and a table for the questions (next entry of this task). The
+live database needs the upgrade `2027-01-01-health-questions`. Nobody is reminded to ask again after some months
+(`REMAINING_WORK.md`).
+
+---
+
 ## 2027-01-01 — A wage is set from the list of "Nhân sự"
 
 **Was.** The list showed only "Lương tạm tính", what this month comes to. What is agreed with someone, and the way to change

@@ -15,7 +15,7 @@ import { parseRequest } from '../../platform/http/request.js'
 import { getSurveyForm, saveAnswers } from './fill-survey.js'
 import { answersBody, codeParam, signBody, toSignSurveyInput } from './health-survey.http.js'
 import { openSurvey } from './open-survey.js'
-import { readSurvey } from './read-survey.js'
+import { readForm, readSurvey } from './read-survey.js'
 import { reviewSurvey } from './review-survey.js'
 import { signSurvey } from './sign-survey.js'
 
@@ -31,6 +31,11 @@ export const healthSurveyRoutes = routeGroup('people', async (app) => {
   app.get('/patients/:id/health-survey', async (request, reply) => {
     void reply.header('Vary', 'Accept-Language')
     return readSurvey(app.tx, app.clock, parseRequest(idParam, request.params).id, languageOf(request))
+  })
+
+  app.get('/health-surveys/:id', async (request, reply) => {
+    void reply.header('Vary', 'Accept-Language')
+    return readForm(app.tx, parseRequest(idParam, request.params).id, languageOf(request))
   })
 
   app.post('/health-surveys/:id/review', async (request) =>

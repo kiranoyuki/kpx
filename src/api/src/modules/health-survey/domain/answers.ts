@@ -48,6 +48,7 @@ export function progressOf(set: QuestionSet, answers: Answers): { answered: numb
 
 /** One line of the signed form, in the patient's words, for staff to read. */
 export interface AnswerLine {
+  id: string
   part: Page['part']
   number: string
   question: string
@@ -72,7 +73,7 @@ export function linesOf(set: QuestionSet, answers: Answers, language: Language):
     const label = q.choices.find((c) => c.value === a?.choice)?.label ?? ''
     const more = [...q.options.filter((o) => a?.options.includes(o.value)).map((o) => o.label), a?.detail ?? ''].filter((x) => x !== '').join(', ')
     return {
-      part: page.part, number: q.number, question: q.text, short: q.short, isPrivate: q.isPrivate,
+      id: q.id, part: page.part, number: q.number, question: q.text, short: q.short, isPrivate: q.isPrivate,
       said: [label, more].filter((x) => x !== '').join(': '),
       detail: more !== '' || a?.choice === 'Yes' || a?.choice === 'No' ? more : label,
       noted: isWritten(q) ? more !== '' : a?.choice != null && q.notice.includes(a.choice),
@@ -83,9 +84,11 @@ export function linesOf(set: QuestionSet, answers: Answers, language: Language):
 }
 
 export type HealthText = Record<HealthField, string | null>
+/** Words a form put into the record, and the question they came from. */
+export interface Added { id: string; field: HealthField; words: string }
 
 /** What the answers say for the clinic's own record, in the order they were asked. */
-function saidFor(set: QuestionSet, answers: Answers): Array<{ id: string; field: HealthField; words: string }> {
+export function saidFor(set: QuestionSet, answers: Answers): Added[] {
   return questionsOf(set).flatMap((q) => {
     const a = answers[q.id]
     if (q.record === null || q.isPrivate || a?.choice !== 'Yes') return []
@@ -100,21 +103,73 @@ function saidFor(set: QuestionSet, answers: Answers): Array<{ id: string; field:
  * The clinic's own record after this form. What staff wrote stays, and what the
  * patient adds goes after it. The private answers (HIV, mental health,
  * addiction) are never copied: that record is on every page.
+ *
+ * `earlier` is what their last form put there: it goes, because this form asks
+ * again. What came from a question that is no longer asked stays, for nobody
+ * has said that it is over.
  */
-export function healthAfter(before: HealthText, set: QuestionSet, answers: Answers): HealthText {
+export function healthAfter(before: HealthText, set: QuestionSet, answers: Answers, earlier: readonly Added[] = []): { health: HealthText; added: Added[] } {
+  const asked = new Set(questionsOf(set).filter((q) => q.record !== null && !q.isPrivate).map((q) => q.id))
+  const added = earlier.filter((a) => !asked.has(a.id))
   const said = saidFor(set, answers)
-  const after = (field: HealthField) => joined(before[field], said.filter((s) => s.field === field).map((s) => s.words))
-  return { allergies: after('allergies'), medications: after('medications'), conditions: after('conditions') }
+  const after = (field: HealthField): string => {
+    const over = earlier.filter((a) => a.field === field && asked.has(a.id)).map((a) => a.words)
+    const kept = without(before[field]?.trim() ?? '', over)
+    const fresh = NOTHING.test(kept) ? said.filter((s) => s.field === field) : said.filter((s) => s.field === field && !isIn(kept, s.words))
+    added.push(...fresh)
+    const words = fresh.map((s) => s.words)
+    return NOTHING.test(kept) ? words.join('; ') || kept || 'Không' : [kept, ...words].join('; ')
+  }
+  return { health: { allergies: after('allergies'), medications: after('medications'), conditions: after('conditions') }, added }
 }
 
 /** The ways staff write "nothing": the same list as the clinic app's `allergyOf`. */
 const NOTHING = /^(none|none known|no|nil|không|không có|chưa ghi nhận)?[\s.]*$/i
 
-function joined(before: string | null, said: string[]): string {
-  const kept = before?.trim() ?? ''
-  if (NOTHING.test(kept)) return said.join('; ') || kept || 'Không'
-  // Left out only when it is there word for word: "Không dị ứng aspirin" also has "aspirin" in it.
-  const parts = (text: string): string[] => text.toLowerCase().split(';').map((p) => p.trim())
-  const known = new Set(parts(kept))
-  return [kept, ...said.filter((s) => !parts(s).every((p) => known.has(p)))].join('; ')
+const parts = (text: string): string[] => text.split(';').map((p) => p.trim())
+const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
+
+/** There word for word: "Không dị ứng aspirin" also has "aspirin" in it. */
+const isIn = (text: string, words: string): boolean => parts(words).every((w) => parts(text).some((p) => same(p, w)))
+
+/** The text with each of these taken out once. */
+function without(text: string, over: readonly string[]): string {
+  if (over.length === 0) return text
+  const left = parts(text)
+  for (const word of over.flatMap(parts)) {
+    const at = left.findIndex((p) => same(p, word))
+    if (at !== -1) left.splice(at, 1)
+  }
+  return left.join('; ')
+}
+
+/**
+ * What a form filled in again starts with: last time's answers, for the patient
+ * to look through. Not the private ones, since whoever holds the phone can read
+ * the form; and not where the question, or an answer they ticked, now says
+ * something else, since they never answered that.
+ */
+export function carriedOver(from: QuestionSet, answers: Answers, to: QuestionSet): Answers {
+  const was = new Map(questionsOf(from).map((q) => [q.id, q]))
+  const start: Answers = {}
+  for (const q of questionsOf(to)) {
+    const [old, a] = [was.get(q.id), answers[q.id]]
+    if (old === undefined || a === undefined || old.isPrivate || q.isPrivate || old.text !== q.text) continue
+    const label = (on: Question, value: string) => on.options.find((o) => o.value === value)?.label
+    if (!a.options.every((o) => label(old, o) === label(q, o))) continue
+    const read = cleanAnswers(to, { [q.id]: a })
+    if ('answers' in read) Object.assign(start, read.answers)
+  }
+  return start
+}
+
+/** One question answered differently from last time. `was` is null for a question that was not asked then. */
+export interface Change { part: Page['part']; number: string; short: string; was: string | null; now: string; isPrivate: boolean }
+
+/** What the doctor reads first on a form filled in again. A new question is there only when its answer is worth noticing. */
+export function changesOf(last: { set: QuestionSet; answers: Answers }, now: { set: QuestionSet; answers: Answers }, language: Language): Change[] {
+  const was = new Map(linesOf(last.set, last.answers, language).map((l) => [l.id, l.said]))
+  return linesOf(now.set, now.answers, language)
+    .filter((l) => (was.has(l.id) ? was.get(l.id) !== l.said : l.noted))
+    .map((l) => ({ part: l.part, number: l.number, short: l.short, was: was.get(l.id) ?? null, now: l.said, isPrivate: l.isPrivate }))
 }

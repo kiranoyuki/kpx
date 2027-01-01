@@ -5,12 +5,12 @@ import type { Transactor } from '@kpx/db'
 import type { Clock } from '../../shared/clock.js'
 import { unprocessable } from '../../shared/errors/AppError.js'
 import type { Language } from '../../shared/errors/catalogue.js'
-import { clinicDateOf } from '../../shared/time.js'
-import { cleanAnswers, progressOf, type Answers } from './domain/answers.js'
+import { clinicDateOf, instantOfStored } from '../../shared/time.js'
+import { carriedOver, cleanAnswers, progressOf, type Answers } from './domain/answers.js'
 import { pagesIn } from './domain/english.js'
 import type { Page, QuestionSet } from './domain/questions.js'
 import { findOpenSurvey } from './find-open-survey.js'
-import { answersOf, formPerson, keepAnswers, questionsOn } from './health-survey.repository.js'
+import { answersOf, formPerson, keepAnswers, questionsOn, signedSurvey } from './health-survey.repository.js'
 
 export interface SurveyForm {
   patient: { fullName: string; phone: string; dateOfBirth: string | null; doctor: string | null }
@@ -18,6 +18,8 @@ export interface SurveyForm {
   today: string
   pages: readonly Page[]
   answers: Answers
+  /** The form they signed before, when there is one: its day, and the answers this one started with. */
+  previous: { date: string; answers: Answers } | null
 }
 
 export function getSurveyForm(tx: Transactor, clock: Clock, code: string, language: Language): SurveyForm {
@@ -25,9 +27,12 @@ export function getSurveyForm(tx: Transactor, clock: Clock, code: string, langua
   return tx.read((t) => {
     const survey = findOpenSurvey(t, code, now)
     const p = formPerson(t, survey.person_id)
+    const set = questionsOn(t, survey)
+    const last = signedSurvey(t, survey.person_id)
     return {
       patient: { fullName: p?.full_name ?? '', phone: p?.phone ?? '', dateOfBirth: p?.date_of_birth ?? null, doctor: p?.doctor ?? null },
-      today: clinicDateOf(now), pages: pagesIn(questionsOn(t, survey), language), answers: answersOf(survey),
+      today: clinicDateOf(now), pages: pagesIn(set, language), answers: answersOf(survey),
+      previous: last === undefined ? null : { date: clinicDateOf(instantOfStored(last.signed_at)), answers: carriedOver(questionsOn(t, last), answersOf(last), set) },
     }
   })
 }
