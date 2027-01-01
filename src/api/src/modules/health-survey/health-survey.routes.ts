@@ -1,5 +1,5 @@
 /**
- * The health survey's two sides: staff open and read it, under `/api/clinic`; the
+ * The health survey's two sides: staff write its questions, open it and read it, under `/api/clinic`; the
  * patient fills it in and signs it, under `/api/public`, where the code in the
  * link is what lets them in.
  */
@@ -13,7 +13,8 @@ import { languageFrom } from '../../platform/http/language.js'
 import { rateLimit } from '../../platform/http/rate-limit.js'
 import { parseRequest } from '../../platform/http/request.js'
 import { getSurveyForm, saveAnswers } from './fill-survey.js'
-import { answersBody, codeParam, signBody, toSignSurveyInput } from './health-survey.http.js'
+import { applyQuestions, readQuestions } from './health-questions.js'
+import { answersBody, codeParam, questionsBody, signBody, toApplyQuestionsInput, toSignSurveyInput } from './health-survey.http.js'
 import { openSurvey } from './open-survey.js'
 import { readForm, readSurvey } from './read-survey.js'
 import { reviewSurvey } from './review-survey.js'
@@ -32,6 +33,11 @@ export const healthSurveyRoutes = routeGroup('people', async (app) => {
     void reply.header('Vary', 'Accept-Language')
     return readSurvey(app.tx, app.clock, parseRequest(idParam, request.params).id, languageOf(request))
   })
+
+  app.get('/health-questions', async () => readQuestions(app.tx))
+
+  app.post('/health-questions', async (request) =>
+    applyQuestions({ input: toApplyQuestionsInput(parseRequest(questionsBody, request.body)), tx: app.tx, clock: app.clock, staffId: attributedTo(request) }))
 
   app.get('/health-surveys/:id', async (request, reply) => {
     void reply.header('Vary', 'Accept-Language')

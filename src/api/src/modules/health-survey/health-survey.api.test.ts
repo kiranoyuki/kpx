@@ -267,3 +267,51 @@ describe('the health survey, filled in again', () => {
     expect((await t.get(`/health-surveys/${t.row('SELECT id FROM health_survey WHERE code = ?', t.code).id}`))[0]).toBe(404)
   })
 })
+
+describe('the questions themselves', () => {
+  const NEW = { id: null, text: 'Bạn có bị loãng xương không?', short: 'Loãng xương', textEn: 'Do you have osteoporosis?', kind: 'YesNo', items: [], record: 'conditions', isPrivate: false }
+  const list = async (t: ManagerApi) => (await t.get('/health-questions'))[1]
+
+  it('are read as they can be changed, and a changed list is asked of the next new patient', async () => {
+    const t = setup()
+    const id = await arrive(t)
+    const open1 = await open(t, id)
+    const now = await list(t)
+    expect(now).toMatchObject({ version: 1, pages: [{ part: 'Medical', title: 'Sức khoẻ chung và tim mạch' }, {}, {}, {}, {}, {}, {}, {}] })
+    expect(now.pages[2].questions[0]).toMatchObject({ id: 'm12', number: '12', kind: 'List', record: 'allergies', isPrivate: false, textEn: expect.stringContaining('allergy') as string, items: [{ value: 'Penicillin', label: 'Penicillin' }, {}, {}, {}, {}, {}] })
+
+    const [first] = now.pages
+    const pages = [{ ...first, questions: [...first.questions.slice(1), NEW] }]
+    expect(await t.post('/health-questions', { from: 1, pages, doneBy: 'u-doc04' })).toEqual([200, { version: 2 }])
+    expect(t.rows('SELECT version, made_by, made_at FROM health_question_set')).toEqual([{ version: 2, made_by: 'u-doc04', made_at: '2026-09-04T10:00:00Z' }])
+    expect(await list(t)).toMatchObject({ version: 2, pages: [{ questions: [{ id: 'm2', number: '1' }, {}, {}, {}, {}, { id: 'q2-1', number: '6', short: 'Loãng xương', record: 'conditions' }] }] })
+
+    // The form that was open already still asks what it asked.
+    expect((await t.patient('GET', open1))[1].pages).toHaveLength(8)
+    const [, form] = await t.patient('GET', await open(t, 'u-pat03'), undefined, 'en')
+    expect(form.pages.flatMap((p: { questions: Array<{ id: string }> }) => p.questions.map((q) => q.id))).toEqual(['m2', 'm3', 'm4', 'm5', 'm6', 'q2-1'])
+    expect(form.pages[0].questions[5]).toMatchObject({ text: 'Do you have osteoporosis?' })
+    expect(JSON.stringify(form.pages)).not.toMatch(/record|"en"/)
+  })
+
+  it('a list that somebody else has changed since is not written over', async () => {
+    const t = setup()
+    const { pages } = await list(t)
+    expect((await t.post('/health-questions', { from: 1, pages: pages.slice(0, 2) }))[0]).toBe(200)
+    expect(await t.post('/health-questions', { from: 1, pages })).toMatchObject([409, { error: { code: 'HEALTH_QUESTIONS_CHANGED' } }])
+    expect(t.rows('SELECT version FROM health_question_set')).toEqual([{ version: 2 }])
+  })
+
+  it('is refused with nothing in it, without words, or with more than a phone can show, and nothing is kept', async () => {
+    const t = setup()
+    const { pages } = await list(t)
+    const refused = async (given: object[]) => { const [status, b] = await t.post('/health-questions', { from: 1, pages: given }); return [status, b.error.code, b.error.field] }
+    const withOne = (more: object) => [{ ...pages[0], questions: [{ ...NEW, ...more }] }]
+    expect(await refused([])).toEqual([422, 'HEALTH_QUESTIONS_NONE', 'pages'])
+    expect(await refused(withOne({ kind: 'List' }))).toEqual([422, 'HEALTH_QUESTION_NO_ITEMS', 'items'])
+    expect((await refused(withOne({ text: '  ' }))).slice(0, 2)).toEqual([400, 'VALIDATION_FAILED'])
+    expect((await refused(withOne({ short: 'x'.repeat(81) }))).slice(0, 2)).toEqual([400, 'VALIDATION_FAILED'])
+    expect((await refused(withOne({ record: 'notes' }))).slice(0, 2)).toEqual([400, 'VALIDATION_FAILED'])
+    expect(t.rows('SELECT version FROM health_question_set')).toEqual([])
+  })
+})

@@ -57,13 +57,13 @@ export interface KeptPage extends Page { titleEn: string | null; questions: read
 /** One version of the whole form. */
 export interface QuestionSet { version: number; pages: readonly KeptPage[] }
 
-const YES: Option = { value: 'Yes', label: 'Có' }
-const NO: Option = { value: 'No', label: 'Không' }
+export const YES: Option = { value: 'Yes', label: 'Có' }
+export const NO: Option = { value: 'No', label: 'Không' }
 const UNSURE: Option = { value: 'Unsure', label: 'Không biết' }
-const IN_PERSON: Option = { value: 'InPerson', label: 'Nói riêng với bác sĩ' }
+export const IN_PERSON: Option = { value: 'InPerson', label: 'Nói riêng với bác sĩ' }
 const NOT_APPLICABLE: Option = { value: 'NotApplicable', label: 'Không áp dụng' }
 
-const DESCRIBE = 'Mô tả'
+export const DESCRIBE = 'Mô tả'
 const NOTE = 'Ghi chú'
 
 const ask = (id: string, text: string, short: string, detail: string | null = DESCRIBE, more: Partial<Question> = {}): Question => ({
