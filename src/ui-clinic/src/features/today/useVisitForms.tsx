@@ -1,11 +1,15 @@
 /** The visit, in one entry per step: checked in, waiting on something, seated, at the desk, finished. */
 
+import { useQueryClient } from '@tanstack/react-query'
+
+import { ApiError } from '../../shared/api/client'
 import { send, usePatientList, usePeople, type Appointment, type ChairNow, type Today, type VisitCard } from '../../shared/desk/api'
 import { text, useAsk } from '../../shared/desk/entry'
 import { minutesOf, money, shiftDay, timeOf } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { useNow } from '../../shared/desk/useNow'
 import { useT } from '../../shared/i18n/messages'
+import { useMoneyForms } from '../cashier/useMoneyForms'
 import { usePatientForms } from '../people/usePatientForms'
 import { useAppointmentForms } from '../scheduling/useAppointmentForms'
 import { todayMessages } from './messages'
@@ -21,6 +25,8 @@ export function useVisitForms() {
   const patients = usePatientList().data?.patients ?? []
   const { register } = usePatientForms()
   const { aboutOf } = useAppointmentForms()
+  const cash = useMoneyForms()
+  const queryClient = useQueryClient()
   const desk = { kind: 'who', role: 'Receptionist', name: 'doneBy' } as const
 
   return {
@@ -70,18 +76,41 @@ export function useVisitForms() {
     }),
     finish: (v: VisitCard, today: string) => {
       let opened = false
+      const bill = v.workNotInvoiced ? v.unbilled[0] : undefined
+      const unpriced = bill?.items.every((i) => i.problem === 'LINE_PRICE_NOT_SET') === true
+      // Also when the doctor writes the work down after this card was drawn: the API refuses, and the question appears.
+      let askWhy = bill !== undefined
       ask({
-        title: t('finishTitle'), ok: t('finish'), done: t('finished'),
-        intro: <>{v.owedVnd > 0 ? t('owes', { patient: v.patient, amount: money(v.owedVnd) }) : v.patient}{v.unbilled.length > 0 && <div>{t('unbilled')}</div>}</>,
-        fields: [{ kind: 'text', name: 'call', label: t('call'), optional: true }, { kind: 'date', name: 'due', label: t('due'), value: shiftDay(today, 2), optional: true }, desk],
-        submit: async ({ call, due, doneBy }) => {
+        title: t('finishTitle'), ok: t(bill === undefined ? 'finish' : 'finishUnbilled'), done: t('finished'),
+        intro: (
+          <>
+            {v.owedVnd > 0 ? t('owes', { patient: v.patient, amount: money(v.owedVnd) }) : v.patient}
+            {bill !== undefined ? (
+              <div className="k-notice">{t('notInvoiced', { what: bill.items.map((i) => i.description).join('; ') })} <button type="button" className="k-link" onClick={() => cash.bill(bill)}>{t('bill')}</button></div>
+            ) : v.unbilled.length > 0 && <div>{t('unbilled')}</div>}
+            {v.nothingRecorded && <div className="k-notice">{t('askDoctor')}</div>}
+          </>
+        ),
+        fields: () => [
+          askWhy && { kind: 'text', name: 'notInvoicedReason', label: t('whyNotInvoiced'), value: unpriced ? t('noPrice') : null },
+          { kind: 'text', name: 'call', label: t('call'), optional: true }, { kind: 'date', name: 'due', label: t('due'), value: shiftDay(today, 2), optional: true }, desk,
+        ],
+        submit: async ({ call, due, doneBy, notInvoicedReason }) => {
           // The call first: once the visit is closed there is no second press of this button.
           if (text(call) !== undefined && !opened) {
             const owner = text(doneBy) ?? people.find((p) => p.role === 'Manager')?.userId
             await send('/follow-up-tasks', { personId: v.personId, taskType: 'AfterCareCall', title: call, ownerId: owner, dueDate: text(due) ?? shiftDay(today, 1), dueTime: '09:00', doneBy })
             opened = true
           }
-          return send(`/visits/${v.id}/finish`, { doneBy })
+          try {
+            return await send(`/visits/${v.id}/finish`, { doneBy, notInvoicedReason })
+          } catch (error) {
+            if (error instanceof ApiError && error.code === 'VISIT_WORK_NOT_INVOICED') {
+              askWhy = true
+              void queryClient.invalidateQueries()
+            }
+            throw error
+          }
         },
       })
     },

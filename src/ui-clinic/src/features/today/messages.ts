@@ -13,6 +13,8 @@ export const todayMessages = defineMessages({
     seatOk: 'Seat', seated: 'Seated.', deskOk: 'Send to the desk', atDesk: 'Sent to the desk.', deskIntro: '{patient}. Record the session in the plan; this is only a note for the desk.', deskNote: 'Note for the desk',
     finishTitle: 'Finish the visit', finished: 'Visit finished.', owes: '{patient}. {amount} is still owed; it stays with the cashier.', unbilled: 'Some finished work is not invoiced yet; it stays with the cashier.', call: 'Call back about', due: 'Call on',
     called: 'Call recorded.', result: 'Result', 'result.done': 'Done', 'result.none': 'No answer', 'result.later': 'Call back later', nextCall: 'Call again on', caller: 'Caller', callNote: 'Called.',
+    unpriced: 'no price set yet', notRecorded: 'No treatment recorded yet',
+    finishUnbilled: 'Finish without an invoice', notInvoiced: 'Not invoiced yet: {what}.', whyNotInvoiced: 'Why there is no invoice yet', noPrice: 'The service has no price yet', askDoctor: 'No treatment is recorded for this visit. Ask the doctor before the patient leaves.',
     'reason.ChairNotReady': 'Chair not ready', 'reason.MissingSupplies': 'Missing supplies', 'reason.LabNotBack': 'Lab has not delivered', 'reason.PaymentPending': 'Waiting for payment', 'reason.DoctorBusy': 'Doctor is busy', 'reason.NewIssueAssessment': 'New issue to assess', 'reason.Other': 'Other',
   },
   vi: {
@@ -27,6 +29,8 @@ export const todayMessages = defineMessages({
     seatOk: 'Lên ghế', seated: 'Đã lên ghế.', deskOk: 'Chuyển ra quầy', atDesk: 'Đã chuyển ra quầy.', deskIntro: '{patient}. Buổi điều trị ghi trong Dịch vụ điều trị; ở đây chỉ cần dặn quầy.', deskNote: 'Dặn quầy',
     finishTitle: 'Kết thúc lượt khám', finished: 'Đã kết thúc lượt khám.', owes: '{patient}. Còn nợ {amount}, khoản này vẫn nằm ở Thu ngân.', unbilled: 'Còn việc đã làm chưa lập hoá đơn, vẫn nằm ở Thu ngân.', call: 'Cần gọi lại về việc gì', due: 'Ngày gọi',
     called: 'Đã ghi cuộc gọi.', result: 'Kết quả', 'result.done': 'Đã xong', 'result.none': 'Không nghe máy', 'result.later': 'Hẹn gọi lại', nextCall: 'Gọi lại ngày', caller: 'Người gọi', callNote: 'Đã gọi.',
+    unpriced: 'chưa có giá', notRecorded: 'Chưa ghi nhận điều trị',
+    finishUnbilled: 'Kết thúc, chưa lập hoá đơn', notInvoiced: 'Chưa lập hoá đơn: {what}.', whyNotInvoiced: 'Lý do chưa lập hoá đơn', noPrice: 'Dịch vụ chưa có giá', askDoctor: 'Chưa ghi nhận điều trị nào cho lượt khám này. Hỏi bác sĩ trước khi cho bệnh nhân về.',
     'reason.ChairNotReady': 'Ghế chưa sẵn sàng', 'reason.MissingSupplies': 'Thiếu vật tư', 'reason.LabNotBack': 'Labo chưa giao', 'reason.PaymentPending': 'Chờ thanh toán', 'reason.DoctorBusy': 'Bác sĩ đang bận', 'reason.NewIssueAssessment': 'Có vấn đề mới cần khám', 'reason.Other': 'Khác',
   },
 })

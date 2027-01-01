@@ -783,6 +783,30 @@ with every plan, for Bệnh nhân.
 
 ---
 
+## 2026-12-26 — A visit does not end quietly with work that is on no invoice
+
+**Was.** "Kết thúc" looked only at what was owed on invoices (rule 96). Work done on the visit with
+no invoice closed with one line of text and no follow-up, and then showed only on Thu ngân, which
+Lễ tân does not see. A visit where nothing was written down yet said "Đã thanh toán đủ".
+
+**Now.**
+
+- Work finished on this visit and on no invoice makes "Kết thúc" offer "Lập hoá đơn" first. To
+  finish without one, say why: the reason goes on a payment follow-up, due the next day at 09:00.
+  Money still owed joins the same follow-up.
+- Without a reason the API answers `VISIT_WORK_NOT_INVOICED`. An open payment follow-up on the visit
+  also answers it, as it does rule 96, so the detailed checkout page follows the same rule.
+- Only work finished during this visit counts, even if its session was started on an earlier one. Work left from an earlier visit, or agreed on a plan paid up front
+  but not done yet, can still be invoiced from the card and is not asked about.
+- When no service of that work has a price, the reason starts as "Dịch vụ chưa có giá".
+- A visit with nothing done or charged says "Chưa ghi nhận điều trị", and "Kết thúc" says to ask the
+  doctor. It does not stop the visit: a patient may have come only to talk.
+
+**Unchanged.** Ghế → Quầy asks for nothing. That entry records that the patient left the chair, and
+holding it back would keep the chair busy. No table changes.
+
+---
+
 ## 2026-12-25 — A role dropdown hides pages; it is not a login
 
 **Was.** The clinic app had one view, the manager's (2026-12-22).

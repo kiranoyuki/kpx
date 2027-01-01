@@ -148,7 +148,10 @@ export interface VisitCard {
   owedVnd: number
   depositVnd: number
   invoice: InvoiceSummary | null
+  /** The plans with work done on this visit come first. */
   unbilled: UnbilledPlan[]
+  workNotInvoiced: boolean
+  nothingRecorded: boolean
 }
 
 export interface Today {

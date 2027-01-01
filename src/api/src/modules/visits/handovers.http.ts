@@ -22,3 +22,6 @@ export const newIssueBody = z.object({
 export const seatBody = z.object({ chairId: optionalId, doctorUserId: optionalId, assistantUserId: optionalId })
 
 export const leaveChairBody = z.object({ note: optionalText(2000), assistantUserId: optionalId })
+
+/** Why work done on the visit is not invoiced; needed only when there is some. */
+export const finishBody = z.object({ notInvoicedReason: optionalText(1000) })

@@ -87,14 +87,14 @@ function item(
   return { ...base, description, lineTotalVnd, vatRate: priced.vatRate, vatVnd, amountVnd: lineCharge({ lineTotalVnd, discountVnd: 0, vatVnd, vatIncluded: true }), problem: null }
 }
 
-/** What the plan could be billed for now: agreed work when it is paid up front, else each finished session. */
-export function billableOf(t: Tx, plan: { id: string; payment_mode: string }, today: string): BillableItem[] {
+/** Work that belongs on an invoice and is on none yet, whether or not it can be priced. */
+export function unchargedWork(t: Tx, plan: { id: string; payment_mode: string }): Array<{ work: WorkRow; session: { id: string; number: number } | undefined }> {
   const works = proceduresOfPlan(t, plan.id).filter((w) => !isFreeRework(w.remedy_for_failure_id))
-  const billable: BillableItem[] = []
+  const uncharged: ReturnType<typeof unchargedWork> = []
   if (plan.payment_mode === 'Upfront') {
     for (const work of works) {
       if (isBillableProcedure(work.status) && chargesFor(t, work.procedure_id).length === 0) {
-        billable.push(item(t, work, today, undefined))
+        uncharged.push({ work, session: undefined })
       }
     }
   } else {
@@ -104,12 +104,17 @@ export function billableOf(t: Tx, plan: { id: string; payment_mode: string }, to
       if (charges.some((c) => c.session_id === null)) continue
       for (const s of sessions.filter((x) => x.procedure_id === work.procedure_id)) {
         if (isBillableSession(s.status) && !charges.some((c) => c.session_id === s.id)) {
-          billable.push(item(t, work, today, { id: s.id, number: s.session_number }))
+          uncharged.push({ work, session: { id: s.id, number: s.session_number } })
         }
       }
     }
   }
-  return billable
+  return uncharged
+}
+
+/** What the plan could be billed for now: agreed work when it is paid up front, else each finished session. */
+export function billableOf(t: Tx, plan: { id: string; payment_mode: string }, today: string): BillableItem[] {
+  return unchargedWork(t, plan).map(({ work, session }) => item(t, work, today, session))
 }
 
 export function getPlanBilling(tx: Transactor, planId: string, clock: Clock): PlanBilling | undefined {
