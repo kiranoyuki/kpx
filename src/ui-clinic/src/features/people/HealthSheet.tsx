@@ -12,8 +12,8 @@ import { SurveyLine } from './SurveyLine'
 import { surveyMessages } from './surveyMessages'
 import { usePatientForms, type PatientPageData } from './usePatientForms'
 
-/** `link`: away from the patient's page, where their form is. */
-export function HealthSheet({ personId, link = false }: { personId: string; link?: boolean }) {
+/** `link`: away from the patient's page, where their form is. `asks`: says here when there is no form yet. */
+export function HealthSheet({ personId, link = false, asks = true }: { personId: string; link?: boolean; asks?: boolean }) {
   const t = useT(patientMessages)
   const forms = usePatientForms()
   const query = useClinic<PatientPageData>(`/desk/patients/${personId}`)
@@ -26,7 +26,7 @@ export function HealthSheet({ personId, link = false }: { personId: string; link
     <Sheet title={t('history')} extra={<button type="button" className="k-link k-sub" onClick={() => forms.health(p)}>{t('edit')}</button>}>
       <div className="k-pad k-sub k-stack" style={{ gap: 8 }}>{fact(t('allergy'), p.allergies)}{fact(t('medication'), p.medications)}{fact(t('conditions'), p.conditions)}
         {survey !== undefined && (survey.signed === null
-          ? <SurveyLine visit={{ personId, patient: p.fullName, survey: survey.state ?? { state: 'Missing' } }} />
+          ? asks && <SurveyLine visit={{ personId, patient: p.fullName, survey: survey.state ?? { state: 'Missing' } }} />
           : link && <div>{s('from', { date: fullDate(survey.signed.signedDate) })} <Link to={`/patients/${personId}`}>{s('see')}</Link></div>)}
       </div>
     </Sheet>

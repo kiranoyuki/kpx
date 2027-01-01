@@ -32,6 +32,7 @@ import { PlanTable } from '../planning/PlanTable'
 import { useAppointmentForms } from '../scheduling/useAppointmentForms'
 import { patientMessages } from './deskMessages'
 import { HealthSheet } from './HealthSheet'
+import { HealthTab } from './HealthTab'
 import { AppointmentsTab, EntriesTab, SessionsTab, TeethTab, type Plans } from './PatientTabs'
 import { SurveySheet } from './SurveySheet'
 import type { PatientPageData } from './usePatientForms'
@@ -71,7 +72,7 @@ function OnePatient({ personId }: { personId: string }) {
     <>
       <Card patient={p} plans={plans} chart={chart.data} orders={orders.data?.orders ?? []} tab={tab} />
       {tab === 'all' && <Overview patient={p} plans={plans} chart={chart} />}
-      {tab === 'health' && <div className="k-stack"><HealthSheet personId={p.id} /><SurveySheet personId={p.id} /></div>}
+      {tab === 'health' && <HealthTab personId={p.id} patient={p.fullName} />}
       {tab === 'record' && <TeethTab personId={p.id} plans={plans} tooth={tooth} />}
       {tab === 'sessions' && <SessionsTab chart={whole} />}
       {tab === 'pictures' && <PicturesTab personId={p.id} chart={chart} />}
@@ -145,7 +146,7 @@ function Overview({ patient: p, plans, chart }: { patient: Patient; plans: Plans
   return (
     <div className="k-split">
       <div className="k-stack">
-        <SurveySheet personId={p.id} />
+        <SurveySheet personId={p.id} patient={p.fullName} />
         <Sheet title={t('plans')}>{plans.data === undefined ? <div className="k-pad"><Waiting query={plans} /></div> : <PlanTable plans={plans.data.plans} records={chart.data?.records} />}</Sheet>
         <Sheet title={r('title')} extra={<Link className="k-btn" to={record}>{r('open')}</Link>}>
           {chart.data === undefined ? <div className="k-pad"><Waiting query={chart} /></div> : found.length === 0 ? <Empty>{r('none')}</Empty> : (
