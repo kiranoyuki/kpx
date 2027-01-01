@@ -11,6 +11,7 @@ const form = (page: Page) => page.getByTestId('add-service')
 const dialog = (page: Page) => page.getByRole('dialog')
 const items = (page: Page) => page.getByTestId('plan-item')
 const find = (page: Page) => form(page).getByRole('searchbox', { name: 'Find a service' })
+const group = (page: Page, name: RegExp) => form(page).getByRole('group', { name: 'Groups of services' }).getByRole('button', { name })
 const list = (page: Page) => form(page).getByRole('group', { name: 'Service', exact: true })
 const tab = (page: Page, name: string) => page.getByRole('navigation', { name: 'Parts of the plan' }).getByRole('link', { name })
 
@@ -79,7 +80,7 @@ test('several teeth become one item each, and the window says what a tooth alrea
 test('a service on a jaw says which one, and one in pieces how many; each gives way to a tooth', async ({ page }) => {
   await openRecord(page)
   await open(page)
-  await form(page).getByRole('button', { name: /^Hàm giả tháo lắp/ }).click()
+  await group(page, /^Hàm giả tháo lắp/).click()
   await list(page).getByRole('button', { name: /DV00133/ }).click()
   await expect(form(page).locator('output')).toContainText('Choose where.')
   const place = form(page).getByRole('group', { name: 'Where' })
@@ -120,24 +121,26 @@ test('a bridge is one item, with the missing tooth as its pontic', async ({ page
   await expect(items(page)).toContainText('#24 abutment, 25 pontic, 26 pontic')
 })
 
-test('what suits the condition comes first, and one scaling is for every tooth with tartar or plaque', async ({ page }) => {
+test('no service is suggested, and one is only for the condition it was chosen beside', async ({ page }) => {
   await openRecord(page, [
     { toothCode: '16', surfaces: 'O', conditionType: 'Caries' }, { toothCode: '16', conditionType: 'Calculus' }, { toothCode: '16', conditionType: 'Plaque' }, { toothCode: '31', conditionType: 'Calculus' },
   ])
   const waiting = tab(page, 'Clinical record').locator('.k-count')
   await expect(waiting).toHaveText('4')
   await page.getByTestId('record-row').filter({ hasText: 'Răng sâu O' }).getByRole('button', { name: 'Add to plan' }).click()
-  await expect(form(page).getByRole('button', { name: /^Suggested/ })).toHaveAttribute('aria-pressed', 'true')
-  await list(page).getByRole('button', { name: /xoang I(?!I|V)/ }).first().click()
+  await expect(form(page).getByRole('button', { name: /^Suggested/ })).toHaveCount(0)
+  await expect(form(page).getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true')
+  await find(page).fill('dv00064')
+  await page.keyboard.press('Enter')
+  await expect(form(page).getByTestId('chosen-service')).toContainText('This service is not for “Vôi răng”, “Mảng bám răng”.')
   await add(page)
   await expect(waiting).toHaveText('3')
 
-  await open(page)
-  await form(page).getByRole('button', { name: /^Vôi răng, nha chu/ }).click()
-  await list(page).getByRole('button', { name: /DV00049/ }).click()
+  // Tartar on two teeth and plaque beside it: the scaling is for the one it was chosen beside.
+  await page.getByTestId('record-row').filter({ hasText: 'Mảng bám' }).getByRole('button', { name: 'Add to plan' }).click()
+  await find(page).fill('dv00049')
+  await page.keyboard.press('Enter')
   await add(page)
-  await expect(waiting).toHaveCount(0)
-  await tab(page, 'Plan').click()
-  await expect(items(page)).toHaveCount(2)
-  await expect(items(page).first()).toContainText('For teeth 16, 31')
+  await expect(waiting).toHaveText('2')
+  await expect(page.getByTestId('record-row').filter({ hasText: 'Mảng bám' })).toContainText('Awaiting patient')
 })

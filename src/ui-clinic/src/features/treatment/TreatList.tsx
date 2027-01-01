@@ -21,12 +21,11 @@ import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
 import type { ChartFinding, PatientChart } from '../clinical/api'
 import { isCurrent, unplanned } from '../clinical/teeth'
-import { useFindingWords } from '../clinical/useFindingWords'
 import { useLabOrders } from '../lab/api'
 import { planMessages } from '../planning/messages'
 import { isLive } from '../planning/openPlan'
 import { byTooth, linesOf } from '../planning/pick'
-import { fits, hints, type Service } from '../planning/suggest'
+import { fits, type Service } from '../planning/services'
 import { usePlanForms } from '../planning/usePlanForms'
 import { DoneForm } from './DoneForm'
 import { treatMessages } from './messages'
@@ -40,7 +39,7 @@ import { Row, type RowTools } from './TreatRow'
 /** What is open under a service, one at a time. `for`: the service. */
 export type Panel = { kind: 'done' | 'delete'; for: string } | { kind: 'doneAll' } | null
 /** What the whole form for adding a service opens with. */
-export interface AddWith { tooth?: string; finding?: ChartFinding; service?: string }
+export interface AddWith { tooth?: string; findings?: readonly ChartFinding[]; service?: string }
 
 const FOOT = 'foot'
 
@@ -77,7 +76,6 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, at, 
   const queryClient = useQueryClient()
   const people = usePeople()
   const forms = usePlanForms()
-  const words = useFindingWords()
   const orders = useLabOrders({ personId }).data?.orders ?? []
   const money = usePatientMoney(useSeesMoney() ? personId : null).data
   const [panel, setPanel] = useState<Panel>(null)
@@ -112,15 +110,19 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, at, 
     void message.success(said())
   }
 
-  /** What a service chosen on this row is for. */
-  const askedOn = (row: TreatRow | undefined) => row?.findings.find((f) => waiting.some((x) => x.id === f.id)) ?? row?.findings.find(isCurrent)
+  /** What a service chosen on this row is for: its conditions without one, or else all that are on the teeth now. */
+  const askedOn = (row: TreatRow | undefined): readonly ChartFinding[] => {
+    const open = row?.findings.filter((f) => waiting.some((x) => x.id === f.id)) ?? []
+    return open.length > 0 ? open : row?.findings.filter(isCurrent) ?? []
+  }
+  const withWindow = (row: TreatRow | undefined): AddWith => ({ findings: askedOn(row), ...(row?.teeth.length === 1 && row.teeth[0] !== undefined ? { tooth: row.teeth[0] } : {}) })
   const add = (service: Service, row?: TreatRow) => touch(() => {
-    const finding = askedOn(row)
+    const asked = askedOn(row)
     const teeth = !byTooth(service) ? [] : row?.teeth.length === 1 ? row.teeth : []
-    if (!saysEnough(service, teeth, plan)) return onWindow({ ...(row?.teeth.length === 1 && row.teeth[0] !== undefined ? { tooth: row.teeth[0] } : {}), ...(finding === undefined ? {} : { finding }), service: service.id })
+    if (!saysEnough(service, teeth, plan)) return onWindow({ ...withWindow(row), service: service.id })
     const gone = new Set(chart.findings.filter((f) => isCurrent(f) && f.layer === 'Gone').map((f) => f.toothCode))
-    const procedures = linesOf(pickedFor(teeth, service), service, waiting, gone, finding).map((line) => ({ ...line, serviceCategoryId: service.id }))
-    const lead = leaderOf(people, finding)
+    const procedures = linesOf(pickedFor(teeth, service), service, asked, gone).map((line) => ({ ...line, serviceCategoryId: service.id }))
+    const lead = leaderOf(people, asked[0])
     let made: string[] = []
     const undo = () => void run('undo', async () => {
       for (const id of made) await send(`/procedures/${id}/decisions`, { fromStatus: 'Proposed', toStatus: 'Skipped', reason: p('why.mistake'), doneBy: plan?.doctorUserId ?? lead?.userId })
@@ -166,20 +168,15 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, at, 
     w.item.plannedSessions > 1 && t('session', { n: nth, total: w.item.plannedSessions }),
   ].filter(Boolean).join(', ')
 
-  /** What suits the conditions still without a service, or else those on the teeth now; then the rest, with what is for a tooth like this first. */
+  /** Every service, with what can be done on a tooth like this first; away from the teeth, what needs none. */
   const offered = (row: TreatRow | undefined) => {
-    const open = row?.findings.filter((f) => waiting.some((x) => x.id === f.id)) ?? []
-    const needs = open.length > 0 ? open : row?.findings.filter(isCurrent) ?? []
-    const suited = hints(services, needs, row?.teeth ?? [])
-    const suits = (s: Service) => (row === undefined || row.teeth.length !== 1 ? !byTooth(s) : byTooth(s) && row.teeth.every((code) => fits(s, code)))
-    const need = [...new Set(needs.map((f) => (row?.teeth.length === 1 ? words.state(f) : f.conditionName)))].join(', ')
-    // Inside a sentence now, unless it is an abbreviation.
-    return { suited, others: services.filter((s) => !suited.includes(s)).sort((a, b) => Number(suits(b)) - Number(suits(a))), need: need.replace(/^\p{Lu}(?!\p{Lu})/u, (x) => x.toLowerCase()) }
+    const can = (s: Service) => (row === undefined || row.teeth.length !== 1 ? !byTooth(s) : byTooth(s) && row.teeth.every((code) => fits(s, code)))
+    return [...services].sort((a, b) => Number(can(b)) - Number(can(a)))
   }
   const finder = (row?: TreatRow) => (
     <Finder
-      {...offered(row)} what={row?.teeth.join(', ') ?? t('mouth')} busy={busy !== null} onAdd={(s) => add(s, row)} onClose={() => setFinding(null)}
-      onWindow={() => touch(() => { const finding = askedOn(row); setFinding(null); onWindow({ ...(row?.teeth.length === 1 && row.teeth[0] !== undefined ? { tooth: row.teeth[0] } : {}), ...(finding === undefined ? {} : { finding }) }) })}
+      services={offered(row)} what={row?.teeth.join(', ') ?? t('mouth')} busy={busy !== null} onAdd={(s) => add(s, row)} onClose={() => setFinding(null)}
+      onWindow={() => touch(() => { setFinding(null); onWindow(withWindow(row)) })}
     />
   )
 

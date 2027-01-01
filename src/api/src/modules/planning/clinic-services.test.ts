@@ -68,12 +68,6 @@ describe('the list', () => {
     expect(all(db, 'SELECT code FROM service_category WHERE code IS NOT NULL AND service_group IS NULL')).toEqual([])
     expect(getPlanningOptions(db.tx, FixedClock(TEST_NOW)).services.filter((s) => s.code !== null && s.unitPriceVnd !== null)).toEqual([])
   })
-
-  it('there is a service for every kind of work a condition can need, and for every cavity', () => {
-    const { db } = setup()
-    expect(all(db, 'SELECT DISTINCT usual_work FROM condition_type WHERE usual_work NOT IN (SELECT usual_work FROM service_category WHERE is_active = 1 AND usual_work IS NOT NULL)')).toEqual([])
-    expect(all(db, "SELECT DISTINCT cavity_class AS c FROM service_category WHERE cavity_class IS NOT NULL ORDER BY c")).toHaveLength(5)
-  })
 })
 
 describe('where, and how many', () => {
@@ -125,12 +119,12 @@ describe('what they leave on the teeth', () => {
     expect(onTooth(db, '26')).toEqual([['Bridge', 'Active']])
   })
 
-  it('one scaling for several teeth treats the tartar on each, and the plaque with it', () => {
+  it('one scaling for several teeth treats what it was chosen for on each, and nothing beside it', () => {
     const { db, deps } = setup()
     recordFindings({ ...deps, input: { personId: 'u-pat03', findings: [{ toothCode: '25', surfaces: null, conditionType: 'Plaque', status: 'Active', decayLevel: null, grade: null, note: null }] } })
     const tartar = recordFindings({ ...deps, input: { personId: 'u-pat03', findings: ['24', '25'].map((toothCode) => ({ toothCode, surfaces: null, conditionType: 'Calculus', status: 'Active' as const, decayLevel: null, grade: null, note: null })) } })
     finish(deps, propose(deps, 'DV00049', { teeth: tartar.map((f) => ({ toothCode: f.toothCode, surfaces: null, addressesConditionId: f.id })) }).id)
-    expect([onTooth(db, '24'), onTooth(db, '25')]).toEqual([[['Calculus', 'Resolved']], [['Calculus', 'Resolved'], ['Plaque', 'Resolved']]])
+    expect([onTooth(db, '24'), onTooth(db, '25')]).toEqual([[['Calculus', 'Resolved']], [['Calculus', 'Resolved'], ['Plaque', 'Active']]])
   })
 
   it('a bridge keeps its abutments and pontics when a corrected condition moves it', () => {

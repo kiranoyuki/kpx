@@ -45,7 +45,7 @@ describe('POST /services', () => {
     })
     const [, list] = await t.get('/prices')
     expect([list.services.at(-1).id, list.nextCode]).toEqual([id, 'SV000352'])
-    expect(await offered(t, id)).toMatchObject({ code: 'SV000351', group: 'Perio', pricingBasis: 'PerTooth', unitPriceVnd: 900_000, usualWork: null })
+    expect(await offered(t, id)).toMatchObject({ code: 'SV000351', group: 'Perio', pricingBasis: 'PerTooth', unitPriceVnd: 900_000 })
   })
 
   it('counts and leaves what was said', async () => {

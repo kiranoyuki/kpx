@@ -26,15 +26,15 @@ export interface TreatRow {
   stands: 'Open' | 'Now' | 'Past'
 }
 
-/** Done for the whole mouth at once: the teeth that need it wait together. */
-const TOGETHER = 'Scaling'
+/** They lie on many teeth at once, so the teeth that have them wait on one row, and a service chosen there is for them all. */
+const TOGETHER = ['Calculus', 'Plaque', 'NeedsScaling']
 
 export const isOpenWork = ({ plan, item }: Work): boolean => isLive(plan) && !['Completed', 'Declined', 'Skipped'].includes(item.status)
 
 export function treatRows(chart: PatientChart, plans: readonly PlanPageData[], withMistakes: boolean, today: string): TreatRow[] {
   const works = new Map(plans.flatMap((plan) => plan.procedures.filter((i) => i.status !== 'Skipped').map((item): [string, Work] => [item.id, { plan, item }])))
   const waiting = new Set(unplanned(chart).map((f) => f.id))
-  const together = (f: ChartFinding) => waiting.has(f.id) && f.usualWork === TOGETHER
+  const together = (f: ChartFinding) => waiting.has(f.id) && TOGETHER.includes(f.conditionType)
 
   let groups: Array<{ findings: ChartFinding[]; items: Set<string> }> = []
   const join = (findings: readonly ChartFinding[], items: readonly string[]) => {
@@ -45,7 +45,7 @@ export function treatRows(chart: PatientChart, plans: readonly PlanPageData[], w
   for (const f of chart.findings) {
     if (f.status === 'Replaced' || (f.status === 'EnteredInError' && !withMistakes) || together(f)) continue
     // What is already in the mouth was put there by finished work on that tooth.
-    const items = f.status === 'EnteredInError' ? [] : f.layer === 'Fixed' ? itemsOn(chart, f.toothCode).filter((p) => p.status === 'Completed') : itemsFor(chart, f)
+    const items = f.status === 'EnteredInError' ? [] : [...itemsFor(chart, f), ...(f.layer === 'Fixed' ? itemsOn(chart, f.toothCode).filter((p) => p.status === 'Completed') : [])]
     join([f], items.map((p) => p.id))
   }
   const tartar = chart.findings.filter(together)

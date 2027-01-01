@@ -5,6 +5,35 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2027-01-01 — Only the doctor says what a service is for
+
+**Was.** KPX knew what each condition "usually needs" and what each service is "usually for". From that it offered services under
+"Gợi ý" and "Hợp với …", and decided by itself which conditions a service covered and which ones were treated when it was done.
+
+**Now.** The owner's ruling: "The only person who decides the association is the doctor, nothing else."
+
+- **Nothing is suggested.** The list on a row and the add window show every service of the clinic, in its own order. The
+  window opens on "Tất cả", and a group or the search narrows it. What can be done on the chosen tooth still comes first: a
+  milk tooth's own services on a milk tooth, and nothing for a jaw. That is about the tooth, not about what is wrong with it.
+- **A service is for what it was chosen for,** whatever it is: a film and a crown alike. Chosen for no condition, it is for
+  none, and has a row of its own. It no longer counts for the whole tooth.
+- **Nothing else is treated with it.** A scaling for tartar leaves the plaque beside it, unless it is for that as well.
+
+Kept, because they are about the tooth and not about a guess: pulling a tooth still ends everything on it, a gap is over once
+a bridge or an implant stands there, and finished work still draws its result on the tooth.
+
+Decided while building it, for the owner to change:
+
+- The teeth with tartar, plaque or "cần cạo vôi" that wait for a service still share one row, and a service chosen there is for
+  all of them. They are grouped by the condition itself, not by a kind of work.
+
+**Consequences.** `condition_type.usual_work`, `service_category.usual_work` and `service_category.cavity_class` are gone.
+`db/upgrades/2027-01-01-no-suggested-services.sql` takes them out of a database already in use, together with this release.
+A service saved before this without a condition no longer counts for the tooth: its condition says "Chưa có dịch vụ" again. This
+overrules what the entries of 2026-12-26 and 2026-12-31 say about suggestions, and the last part of the next one.
+
+---
+
 ## 2027-01-01 — A service is for the condition it was chosen beside
 
 **Was.** With two conditions on a tooth, a service was tied to one of them only if it was the usual work for it. "Lung lay" has
@@ -19,9 +48,9 @@ conditions showed it and lost "Chưa có dịch vụ". A filling added on "Lung 
 
 Decided while building it, for the owner to change:
 
-- One service still covers two conditions that need the same kind of work, as one scaling does for tartar and plaque
-  (2026-12-26, below). So one filling covers two conditions that both need a filling, unless they are on surfaces of their own.
-- What leaves nothing on the tooth, such as a film, is still for no condition and has a row of its own.
+- (Overruled the same day, above.) One service still covers two conditions that need the same kind of work, as one scaling
+  does for tartar and plaque (2026-12-26, below). So one filling covers two conditions that both need a filling, unless they are on surfaces of their own.
+- (Overruled too.) What leaves nothing on the tooth, such as a film, is still for no condition and has a row of its own.
 
 **Consequences.** No change to the tables. Services added before this keep what they were saved with: one that names no condition
 still counts for the whole tooth, until it is deleted and added again.
@@ -39,7 +68,7 @@ cavity on the chewing and front side of a molar.
 - **One button, "+ Thêm dịch vụ điều trị", in their place.** The tooth keeps the red "Chưa có dịch vụ". A tooth whose work is
   finished has the same button, where it had a small link.
 - **It opens the list of services on the same row.** What suits the condition comes first, under "Hợp với …", and every other
-  service after it, under "Dịch vụ khác". Searching looks in both.
+  service after it, under "Dịch vụ khác". Searching looks in both. (Since 2027-01-01 one list, with nothing suggested.)
 - A usual filling takes one press more. "Hoàn tác" still takes the service off again.
 
 Decided while building it, for the owner to change:
@@ -126,7 +155,7 @@ With a tooth chosen, the add window left out the services that are not for it, u
 - **"+ Thêm dịch vụ" is under the last service of an open plan.** It opens the window of the clinical record, for no tooth
   yet, and the plan stays on the screen. A closed plan, and one of an older hồ sơ, still take nothing more.
 - **The add window lists every service, whatever tooth is chosen,** and the search finds them all. What is for the tooth
-  comes first, and what suits its condition is still suggested. The box is gone.
+  comes first, and what suits its condition is still suggested (until 2027-01-01). The box is gone.
 - "Không có kế hoạch nào đang mở để gửi thêm" is a footnote in the "Labo" box, not beside its title.
 - **A plan's page is headed by the patient's name,** over the plan's, larger, and drawn as the link it is.
 - "Tất cả bệnh nhân" and "Tất cả dịch vụ điều trị" are gone from the top of a patient's and a plan's page. The menu leads to
@@ -626,7 +655,7 @@ Entries below this one, and proof images from before it, use the old name.
 **Now.** Under the chart is the clinic's list, in its groups, searched by name or number without
 accents.
 
-- **What suits the recorded condition comes first** ("Gợi ý"): decay by the cavity its surfaces make
+- **What suits the recorded condition comes first** ("Gợi ý", until 2027-01-01): decay by the cavity its surfaces make
   (xoang I to V), a milk or a wisdom tooth by the services meant for it. Nothing is filled in, and any
   service can still be chosen.
 - **A service for one tooth makes an item for each chosen tooth.** A bridge or a partial denture is one
@@ -634,7 +663,7 @@ accents.
 - **One scaling is for every tooth with tartar or plaque,** and finishing it treats them all. In
   general, finished work treats the condition it was planned for, and any other on that tooth that
   needs the same kind of work. A condition on surfaces of its own is a separate cavity, and stays
-  open until it has an item too. A film covers nothing.
+  open until it has an item too. A film covers nothing. (Since 2027-01-01 only what the doctor chose it for.)
 - **"Thêm vào kế hoạch" on the clinical record** opens the plan with that tooth chosen
   (since 2026-12-27, a window on the record).
 - **A whole plan can be made from the record in one go.** What no plan covers yet is listed under the

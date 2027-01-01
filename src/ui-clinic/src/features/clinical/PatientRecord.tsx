@@ -77,7 +77,7 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
   // `opensPlan`: there was no plan when the window opened. One that arrives meanwhile does not change what is being filled in.
   const [adding, setAdding] = useState<AddWith & { opensPlan: boolean } | null>(() => {
     const finding = chart.findings.find((f) => f.id === asked)
-    return finding === undefined || !canWrite ? null : { tooth: finding.toothCode, finding, opensPlan: plan === undefined }
+    return finding === undefined || !canWrite ? null : { tooth: finding.toothCode, findings: [finding], opensPlan: plan === undefined }
   })
   const add = (to: AddWith) => setAdding({ ...to, opensPlan: plan === undefined })
 
@@ -149,7 +149,7 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
           onClose={() => { setAsking(null); if (atTooth) goTo(null) }}
         />
       )}
-      {adding !== null && <AddService personId={personId} plan={adding.opensPlan ? undefined : plan} tooth={adding.tooth} finding={adding.finding} service={adding.service} chart={chart} clinical={options} onClose={() => { setAdding(null); if (asked !== undefined) goTo(tooth ?? null) }} />}
+      {adding !== null && <AddService personId={personId} plan={adding.opensPlan ? undefined : plan} tooth={adding.tooth} findings={adding.findings ?? []} service={adding.service} chart={chart} clinical={options} onClose={() => { setAdding(null); if (asked !== undefined) goTo(tooth ?? null) }} />}
       {editing !== null && (
         <FindingDialog
           key={editing.id} finding={editing} chart={chart} nameOf={forms.fullName} options={options} doctorUserId={plan?.doctorUserId}
@@ -167,7 +167,7 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
   const beside = treating && atTooth && !toWrite && !exam && !draft.isNew
   const examSheet = {
     personId, options, plan, milkOn, onMilk: setMilkOn, exam: draft, onLines: (lines: readonly ChartFinding[]) => change({ ...draft, lines, on: started ? draft.on : inUse?.id ?? null }),
-    onAdd: (code: string, finding?: ChartFinding) => add(finding === undefined ? { tooth: code } : { tooth: code, finding }), onEdit: setEditing,
+    onAdd: (code: string, finding?: ChartFinding) => add({ tooth: code, ...(finding === undefined ? {} : { findings: [finding] }) }), onEdit: setEditing,
     onClose: () => { unsaved.delete(personId); setDraft(NO_EXAM); setExam(false); goTo(null) },
   }
 
@@ -223,7 +223,7 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
                           {f.note !== null && <div className="k-sub">{f.note}</div>}
                         </td>
                         <td>
-                          {open.has(f.id) ? <div className="k-stack" style={{ gap: 6, justifyItems: 'start' }}><span className="k-flag k-red">{t('unplanned')}</span>{canWrite && <Button onClick={() => touch(() => add({ tooth: f.toothCode, finding: f }))}>{t('addToPlan')}</Button>}</div>
+                          {open.has(f.id) ? <div className="k-stack" style={{ gap: 6, justifyItems: 'start' }}><span className="k-flag k-red">{t('unplanned')}</span>{canWrite && <Button onClick={() => touch(() => add({ tooth: f.toothCode, findings: [f] }))}>{t('addToPlan')}</Button>}</div>
                             : f.status === 'EnteredInError' ? null
                             : items.length === 0 ? <span className="k-dim">{t('noItem')}</span>
                             : items.map((p) => <div key={p.id}><ItemLine item={p} name={forms.itemName(p)} chart={chart} planId={plan?.id} /></div>)}

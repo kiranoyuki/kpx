@@ -64,22 +64,21 @@ test('two fillings: each added from its row, then agreed to and done together', 
   await expect(page.getByRole('button', { name: /^Tooth 36, Đã trám ở PK O/ })).toBeVisible()
 })
 
-test('no service stands on a tooth before one is chosen, and what suits it comes first once the list is open', async ({ page }) => {
+test('no service stands on a tooth before one is chosen, and none is said to suit it', async ({ page }) => {
   await patient(page, [decay('46', 'MO')])
   await expect(row(page, '46')).toContainText('Not in any plan')
   await expect(row(page, '46')).not.toContainText('Composite')
   await addTo(page, '46').click()
-  await expect(offers(page).getByRole('heading')).toHaveText(['Suits răng sâu MO', 'Other services'])
-  // All that suit the cavity, not the first two of them.
-  const suit = offers(page).locator('.k-offer:not(h3 ~ h3 ~ .k-offer)')
-  await expect(suit).toHaveCount(6)
-  for (const name of await suit.allTextContents()) expect(name).toContain('xoang II ')
-
-  // What is typed is looked for in both; nothing suitable left, no heading.
-  await offers(page).getByRole('searchbox').fill('DV00065')
-  await expect(offers(page).getByRole('heading')).toHaveText(['Suits răng sâu MO'])
-  await offers(page).getByRole('searchbox').fill('implant')
+  // All of them, in the clinic's order, under no heading.
+  const all = offers(page).locator('.k-offer')
+  const { services } = await read<{ services: unknown[] }>(page, '/planning-options')
+  await expect(all).toHaveCount(services.length)
   await expect(offers(page).getByRole('heading')).toHaveCount(0)
+
+  await offers(page).getByRole('searchbox').fill('DV00065')
+  await expect(all).toHaveCount(1)
+  await offers(page).getByRole('searchbox').fill('no such thing')
+  await expect(offers(page)).toContainText('No service matches.')
   await page.keyboard.press('Escape')
   await expect(addTo(page, '46')).toBeVisible()
 })
@@ -103,12 +102,11 @@ test('two conditions on one tooth each get a service of their own, and finishing
     await page.keyboard.press('Enter')
     await expect(on(what).getByTestId('work')).toContainText(code)
   }
-  // A filling suits the wear, but it was chosen for the loose tooth.
+  // A filling, chosen for the loose tooth: that is the doctor's to say.
   await choose('Lung lay', 'DV00066')
   await expect(rows(page)).toHaveCount(2)
   await expect(on('Mòn cơ học')).toContainText('Not in any plan')
   await expect(on('Mòn cơ học').getByTestId('work')).toHaveCount(0)
-  // Work that suits neither stays with the one it was chosen for as well.
   await choose('Mòn cơ học', 'DV00172')
   await expect(rows(page)).toHaveCount(2)
   await expect(on('Lung lay').getByTestId('work')).toHaveCount(1)
@@ -170,7 +168,6 @@ test('one scaling is one row for every tooth that needs it', async ({ page }) =>
   await expect(rows(page)).toHaveCount(1)
   await expect(rows(page)).toContainText('2 teeth')
   await rows(page).getByRole('button', { name: 'Add a service', exact: true }).click()
-  await expect(offers(page).getByRole('heading')).toHaveText(['Suits vôi răng', 'Other services'])
   await offers(page).getByRole('button', { name: /^Lấy vôi răng/ }).first().click()
   await expect(rows(page)).toContainText('Awaiting patient')
   await expect(rows(page)).toHaveCount(1)
@@ -178,9 +175,7 @@ test('one scaling is one row for every tooth that needs it', async ({ page }) =>
 
 test('a session is done with its number, and what was refused stays with the reason', async ({ page }) => {
   const id = await patient(page, [{ toothCode: '25', conditionType: 'Pulpitis' }])
-  const plan = await post(page, '/plans', { personId: id, doctorId: 'st-doc01', title: 'Root canal', paymentMode: 'PerSession' })
-  const item = await post(page, `/plans/${plan.id}/procedures`, { serviceCategoryId: 'sc-05', plannedSessions: 2, teeth: [{ toothCode: '25' }] })
-  await post(page, `/plans/${plan.id}/acceptances`, { procedureIds: [item.id] })
+  await agreed(page, id, 'st-doc01', [canal('25')])
   await page.reload()
   await row(page, '25').getByRole('button', { name: 'Finish session 1/2' }).click()
   const form = page.getByTestId('done-form')
@@ -194,11 +189,14 @@ test('a session is done with its number, and what was refused stays with the rea
   await expect(row(page, '25').getByRole('button', { name: 'Finish session 2/2' })).toBeVisible()
 })
 
-/** A plan led by this doctor with these services, agreed to. */
-async function agreed(page: Page, personId: string, doctorId: string, items: object[]): Promise<string[]> {
+interface OnTeeth { serviceCategoryId: string; plannedSessions: number; teeth: Array<{ toothCode: string }> }
+/** A plan led by this doctor with these services, each for what is wrong with its tooth, agreed to. */
+async function agreed(page: Page, personId: string, doctorId: string, items: OnTeeth[]): Promise<string[]> {
+  const { findings } = await read<{ findings: Array<{ id: string; toothCode: string }> }>(page, `/patients/${personId}/chart`)
+  const on = (toothCode: string) => ({ toothCode, addressesConditionId: findings.find((f) => f.toothCode === toothCode)?.id })
   const plan = await post(page, '/plans', { personId, doctorId, title: `With ${doctorId}`, paymentMode: 'PerSession' })
   const ids: string[] = []
-  for (const item of items) ids.push((await post(page, `/plans/${plan.id}/procedures`, item)).id)
+  for (const item of items) ids.push((await post(page, `/plans/${plan.id}/procedures`, { ...item, teeth: item.teeth.map((x) => on(x.toothCode)) })).id)
   await post(page, `/plans/${plan.id}/acceptances`, { procedureIds: ids })
   return ids
 }

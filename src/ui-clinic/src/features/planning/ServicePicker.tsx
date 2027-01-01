@@ -1,7 +1,7 @@
 /**
- * The clinic's services to choose one from: in their groups, or by typing part of
- * a name or a number. What is for the chosen teeth comes first; every other one can
- * be found and chosen as well.
+ * The clinic's services to choose one from: all of them, one group, or what is found
+ * by typing part of a name or a number. What can be done on the chosen teeth comes first (a milk tooth's
+ * own, say); every other one can be found and chosen as well.
  */
 
 import { Input } from 'antd'
@@ -12,18 +12,18 @@ import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
 import { planMessages } from './messages'
 import { byTooth, type Picked } from './pick'
-import { findServices, fits, type Service } from './suggest'
+import { findServices, fits, type Service } from './services'
 
-export function ServicePicker({ groups: filed, services, suggested, picked, onPick }: { groups: PlanningOptions['groups']; services: readonly Service[]; suggested: readonly Service[]; picked: Picked; onPick: (picked: Picked) => void }) {
+export function ServicePicker({ groups: filed, services, picked, onPick }: { groups: PlanningOptions['groups']; services: readonly Service[]; picked: Picked; onPick: (picked: Picked) => void }) {
   const t = useT(planMessages)
   const nameOf = useServiceName()
   const [typed, setTyped] = useState('')
 
   const suits = (s: Service): boolean => picked.teeth.length === 0 || (byTooth(s) && picked.teeth.every((code) => fits(s, code)))
   const every = [...services].sort((a, b) => Number(suits(b)) - Number(suits(a)))
-  const groups = [{ key: 'Suggested', name: t('suggested'), list: suggested }, ...filed.map(({ id, name }) => ({ key: id, name, list: every.filter((s) => s.group === id) }))].filter((g) => g.list.length > 0)
+  const groups = [{ key: 'All', name: t('allServices'), list: every }, ...filed.map(({ id, name }) => ({ key: id, name, list: every.filter((s) => s.group === id) }))].filter((g) => g.list.length > 0)
   const searching = typed.trim() !== ''
-  const group = groups.find((g) => g.key === picked.group) ?? (suggested.length > 0 ? groups[0] : groups.find((g) => g.key === 'Filling') ?? groups[0])
+  const group = groups.find((g) => g.key === picked.group) ?? groups[0]
   const list = searching ? findServices(every, typed) : group?.list ?? []
   const choose = (s: Service) => onPick({ ...picked, serviceId: s.id, areas: [] })
 

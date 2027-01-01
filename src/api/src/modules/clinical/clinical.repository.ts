@@ -96,7 +96,6 @@ export interface ConditionTypeRow {
   layer: Layer
   by_surface: number
   drawing: string | null
-  usual_work: string | null
   search_words: string | null
   is_active: number
 }
@@ -106,7 +105,7 @@ export function listConditionTypes(tx: Tx): ConditionTypeRow[] {
   return tx.all<ConditionTypeRow>(
     tx.qb
       .selectFrom('condition_type')
-      .select(['code', 'name_vi', 'badge', 'chart_group', 'layer', 'by_surface', 'drawing', 'usual_work', 'search_words', 'is_active'])
+      .select(['code', 'name_vi', 'badge', 'chart_group', 'layer', 'by_surface', 'drawing', 'search_words', 'is_active'])
       .orderBy('display_order'),
   )
 }
@@ -485,15 +484,15 @@ export function staffNameOf(tx: Tx, staffId: string): string | undefined {
 
 // ---- what finished work changes on the chart ----------------------------
 
-/** What the item's service leaves on a tooth once it is done, null for nothing, and the kind of work it is. */
-export function serviceOutcomeOf(tx: Tx, procedureId: string): { leaves: string | null; usualWork: string | null } {
-  return tx.get<{ leaves: string | null; usualWork: string | null }>(
+/** What the item's service leaves on a tooth once it is done, null for nothing. */
+export function resultOf(tx: Tx, procedureId: string): string | null {
+  return tx.get<{ leaves: string | null }>(
     tx.qb
       .selectFrom('treatment_procedure as pr')
       .innerJoin('service_category as sc', 'sc.id', 'pr.service_category_id')
-      .select(['sc.resulting_condition_type as leaves', 'sc.usual_work as usualWork'])
+      .select('sc.resulting_condition_type as leaves')
       .where('pr.id', '=', procedureId),
-  ) ?? { leaves: null, usualWork: null }
+  )?.leaves ?? null
 }
 
 export function teethOfProcedure(
@@ -510,12 +509,12 @@ export function teethOfProcedure(
 }
 
 /** What is on one tooth now, by this record: active and watched, not treated or mistaken. */
-export function currentFindingsOn(tx: Tx, recordId: string, toothCode: string): Array<FindingHeadRow & { layer: Layer; usual_work: string | null }> {
-  return tx.all<FindingHeadRow & { layer: Layer; usual_work: string | null }>(
+export function currentFindingsOn(tx: Tx, recordId: string, toothCode: string): Array<FindingHeadRow & { layer: Layer }> {
+  return tx.all<FindingHeadRow & { layer: Layer }>(
     tx.qb
       .selectFrom('tooth_condition as c')
       .innerJoin('condition_type as ct', 'ct.code', 'c.condition_type')
-      .select(['c.id as id', 'c.patient_id as patient_id', 'c.tooth_code as tooth_code', 'c.surfaces as surfaces', 'c.condition_type as condition_type', 'c.status as status', 'ct.layer as layer', 'ct.usual_work as usual_work'])
+      .select(['c.id as id', 'c.patient_id as patient_id', 'c.tooth_code as tooth_code', 'c.surfaces as surfaces', 'c.condition_type as condition_type', 'c.status as status', 'ct.layer as layer'])
       .where('c.clinical_record_id', '=', recordId)
       .where('c.tooth_code', '=', toothCode)
       .where('c.status', 'in', ['Active', 'Monitoring'])
@@ -586,7 +585,6 @@ export interface FindingRow {
   condition_type: string
   condition_name: string
   layer: Layer
-  usual_work: string | null
   status: string
   decay_level: number | null
   grade: number | null
@@ -617,7 +615,6 @@ export function findingsOf(tx: Tx, recordId: string): FindingRow[] {
         'c.status as status',
         'ct.name_vi as condition_name',
         'ct.layer as layer',
-        'ct.usual_work as usual_work',
         'c.decay_level as decay_level',
         'c.grade as grade',
         'c.severity as severity',
@@ -684,8 +681,6 @@ export interface PatientProcedureRow {
   area: string | null
   quantity: number
   tooth_scope: string
-  leaves: string | null
-  usual_work: string | null
 }
 
 export function proceduresOfPatient(tx: Tx, patientId: string): PatientProcedureRow[] {
@@ -710,8 +705,6 @@ export function proceduresOfPatient(tx: Tx, patientId: string): PatientProcedure
         'pr.area as area',
         'pr.quantity as quantity',
         'sc.tooth_scope as tooth_scope',
-        'sc.resulting_condition_type as leaves',
-        'sc.usual_work as usual_work',
       ])
       .where('tp.patient_id', '=', patientId)
       .orderBy('tp.created_at', 'desc')

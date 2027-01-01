@@ -34,8 +34,8 @@ interface AddServiceProps {
   plan: PlanPageData | undefined
   /** None: the service is chosen first, and teeth only if it is done on them. */
   tooth: string | undefined
-  /** The condition it was asked for; none when only the tooth was. */
-  finding: ChartFinding | undefined
+  /** The conditions it was asked for; none when only the tooth was. */
+  findings: readonly ChartFinding[]
   /** Chosen already, and it needs more than one press can say. */
   service?: string | undefined
   chart: PatientChart
@@ -50,7 +50,7 @@ export function AddService(props: AddServiceProps) {
   return <AddServiceForm {...props} groups={options.data.groups} services={options.data.services} />
 }
 
-function AddServiceForm({ personId, plan: usual, tooth, finding, service, chart, clinical, groups, services, onClose }: AddServiceProps & Pick<PlanningOptions, 'groups' | 'services'>) {
+function AddServiceForm({ personId, plan: usual, tooth, findings, service, chart, clinical, groups, services, onClose }: AddServiceProps & Pick<PlanningOptions, 'groups' | 'services'>) {
   const t = useT(planMessages)
   const r = useT(recordMessages)
   const words = useFindingWords()
@@ -62,17 +62,17 @@ function AddServiceForm({ personId, plan: usual, tooth, finding, service, chart,
   const other = useClinic<PlanPageData>(into === NEW || into === usual?.id ? null : `/plans/${into}`).data
   const plan = into === NEW ? undefined : into === usual?.id ? usual : other?.id === into ? other : undefined
   const loading = into !== NEW && plan === undefined
-  const [picked, setPicked] = useState(() => ({ ...(tooth === undefined ? NOTHING : pickTooth(NOTHING, tooth, services, open)), serviceId: service ?? null }))
+  const [picked, setPicked] = useState(() => ({ ...(tooth === undefined ? NOTHING : pickTooth(NOTHING, tooth, services)), serviceId: service ?? null }))
   const [title, setTitle] = useState(() => t('planOn', { date: fullDate(todayHere()) }))
   const [paymentMode, setPaymentMode] = useState('PerSession')
   const [editing, setEditing] = useState(false)
   const [listing, setListing] = useState(false)
   // The new plan is led by the doctor who found what is wrong with the tooth, if they still work here.
-  const finder = (finding ?? found.find((f) => f.toothCode === tooth))?.observedById
+  const finder = (findings[0] ?? found.find((f) => f.toothCode === tooth))?.observedById
   const lead = useExaminer(people.find((p) => p.userId === finder && p.working)?.userId)
   const doctor = people.find((p) => p.userId === lead.doneBy)
   const { add, saving, problem } = useAddBatch(into === NEW ? `/patients/${personId}` : `/plans/${into}`, onClose)
-  const toggle = (code: string) => { setPicked(pickTooth(picked, code, services, open)); setListing(false) }
+  const toggle = (code: string) => { setPicked(pickTooth(picked, code, services)); setListing(false) }
   const pays = (['PerSession', 'Upfront'] as const).map((m) => ({ value: m, label: t(`pay.${m}`) }))
   const itemName = usePlanForms().itemName
   const said = picked.teeth.flatMap((code) => found.filter((f) => f.toothCode === code).map((f) => (picked.teeth.length > 1 ? words.onTooth(f) : words.state(f))))
@@ -103,7 +103,7 @@ function AddServiceForm({ personId, plan: usual, tooth, finding, service, chart,
           </Labelled>
         )}
         <ServiceForm
-          plan={plan} chart={chart} open={open} asked={finding} groups={groups} services={services} picked={picked} onPick={setPicked} saving={saving} problem={problem} onClose={onClose}
+          plan={plan} chart={chart} open={open} asked={findings} groups={groups} services={services} picked={picked} onPick={setPicked} saving={saving} problem={problem} onClose={onClose}
           needs={into === NEW && title.trim() === '' && t('needsPlan')} loading={loading}
           onAdd={(items, doneBy) => void (into === NEW ? add(items, lead.doneBy, { title, doctorId: doctor?.staffId ?? '', paymentMode }, usual !== undefined) : add(items, doneBy))}
         >

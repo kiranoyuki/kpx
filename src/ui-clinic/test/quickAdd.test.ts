@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { Service } from '../src/features/planning/suggest'
+import type { Service } from '../src/features/planning/services'
 import { leaderOf, saysEnough } from '../src/features/treatment/quickAdd'
 import type { StaffPerson } from '../src/shared/desk/api'
 

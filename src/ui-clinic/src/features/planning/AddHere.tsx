@@ -25,7 +25,7 @@ export function AddHere({ plan, chart }: { plan: PlanPageData; chart: PatientCha
       {open === 'asking' && (
         <NewRecordDialog names={namesWithNew(chart)} years={chart.away?.years} onWrite={() => setOpen('adding')} onNew={() => { startRecord(chart); void navigate(recordPath(plan.personId)) }} onClose={close} />
       )}
-      {open === 'adding' && clinical !== undefined && <AddService personId={plan.personId} plan={plan} tooth={undefined} finding={undefined} chart={chart} clinical={clinical} onClose={close} />}
+      {open === 'adding' && clinical !== undefined && <AddService personId={plan.personId} plan={plan} tooth={undefined} findings={[]} chart={chart} clinical={clinical} onClose={close} />}
     </div>
   )
 }
