@@ -57,27 +57,22 @@ describe('starting a plan', () => {
     expect((await api().post(`/plans/tp-02/${move}`, { reason: 'x' }))[0]).toBe(404)
   })
 
-  it('a special item needs the doctor\'s justification to be added, once per plan', async () => {
+  it('a special item needs no justification; one that is written goes on file for the plan', async () => {
     const t = api()
     const [, plan] = await t.post('/plans', { personId: 'u-pat04', doctorId: 'st-doc01', title: 'Braces', paymentMode: 'PerSession' })
     const braces = { serviceCategoryId: 'sc-08', materialOptionId: 'mo-orth-cer', plannedSessions: 1 }
-    const [refused, error] = await t.post(`/plans/${plan.id}/procedures`, braces)
-    expect([refused, error.error]).toEqual([422, expect.objectContaining({ code: 'PLAN_SPECIAL_JUSTIFICATION_REQUIRED', field: 'clinicalJustification' })])
-    expect(t.rows('SELECT id FROM treatment_procedure WHERE treatment_plan_id = ?', plan.id)).toEqual([])
-    expect((await t.post(`/plans/${plan.id}/procedures`, { ...braces, clinicalJustification: 'Class II malocclusion.' }))[0]).toBe(201)
     expect((await t.post(`/plans/${plan.id}/procedures`, braces))[0]).toBe(201)
+    expect(proposals(t, plan.id)).toEqual([])
+    expect((await t.post(`/plans/${plan.id}/procedures`, { ...braces, clinicalJustification: 'Class II malocclusion.' }))[0]).toBe(201)
     const filed = { status: 'Approved', clinical_justification: 'Class II malocclusion.', reviewed_by: 'u-mgr01' }
     expect(proposals(t, plan.id)).toEqual([filed, filed])
   })
 
-  it('one added before that rule is justified when the patient agrees to it', async () => {
+  it('the patient agrees to a special item without one', async () => {
     const t = api()
     const { id, item } = await parked(t)
-    expect((await agree(t, id, [item]))[1].error).toMatchObject({ code: 'PLAN_SPECIAL_JUSTIFICATION_REQUIRED', field: 'clinicalJustification' })
-    expect([planStatus(t, id), itemStatus(t, item)]).toEqual(['PendingApproval', 'Proposed'])
-    expect((await agree(t, id, [item], { clinicalJustification: 'Crowding.' }))[0]).toBe(201)
-    expect(planStatus(t, id)).toBe('Active')
-    expect(proposals(t, id)).toEqual([{ status: 'Approved', clinical_justification: 'Crowding.', reviewed_by: 'u-mgr01' }])
+    expect((await agree(t, id, [item]))[0]).toBe(201)
+    expect([planStatus(t, id), itemStatus(t, item), proposals(t, id)]).toEqual(['Active', 'Accepted', []])
   })
 
   it('rolls back: a failed history row leaves the plan and the item unanswered', async () => {
@@ -178,16 +173,13 @@ describe('items', () => {
 
   it.each([
     ['booking it', 'appointments', slot], ['starting it', 'sessions', {}], ['recording it', 'session-records', { progressNote: 'Brackets on.' }],
-  ])('a special item agreed to before it had to be justified is asked for it when %s', async (_, path, body) => {
+  ])('a special item without a justification is not stopped when %s', async (_, path, body) => {
     const t = api()
     const { id, item } = await draft(t, true)
     await agree(t, id, [item])
     t.db.sqlite.prepare('DELETE FROM special_procedure_proposal WHERE treatment_plan_id = ?').run(id)
-    const [refused, error] = await t.post(`/procedures/${item}/${path}`, body)
-    expect([refused, error.error]).toEqual([422, expect.objectContaining({ code: 'PLAN_SPECIAL_JUSTIFICATION_REQUIRED', field: 'clinicalJustification' })])
-    expect([itemStatus(t, item), proposals(t, id)]).toEqual(['Accepted', []])
-    expect((await t.post(`/procedures/${item}/${path}`, { ...body, clinicalJustification: 'Crowding.' }))[0]).toBe(201)
-    expect(proposals(t, id)).toEqual([{ status: 'Approved', clinical_justification: 'Crowding.', reviewed_by: 'u-mgr01' }])
+    expect((await t.post(`/procedures/${item}/${path}`, body))[0]).toBe(201)
+    expect(proposals(t, id)).toEqual([])
   })
 
   it('rolls back: a booking that cannot be tied to its item is not made', async () => {

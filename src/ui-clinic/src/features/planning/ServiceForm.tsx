@@ -63,7 +63,8 @@ export function ServiceForm({ plan, chart, open, asked, groups, services, picked
   const lines = linesOf(picked, service, asked, gone)
   const places = service === undefined ? undefined : PLACES[service.toothScope]
   const pieces = service?.toothScope === 'Quantity' ? quantity : 1
-  const needsWhy = service?.isSpecial === true && (plan?.justification ?? null) === null
+  /** For the patient to read on their own site. It may stay empty. */
+  const offersWhy = service?.isSpecial === true && (plan?.justification ?? null) === null
   const left = service === undefined ? [] : stillOpen(picked, lines, open)
 
   const doctors = people.filter((p) => p.role === 'Doctor' && (p.working || p.userId === plan?.doctorUserId)).map((p) => ({ value: p.userId, label: p.name }))
@@ -73,12 +74,11 @@ export function ServiceForm({ plan, chart, open, asked, groups, services, picked
     service === undefined ? t('needsService') : lines.length > 0 ? null : byTooth(service) ? t('chooseTeeth') : t('needsPlace'),
     service?.toothScope === 'SingleTooth' && lines.length > 1 && t('itemEach'),
     (service?.toothScope === 'MultiTooth' || service?.toothScope === 'Bridge') && picked.teeth.length > 1 && t('itemAll'),
-    needsWhy && why.trim() === '' && t('needsWhy'),
     needs,
     seesMoney && price !== null && units > 0 && (units > 1 ? t('quoteMany', { amount: money(price * units), n: units, unit: money(price) }) : t('quote', { amount: money(price) })),
   ].filter(Boolean).join(' ')
   const add = () => {
-    if (service !== undefined) onAdd(lines.map((line) => ({ ...line, serviceCategoryId: service.id, quantity: pieces, plannedSessions: sessions, doctorNote: note, ...(needsWhy ? { clinicalJustification: why } : {}) })), doneBy)
+    if (service !== undefined) onAdd(lines.map((line) => ({ ...line, serviceCategoryId: service.id, quantity: pieces, plannedSessions: sessions, doctorNote: note, ...(offersWhy ? { clinicalJustification: why } : {}) })), doneBy)
   }
 
   return (
@@ -108,7 +108,7 @@ export function ServiceForm({ plan, chart, open, asked, groups, services, picked
             <Labelled id="add-sessions" label={t('plannedSessions')}><InputNumber id="add-sessions" min={1} max={60} precision={0} value={sessions} onChange={(n) => setSessions(n ?? 1)} style={{ width: '100%' }} /></Labelled>
             {plan !== undefined && <Labelled id="add-doctor" label={t('proposedBy')}><Select id="add-doctor" value={doneBy} onChange={setDoneBy} options={doctors} /></Labelled>}
             <Labelled id="add-note" label={t('note')} optional><Input id="add-note" value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" /></Labelled>
-            {needsWhy && <Labelled id="add-why" label={t('justification')} wide><Input.TextArea id="add-why" rows={2} value={why} onChange={(e) => setWhy(e.target.value)} /></Labelled>}
+            {offersWhy && <Labelled id="add-why" label={t('justification')} optional wide><Input.TextArea id="add-why" rows={2} value={why} onChange={(e) => setWhy(e.target.value)} /></Labelled>}
           </div>
         </div>
       )}
@@ -117,7 +117,7 @@ export function ServiceForm({ plan, chart, open, asked, groups, services, picked
       <div className="k-row k-addfoot">
         <output className="k-sub">{says}</output>
         <Button disabled={saving} onClick={onClose}>{d('dialog.close')}</Button>
-        <Button type="primary" disabled={loading || lines.length === 0 || (needsWhy && why.trim() === '') || needs !== false} loading={saving} onClick={add}>{lines.length > 1 ? t('addMany', { n: lines.length }) : t('addOk')}</Button>
+        <Button type="primary" disabled={loading || lines.length === 0 || needs !== false} loading={saving} onClick={add}>{lines.length > 1 ? t('addMany', { n: lines.length }) : t('addOk')}</Button>
       </div>
     </>
   )

@@ -198,6 +198,20 @@ test('a scaling is for the tooth it was added on and no other, and every tooth k
   await expect(addTo(page, '16')).toHaveCount(1)
 })
 
+test('a special service is an entry like any other: one press adds it, and nothing asks why', async ({ page }) => {
+  await patient(page, [{ toothCode: '23', conditionType: 'Abrasion' }])
+  await addTo(page, '23').click()
+  await offers(page).getByRole('searchbox').fill('DV00227')
+  await offers(page).getByRole('button', { name: /khay trong suốt Độ III/ }).click()
+  await expect(row(page, '23')).toContainText('Awaiting patient')
+  await expect(dialog(page)).toHaveCount(0)
+  await row(page, '23').getByRole('button', { name: 'Patient agrees', exact: true }).click()
+  await row(page, '23').getByRole('button', { name: 'Mark as done', exact: true }).click()
+  await page.getByTestId('done-form').getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(row(page, '23')).toContainText('Done')
+  await expect(dialog(page)).toHaveCount(0)
+})
+
 test('a service that needs more, chosen with Enter, opens its window and keeps it open', async ({ page }) => {
   await patient(page, [{ toothCode: '24', conditionType: 'Abrasion' }])
   await addTo(page, '24').click()

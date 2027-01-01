@@ -748,7 +748,7 @@ The catalog of dental services/procedures the clinic offers.
 | name | string | e.g., "Mão sứ titan". **Not unique**: DV00190 to DV00193 share one name |
 | serviceGroup | string | FK → ServiceGroup; nullable — where the clinic files it. Null: on no list any more, only in the plans that have it |
 | description | text | visible to patients on the public service list |
-| isSpecial | bool | true = needs the doctor's written justification to include in a plan |
+| isSpecial | bool | true = the doctor may write a justification, which the patient reads on their own site |
 | toothScope | enum | **None, SingleTooth, MultiTooth, Bridge, Quadrant, Arch, Sextant, Area, FullMouth, Quantity** — Arch, Sextant and Area (either) are done at a place the procedure names in `area`; Quantity is counted in pieces; for the others, how many teeth this service applies to, and therefore how many `ProcedureTooth` rows a procedure of this type must carry |
 | pricingBasis | enum | **PerProcedure, PerTooth, PerSurface, PerQuadrant, PerUnit** — what the `PriceList` unit price is charged *per* |
 | vatRate | decimal | VAT percentage for this service, default 0; it is **inside the price**. **Per service, not per clinic** — Vietnamese VAT treats medical treatment differently from cosmetic work, so a filling and a whitening may not carry the same rate. Confirm the actual rates with the clinic's accountant |
@@ -916,7 +916,7 @@ A doctor-requested one-off discount on a specific treatment plan; requires manag
 ---
 
 ### SpecialProcedureProposal
-The doctor's written justification for a special procedure in a treatment plan. Nobody approves it since 2026-12-23: it is filed as `Approved` with who recorded it and when.
+The doctor's written justification for a special procedure in a treatment plan, when they wrote one (never asked for since 2027-01-01). Nobody approves it since 2026-12-23: it is filed as `Approved` with who recorded it and when.
 
 | Field | Type | Notes |
 |-------|------|-------|

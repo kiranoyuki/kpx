@@ -45,7 +45,6 @@ export interface RowTools {
   agree: (works: readonly Work[], what: string) => void
   askDelete: (work: Work) => Promise<void>
   drop: (work: Work, reason: string, doneBy: string) => void
-  lacksReason: (work: Work) => boolean
   noteOf: (work: Work, nth?: number) => string
   shortOf: (work: Work) => string
   /** What was typed for "Đã làm gì" and is not saved yet, by session. */
@@ -129,7 +128,7 @@ function OneWork({ row, work, tools }: { row: TreatRow; work: Work; tools: RowTo
     { key: 'delete', label: p('delete'), danger: true, onClick: () => void tools.askDelete(work) },
   ].filter((x) => x !== false)
 
-  const finish = () => (tools.lacksReason(work) && item.openSession === null ? forms.session(plan, item) : setPanel({ kind: 'done', for: item.id }))
+  const finish = () => setPanel({ kind: 'done', for: item.id })
   return (
     <div className="k-onework" data-testid="work">
       <ItemFacts item={item} orders={tools.orders} beside={sameTeeth} more={<>{paid !== undefined && <span className={paid === 'Owed' ? 'k-bad' : undefined}>{m(paid === 'Owed' ? 'rowOwed' : 'rowPaid')}</span>}{tools.severalPlans && <Link to={`/plans/${plan.id}`}>{plan.title}</Link>}</>}>

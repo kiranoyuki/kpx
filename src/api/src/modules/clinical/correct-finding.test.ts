@@ -160,17 +160,14 @@ describe('the work planned for it', () => {
     expect(refusal(() => move(db, moved.id)).code).toBe('PROC_TOOTH_UP_TO_DATE')
   })
 
-  it('moves too when the clinic has stopped the service since, or made it special: the patient\'s next yes asks why', () => {
+  it('moves too when the clinic has stopped the service since, or made it special', () => {
     const db = database()
     correct(db, { toothCode: '38' })
     db.sqlite.exec("UPDATE service_category SET is_active = 0, service_group = 'Endodontic', is_special = 1 WHERE id = 'sc-05'")
     const moved = move(db, 'pr-07')
     expect(moved).toMatchObject({ serviceCategoryId: 'sc-05', status: 'Proposed' })
     expect(all(db, "SELECT id FROM special_procedure_proposal WHERE treatment_plan_id = 'tp-03'")).toEqual([])
-    const yes = (clinicalJustification: string | null) =>
-      acceptProcedures({ input: { planId: 'tp-03', procedureIds: [moved.id], note: null, clinicalJustification }, ...by(db, SeqIds('yes')) })
-    expect(refusal(() => yes(null)).code).toBe('PLAN_SPECIAL_JUSTIFICATION_REQUIRED')
-    yes('Pulp exposed.')
+    acceptProcedures({ input: { planId: 'tp-03', procedureIds: [moved.id], note: null }, ...by(db, SeqIds('yes')) })
     expect(row(db, 'SELECT status FROM treatment_procedure WHERE id = ?', moved.id)).toEqual({ status: 'Accepted' })
   })
 

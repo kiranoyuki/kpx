@@ -9,7 +9,6 @@
  * |---------------------------|------|
  * | `PLAN_CLOSED`             | the plan is Completed or Cancelled |
  * | `BOOKING_NEEDS_ACCEPTED`  | the patient has not agreed, or the item is finished |
- * | `PLAN_SPECIAL_JUSTIFICATION_REQUIRED` | an older special item with none on file (`special-services.ts`) |
  *
  * An Accepted item becomes Scheduled in the same `write()`; one already under
  * way keeps its status and just gains its next visit.

@@ -5,6 +5,20 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2027-01-01 — A special service asks for no reason
+
+**Was.** Twenty-five services are marked "Đặc biệt": braces, clear aligners, implants. KPX refused one until the doctor had
+written "Căn cứ lâm sàng của bác sĩ cho dịch vụ đặc biệt", when it was added, agreed to, booked, started or finished. So the add
+window came up after a service had been chosen already.
+
+**Now.** The owner's ruling: a treatment "is actually just an entry without actual enforcement". A special service is added with
+one press like any other, and no later step asks why.
+
+- The field stays in the add window, and may stay empty. What the doctor writes there is still shown to the patient on their site.
+- Gone: the code `PLAN_SPECIAL_JUSTIFICATION_REQUIRED`. No table changes. This overrules the entry of 2026-12-23 on this point.
+
+---
+
 ## 2027-01-01 — Only the doctor says what a service is for
 
 **Was.** KPX knew what each condition "usually needs" and what each service is "usually for". From that it offered services under

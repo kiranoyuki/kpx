@@ -90,9 +90,7 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, at, 
   const rows = teeth.flatMap((x) => x.rows)
   const works = rows.flatMap((r) => r.works).filter(isOpenWork)
   const proposed = works.filter((w) => w.item.status === 'Proposed')
-  /** An older special service without the doctor's reason: its window asks for it. */
-  const lacksReason = ({ plan: of, item }: Work) => item.isSpecial && of.justification === null
-  const ready = works.filter((w) => w.item.status === 'Accepted' && !lacksReason(w))
+  const ready = works.filter((w) => w.item.status === 'Accepted')
 
   // The last of them was finished on another screen.
   if (panel?.kind === 'doneAll' && ready.length === 0) setPanel(null)
@@ -121,7 +119,7 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, at, 
     const asked = askedOn(row)
     // For this tooth and no other, whatever the service is.
     const on = row?.tooth === undefined ? [] : [row.tooth]
-    if (!saysEnough(service, on, plan)) {
+    if (!saysEnough(service, on)) {
       // The list gives way to the window.
       setFinding(null)
       return onWindow({ ...withWindow(row), service: service.id })
@@ -144,11 +142,9 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, at, 
     }, () => ({ duration: 8, content: <>{plan !== undefined && livePlans > 1 ? t('addedTo', { plan: plan.title }) : t('added')} <button type="button" className="k-link" onClick={undo}>{t('undo')}</button></> }))
   })
 
-  /** Each plan has its own yes. One that needs the doctor's reason first asks for it in its window. */
+  /** Each plan has its own yes. */
   const agree = (these: readonly Work[], what: string) => {
     const of = [...new Set(these.map((w) => w.plan))].map((x) => ({ plan: x, items: these.filter((w) => w.plan === x) }))
-    const asks = of.find((x) => x.items.some(lacksReason))
-    if (asks !== undefined) return forms.accept(asks.plan, asks.items.map((w) => w.item))
     void run(what, async () => { for (const x of of) await send(`/plans/${x.plan.id}/acceptances`, { procedureIds: x.items.map((w) => w.item.id), doneBy: x.plan.personId }) }, () => t('agreed'))
   }
   /** Asked about here, or in the window that says what comes off an invoice. */
@@ -187,7 +183,7 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, at, 
   )
 
   const tools: RowTools = {
-    chart, orders, forms, paid: paidOf(money?.invoices ?? [], money?.unbilled ?? []), panel, setPanel, finding, busy, at, onTooth, agree, askDelete, noteOf, shortOf, lacksReason, finder, notes,
+    chart, orders, forms, paid: paidOf(money?.invoices ?? [], money?.unbilled ?? []), panel, setPanel, finding, busy, at, onTooth, agree, askDelete, noteOf, shortOf, finder, notes,
     onNote: (session, note) => setNotes((all) => ({ ...all, [session]: note })),
     severalPlans: new Set(rows.flatMap((r) => r.works.map((w) => w.plan.id))).size > 1,
     find: (key) => touch(() => setFinding(key)),

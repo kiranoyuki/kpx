@@ -40,7 +40,6 @@ export function usePlanForms() {
   const note: Field = { kind: 'area', name: 'note', label: d('dialog.note'), optional: true }
   const reason = (label = d('dialog.reason')): Field => ({ kind: 'area', name: 'reason', label })
   /** Asked for once per plan, when a special service is added; an older item without one is asked at its next step. */
-  const justify = (p: PlanPageData, special: boolean): Field | false => special && p.justification === null && { kind: 'area', name: 'clinicalJustification', label: t('justification') }
   const doctor = (p: PlanPageData, label?: string): Field => ({ kind: 'who', role: 'Doctor', name: 'doneBy', value: p.doctorUserId, ...(label === undefined ? {} : { label }) })
   const performer = (staffId: string): Field => ({ kind: 'who', role: 'Doctor', name: 'performedBy', as: 'staff', value: staffId })
   const helper = (staffId?: string | null): Field => ({ kind: 'who', role: 'Assistant', name: 'assistantId', as: 'staff', ...(staffId === undefined || staffId === null ? {} : { value: staffId }) })
@@ -101,7 +100,7 @@ export function usePlanForms() {
 
     accept: (p: PlanPageData, items: readonly PlanItem[]) => ask({
       title: items.length > 1 ? t('acceptTitle', { n: items.length }) : t('accept'), ok: t('acceptOk'), done: p.status === 'Active' ? t('recorded') : t('startDone'),
-      intro: items.map((i) => <div key={i.id}>{itemName(i)}</div>), fields: [justify(p, items.some((i) => i.isSpecial)), note, { kind: 'fixed', role: 'Patient', person: p.patientName }],
+      intro: items.map((i) => <div key={i.id}>{itemName(i)}</div>), fields: [note, { kind: 'fixed', role: 'Patient', person: p.patientName }],
       submit: (v) => send(`/plans/${p.id}/acceptances`, { ...v, procedureIds: items.map((i) => i.id), doneBy: p.personId }),
     }),
     decline: (p: PlanPageData, i: PlanItem) => ask({
@@ -136,14 +135,14 @@ export function usePlanForms() {
       })
     },
     book: (p: PlanPageData, i: PlanItem) => void book({
-      procedureId: i.id, personId: p.personId, patient: p.patientName, doctorId: p.doctorId, minutes: i.isSpecial ? 90 : 60, ask: justify(p, i.isSpecial),
+      procedureId: i.id, personId: p.personId, patient: p.patientName, doctorId: p.doctorId, minutes: i.isSpecial ? 90 : 60,
       about: itemName(i) + (i.plannedSessions > 1 ? ` (${t('nthSession', { n: i.sessionsDone + 1 })})` : ''),
     }),
     unbook: (i: PlanItem) => ask({
       title: t('unbook'), ok: t('unbook'), done: t('unbookDone'), intro: itemName(i), fields: [reason(), { kind: 'who', role: 'Receptionist', name: 'doneBy' }], submit: (v) => decide(i, 'Accepted', v),
     }),
     startWork: (p: PlanPageData, i: PlanItem) => ask({
-      title: t('startWork'), ok: t('startWorkOk'), done: t('startWorkDone'), intro: itemName(i), fields: [justify(p, i.isSpecial), performer(i.nextVisit?.doctorId ?? p.doctorId), helper()], submit: (v) => send(`/procedures/${i.id}/sessions`, treated(v)),
+      title: t('startWork'), ok: t('startWorkOk'), done: t('startWorkDone'), intro: itemName(i), fields: [performer(i.nextVisit?.doctorId ?? p.doctorId), helper()], submit: (v) => send(`/procedures/${i.id}/sessions`, treated(v)),
     }),
     session: (p: PlanPageData, i: PlanItem) => {
       const n = i.sessionsDone + 1
@@ -151,7 +150,7 @@ export function usePlanForms() {
       ask({
         title: i.plannedSessions > 1 ? t('session', { n, total: i.plannedSessions }) : t('result'), ok: n >= i.plannedSessions ? t('sessionLast') : t('sessionSave'), done: t('sessionDone'),
         intro: price === null ? itemName(i) : `${itemName(i)}. ${t('quote', { amount: money(price) })}`,
-        fields: [justify(p, i.isSpecial && i.openSession === null), { kind: 'area', name: 'progressNote', label: t('whatDone') }, performer(i.openSession?.performedBy ?? p.doctorId), helper(i.openSession?.assistantId)],
+        fields: [{ kind: 'area', name: 'progressNote', label: t('whatDone') }, performer(i.openSession?.performedBy ?? p.doctorId), helper(i.openSession?.assistantId)],
         // Left empty, nobody helped, whoever the session was opened with.
         submit: (v) => send(`/procedures/${i.id}/session-records`, { ...treated(v), assistantId: v['assistantId'] ?? null, sessionsDone: i.sessionsDone }),
       })

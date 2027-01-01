@@ -17,8 +17,7 @@
  * clinical record (`RECORD_NOT_IN_USE`): what it holds is done, or not, as
  * planned. A service the clinic has stopped is not given to anyone any more
  * (`SERVICE_STOPPED`, `serviceCategoryId`). A special service
- * goes on file as it is added, so it needs the doctor's justification
- * (`PLAN_SPECIAL_JUSTIFICATION_REQUIRED`) unless the plan already carries one.
+ * goes on file with the doctor's justification, when they wrote one.
  *
  * One `write()`: the procedure row, its teeth, and its first decision
  * (`NULL → Proposed`). The log is authoritative from the very first row, so
@@ -44,7 +43,6 @@ import {
   getService,
   insertDecision,
   insertProcedure,
-  lastJustificationOf,
   nextSequence,
   proceduresOf,
   type ServiceRow,
@@ -177,8 +175,7 @@ export function proposeWithin(t: Tx, { input, proposedAt, ids, actingUserId, rec
     })
   }
 
-  // Special only since the patient got it, a replaced item has no justification: the patient's yes asks for it (`special-services.ts`).
-  if (service.is_special === 1 && !(replaces && lastJustificationOf(t, plan.id) === undefined)) {
+  if (service.is_special === 1) {
     fileSpecialServices(t, {
       plan, procedures: proceduresOf(t, plan.id), justification: input.clinicalJustification ?? null, ids,
       recorded: { by: recordedBy, at: proposedAt },

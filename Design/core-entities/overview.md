@@ -410,7 +410,7 @@ Modelling these as separate categories — "Zirconia Crown", "PFM Crown" — wou
 ### 22. Patient acceptance and manager approval are different gates
 `TreatmentProcedure.status` gains `Proposed`, `Accepted` and `Declined`. A proposal is not a separate entity — it is a procedure that has not happened yet, which is also what makes it draw on the chart as planned work.
 
-> Since 2026-12-23 the clinic approves only discounts (`DiscountProposal`). A special service needs the doctor's justification, kept on `SpecialProcedureProposal`, and no approval (`decisions.md`).
+> Since 2026-12-23 the clinic approves only discounts (`DiscountProposal`). A special service needs no approval; a justification the doctor writes is kept on `SpecialProcedureProposal`, and none is asked for since 2027-01-01 (`decisions.md`).
 
 A price rise lands on anything not yet invoiced: `unitPrice` resolves once, **when a procedure is first billed**, so a patient mid-root-canal does not see the rate move between visits.
 

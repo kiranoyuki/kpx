@@ -14,7 +14,8 @@ test('a special service: the patient reads why on their own site, and their yes 
   await main.getByRole('button', { name: 'Add item', exact: true }).click()
   await dialog.getByRole('searchbox', { name: 'Find a service' }).fill('dv00208')
   await page.keyboard.press('Enter')
-  await expect(dialog.getByRole('button', { name: 'Add to plan' })).toBeDisabled()
+  // It may stay empty: written, the patient reads it.
+  await expect(dialog.getByRole('button', { name: 'Add to plan' })).toBeEnabled()
   await dialog.getByLabel("Doctor's clinical justification for the special service").fill('Class II malocclusion; records support a fixed appliance.')
   await dialog.getByRole('button', { name: 'Add to plan' }).click()
   await expect(dialog).toBeHidden()

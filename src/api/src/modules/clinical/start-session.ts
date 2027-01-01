@@ -7,7 +7,6 @@
  * | 20   | `SESSION_NEEDS_ACCEPTED` | `procedureId` | 422    |
  * | —    | `SESSION_ALREADY_OPEN`   | `procedureId` | 409    |
  * | —    | `PLAN_CLOSED`            | —             | 409    |
- * | —    | `PLAN_SPECIAL_JUSTIFICATION_REQUIRED` | `clinicalJustification` | 422 |
  *
  * Nobody named as the performer means the plan's own doctor: the name is
  * bookkeeping, and a missing one never stops the work being recorded.

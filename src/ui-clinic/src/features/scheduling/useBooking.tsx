@@ -4,7 +4,7 @@
  */
 
 import { read, send, usePatientList, usePeople, type ChairNow, type Today } from '../../shared/desk/api'
-import { number, text, useAsk, type Field, type Values } from '../../shared/desk/entry'
+import { number, text, useAsk, type Values } from '../../shared/desk/entry'
 import { longDay } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { useLanguage } from '../../shared/i18n/language'
@@ -29,8 +29,6 @@ export interface Booking {
   from?: string
   title?: string
   intro?: string
-  /** Something the plan needs to know before it is booked. */
-  ask?: Field | false
 }
 
 interface Slot { date: string; time: string; chairId: string | null }
@@ -63,7 +61,6 @@ export function useBooking() {
       title: b.title ?? t('bookTitle'), ok: t('book'), done: t('booked'),
       intro: b.intro ?? picked ?? [b.patient, b.procedureId === undefined ? undefined : b.about, t('bookIntro')].filter(Boolean).join('. ').replace('..', '.'),
       fields: [
-        b.ask,
         b.personId === undefined && b.requestId === undefined && {
           kind: 'select', name: 'personId', label: t('f.patient'), blank: d('dialog.choosePatient'), options: patients.map((p) => ({ value: p.id, label: `${p.fullName}, ${p.phone}` })),
         },

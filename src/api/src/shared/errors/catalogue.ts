@@ -565,7 +565,6 @@ export const CATALOGUE = {
   /** Compared without case, accents or spacing; a removed chair's name is free again */
   CHAIR_NAME_TAKEN: { rule: null, en: 'there is already a chair with this name', vi: 'đã có ghế tên này' },
   CHAIR_OCCUPIED: { rule: null, en: 'someone is in that chair now', vi: 'ghế này đang có người' },
-  PLAN_SPECIAL_JUSTIFICATION_REQUIRED: { rule: null, en: 'a special procedure needs a clinical justification', vi: 'thủ thuật đặc biệt cần có căn cứ lâm sàng' },
   /** `ck_plan_dates` */
   PLAN_END_BEFORE_START: { rule: null, en: 'a treatment plan cannot be estimated to end before it starts', vi: 'dịch vụ điều trị không thể dự kiến kết thúc trước khi bắt đầu' },
   /** `ck_proc_completed_has_date` */

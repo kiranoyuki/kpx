@@ -9,20 +9,19 @@ const person = (userId: string, role: string, working = true) => ({ userId, role
 
 describe('one press says enough', () => {
   it('for one tooth, and for the whole mouth or a visit', () => {
-    expect(saysEnough(service('SingleTooth'), ['46'], undefined)).toBe(true)
-    expect(saysEnough(service('FullMouth'), [], undefined)).toBe(true)
-    expect(saysEnough(service('None'), [], undefined)).toBe(true)
+    expect(saysEnough(service('SingleTooth'), ['46'])).toBe(true)
+    expect(saysEnough(service('FullMouth'), [])).toBe(true)
+    expect(saysEnough(service('None'), [])).toBe(true)
   })
   it('not when a tooth, a bridge, a jaw or a number is still to be given', () => {
-    expect(saysEnough(service('SingleTooth'), [], undefined)).toBe(false)
-    expect(saysEnough(service('Bridge'), ['46'], undefined)).toBe(false)
-    expect(saysEnough(service('Arch'), [], undefined)).toBe(false)
-    expect(saysEnough(service('Quantity'), [], undefined)).toBe(false)
+    expect(saysEnough(service('SingleTooth'), [])).toBe(false)
+    expect(saysEnough(service('Bridge'), ['46'])).toBe(false)
+    expect(saysEnough(service('Arch'), [])).toBe(false)
+    expect(saysEnough(service('Quantity'), [])).toBe(false)
   })
-  it('not for a special service, until the plan holds the reason for it', () => {
-    expect(saysEnough(service('SingleTooth', true), ['46'], undefined)).toBe(false)
-    expect(saysEnough(service('SingleTooth', true), ['46'], { justification: null })).toBe(false)
-    expect(saysEnough(service('SingleTooth', true), ['46'], { justification: 'Lost tooth' })).toBe(true)
+  it('for a special service as for any other', () => {
+    expect(saysEnough(service('SingleTooth', true), ['46'])).toBe(true)
+    expect(saysEnough(service('FullMouth', true), ['46'])).toBe(true)
   })
 })
 

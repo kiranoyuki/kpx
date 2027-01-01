@@ -75,13 +75,13 @@ describe('adding services from the record', () => {
     expect(plansOf(t, person).map((p) => p.status)).toEqual(['Cancelled', 'Draft'])
   })
 
-  it('a refused service leaves no plan: a special one needs the doctor\'s justification', async () => {
+  it('a refused service leaves no plan: one that comes in several materials needs one', async () => {
     const t = api()
     const person = await newcomer(t)
-    const [refused, error] = await add(t, person, [visit, braces])
-    expect([refused, error.error]).toEqual([422, expect.objectContaining({ code: 'PLAN_SPECIAL_JUSTIFICATION_REQUIRED', field: 'clinicalJustification' })])
+    const [refused, error] = await add(t, person, [visit, { serviceCategoryId: braces.serviceCategoryId }])
+    expect([refused, error.error]).toEqual([422, expect.objectContaining({ code: 'PROC_MATERIAL_REQUIRED', field: 'materialOptionId' })])
     expect(plansOf(t, person)).toEqual([])
-    expect((await add(t, person, [visit, { ...braces, clinicalJustification: 'Class II malocclusion.' }]))[0]).toBe(201)
+    expect((await add(t, person, [visit, braces]))[0]).toBe(201)
   })
 
   it('rolls back: a failed first decision leaves neither the plan nor the service', async () => {

@@ -78,12 +78,11 @@ describe('the teeth and their services', () => {
 describe('a service added with one press', () => {
   const service = (toothScope: string, isSpecial = false) => ({ toothScope, isSpecial }) as Service
   it('needs nothing more to be said', () => {
-    expect(saysEnough(service('SingleTooth'), ['36'], undefined)).toBe(true)
-    expect(saysEnough(service('FullMouth'), [], undefined)).toBe(true)
-    expect(saysEnough(service('SingleTooth'), [], undefined)).toBe(false)
-    for (const scope of ['Bridge', 'Arch', 'Sextant', 'Area', 'Quantity']) expect(saysEnough(service(scope), ['36'], undefined)).toBe(false)
-    expect(saysEnough(service('SingleTooth', true), ['36'], { justification: null })).toBe(false)
-    expect(saysEnough(service('SingleTooth', true), ['36'], { justification: 'For the bone.' })).toBe(true)
+    expect(saysEnough(service('SingleTooth'), ['36'])).toBe(true)
+    expect(saysEnough(service('FullMouth'), [])).toBe(true)
+    expect(saysEnough(service('SingleTooth'), [])).toBe(false)
+    for (const scope of ['Bridge', 'Arch', 'Sextant', 'Area', 'Quantity']) expect(saysEnough(service(scope), ['36'])).toBe(false)
+    expect(saysEnough(service('SingleTooth', true), ['36'])).toBe(true)
   })
 
   it('makes a plan led by whoever found it, if they still work here', () => {
