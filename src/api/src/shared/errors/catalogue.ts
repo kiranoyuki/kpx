@@ -458,6 +458,10 @@ export const CATALOGUE = {
   HEALTH_SURVEY_SIGNED: { rule: null, en: 'this form has already been signed', vi: 'phiếu này đã được ký' },
   HEALTH_SURVEY_ANSWER_UNKNOWN: { rule: null, en: 'that is not one of the answers to this question', vi: 'đây không phải là câu trả lời của câu hỏi này' },
   HEALTH_SURVEY_INCOMPLETE: { rule: null, en: 'please answer every question before signing', vi: 'vui lòng trả lời hết các câu hỏi trước khi ký' },
+  HEALTH_QUESTIONS_CHANGED: { rule: null, en: 'somebody else has changed the questions since you opened this page; please reload it', vi: 'bộ câu hỏi vừa được người khác sửa; vui lòng tải lại trang' },
+  HEALTH_QUESTIONS_NONE: { rule: null, en: 'the form needs at least one question', vi: 'phiếu cần ít nhất một câu hỏi' },
+  HEALTH_QUESTION_NO_ITEMS: { rule: null, en: 'please add something to choose from', vi: 'vui lòng thêm ít nhất một mục để chọn' },
+  HEALTH_QUESTION_UNKNOWN: { rule: null, en: 'that question is not in the form any more; please reload the page', vi: 'câu hỏi này không còn trong phiếu; vui lòng tải lại trang' },
   HEALTH_SURVEY_REVIEWED: { rule: null, en: 'somebody has already gone through this form with the patient', vi: 'phiếu này đã được xem với bệnh nhân' },
   // ---- Pay adjustments (slice S20): rules 43–47 -----------------------------
   ADJ_LOCKED_ONCE_SETTLED: { rule: 43, en: 'a settled adjustment is immutable: raise an offsetting one instead', vi: 'khoản điều chỉnh đã quyết toán không thể sửa: hãy tạo một khoản bù trừ' },

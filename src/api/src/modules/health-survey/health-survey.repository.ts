@@ -39,6 +39,10 @@ export function questionsOn(tx: Tx, form: { version: number }): QuestionSet {
   return setOf(row)
 }
 
+export function insertQuestions(tx: Tx, set: QuestionSet, by: string, at: Instant): void {
+  tx.run(tx.qb.insertInto('health_question_set').values({ version: set.version, pages: JSON.stringify(set.pages), made_by: by, made_at: at }))
+}
+
 export const answersOf = (row: { answers: string }): Answers => JSON.parse(row.answers) as Answers
 
 export const surveyByCode = (tx: Tx, code: string): SurveyRow | undefined => tx.get<SurveyRow>(surveys(tx).where('s.code', '=', code))
