@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
 /**
- * "Điều trị" on a patient's page (`decisions.md`, 2026-12-31): a tooth, what is
- * wrong with it and its services on one row, and one button to add one.
+ * "Điều trị" on a patient's page (`decisions.md`, 2026-12-31 and 2027-01-01): every tooth on
+ * its own, with a row for each thing wrong with it, its services, and one button to add one.
  * Each test registers its own patient, because the dev DB persists.
  */
 
@@ -10,7 +10,8 @@ const AS = { 'X-Acting-User': 'u-mgr01' }
 const main = (page: Page) => page.getByRole('main')
 const dialog = (page: Page) => page.getByRole('dialog')
 const rows = (page: Page) => page.getByTestId('record-row')
-const row = (page: Page, code: string) => rows(page).filter({ has: page.getByRole('button', { name: code, exact: true }) })
+/** A tooth, with all its rows. */
+const row = (page: Page, code: string) => page.getByTestId('tooth-row').filter({ has: page.getByRole('button', { name: code, exact: true }) })
 const button = (page: Page, name: string | RegExp) => main(page).getByRole('button', { name, exact: true })
 const addTo = (page: Page, code: string) => row(page, code).getByRole('button', { name: 'Add a service', exact: true })
 /** The list open on a row. */
@@ -83,14 +84,13 @@ test('no service stands on a tooth before one is chosen, and none is said to sui
   await expect(addTo(page, '46')).toBeVisible()
 })
 
-test('of two conditions on one tooth, the second keeps its button when the first has its service', async ({ page }) => {
+test('of two conditions on one tooth, both keep their button when the first has its service', async ({ page }) => {
   await patient(page, [decay('46', 'MO'), { toothCode: '46', conditionType: 'Calculus' }])
   const on = (what: string) => rows(page).filter({ hasText: what }).getByRole('button', { name: 'Add a service', exact: true })
   await on('Răng sâu MO').click()
   await offers(page).getByRole('button', { name: /Composite xoang II Nhỏ/ }).first().click()
   await expect(page.getByTestId('work')).toHaveCount(1)
-  await expect(on('Răng sâu MO')).toHaveCount(0)
-  await expect(on('Vôi răng')).toBeVisible()
+  for (const what of ['Răng sâu MO', 'Vôi răng']) await expect(on(what)).toBeVisible()
 })
 
 test('two conditions on one tooth each get a service of their own, and finishing one leaves the other', async ({ page }) => {
@@ -163,14 +163,50 @@ test('any service is found by typing, changed for another, and one that needs mo
   await expect(row(page, '25')).toContainText('Not in any plan')
 })
 
-test('one scaling is one row for every tooth that needs it', async ({ page }) => {
-  await patient(page, [{ toothCode: '31', conditionType: 'Calculus' }, { toothCode: '41', conditionType: 'Calculus' }])
-  await expect(rows(page)).toHaveCount(1)
-  await expect(rows(page)).toContainText('2 teeth')
-  await rows(page).getByRole('button', { name: 'Add a service', exact: true }).click()
-  await offers(page).getByRole('button', { name: /^Lấy vôi răng/ }).first().click()
-  await expect(rows(page)).toContainText('Awaiting patient')
-  await expect(rows(page)).toHaveCount(1)
+test('every tooth is on its own, and a tooth with two conditions is there once', async ({ page }) => {
+  await patient(page, [{ toothCode: '16', conditionType: 'Calculus' }, { toothCode: '31', conditionType: 'Calculus' }, { toothCode: '11', conditionType: 'Abrasion' }, { toothCode: '11', conditionType: 'Mobility' }])
+  await expect(page.getByTestId('tooth-row').locator('.k-num')).toHaveText(['16', '11', '31'])
+  await expect(row(page, '11').getByTestId('record-row')).toHaveText([/^Mòn cơ học/, /^Lung lay/])
+  await expect(page.getByTestId('tooth-row').getByRole('button', { name: 'Add a service', exact: true })).toHaveCount(4)
+})
+
+test('a scaling is for the tooth it was added on and no other, and every tooth keeps its button', async ({ page }) => {
+  await patient(page, [{ toothCode: '16', conditionType: 'Calculus' }, { toothCode: '31', conditionType: 'Calculus' }])
+  const scale = async (code: string) => {
+    await addTo(page, code).click()
+    await offers(page).getByRole('searchbox').fill('DV00049')
+    await page.keyboard.press('Enter')
+    await expect(offers(page)).toHaveCount(0)
+  }
+  await scale('16')
+  await expect(row(page, '16').getByTestId('work')).toContainText('Awaiting patient')
+  await expect(row(page, '31')).toContainText('Not in any plan')
+  await expect(page.getByTestId('work')).toHaveCount(1)
+  for (const code of ['16', '31']) await expect(addTo(page, code)).toBeVisible()
+
+  await row(page, '16').getByRole('button', { name: 'Patient agrees', exact: true }).click()
+  await row(page, '16').getByRole('button', { name: 'Mark as done', exact: true }).click()
+  await page.getByTestId('done-form').getByRole('button', { name: /^Save/ }).click()
+  await expect(row(page, '16')).toContainText('Treated')
+  await expect(row(page, '31')).toContainText('Not in any plan')
+
+  // Nothing is wrong with 16 any more. What is added there is for the tooth, and for nothing that is over.
+  await scale('16')
+  await expect(row(page, '16').getByTestId('work')).toHaveCount(2)
+  await expect(row(page, '16')).toContainText('Awaiting patient')
+  await expect(row(page, '16').getByTestId('record-row')).toHaveCount(2)
+  await expect(addTo(page, '16')).toHaveCount(1)
+})
+
+test('a service that needs more, chosen with Enter, opens its window and keeps it open', async ({ page }) => {
+  await patient(page, [{ toothCode: '24', conditionType: 'Abrasion' }])
+  await addTo(page, '24').click()
+  await offers(page).getByRole('searchbox').fill('DV00154')
+  await page.keyboard.press('Enter')
+  await expect(offers(page)).toHaveCount(0)
+  await expect(dialog(page).getByTestId('chosen-service')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(row(page, '24')).toContainText('Not in any plan')
 })
 
 test('a session is done with its number, and what was refused stays with the reason', async ({ page }) => {

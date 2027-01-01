@@ -22,10 +22,12 @@ What changed, why, and which workflow docs and tests moved with it
 Kept, because they are about the tooth and not about a guess: pulling a tooth still ends everything on it, a gap is over once
 a bridge or an implant stands there, and finished work still draws its result on the tooth.
 
-Decided while building it, for the owner to change:
+**The list "Răng và dịch vụ" goes by tooth,** never by condition. Each tooth stands once, with its conditions under it and the
+services of each beside them. Two teeth never share a row, whatever they have in common.
 
-- The teeth with tartar, plaque or "cần cạo vôi" that wait for a service still share one row, and a service chosen there is for
-  all of them. They are grouped by the condition itself, not by a kind of work.
+- **Every tooth keeps its button** "+ Thêm dịch vụ điều trị", also when something is planned there already.
+- **A service is for the teeth the doctor chose and no others.** Added from a tooth, it is for that tooth, a scaling as well.
+- A service for several teeth, such as a bridge, has its buttons at one of them. The others say "Làm chung với răng …".
 
 **Consequences.** `condition_type.usual_work`, `service_category.usual_work` and `service_category.cavity_class` are gone.
 `db/upgrades/2027-01-01-no-suggested-services.sql` takes them out of a database already in use, together with this release.

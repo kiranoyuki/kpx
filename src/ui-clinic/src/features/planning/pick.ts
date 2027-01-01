@@ -25,11 +25,11 @@ export const PLACES: Readonly<Record<string, readonly string[]>> = { Arch: JAW, 
 
 export const byTooth = (s: Service): boolean => ON_TEETH.includes(s.toothScope)
 
-/** Choosing a tooth again lets it go. A service that is not for these teeth gives way. */
+/** Choosing a tooth again lets it go. A service that cannot be done on these teeth gives way; one for the whole mouth, as a scaling, is then for these. */
 export function pickTooth(was: Picked, code: string, services: readonly Service[]): Picked {
   const teeth = (was.teeth.includes(code) ? was.teeth.filter((x) => x !== code) : [...was.teeth, code]).map((toothCode) => ({ toothCode })).sort(byPlace).map((x) => x.toothCode)
   const service = services.find((s) => s.id === was.serviceId)
-  if (service !== undefined && byTooth(service) && teeth.every((x) => fits(service, x))) return { ...was, teeth }
+  if (service !== undefined && (!byTooth(service) || teeth.every((x) => fits(service, x)))) return { ...was, teeth }
   return { ...NOTHING, teeth, group: was.group }
 }
 
@@ -47,8 +47,8 @@ export const inArea = (code: string, area: string): boolean => (area === 'Upper'
 export interface Line { area?: string; teeth: Array<{ toothCode: string; role?: Role; addressesConditionId?: string }> }
 
 /**
- * The items to add, one entry each. `asked`: the conditions the doctor chose them
- * for. Each goes with its own tooth; nothing else on a tooth is taken along.
+ * The items to add, one entry each, for the teeth the doctor chose and no others.
+ * `asked`: the conditions they are for. Each goes with its own tooth; nothing else on a tooth is taken along.
  */
 export function linesOf(picked: Picked, service: Service | undefined, asked: readonly ChartFinding[], gone: ReadonlySet<string>): Line[] {
   if (service === undefined) return []
@@ -57,11 +57,10 @@ export function linesOf(picked: Picked, service: Service | undefined, asked: rea
     const teeth = picked.teeth.map((toothCode) => ({ toothCode, ...link(toothCode), ...(service.toothScope === 'Bridge' ? { role: roleOf(picked, toothCode, gone) } : {}) }))
     return service.toothScope === 'SingleTooth' ? teeth.map((tooth) => ({ teeth: [tooth] })) : teeth.length === 0 ? [] : [{ teeth }]
   }
-  // One scaling is for every tooth it was chosen for.
+  // One scaling is for every tooth chosen, or for the mouth when none is.
   const on = (codes: readonly string[]) => codes.map((toothCode) => ({ toothCode, ...link(toothCode) }))
-  const all = [...new Set(asked.map((f) => f.toothCode))]
-  if (PLACES[service.toothScope] === undefined) return [{ teeth: on(all) }]
-  return picked.areas.map((area) => ({ area, teeth: on(all.filter((code) => inArea(code, area))) }))
+  if (PLACES[service.toothScope] === undefined) return [{ teeth: on(picked.teeth) }]
+  return picked.areas.map((area) => ({ area, teeth: on(picked.teeth.filter((code) => inArea(code, area))) }))
 }
 
 /** What waits for a service on the chosen teeth and still does once these items are added. */

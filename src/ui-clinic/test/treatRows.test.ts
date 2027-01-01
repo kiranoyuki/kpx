@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { ChartFinding, ChartProcedure, PatientChart } from '../src/features/clinical/api'
 import type { Service } from '../src/features/planning/services'
 import { leaderOf, saysEnough } from '../src/features/treatment/quickAdd'
-import { treatRows } from '../src/features/treatment/rows'
+import { treatTeeth } from '../src/features/treatment/rows'
 import type { PlanItem, PlanPageData, StaffPerson } from '../src/shared/desk/api'
 
 const TODAY = '2026-12-31'
@@ -13,32 +13,37 @@ const finding = (id: string, toothCode: string, over: Partial<ChartFinding> = {}
 const tartar = (id: string, toothCode: string, over: Partial<ChartFinding> = {}) => finding(id, toothCode, { conditionType: 'Calculus', ...over })
 
 interface Made { id: string; status?: string; on?: Array<[string, string | null]>; doneAt?: string }
+const codesOf = (m: Made) => [...new Set((m.on ?? []).map(([code]) => code))]
 /** A plan with these services, and the chart that has the same. */
 function patient(findings: ChartFinding[], made: Made[], plan: { status?: string; inUse?: boolean } = {}) {
   const of = { id: 'p', status: plan.status ?? 'Active', record: { id: 'cr', openedAt: '', inUse: plan.inUse ?? true } }
   const chart = {
     findings,
-    procedureTeeth: made.flatMap((m) => (m.on ?? []).map(([toothCode, addressesConditionId]) => ({ id: `${m.id}-${toothCode}`, procedureId: m.id, toothCode, surfaces: null, addressesConditionId }))),
+    procedureTeeth: made.flatMap((m) => codesOf(m).map((toothCode) => ({ id: `${m.id}-${toothCode}`, procedureId: m.id, toothCode, surfaces: null, addressesConditionId: (m.on ?? []).find(([code]) => code === toothCode)?.[1] ?? null }))),
     procedures: plan.inUse === false ? [] : made.map((m) => ({ id: m.id, planId: 'p', planStatus: of.status, status: m.status ?? 'Proposed', sessions: m.doneAt === undefined ? [] : [{ status: 'Completed', completedAt: m.doneAt }] }) as unknown as ChartProcedure),
   } as unknown as PatientChart
-  const page = { ...of, procedures: made.map((m) => ({ id: m.id, status: m.status ?? 'Proposed', teeth: (m.on ?? []).map(([toothCode]) => ({ toothCode })) }) as PlanItem) } as PlanPageData
-  return (withMistakes = false) => treatRows(chart, [page], withMistakes, TODAY).map((r) => ({ key: r.key, teeth: r.teeth.join(' '), works: r.works.map((w) => w.item.id).join(' '), waits: r.waits, stands: r.stands }))
+  const page = { ...of, procedures: made.map((m) => ({ id: m.id, status: m.status ?? 'Proposed', teeth: codesOf(m).map((toothCode) => ({ toothCode })) }) as PlanItem) } as PlanPageData
+  return (withMistakes = false) => treatTeeth(chart, [page], withMistakes, TODAY)
 }
+/** Each row as "tooth: conditions | services with their buttons | services shown at another tooth", with a * where it waits. */
+const said = (teeth: ReturnType<typeof treatTeeth>) => teeth.map(({ tooth, rows }) => [tooth ?? 'mouth', ...rows.map((r) => [r.findings.map((f) => f.id).join('+') + (r.waits ? '*' : ''), r.works.map((w) => w.item.id).join(' '), r.shared.map((w) => `${w.item.id}@${w.at}`).join(' ')].join(' | '))])
+const flat = (teeth: ReturnType<typeof treatTeeth>) => teeth.flatMap((x) => x.rows).map((r) => ({ key: r.key, tooth: r.tooth, works: r.works.map((w) => w.item.id).join(' '), stands: r.stands }))
 
-describe('the rows of teeth and services', () => {
-  it('a condition and its service are one row, two conditions on a tooth are two', () => {
-    const rows = patient([finding('decay', '36', { surfaces: 'O' }), finding('nerve', '36')], [{ id: 'root', on: [['36', 'nerve']] }])()
-    expect(rows).toEqual([
-      { key: 'decay', teeth: '36', works: '', waits: true, stands: 'Open' },
-      { key: 'nerve', teeth: '36', works: 'root', waits: false, stands: 'Open' },
-    ])
+describe('the teeth and their services', () => {
+  it('a tooth is there once, with a row for each of its conditions', () => {
+    const rows = patient([finding('decay', '36', { surfaces: 'O' }), finding('crack', '11'), finding('nerve', '36')], [{ id: 'root', on: [['36', 'nerve']] }])()
+    expect(said(rows)).toEqual([['11', 'crack* |  | '], ['36', 'decay* |  | ', 'nerve | root | ']])
   })
 
-  it('one scaling is one row for all its teeth, before it is added as well', () => {
+  it('the same condition on two teeth is never one row, whatever it is', () => {
+    const plaque = finding('p', '16', { conditionType: 'Plaque' })
+    expect(said(patient([tartar('a', '31'), tartar('b', '16'), plaque], [])())).toEqual([['16', 'b* |  | ', 'p* |  | '], ['31', 'a* |  | ']])
+  })
+
+  it('one service for several teeth is said at each of them, with its buttons once', () => {
     const teeth = [tartar('a', '31'), tartar('b', '41'), tartar('c', '11')]
-    expect(patient(teeth, [])()).toEqual([{ key: 'c', teeth: '11 41 31', works: '', waits: true, stands: 'Open' }])
-    const scaling: Made = { id: 'scaling', on: [['11', 'c'], ['31', 'a'], ['41', 'b']] }
-    expect(patient(teeth, [scaling])()).toEqual([{ key: 'c', teeth: '11 41 31', works: 'scaling', waits: false, stands: 'Open' }])
+    const scaling: Made = { id: 'scaling', on: [['11', 'c'], ['31', 'a']] }
+    expect(said(patient(teeth, [scaling])())).toEqual([['11', 'c | scaling | '], ['41', 'b* |  | '], ['31', 'a |  | scaling@11']])
   })
 
   it('finished work stays where it was that day, under what it was for, and goes to the end after it', () => {
@@ -46,25 +51,27 @@ describe('the rows of teeth and services', () => {
     const left = finding('canal', '36', { layer: 'Fixed', observedAt: '2026-12-31T04:00:00.000Z' })
     const old = finding('old', '11', { observedAt: '2026-11-01T03:00:00.000Z' })
     const on = (doneAt: string) => patient([treated, left, old], [{ id: 'root', status: 'Completed', on: [['36', 'nerve']], doneAt }])()
-    expect(on('2026-12-31T04:00:00.000Z').map((r) => [r.key, r.works, r.stands])).toEqual([['nerve', 'root', 'Open'], ['old', '', 'Open']])
-    expect(on('2026-12-30T04:00:00.000Z').map((r) => [r.key, r.works, r.stands])).toEqual([['old', '', 'Open'], ['nerve', 'root', 'Now']])
+    expect(flat(on('2026-12-31T04:00:00.000Z')).map((r) => [r.key, r.works, r.stands])).toEqual([['nerve', 'root', 'Open'], ['old', '', 'Open']])
+    expect(flat(on('2026-12-30T04:00:00.000Z')).map((r) => [r.key, r.works, r.stands])).toEqual([['old', '', 'Open'], ['nerve', 'root', 'Now']])
   })
 
-  it('a service for no condition has its own row, the last one added first, and a deleted one has none', () => {
-    const rows = patient([finding('nerve', '36')], [{ id: 'exam' }, { id: 'film', on: [['36', null]] }, { id: 'gone', status: 'Skipped' }])()
-    expect(rows.map((r) => [r.key, r.teeth])).toEqual([['film', '36'], ['exam', ''], ['nerve', '36']])
+  it('a service for no condition has a row of its own, on its tooth or for the mouth, and a deleted one has none', () => {
+    const made: Made[] = [{ id: 'exam' }, { id: 'film', on: [['36', null]] }, { id: 'bridge', on: [['24', null], ['25', null]] }, { id: 'gone', status: 'Skipped' }]
+    const rows = patient([finding('nerve', '36')], made)()
+    // The one added last first, before the teeth with a condition.
+    expect(said(rows)).toEqual([['24', ' | bridge | '], ['mouth', ' | exam | '], ['36', 'nerve* |  | ', ' | film | ']])
   })
 
   it('an older record brings only what is left to do; a closed plan nothing of its own', () => {
     const made: Made[] = [{ id: 'todo', status: 'Accepted' }, { id: 'done', status: 'Completed' }]
-    expect(patient([], made, { inUse: false })().map((r) => r.key)).toEqual(['todo'])
+    expect(flat(patient([], made, { inUse: false })()).map((r) => r.key)).toEqual(['todo'])
     expect(patient([], made, { status: 'Completed' })()).toEqual([])
   })
 
   it('a mistake is only there when asked for, and what was corrected never', () => {
     const rows = patient([finding('wrong', '36', { status: 'EnteredInError' }), finding('was', '36', { status: 'Replaced' })], [])
     expect(rows()).toEqual([])
-    expect(rows(true)).toEqual([{ key: 'wrong', teeth: '36', works: '', waits: false, stands: 'Past' }])
+    expect(flat(rows(true))).toEqual([{ key: 'wrong', tooth: '36', works: '', stands: 'Past' }])
   })
 })
 

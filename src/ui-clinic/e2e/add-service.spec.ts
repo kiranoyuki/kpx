@@ -77,7 +77,7 @@ test('several teeth become one item each, and the window says what a tooth alrea
   await expect(items(page).filter({ hasText: '#47' })).toContainText('DV00063')
 })
 
-test('a service on a jaw says which one, and one in pieces how many; each gives way to a tooth', async ({ page }) => {
+test('a service on a jaw says which one, and one in pieces how many; a tooth can be chosen for it and let go', async ({ page }) => {
   await openRecord(page)
   await open(page)
   await group(page, /^Hàm giả tháo lắp/).click()
@@ -93,10 +93,9 @@ test('a service on a jaw says which one, and one in pieces how many; each gives 
   await page.keyboard.press('Enter')
   await form(page).getByLabel('Quantity').fill('2')
   await choose(page, '11')
-  await expect(form(page).getByTestId('chosen-service')).toHaveCount(0)
+  await expect(form(page).getByTestId('chosen-service')).toBeVisible()
+  await expect(form(page).getByLabel('Quantity')).toHaveValue('2')
   await choose(page, '11')
-  await find(page).fill('dv00260')
-  await page.keyboard.press('Enter')
   await add(page)
 
   await tab(page, 'Plan').click()

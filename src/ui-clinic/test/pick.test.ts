@@ -29,8 +29,8 @@ describe('choosing teeth', () => {
 
   it('the service stays while it is for these teeth, and gives way when it is not; the group on screen stays', () => {
     expect(pick(['37'], { ...NOTHING, teeth: ['36'], serviceId: 'crown' })).toMatchObject({ teeth: ['36', '37'], serviceId: 'crown' })
-    expect(pick(['36'], { ...NOTHING, serviceId: 'scaling', group: 'Perio' })).toMatchObject({ teeth: ['36'], serviceId: null, group: 'Perio' })
-    expect(pick(['36'], { ...NOTHING, teeth: ['75'], serviceId: 'pullMilk' }).serviceId).toBeNull()
+    expect(pick(['36'], { ...NOTHING, serviceId: 'scaling' })).toMatchObject({ teeth: ['36'], serviceId: 'scaling' })
+    expect(pick(['36'], { ...NOTHING, teeth: ['75'], serviceId: 'pullMilk', group: 'Milk' })).toMatchObject({ serviceId: null, group: 'Milk' })
   })
 })
 
@@ -51,10 +51,13 @@ describe('the items to add', () => {
     expect(lines({}, bridge)).toEqual([])
   })
 
-  it('a scaling is one item for every tooth it was chosen for, each in its own part of the mouth', () => {
+  it('a scaling is one item for the teeth chosen and no others, each in its own part of the mouth', () => {
     const asked = [finding('a', '16'), finding('c', '45')]
-    expect(lines({}, scaling, asked)).toEqual([{ teeth: [{ toothCode: '16', addressesConditionId: 'a' }, { toothCode: '45', addressesConditionId: 'c' }] }])
-    expect(lines({ areas: ['Lower', 'Sextant1'] }, partScaling, asked)).toEqual([{ area: 'Lower', teeth: [{ toothCode: '45', addressesConditionId: 'c' }] }, { area: 'Sextant1', teeth: [{ toothCode: '16', addressesConditionId: 'a' }] }])
+    const teeth = ['16', '45']
+    expect(lines({ teeth }, scaling, asked)).toEqual([{ teeth: [{ toothCode: '16', addressesConditionId: 'a' }, { toothCode: '45', addressesConditionId: 'c' }] }])
+    expect(lines({ teeth: ['16'] }, scaling, asked)).toEqual([{ teeth: [{ toothCode: '16', addressesConditionId: 'a' }] }])
+    expect(lines({ teeth: ['16'] }, scaling)).toEqual([{ teeth: [{ toothCode: '16' }] }])
+    expect(lines({ teeth, areas: ['Lower', 'Sextant1'] }, partScaling, asked)).toEqual([{ area: 'Lower', teeth: [{ toothCode: '45', addressesConditionId: 'c' }] }, { area: 'Sextant1', teeth: [{ toothCode: '16', addressesConditionId: 'a' }] }])
     expect(lines({}, partScaling, asked)).toEqual([])
     expect([lines({}, scaling), lines({}, pieces)]).toEqual([[{ teeth: [] }], [{ teeth: [] }]])
   })

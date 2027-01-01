@@ -36,7 +36,8 @@ export function Finder({ services, what, busy, onAdd, onWindow, onClose }: { ser
     <div className="k-finds" data-testid="find-service" onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
       <Input
         type="search" autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('find', { n: services.length })} aria-label={t('findLabel')}
-        onPressEnter={() => { if (typed.trim() !== '' && first !== undefined && !busy) onAdd(first) }}
+        // Kept from the window this may open: the same press would land on its close button.
+        onPressEnter={(e) => { e.preventDefault(); if (typed.trim() !== '' && first !== undefined && !busy) onAdd(first) }}
       />
       {/* From its top again for each word typed. */}
       <div key={typed} role="group" aria-label={t('offers', { what })}>

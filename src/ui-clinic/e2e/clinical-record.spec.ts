@@ -163,7 +163,7 @@ test('the first service makes the plan, and the next ones join it', async ({ pag
   await expect(newPlan).toHaveCount(0)
 
   // Another tooth can join in the window; closing it saves nothing.
-  const row = (code: string) => page.getByTestId('record-row').filter({ has: page.getByRole('button', { name: code, exact: true }) })
+  const row = (code: string) => page.getByTestId('tooth-row').filter({ has: page.getByRole('button', { name: code, exact: true }) })
   await window(page, row('45'))
   await dialog(page).getByRole('combobox', { name: 'Tooth' }).click()
   await page.keyboard.type('46')

@@ -292,7 +292,7 @@ test("a patient's own work at the labos: on their tab, beside each service, and 
   await expect(tab).toHaveText('Lab 1')
 
   await page.getByRole('navigation', { name: 'Parts of the patient page' }).getByRole('link', { name: /^Treatment( \d+)?$/ }).click()
-  const beside = (code: string) => page.getByTestId('record-row').filter({ has: page.getByRole('button', { name: code, exact: true }) })
+  const beside = (code: string) => page.getByTestId('tooth-row').filter({ has: page.getByRole('button', { name: code, exact: true }) })
   await expect(beside('11')).toContainText(`At ${lab}, due`)
   await expect(beside('12')).not.toContainText(lab)
 

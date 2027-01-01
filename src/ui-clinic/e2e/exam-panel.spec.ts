@@ -84,8 +84,9 @@ test('one tooth is examined beside the list, and saved it gives its place back t
   await expect(row.getByRole('button', { name: 'Add a service', exact: true })).toBeVisible()
 
   // What is on record is corrected from the same panel.
-  await row.getByRole('button', { name: '46', exact: true }).click()
-  await expect(row).toHaveClass(/k-here/)
+  const onTooth = page.getByTestId('tooth-row').filter({ has: row })
+  await onTooth.getByRole('button', { name: '46', exact: true }).click()
+  await expect(onTooth).toHaveClass(/k-here/)
   await page.getByTestId('recorded-line').getByRole('button', { name: 'Mistake' }).click()
   await page.getByRole('dialog').locator('.ant-modal-footer').getByRole('button').last().click()
   await expect(page.getByTestId('recorded-line')).toHaveCount(0)
@@ -126,7 +127,8 @@ test('from one tooth to several, in an exam of its own that stays open', async (
   await expect(page.getByTestId('marked-tooth')).toHaveCount(4)
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(page.getByTestId('pay-slip')).toBeVisible()
-  await expect(page.getByTestId('record-row')).toHaveCount(3)
+  // The two with tartar are not put together.
+  await expect(page.getByTestId('tooth-row')).toHaveCount(4)
 })
 
 test('a save that takes its time does not bring anybody back from where they went', async ({ page }) => {

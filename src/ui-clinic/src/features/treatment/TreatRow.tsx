@@ -1,4 +1,4 @@
-/** One row of "Răng và dịch vụ": the tooth, what is wrong with it, its services, and the next thing to do about each. */
+/** One tooth of "Răng và dịch vụ": a row for each thing wrong with it, its services, and the next thing to do about each. */
 
 import { Button, Dropdown } from 'antd'
 import type { ReactNode } from 'react'
@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom'
 
 import { todayHere } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
+import { Status } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
 import type { ChartFinding, PatientChart } from '../clinical/api'
 import { recordMessages } from '../clinical/recordMessages'
@@ -20,7 +21,7 @@ import { ItemFacts } from '../planning/PlanItems'
 import type { usePlanForms } from '../planning/usePlanForms'
 import { DoneForm } from './DoneForm'
 import { treatMessages } from './messages'
-import { isOpenWork, type TreatRow, type Work } from './rows'
+import { isOpenWork, type TreatRow, type TreatTooth, type Work } from './rows'
 import { payMessages } from './payMessages'
 import type { Panel } from './TreatList'
 
@@ -52,33 +53,44 @@ export interface RowTools {
   onNote: (session: string, note: string) => void
 }
 
-export function Row({ row, tools }: { row: TreatRow; tools: RowTools }) {
+export function Tooth({ tooth: { tooth, rows }, tools }: { tooth: TreatTooth; tools: RowTools }) {
+  const t = useT(treatMessages)
+  // Each thing wrong with it has the button to add a service. With nothing wrong any more, the tooth still has one.
+  const has = rows.some((row) => row.findings.some(isCurrent)) ? (row: TreatRow) => row.findings.some(isCurrent) : (row: TreatRow) => tooth !== undefined && row === rows.at(-1)
+  return (
+    <li data-testid="tooth-row" className={tooth !== undefined && tooth === tools.at ? 'k-here' : undefined}>
+      <div className="k-num">{tooth === undefined ? <span className="k-dim">{t('mouth')}</span> : <button type="button" className="k-link" onClick={() => tools.onTooth(tooth)}><b>{tooth}</b></button>}</div>
+      <ul>{rows.map((row) => <Row key={row.key} row={row} adds={has(row)} tools={tools} />)}</ul>
+    </li>
+  )
+}
+
+function Row({ row, adds, tools }: { row: TreatRow; adds: boolean; tools: RowTools }) {
   const t = useT(treatMessages)
   const r = useT(recordMessages)
   const words = useFindingWords()
   const { chart, busy } = tools
-  const [only] = row.teeth
   const flag = (f: ChartFinding) => (f.status === 'EnteredInError' ? r('wrong') : isTreated(chart, f) ? r('resolved') : f.status === 'Monitoring' ? r('watching') : null)
-  const here = row.findings.some(isCurrent)
-  const open = row.works.some(isOpenWork)
-  /** Several teeth with one service: each condition once, not once for each tooth. */
-  const said = row.teeth.length > 1 ? [...new Set(row.findings.filter((f) => !here || isCurrent(f)).map((f) => f.conditionName))].map((name) => <div key={name}>{name}</div>)
-    : row.findings.map((f) => (
-      <div key={f.id} className={isCurrent(f) ? undefined : 'k-dim'}>
-        <span className={f.status === 'EnteredInError' ? 'k-strike' : undefined}>{words.state(f)}</span> {flag(f) !== null && <span className="k-flag">{flag(f)}</span>}
-        {f.note !== null && <div className="k-sub">{f.note}</div>}
-      </div>
-    ))
   return (
-    <li data-testid="record-row" className={[row.stands === 'Past' && 'k-off', tools.at !== undefined && row.teeth.includes(tools.at) && 'k-here'].filter(Boolean).join(' ') || undefined}>
-      <div className="k-num">
-        {only === undefined ? <span className="k-dim">{t('mouth')}</span> : row.teeth.length === 1 ? <button type="button" className="k-link" onClick={() => tools.onTooth(only)}><b>{only}</b></button>
-          : <><b>{t('manyTeeth', { n: row.teeth.length })}</b><div className="k-sub">{row.teeth.join(', ')}</div></>}
+    <li data-testid="record-row" className={row.stands === 'Past' ? 'k-off' : undefined}>
+      <div>
+        {row.findings.map((f) => (
+          <div key={f.id} className={isCurrent(f) ? undefined : 'k-dim'}>
+            <span className={f.status === 'EnteredInError' ? 'k-strike' : undefined}>{words.state(f)}</span> {flag(f) !== null && <span className="k-flag">{flag(f)}</span>}
+            {f.note !== null && <div className="k-sub">{f.note}</div>}
+          </div>
+        ))}
+        {row.waits && <span className="k-flag k-red">{r('unplanned')}</span>}
       </div>
-      <div>{said}{row.waits && <span className="k-flag k-red">{r('unplanned')}</span>}</div>
       <div className="k-works">
         {row.works.map((w) => <OneWork key={w.item.id} row={row} work={w} tools={tools} />)}
-        {tools.finding === row.key ? tools.finder(row) : here && !open && <Button icon={<span aria-hidden="true">+</span>} disabled={busy !== null} onClick={() => tools.find(row.key)}>{t('addOne')}</Button>}
+        {row.shared.map(({ item, at }) => (
+          <div key={item.id} data-testid="shared-work">
+            <b>{tools.forms.itemName(item, true)}</b>
+            <div className="k-row k-sub" style={{ gap: '2px 14px' }}><Status of="proc" value={item.status} /><span>{t('sameAs', { code: at })}</span></div>
+          </div>
+        ))}
+        {tools.finding === row.key ? tools.finder(row) : adds && <Button icon={<span aria-hidden="true">+</span>} disabled={busy !== null} onClick={() => tools.find(row.key)}>{t('addOne')}</Button>}
       </div>
     </li>
   )
@@ -100,8 +112,8 @@ function OneWork({ row, work, tools }: { row: TreatRow; work: Work; tools: RowTo
   const later = item.nextVisit !== null && item.nextVisit.date !== todayHere()
   const now = row.findings.find(isCurrent)
   const last = chart.procedures.find((x) => x.id === item.id)?.sessions.filter((s) => s.status === 'Completed').at(-1)
-  // Those of the row need not be said again; others do: a root canal for one of a bridge's teeth.
-  const sameTeeth = item.teeth.length === 0 || (item.teeth.length === row.teeth.length && item.teeth.every((x) => row.teeth.includes(x.toothCode)))
+  // The tooth of the row need not be said again; others do: a bridge, or one scaling for many teeth.
+  const sameTeeth = item.teeth.every((x) => x.toothCode === row.tooth)
   const [mistake, another, patient] = [p('why.mistake'), p('why.another'), p('why.patient')]
 
   const booked = item.status === 'Scheduled' && item.nextVisit !== null
@@ -112,7 +124,6 @@ function OneWork({ row, work, tools }: { row: TreatRow; work: Work; tools: RowTo
     item.status === 'Scheduled' && { key: 'unbook', label: p('unbook'), onClick: () => forms.unbook(item) },
     ['Accepted', 'Scheduled'].includes(item.status) && item.openSession === null && { key: 'start', label: p('startWork'), onClick: () => forms.startWork(plan, item) },
     { key: 'lab', label: t('sendLab'), onClick: () => void labs.send(plan, tools.orders.filter((o) => o.planId === plan.id)) },
-    now !== undefined && { key: 'add', label: t('addHere'), onClick: () => tools.find(row.key) },
     // Another service would be a new one, and nothing new goes into the plan of an older record.
     now !== undefined && plan.record.inUse && { key: 'swap', label: p('swapItem'), onClick: () => void forms.remove(plan, item, chart, now, () => tools.find(row.key)) },
     { key: 'delete', label: p('delete'), danger: true, onClick: () => void tools.askDelete(work) },

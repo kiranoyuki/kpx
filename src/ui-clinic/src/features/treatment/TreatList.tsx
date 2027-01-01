@@ -33,8 +33,8 @@ import { Finder } from './Offers'
 import { paidOf } from './pay'
 import { leaderOf, pickedFor, saysEnough } from './quickAdd'
 import { usePatientMoney, usePlanPages } from './reads'
-import { isOpenWork, treatRows, type TreatRow, type Work } from './rows'
-import { Row, type RowTools } from './TreatRow'
+import { isOpenWork, treatTeeth, type TreatRow, type Work } from './rows'
+import { Tooth, type RowTools } from './TreatRow'
 
 /** What is open under a service, one at a time. `for`: the service. */
 export type Panel = { kind: 'done' | 'delete'; for: string } | { kind: 'doneAll' } | null
@@ -86,7 +86,8 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, at, 
 
   const livePlans = plans.filter((x) => x.record.inUse && isLive(x)).length
   const waiting = unplanned(chart)
-  const rows = treatRows(chart, plans, withMistakes, todayHere())
+  const teeth = treatTeeth(chart, plans, withMistakes, todayHere())
+  const rows = teeth.flatMap((x) => x.rows)
   const works = rows.flatMap((r) => r.works).filter(isOpenWork)
   const proposed = works.filter((w) => w.item.status === 'Proposed')
   /** An older special service without the doctor's reason: its window asks for it. */
@@ -110,18 +111,23 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, at, 
     void message.success(said())
   }
 
-  /** What a service chosen on this row is for: its conditions without one, or else all that are on the teeth now. */
+  /** What a service chosen on this row is for: its conditions without one, or else all that are on the tooth now; none once they are over. */
   const askedOn = (row: TreatRow | undefined): readonly ChartFinding[] => {
     const open = row?.findings.filter((f) => waiting.some((x) => x.id === f.id)) ?? []
     return open.length > 0 ? open : row?.findings.filter(isCurrent) ?? []
   }
-  const withWindow = (row: TreatRow | undefined): AddWith => ({ findings: askedOn(row), ...(row?.teeth.length === 1 && row.teeth[0] !== undefined ? { tooth: row.teeth[0] } : {}) })
+  const withWindow = (row: TreatRow | undefined): AddWith => ({ findings: askedOn(row), ...(row?.tooth === undefined ? {} : { tooth: row.tooth }) })
   const add = (service: Service, row?: TreatRow) => touch(() => {
     const asked = askedOn(row)
-    const teeth = !byTooth(service) ? [] : row?.teeth.length === 1 ? row.teeth : []
-    if (!saysEnough(service, teeth, plan)) return onWindow({ ...withWindow(row), service: service.id })
+    // For this tooth and no other, whatever the service is.
+    const on = row?.tooth === undefined ? [] : [row.tooth]
+    if (!saysEnough(service, on, plan)) {
+      // The list gives way to the window.
+      setFinding(null)
+      return onWindow({ ...withWindow(row), service: service.id })
+    }
     const gone = new Set(chart.findings.filter((f) => isCurrent(f) && f.layer === 'Gone').map((f) => f.toothCode))
-    const procedures = linesOf(pickedFor(teeth, service), service, asked, gone).map((line) => ({ ...line, serviceCategoryId: service.id }))
+    const procedures = linesOf(pickedFor(on, service), service, asked, gone).map((line) => ({ ...line, serviceCategoryId: service.id }))
     const lead = leaderOf(people, asked[0])
     let made: string[] = []
     const undo = () => void run('undo', async () => {
@@ -170,12 +176,12 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, at, 
 
   /** Every service, with what can be done on a tooth like this first; away from the teeth, what needs none. */
   const offered = (row: TreatRow | undefined) => {
-    const can = (s: Service) => (row === undefined || row.teeth.length !== 1 ? !byTooth(s) : byTooth(s) && row.teeth.every((code) => fits(s, code)))
+    const can = (s: Service) => (row?.tooth === undefined ? !byTooth(s) : byTooth(s) && fits(s, row.tooth))
     return [...services].sort((a, b) => Number(can(b)) - Number(can(a)))
   }
   const finder = (row?: TreatRow) => (
     <Finder
-      services={offered(row)} what={row?.teeth.join(', ') ?? t('mouth')} busy={busy !== null} onAdd={(s) => add(s, row)} onClose={() => setFinding(null)}
+      services={offered(row)} what={row?.tooth ?? t('mouth')} busy={busy !== null} onAdd={(s) => add(s, row)} onClose={() => setFinding(null)}
       onWindow={() => touch(() => { setFinding(null); onWindow(withWindow(row)) })}
     />
   )
@@ -203,7 +209,7 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, at, 
       {instead ?? (
         <>
           {panel?.kind === 'doneAll' && ready.length > 0 && <DoneForm works={ready} shortOf={shortOf} noteOf={noteOf} notes={notes} onNote={tools.onNote} onClose={() => setPanel(null)} />}
-          {rows.length === 0 ? <Empty>{t('none')}</Empty> : <ul className="k-treat">{rows.map((r) => <Row key={r.key} row={r} tools={tools} />)}</ul>}
+          {rows.length === 0 ? <Empty>{t('none')}</Empty> : <ul className="k-treat">{teeth.map((x) => <Tooth key={x.tooth ?? FOOT} tooth={x} tools={tools} />)}</ul>}
           <div className="k-addhere">
             {finding === FOOT ? finder() : <Button icon={<span aria-hidden="true">+</span>} onClick={() => tools.find(FOOT)}>{t('withoutTooth')}</Button>}
           </div>
