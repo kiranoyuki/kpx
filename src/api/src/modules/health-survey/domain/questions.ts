@@ -1,16 +1,13 @@
 /**
  * The clinic's paper form, "Tiền sử y khoa" and "Tiền sử nha khoa": its
- * questions, order and numbers. The one place they are written, with the English
- * beside it (`english.ts`): the patient's page and the clinic's page both get
- * them from the API.
+ * questions, order and numbers, with the English beside it (`english.ts`). The
+ * patient's page and the clinic's page both get their questions from the API.
  *
- * A signed form keeps VERSION. Changing what a question asks, or its answers,
- * means a new version beside this one, so an old form still shows the words
- * that were signed. Where the wording differs from the paper, and why:
- * `Design/plan/decisions.md`, 2026-12-27.
+ * This is version 1, and it never changes: forms signed with it are read with
+ * it. The clinic's own lists are later versions, in `health_question_set`.
+ * Where the wording differs from the paper, and why: `Design/plan/decisions.md`,
+ * 2026-12-27.
  */
-
-export const VERSION = 1
 
 export interface Option { value: string; label: string }
 
@@ -36,6 +33,29 @@ export interface Question {
 }
 
 export interface Page { part: 'Medical' | 'Dental'; title: string; questions: readonly Question[] }
+
+export type HealthField = 'allergies' | 'medications' | 'conditions'
+
+/** What "Có" writes into the clinic's own record: "Cao huyết áp: từ năm 2023". */
+export interface RecordRule {
+  field: HealthField
+  /** Only what they chose and typed, "Penicillin", without the name of the question before it. */
+  alone?: true
+  /** In place of `short`. */
+  name?: string
+  /** When they said "Có" and nothing more, in place of "…, chưa nói rõ". */
+  unclear?: string
+}
+
+/** A question as it is kept: in Vietnamese, with the English where somebody wrote it. */
+export interface KeptQuestion extends Question {
+  record: RecordRule | null
+  /** `options`: the label of each, by its value. */
+  en: { text: string | null; short: string | null; detail: string | null; hint: string | null; options: Readonly<Record<string, string>> }
+}
+export interface KeptPage extends Page { titleEn: string | null; questions: readonly KeptQuestion[] }
+/** One version of the whole form. */
+export interface QuestionSet { version: number; pages: readonly KeptPage[] }
 
 const YES: Option = { value: 'Yes', label: 'Có' }
 const NO: Option = { value: 'No', label: 'Không' }
@@ -147,3 +167,11 @@ export const PAGES: readonly Page[] = [
 ]
 
 export const QUESTIONS: readonly Question[] = PAGES.flatMap((p) => p.questions)
+
+/** What the paper's questions write into the record. HIV, mental health and addiction never do. */
+export const RECORDS: Readonly<Record<string, RecordRule>> = {
+  m12: { field: 'allergies', alone: true }, m15: { field: 'allergies', alone: true }, d21: { field: 'allergies', name: 'Thuốc tê' },
+  m3: { field: 'medications', alone: true }, m13: { field: 'medications', alone: true, unclear: 'Nhóm thuốc chưa nói rõ' },
+  m10: { field: 'conditions', alone: true },
+  ...Object.fromEntries(['m4', 'm5', 'm7', 'm9', 'm11', 'm14', 'm18a', 'm18b'].map((id): [string, RecordRule] => [id, { field: 'conditions' }])),
+}

@@ -2,22 +2,24 @@
 
 import type { Language } from '../../../shared/errors/catalogue.js'
 import { pagesIn } from './english.js'
-import { QUESTIONS, type Page, type Question } from './questions.js'
+import type { HealthField, KeptQuestion, Page, Question, QuestionSet } from './questions.js'
 
 export interface Answer { choice: string | null; options: string[]; detail: string }
 export type Answers = Record<string, Answer>
 
-const BY_ID = new Map(QUESTIONS.map((q) => [q.id, q]))
+type Placed = KeptQuestion & { part: Page['part'] }
+const questionsOf = (set: QuestionSet): Placed[] => set.pages.flatMap((p) => p.questions.map((q) => ({ ...q, part: p.part })))
 const isWritten = (q: Question): boolean => q.choices.length === 0
 
 /**
  * The answers as they are kept, or the question whose answer the form does not
  * offer. What was typed under "Có" goes when the answer becomes "Không".
  */
-export function cleanAnswers(given: Answers): { answers: Answers } | { wrong: string } {
+export function cleanAnswers(set: QuestionSet, given: Answers): { answers: Answers } | { wrong: string } {
+  const asked = new Map(questionsOf(set).map((q) => [q.id, q]))
   const answers: Answers = {}
   for (const [id, a] of Object.entries(given)) {
-    const q = BY_ID.get(id)
+    const q = asked.get(id)
     if (q === undefined || (a.choice !== null && !q.choices.some((c) => c.value === a.choice))) return { wrong: id }
     if (a.options.some((o) => !q.options.some((x) => x.value === o))) return { wrong: id }
     const open = isWritten(q) || (a.choice !== null && a.choice === q.opensOn)
@@ -29,18 +31,19 @@ export function cleanAnswers(given: Answers): { answers: Answers } | { wrong: st
 }
 
 /** The questions still without an answer. A written one may stay empty. */
-export const missingAnswers = (answers: Answers): string[] =>
-  QUESTIONS.filter((q) => !isWritten(q) && (answers[q.id]?.choice ?? null) === null).map((q) => q.id)
+export const missingAnswers = (set: QuestionSet, answers: Answers): string[] =>
+  questionsOf(set).filter((q) => !isWritten(q) && (answers[q.id]?.choice ?? null) === null).map((q) => q.id)
 
-const paperNumber = (id: string): string => id.replace(/[ab]$/, '')
-const NUMBERS = [...new Set(QUESTIONS.map((q) => paperNumber(q.id)))]
+/** 18a and 18b are the paper's question 18. */
+const paperNumber = (q: Placed): string => q.part + q.number.replace(/[ab]$/, '')
 
-/** How many of the paper's 44 are done; one that may stay empty counts once all the others are. */
-export function progressOf(answers: Answers): { answered: number; total: number } {
-  const missing = new Set(missingAnswers(answers).map(paperNumber))
-  const written = QUESTIONS.filter(isWritten).map((q) => q.id)
-  const answered = NUMBERS.filter((n) => !missing.has(n) && (missing.size === 0 || !written.includes(n) || answers[n] !== undefined)).length
-  return { answered, total: NUMBERS.length }
+/** How many questions the form has, and how many are done; one that may stay empty counts once all the others are. */
+export function progressOf(set: QuestionSet, answers: Answers): { answered: number; total: number } {
+  const all = questionsOf(set)
+  const missing = new Set(missingAnswers(set, answers))
+  const left = new Set(all.filter((q) => missing.has(q.id) || (missing.size > 0 && isWritten(q) && answers[q.id] === undefined)).map(paperNumber))
+  const numbers = new Set(all.map(paperNumber))
+  return { answered: numbers.size - left.size, total: numbers.size }
 }
 
 /** One line of the signed form, in the patient's words, for staff to read. */
@@ -63,8 +66,8 @@ export interface AnswerLine {
 }
 
 /** In the reader's language, whichever one it was signed in. What the patient typed stays as they typed it. */
-export function linesOf(answers: Answers, language: Language): AnswerLine[] {
-  return pagesIn(language).flatMap((page) => page.questions.map((q): AnswerLine => {
+export function linesOf(set: QuestionSet, answers: Answers, language: Language): AnswerLine[] {
+  return pagesIn(set, language).flatMap((page) => page.questions.map((q): AnswerLine => {
     const a = answers[q.id]
     const label = q.choices.find((c) => c.value === a?.choice)?.label ?? ''
     const more = [...q.options.filter((o) => a?.options.includes(o.value)).map((o) => o.label), a?.detail ?? ''].filter((x) => x !== '').join(', ')
@@ -79,33 +82,29 @@ export function linesOf(answers: Answers, language: Language): AnswerLine[] {
   }))
 }
 
-export interface HealthText { allergies: string | null; medications: string | null; conditions: string | null }
+export type HealthText = Record<HealthField, string | null>
+
+/** What the answers say for the clinic's own record, in the order they were asked. */
+function saidFor(set: QuestionSet, answers: Answers): Array<{ id: string; field: HealthField; words: string }> {
+  return questionsOf(set).flatMap((q) => {
+    const a = answers[q.id]
+    if (q.record === null || q.isPrivate || a?.choice !== 'Yes') return []
+    const { field, alone, name = q.short, unclear = `${q.short}, chưa nói rõ` } = q.record
+    const said = [...q.options.filter((o) => a.options.includes(o.value)).map((o) => o.label), a.detail].filter((x) => x !== '')
+    const words = alone === true ? (said.length === 0 ? [unclear] : said) : [said.length === 0 ? name : `${name}: ${said.join(', ')}`]
+    return words.map((w) => ({ id: q.id, field, words: w }))
+  })
+}
 
 /**
  * The clinic's own record after this form. What staff wrote stays, and what the
  * patient adds goes after it. The private answers (HIV, mental health,
  * addiction) are never copied: that record is on every page.
  */
-export function healthAfter(before: HealthText, answers: Answers): HealthText {
-  const yes = (id: string): Answer | undefined => (answers[id]?.choice === 'Yes' ? answers[id] : undefined)
-  const chosen = (id: string): string[] => (yes(id)?.options ?? []).map((v) => BY_ID.get(id)?.options.find((o) => o.value === v)?.label ?? v)
-  /** "Cao huyết áp: từ năm 2023". */
-  const named = (id: string, name = BY_ID.get(id)?.short ?? id): string[] => {
-    const a = yes(id)
-    return a === undefined ? [] : [a.detail === '' ? name : `${name}: ${a.detail}`]
-  }
-  const typed = (id: string, unclear: string): string[] => (yes(id) === undefined ? [] : [yes(id)?.detail || unclear])
-  const listed = (id: string, unclear: string): string[] => {
-    const all = [...chosen(id), yes(id)?.detail ?? ''].filter((x) => x !== '')
-    return yes(id) !== undefined && all.length === 0 ? [unclear] : all
-  }
-  return {
-    allergies: joined(before.allergies, [...listed('m12', 'Dị ứng thuốc, chưa nói rõ'), ...typed('m15', 'Dị ứng khác, chưa nói rõ'), ...named('d21', 'Thuốc tê')]),
-    medications: joined(before.medications, [...typed('m3', 'Đang dùng thuốc, chưa nói rõ'), ...listed('m13', 'Nhóm thuốc chưa nói rõ')]),
-    conditions: joined(before.conditions, [
-      ...named('m4'), ...named('m5'), ...named('m7'), ...named('m9'), ...listed('m10', 'Bệnh từng mắc, chưa nói rõ'), ...named('m11'), ...named('m14'), ...named('m18a'), ...named('m18b'),
-    ]),
-  }
+export function healthAfter(before: HealthText, set: QuestionSet, answers: Answers): HealthText {
+  const said = saidFor(set, answers)
+  const after = (field: HealthField) => joined(before[field], said.filter((s) => s.field === field).map((s) => s.words))
+  return { allergies: after('allergies'), medications: after('medications'), conditions: after('conditions') }
 }
 
 /** The ways staff write "nothing": the same list as the clinic app's `allergyOf`. */

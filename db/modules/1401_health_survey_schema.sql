@@ -9,9 +9,10 @@
 -- dental questions, then a signature. health_record stays the clinic's own
 -- short history; signing copies the allergies, medicines and conditions there.
 --
--- The questions are the API's (modules/health-survey/domain/questions.ts), and
--- questions_version says which wording was signed. Answers are kept by code,
--- never by wording, so another language changes nothing stored.
+-- questions_version says which questions were asked: 1 is the paper form, in the
+-- API (modules/health-survey/domain/questions.ts), and later ones are the clinic's
+-- own (module 1402). Answers are kept by code, never by wording, so another
+-- language changes nothing stored.
 --
 -- A signed row is never changed, except to say who went through it with the
 -- patient. Filling the form in again is a new row.

@@ -21,7 +21,7 @@ import { writeHealth } from '../people/save-health.js'
 import { healthAfter, missingAnswers, type Answers } from './domain/answers.js'
 import { offeredAnswers } from './fill-survey.js'
 import { findOpenSurvey } from './find-open-survey.js'
-import { signRow } from './health-survey.repository.js'
+import { questionsOn, signRow } from './health-survey.repository.js'
 
 export interface SignSurveyInput {
   answers: Answers
@@ -35,16 +35,17 @@ export interface SignSurveyInput {
 }
 
 export function signSurvey({ code, input, tx, clock, ids }: { code: string; input: SignSurveyInput; tx: Transactor; clock: Clock; ids: Ids }): { signed: true } {
-  const answers = offeredAnswers(input.answers)
   return tx.write((t) => {
     const at = clock.now()
     const survey = findOpenSurvey(t, code, at)
-    const [missing] = missingAnswers(answers)
+    const set = questionsOn(t, survey)
+    const answers = offeredAnswers(set, input.answers)
+    const [missing] = missingAnswers(set, answers)
     if (missing !== undefined) throw unprocessable('HEALTH_SURVEY_INCOMPLETE', undefined, missing)
     signRow(t, survey.id, { ...input, answers, at })
 
     const before = healthOf(t, survey.patient_id)
-    const after = healthAfter({ allergies: before?.allergies ?? null, medications: before?.current_medications ?? null, conditions: before?.medical_conditions ?? null }, answers)
+    const after = healthAfter({ allergies: before?.allergies ?? null, medications: before?.current_medications ?? null, conditions: before?.medical_conditions ?? null }, set, answers)
     // The patient is who said it, so the entry is theirs.
     writeHealth(t, { patientId: survey.patient_id, ...after, by: survey.person_id, at, ids, summary: 'Health record, from the form the patient signed' })
     return { signed: true as const }

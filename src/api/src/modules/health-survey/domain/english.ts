@@ -1,12 +1,12 @@
 /**
- * The form in English: what each question, answer and page of `questions.ts`
- * reads as. The Vietnamese is the clinic's own form and the one that counts;
- * this follows it, question by question. `answers.test.ts` fails when a
- * wording is missing here.
+ * The paper form in English: what each question, answer and page of
+ * `questions.ts` reads as, and the reading of any version in either language.
+ * The Vietnamese is the clinic's own form and the one that counts; this follows
+ * it, question by question. `answers.test.ts` fails when a wording is missing here.
  */
 
 import type { Language } from '../../../shared/errors/catalogue.js'
-import { PAGES, type Option, type Page, type Question } from './questions.js'
+import { PAGES, RECORDS, type KeptQuestion, type Page, type Question, type QuestionSet } from './questions.js'
 
 /** Its text, its few words, then what the box asks for and the hint, where it has them. */
 type Wording = readonly [text: string, short: string, detail?: string, hint?: string]
@@ -84,14 +84,30 @@ export const WORDINGS: Readonly<Record<string, Wording>> = {
   d23: ['What would you like to change about your dental health now?', 'Would like to change', DESCRIBE],
 }
 
-const labelled = (o: Option): Option => ({ ...o, label: LABELS[o.value] ?? o.label })
-
-function inEnglish(q: Question): Question {
-  const [text, short, detail, hint] = WORDINGS[q.id] ?? [q.text, q.short]
-  return { ...q, text, short, detail: q.detail === null ? null : (detail ?? q.detail), hint: q.hint === null ? null : (hint ?? q.hint), choices: q.choices.map(labelled), options: q.options.map(labelled) }
+/** The paper form as it is kept: version 1, with its English. */
+export const PAPER: QuestionSet = {
+  version: 1,
+  pages: PAGES.map((p) => ({
+    ...p, titleEn: PAGE_TITLES[p.title] ?? null,
+    questions: p.questions.map((q) => {
+      const [text = null, short = null, detail = null, hint = null] = WORDINGS[q.id] ?? []
+      return { ...q, record: RECORDS[q.id] ?? null, en: { text, short, detail, hint, options: Object.fromEntries(q.options.map((o) => [o.value, LABELS[o.value] ?? o.label])) } }
+    }),
+  })),
 }
 
-const ENGLISH: readonly Page[] = PAGES.map((p) => ({ ...p, title: PAGE_TITLES[p.title] ?? p.title, questions: p.questions.map(inEnglish) }))
+/** One question as a reader gets it. What nobody wrote in English is read in Vietnamese. */
+function readIn(language: Language, kept: KeptQuestion): Question {
+  const { id, number, text, short, hint, choices, opensOn, options, detail, notice, isPrivate, en } = kept
+  const same = { id, number, opensOn, notice, isPrivate }
+  if (language !== 'en') return { ...same, text, short, hint, choices, options, detail }
+  return {
+    ...same, text: en.text ?? text, short: en.short ?? en.text ?? short,
+    hint: hint === null ? null : (en.hint ?? hint), detail: detail === null ? null : (en.detail ?? detail),
+    choices: choices.map((c) => ({ ...c, label: LABELS[c.value] ?? c.label })), options: options.map((o) => ({ ...o, label: en.options[o.value] ?? o.label })),
+  }
+}
 
 /** The form's pages as the reader's language has them. */
-export const pagesIn = (language: Language): readonly Page[] => (language === 'en' ? ENGLISH : PAGES)
+export const pagesIn = (set: QuestionSet, language: Language): readonly Page[] =>
+  set.pages.map((p) => ({ part: p.part, title: language === 'en' ? (p.titleEn ?? p.title) : p.title, questions: p.questions.map((q) => readIn(language, q)) }))

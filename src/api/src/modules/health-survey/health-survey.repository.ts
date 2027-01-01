@@ -5,12 +5,15 @@ import { sql, type Tx } from '@kpx/db'
 import type { Instant } from '../../shared/time.js'
 import type { Span } from '../desk/clinic-day.js'
 import type { Answers } from './domain/answers.js'
+import { PAPER } from './domain/english.js'
+import type { KeptPage, QuestionSet } from './domain/questions.js'
 
 export interface SurveyRow {
   id: string
   patient_id: string
   person_id: string
   code: string
+  version: number
   answers: string
   expires_at: string
   signed_at: string | null
@@ -19,7 +22,22 @@ export interface SurveyRow {
 
 const surveys = (tx: Tx) =>
   tx.qb.selectFrom('health_survey as s').innerJoin('patient_profile as pp', 'pp.id', 's.patient_id')
-    .select(['s.id as id', 's.patient_id as patient_id', 'pp.user_id as person_id', 's.code as code', 's.answers as answers', 's.expires_at as expires_at', 's.signed_at as signed_at', 's.details_note as details_note'])
+    .select(['s.id as id', 's.patient_id as patient_id', 'pp.user_id as person_id', 's.code as code', 's.questions_version as version', 's.answers as answers', 's.expires_at as expires_at', 's.signed_at as signed_at', 's.details_note as details_note'])
+
+type SetRow = { version: number; pages: string }
+const sets = (tx: Tx) => tx.qb.selectFrom('health_question_set').select(['version', 'pages'])
+const setOf = (row: SetRow | undefined): QuestionSet => (row === undefined ? PAPER : { version: row.version, pages: JSON.parse(row.pages) as KeptPage[] })
+
+/** What a new form asks: the clinic's newest list, or its paper form while there is none. */
+export const newestQuestions = (tx: Tx): QuestionSet => setOf(tx.get<SetRow>(sets(tx).orderBy('version', 'desc').limit(1)))
+
+/** What this form asks: the list it was opened with. */
+export function questionsOn(tx: Tx, form: { version: number }): QuestionSet {
+  if (form.version === PAPER.version) return PAPER
+  const row = tx.get<SetRow>(sets(tx).where('version', '=', form.version))
+  if (row === undefined) throw new Error(`no health questions of version ${String(form.version)}`)
+  return setOf(row)
+}
 
 export const answersOf = (row: { answers: string }): Answers => JSON.parse(row.answers) as Answers
 
@@ -30,6 +48,7 @@ export const latestSurvey = (tx: Tx, personId: string): SurveyRow | undefined =>
 
 export interface SignedRow {
   id: string
+  version: number
   answers: string
   details_note: string | null
   signer: string
@@ -43,7 +62,7 @@ export interface SignedRow {
 
 const signedForms = (tx: Tx) =>
   tx.qb.selectFrom('health_survey as s').innerJoin('patient_profile as pp', 'pp.id', 's.patient_id').leftJoin('app_user as r', 'r.id', 's.reviewed_by')
-    .select(['s.id as id', 's.answers as answers', 's.details_note as details_note', 's.signer as signer', 's.signer_name as signer_name', 's.signature as signature',
+    .select(['s.id as id', 's.questions_version as version', 's.answers as answers', 's.details_note as details_note', 's.signer as signer', 's.signer_name as signer_name', 's.signature as signature',
       's.signed_at as signed_at', 's.language as language', 'r.full_name as reviewer', 's.reviewed_at as reviewed_at'])
     .where('s.signed_at', 'is not', null)
 

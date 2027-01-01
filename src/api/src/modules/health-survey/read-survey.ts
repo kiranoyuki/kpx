@@ -6,7 +6,7 @@ import type { Clock } from '../../shared/clock.js'
 import type { Language } from '../../shared/errors/catalogue.js'
 import { clinicDateOf, clinicTimeOf, instantOfStored } from '../../shared/time.js'
 import { linesOf, type AnswerLine } from './domain/answers.js'
-import { answersOf, signedSurvey } from './health-survey.repository.js'
+import { answersOf, questionsOn, signedSurvey } from './health-survey.repository.js'
 import { surveyState, type SurveyState } from './survey-state.js'
 
 export interface SignedForm {
@@ -34,7 +34,7 @@ export function readSurvey(tx: Transactor, clock: Clock, personId: string, langu
       state,
       signed: {
         id: s.id, signedDate: clinicDateOf(signedAt), signedTime: clinicTimeOf(signedAt), signer: s.signer, signerName: s.signer_name, signature: s.signature,
-        detailsNote: s.details_note, lines: linesOf(answersOf(s), language), signedIn: s.language,
+        detailsNote: s.details_note, lines: linesOf(questionsOn(t, s), answersOf(s), language), signedIn: s.language,
         review: reviewedAt === null ? null : { by: s.reviewer ?? '', date: clinicDateOf(reviewedAt), time: clinicTimeOf(reviewedAt) },
       },
     }

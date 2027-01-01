@@ -6,7 +6,7 @@ import { clinicDateOf, clinicTimeOf, instantOfStored, type Instant } from '../..
 import { daySpan } from '../desk/clinic-day.js'
 import { progressOf } from './domain/answers.js'
 import { isOpen } from './find-open-survey.js'
-import { answersOf, latestSurvey, signedSurvey, wasHereBefore } from './health-survey.repository.js'
+import { answersOf, latestSurvey, questionsOn, signedSurvey, wasHereBefore } from './health-survey.repository.js'
 
 export type SurveyState =
   /** Here for the first time, and nobody has asked them. */
@@ -18,7 +18,7 @@ export type SurveyState =
 /** Null: nothing to say, as for a patient who has been here before. */
 export function surveyState(t: Tx, personId: string, now: Instant): SurveyState | null {
   const last = latestSurvey(t, personId)
-  if (last !== undefined && isOpen(last, now)) return { state: 'Open', ...progressOf(answersOf(last)) }
+  if (last !== undefined && isOpen(last, now)) return { state: 'Open', ...progressOf(questionsOn(t, last), answersOf(last)) }
   if (last?.signed_at != null) {
     const at = instantOfStored(last.signed_at)
     return clinicDateOf(at) === clinicDateOf(now) ? { state: 'Signed', time: clinicTimeOf(at), note: last.details_note } : null
