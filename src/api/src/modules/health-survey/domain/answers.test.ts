@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
-import { cleanAnswers, healthAfter, missingAnswers, progressOf, type Answer, type Answers } from './answers.js'
-import { LABELS, PAGE_TITLES, pagesIn, WORDINGS } from './english.js'
-import { PAGES, QUESTIONS } from './questions.js'
+import * as rules from './answers.js'
+import type { Answer, Answers, HealthText } from './answers.js'
+import { LABELS, PAGE_TITLES, PAPER, pagesIn, WORDINGS } from './english.js'
+import { PAGES, QUESTIONS, type QuestionSet } from './questions.js'
+
+// The clinic's paper, unless a test has a list of its own.
+const cleanAnswers = (given: Answers) => rules.cleanAnswers(PAPER, given)
+const missingAnswers = (answers: Answers) => rules.missingAnswers(PAPER, answers)
+const progressOf = (answers: Answers) => rules.progressOf(PAPER, answers)
+const healthAfter = (before: HealthText, answers: Answers) => rules.healthAfter(before, PAPER, answers)
 
 const say = (choice: string | null, detail = '', options: string[] = []): Answer => ({ choice, detail, options })
 /** Everybody's "Không", with these instead. */
@@ -36,9 +43,9 @@ describe('the form in English', () => {
   })
 
   it('changes only words: the same questions, answers and flags', () => {
-    const bones = (language: 'en' | 'vi') => pagesIn(language).map((p) => p.questions.map((q) => [q.id, q.number, q.opensOn, q.notice, q.isPrivate, q.choices.map((c) => c.value), q.options.map((o) => o.value)]))
+    const bones = (language: 'en' | 'vi') => pagesIn(PAPER, language).map((p) => p.questions.map((q) => [q.id, q.number, q.opensOn, q.notice, q.isPrivate, q.choices.map((c) => c.value), q.options.map((o) => o.value)]))
     expect(bones('en')).toEqual(bones('vi'))
-    expect(JSON.stringify(pagesIn('en'))).not.toMatch(/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i)
+    expect(JSON.stringify(pagesIn(PAPER, 'en'))).not.toMatch(/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i)
   })
 })
 
@@ -62,6 +69,38 @@ describe('progress', () => {
     expect(progressOf({ m18a: say('No'), m18b: say('No') }).answered).toBe(1)
     expect(missingAnswers(allNo())).toEqual([])
     expect(progressOf(allNo()).answered).toBe(44)
+  })
+})
+
+describe('a list the clinic made itself', () => {
+  const ENGLISH = { text: null, short: null, detail: null, hint: null, options: {} }
+  const made = (id: string, number: string, more: object) => ({
+    id, number, text: `${id}?`, short: id, hint: null, choices: [{ value: 'Yes', label: 'Có' }, { value: 'No', label: 'Không' }], opensOn: 'Yes', options: [], detail: 'Mô tả', notice: ['Yes'], isPrivate: false, record: null, en: ENGLISH, ...more,
+  })
+  const OWN: QuestionSet = { version: 2, pages: [{ part: 'Medical', title: 'Xương', titleEn: null, questions: [
+    made('q2-1', '1', { short: 'Loãng xương', record: { field: 'conditions' }, en: { ...ENGLISH, text: 'Do you have osteoporosis?' } }),
+    made('q2-2', '2', { short: 'Dị ứng kim loại', record: { field: 'allergies' }, options: [{ value: 'v2-1', label: 'Niken' }, { value: 'v2-2', label: 'Crom' }] }),
+  ] }] }
+
+  it('is checked, counted and read by its own questions', () => {
+    expect(rules.cleanAnswers(OWN, { m7: say('Yes') })).toEqual({ wrong: 'm7' })
+    expect(rules.missingAnswers(OWN, { 'q2-1': say('Yes') })).toEqual(['q2-2'])
+    expect(rules.progressOf(OWN, { 'q2-1': say('Yes') })).toEqual({ answered: 1, total: 2 })
+    expect(rules.linesOf(OWN, { 'q2-2': say('Yes', '', ['v2-1']) }, 'vi')).toMatchObject([{ number: '1', said: '' }, { number: '2', short: 'Dị ứng kim loại', said: 'Có: Niken', noted: true }])
+  })
+
+  it('goes into the record under its short name', () => {
+    expect(rules.healthAfter(EMPTY, OWN, { 'q2-1': say('Yes', 'từ 2020'), 'q2-2': say('Yes', 'đồng hồ', ['v2-1']) }))
+      .toEqual({ allergies: 'Dị ứng kim loại: Niken, đồng hồ', medications: 'Không', conditions: 'Loãng xương: từ 2020' })
+    expect(rules.healthAfter(EMPTY, OWN, { 'q2-1': say('No'), 'q2-2': say('Yes') })).toMatchObject({ allergies: 'Dị ứng kim loại', conditions: 'Không' })
+  })
+
+  it('reads in Vietnamese where nobody wrote the English, and keeps to itself what it puts in the record', () => {
+    const [page] = pagesIn(OWN, 'en')
+    expect(page).toMatchObject({ title: 'Xương', questions: [{ text: 'Do you have osteoporosis?', short: 'Do you have osteoporosis?' }, { text: 'q2-2?', short: 'Dị ứng kim loại' }] })
+    expect(page?.questions[1]?.choices).toEqual([{ value: 'Yes', label: 'Yes' }, { value: 'No', label: 'No' }])
+    expect(page?.questions[1]?.options[0]?.label).toBe('Niken')
+    for (const q of [...pagesIn(OWN, 'vi'), ...pagesIn(PAPER, 'en')].flatMap((p) => p.questions)) expect(Object.keys(q)).not.toEqual(expect.arrayContaining(['record']))
   })
 })
 

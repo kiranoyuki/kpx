@@ -313,6 +313,13 @@ export interface FollowUpTask {
   visit_id: string | null;
 }
 
+export interface HealthQuestionSet {
+  made_at: string;
+  made_by: string;
+  pages: string;
+  version: Generated<number | null>;
+}
+
 export interface HealthRecord {
   allergies: string | null;
   blood_type: string | null;
@@ -336,6 +343,7 @@ export interface HealthSurvey {
   opened_by: string;
   patient_id: string;
   questions_version: number;
+  record_added: string | null;
   reviewed_at: string | null;
   reviewed_by: string | null;
   signature: string | null;
@@ -1544,6 +1552,7 @@ export interface DB {
   equipment: Equipment;
   equipment_maintenance: EquipmentMaintenance;
   follow_up_task: FollowUpTask;
+  health_question_set: HealthQuestionSet;
   health_record: HealthRecord;
   health_survey: HealthSurvey;
   idempotency_key: IdempotencyKey;

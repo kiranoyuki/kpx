@@ -214,22 +214,43 @@ describe('2026-12-26-clinic-services', () => {
   })
 })
 
+const QUESTIONS = '2027-01-01-health-questions'
+
 describe('2026-12-27-health-survey', () => {
   const SURVEY = '2026-12-27-health-survey'
   const schema = () => db.prepare("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name").all()
   const people = () => ['app_user', 'patient_profile', 'health_record', 'clinical_entry_log'].map((table) => db.prepare(`SELECT * FROM ${table} ORDER BY id`).all())
 
-  it('ends with the schema a fresh build has and every record as it was; run again it changes nothing', () => {
+  it('ends, with the one for the questions, with the schema a fresh build has and every record as it was; run again it changes nothing', () => {
     const fresh = schema()
     const was = people()
-    db.exec('DROP TABLE health_survey')
+    db.exec('DROP TABLE health_question_set; DROP TABLE health_survey')
     expect(upgrade(SURVEY)).toMatchObject({ status: 0 })
+    expect(upgrade(QUESTIONS)).toMatchObject({ status: 0 })
     expect(schema()).toEqual(fresh)
     expect(people()).toEqual(was)
 
     db.exec("INSERT INTO health_survey (id, patient_id, code, questions_version, opened_by, opened_at, expires_at) VALUES ('hs-1', 'pp-01', 'c', 1, 'u-rec01', '2026-12-27T01:00:00Z', '2026-12-27T17:00:00Z')")
     expect(upgrade(SURVEY)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
     expect(db.prepare('SELECT count(*) FROM health_survey').pluck().get()).toBe(1)
+  })
+})
+
+describe(QUESTIONS, () => {
+  it('leaves every form as it was signed, and changes nothing when it is run again', () => {
+    db.exec(`INSERT INTO health_survey (id, patient_id, code, questions_version, answers, opened_by, opened_at, expires_at, signer, signature, language, signed_at)
+      VALUES ('hs-1', 'pp-01', 'c', 1, '{"m7":{"choice":"Yes","options":[],"detail":""}}', 'u-rec01', '2026-12-27T01:00:00Z', '2026-12-27T17:00:00Z', 'Patient', 'data:image/png;base64,AAAA', 'vi', '2026-12-27T02:00:00Z')`)
+    const form = () => db.prepare('SELECT * FROM health_survey').all()
+    const was = form()
+    expect(was).toMatchObject([{ record_added: null }])
+    db.exec('DROP TABLE health_question_set; ALTER TABLE health_survey DROP COLUMN record_added')
+
+    expect(upgrade(QUESTIONS)).toMatchObject({ status: 0 })
+    expect(form()).toEqual(was)
+    db.exec("INSERT INTO health_question_set (version, pages, made_by, made_at) VALUES (2, '[]', 'u-mgr01', '2027-01-01T01:00:00Z')")
+    expect(upgrade(QUESTIONS)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
+    expect(form()).toEqual(was)
+    expect(db.prepare('SELECT count(*) FROM health_question_set').pluck().get()).toBe(1)
   })
 })
 

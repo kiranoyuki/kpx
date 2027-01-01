@@ -6,6 +6,7 @@ import { useManagerApi, type ManagerApi } from '../../../test/helpers/manager.js
 import type { Clock } from '../../shared/clock.js'
 import { toInstant } from '../../shared/time.js'
 import type { Answers } from './domain/answers.js'
+import { PAPER } from './domain/english.js'
 import { QUESTIONS } from './domain/questions.js'
 import { healthSurveyPublicRoutes } from './health-survey.routes.js'
 
@@ -174,5 +175,25 @@ describe('the health survey', () => {
     t.setNow('2026-09-05T02:00:00Z')
     expect((await card(t, id)).survey).toBeNull()
     expect((await t.post('/patients/nobody/health-survey'))[0]).toBe(404)
+  })
+
+  it('keeps the questions it was opened with, in progress and signed; the next form has the newest', async () => {
+    const t = setup()
+    const id = await arrive(t)
+    const code = await open(t, id)
+    const only = { ...PAPER.pages[0]!, title: 'Chỉ còn một câu', questions: [PAPER.pages[0]!.questions[3]!] }
+    t.db.sqlite.prepare("INSERT INTO health_question_set (version, pages, made_by, made_at) VALUES (2, ?, 'u-mgr01', '2026-09-04T09:00:00Z')").run(JSON.stringify([only]))
+
+    expect((await t.patient('GET', code))[1].pages).toHaveLength(8)
+    expect(await t.patient('POST', `${code}/answers`, { answers: PENICILLIN })).toEqual([200, { answered: 1, total: 44 }])
+    expect((await card(t, id)).survey).toEqual({ state: 'Open', answered: 1, total: 44 })
+    expect(await t.patient('POST', `${code}/sign`, signed())).toEqual([200, { signed: true }])
+    expect((await read(t, id)).signed.lines).toHaveLength(45)
+
+    const next = await open(t, id)
+    expect((await t.patient('GET', next))[1].pages).toMatchObject([{ title: 'Chỉ còn một câu', questions: [{ id: 'm4' }] }])
+    expect(await t.patient('POST', `${next}/answers`, { answers: PENICILLIN })).toMatchObject([422, { error: { code: 'HEALTH_SURVEY_ANSWER_UNKNOWN', field: 'm12' } }])
+    expect((await t.patient('POST', `${next}/sign`, signed({ answers: { m4: { choice: 'No', options: [], detail: '' } } })))[0]).toBe(200)
+    expect((await read(t, id)).signed.lines).toMatchObject([{ short: 'Tim mạch hoặc chảy máu', said: 'Không' }])
   })
 })
