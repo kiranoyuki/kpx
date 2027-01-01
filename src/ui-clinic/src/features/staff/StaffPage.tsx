@@ -12,7 +12,7 @@ import { useLanguage } from '../../shared/i18n/language'
 import { useT } from '../../shared/i18n/messages'
 import { LedgerList } from '../ledger/LedgerList'
 import { staffMessages } from './messages'
-import { findStaff, sameNumber, SHOW, SHOWS, WEEK, type OnePerson, type StaffEntry } from './staff'
+import { findStaff, hasWage, sameNumber, SHOW, SHOWS, WEEK, type OnePerson, type StaffEntry } from './staff'
 import { useStaffForms } from './useStaffForms'
 
 const monthOf = (month: string): string => String(Number(month.slice(5)))
@@ -21,6 +21,20 @@ const ROLES: readonly Role[] = ['Manager', 'Doctor', 'Assistant', 'Receptionist'
 function Standing({ status }: { status: string }) {
   const d = useT(deskMessages)
   return <span className={`k-st k-on-${status}`}>{d.value('staff', status)}</span>
+}
+
+/** What is agreed with them, and the way to change it. Whoever has left is shown it only. */
+function WageCell({ of: s, change }: { of: StaffEntry; change: () => void }) {
+  const t = useT(staffMessages)
+  const words = (w: { type: 'Monthly' | 'Hourly'; rateVnd: number }) => <>{money(w.rateVnd)} <small>/ {t(`unit.${w.type}`).toLowerCase()}</small></>
+  const now = hasWage(s) && s.wage !== null ? words(s.wage) : null
+  if (s.employmentStatus === 'Departed') return now
+  return (
+    <div>
+      <button type="button" className={now === null ? 'k-wage k-unset' : 'k-wage'} aria-label={`${t(now === null ? 'setWage' : 'changeWage')} ${s.fullName}`} onClick={change}>{now ?? t('setWage')}</button>
+      {s.nextWage !== null && <div className="k-sub">{t('wageNext', { from: fullDate(s.nextWage.from), rate: money(s.nextWage.rateVnd) })}</div>}
+    </div>
+  )
 }
 
 export function StaffPage() {
@@ -56,12 +70,13 @@ export function StaffPage() {
         <Sheet scroll>
           {shown.length === 0 ? <Empty>{t('nobody')}</Empty> : (
             <table className="k-cards k-stafftable">
-              <thead><tr><th>{t('col.name')}</th><th>{t('col.role')}</th><th>{t('col.status')}</th><th className="k-r">{t('col.entries', { m })}</th><th className="k-r">{t('col.commission', { m })}</th><th className="k-r">{t('col.pay')}</th><th><span className="k-sr">{t('edit')}</span></th></tr></thead>
+              <thead><tr><th>{t('col.name')}</th><th>{t('col.role')}</th><th>{t('col.status')}</th><th className="k-r">{t('col.wage')}</th><th className="k-r">{t('col.entries', { m })}</th><th className="k-r">{t('col.commission', { m })}</th><th className="k-r">{t('col.pay')}</th><th><span className="k-sr">{t('edit')}</span></th></tr></thead>
               <tbody>
                 {shown.map((s) => (
                   <tr key={s.id} className={s.working ? '' : 'k-off'} data-testid="staff-row">
                     <td><Link to={`/staff/${s.id}`}><b>{s.fullName}</b></Link> {sameNumber(staff, s.phone, s.id) !== undefined && <span className="k-flag">{t('sameNumber')}</span>}<div className="k-sub k-num">{phoneOf(s.phone)}</div></td>
                     <td><Who role={s.role} name={d.value('role', s.role)} /></td><td><Standing status={s.employmentStatus} /></td>
+                    <td className="k-r k-num" data-label={t('col.wage')}><WageCell of={s} change={() => forms.wageById(s.id)} /></td>
                     <td className="k-r k-num" data-label={t('col.entries', { m })}>{s.entries}</td><td className="k-r k-num" data-label={t('col.commission', { m })}>{money(s.commissionVnd)}</td><td className="k-r k-num" data-label={t('col.pay')}>{money(s.payVnd)}</td>
                     <td className="k-r"><button type="button" className="k-link k-sub" aria-label={`${t('edit')} ${s.fullName}`} onClick={() => forms.editById(s.id)}>{t('edit')}</button></td>
                   </tr>
@@ -95,7 +110,7 @@ function Wages({ of: s, change }: { of: OnePerson; change: () => void }) {
   const t = useT(staffMessages)
   const left = s.employmentStatus === 'Departed'
   return (
-    <Sheet title={t('wages')} extra={!left && <button type="button" className="k-link k-sub" onClick={change}>{t(s.wages.length > 0 ? 'changeWage' : 'setWage')}</button>}>
+    <Sheet title={t('wages')} extra={!left && <button type="button" className="k-link k-sub" onClick={change}>{t(hasWage(s) ? 'changeWage' : 'setWage')}</button>}>
       {s.wages.length === 0 ? <Empty>{t('noWage')}</Empty> : (
         <ul className="k-list k-pay">
           {s.wages.map((w) => (

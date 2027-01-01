@@ -15,6 +15,8 @@ export interface StaffEntry {
   commissionVnd: number
   payVnd: number
   wage: { type: 'Monthly' | 'Hourly'; rateVnd: number } | null
+  /** The first one that will take its place. */
+  nextWage: { type: 'Monthly' | 'Hourly'; rateVnd: number; from: string } | null
   minutes: number
   baseVnd: number
 }
@@ -44,6 +46,9 @@ export interface OnePerson extends StaffEntry {
   commission: Array<{ date: string; patient: string | null; service: string | null; baseVnd: number; amountVnd: number }>
   adjustments: Array<{ reason: string; amountVnd: number }>
 }
+
+/** 0 is none: not agreed yet, or taken away again. */
+export const hasWage = (s: Pick<StaffEntry, 'wage'>): boolean => s.wage !== null && s.wage.rateVnd > 0
 
 export const SHOW = {
   working: (s: StaffEntry) => s.working,
