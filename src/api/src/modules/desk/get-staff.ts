@@ -13,7 +13,7 @@ import { weeklyHours } from '../people/people.repository.js'
 import { hasRecords } from '../people/staff-records.js'
 import { lastApprovedDay } from '../payroll/payroll.repository.js'
 import { monthOf, spanOf } from './clinic-day.js'
-import { adjustmentsBetween, allStaff, bookedWith, commissionBetween, hoursBetween, wagesOf, wagesOn, type StaffRow } from './desk.repository.js'
+import { adjustmentsBetween, allStaff, bookedWith, commissionBetween, hoursBetween, wagesAfter, wagesOf, wagesOn, type StaffRow } from './desk.repository.js'
 
 export interface StaffEntry {
   id: string
@@ -27,7 +27,10 @@ export interface StaffEntry {
   entries: number
   commissionVnd: number
   payVnd: number
+  /** In force today. */
   wage: { type: 'Monthly' | 'Hourly'; rateVnd: number } | null
+  /** The first one that will take its place. */
+  nextWage: { type: 'Monthly' | 'Hourly'; rateVnd: number; from: string } | null
   minutes: number
   baseVnd: number
 }
@@ -64,6 +67,7 @@ function monthFacts(t: Tx, clock: Clock) {
     month: first.slice(0, 7),
     entries: entriesPerPerson(t, span.from, span.until),
     wages: wagesOn(t, today),
+    nextWages: wagesAfter(t, today),
     hours: hoursBetween(t, first, next),
     commission: commissionBetween(t, span.from, span.until),
     adjustments: adjustmentsBetween(t, span.from, span.until),
@@ -72,6 +76,7 @@ function monthFacts(t: Tx, clock: Clock) {
 
 function toEntry(s: StaffRow, m: ReturnType<typeof monthFacts>): StaffEntry {
   const wage = m.wages.find((w) => w.staff_id === s.id)
+  const next = m.nextWages.find((w) => w.staff_id === s.id)
   const hours = m.hours.find((h) => h.staff_id === s.id)
   const working = WORKING.has(s.employment_status)
   const commissionVnd = m.commission.filter((c) => c.staff_id === s.id).reduce((n, c) => n + Number(c.amount), 0)
@@ -80,7 +85,8 @@ function toEntry(s: StaffRow, m: ReturnType<typeof monthFacts>): StaffEntry {
   return {
     id: s.id, userId: s.user_id, fullName: s.full_name, phone: s.phone, role: s.role, employmentStatus: s.employment_status, working,
     entries: m.entries.get(s.user_id) ?? 0, commissionVnd, payVnd: baseVnd + commissionVnd + adjusted,
-    wage: wage === undefined ? null : { type: wage.wage_type, rateVnd: Number(wage.rate) }, minutes: Number(hours?.minutes ?? 0), baseVnd,
+    wage: wage === undefined ? null : { type: wage.wage_type, rateVnd: Number(wage.rate) },
+    nextWage: next === undefined ? null : { type: next.wage_type, rateVnd: Number(next.rate), from: next.effective_from }, minutes: Number(hours?.minutes ?? 0), baseVnd,
   }
 }
 

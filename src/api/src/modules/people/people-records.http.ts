@@ -8,7 +8,8 @@ import { WORKING_HERE, type EditStaffInput } from './edit-staff.js'
 
 const day = z.string().trim().refine(isCalendarDate, 'must be a real calendar day (YYYY-MM-DD)')
 
-const wage = z.object({ type: z.enum(['Monthly', 'Hourly']), rateVnd: z.number().int().positive() })
+/** 0 is a wage too: none agreed yet, or taken away again. */
+const wage = z.object({ type: z.enum(['Monthly', 'Hourly']), rateVnd: z.number().int().min(0) })
 export const wageBody = wage.extend({ from: day, reason: optionalText(200) })
 
 export const addStaffBody = z.object({
