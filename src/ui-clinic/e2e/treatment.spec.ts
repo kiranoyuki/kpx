@@ -94,6 +94,33 @@ test('of two conditions on one tooth, the second keeps its button when the first
   await expect(on('Vôi răng')).toBeVisible()
 })
 
+test('two conditions on one tooth each get a service of their own, and finishing one leaves the other', async ({ page }) => {
+  await patient(page, [{ toothCode: '11', conditionType: 'Abrasion' }, { toothCode: '11', conditionType: 'Mobility' }])
+  const on = (what: string) => rows(page).filter({ hasText: what })
+  const choose = async (what: string, code: string) => {
+    await on(what).getByRole('button', { name: 'Add a service', exact: true }).click()
+    await offers(page).getByRole('searchbox').fill(code)
+    await page.keyboard.press('Enter')
+    await expect(on(what).getByTestId('work')).toContainText(code)
+  }
+  // A filling suits the wear, but it was chosen for the loose tooth.
+  await choose('Lung lay', 'DV00066')
+  await expect(rows(page)).toHaveCount(2)
+  await expect(on('Mòn cơ học')).toContainText('Not in any plan')
+  await expect(on('Mòn cơ học').getByTestId('work')).toHaveCount(0)
+  // Work that suits neither stays with the one it was chosen for as well.
+  await choose('Mòn cơ học', 'DV00172')
+  await expect(rows(page)).toHaveCount(2)
+  await expect(on('Lung lay').getByTestId('work')).toHaveCount(1)
+
+  await on('Lung lay').getByRole('button', { name: 'Patient agrees', exact: true }).click()
+  await on('Lung lay').getByRole('button', { name: 'Mark as done', exact: true }).click()
+  await page.getByTestId('done-form').getByRole('button', { name: /^Save/ }).click()
+  await expect(on('Lung lay')).toContainText('Treated')
+  await expect(on('Mòn cơ học')).toContainText('Awaiting patient')
+  await expect(on('Mòn cơ học')).not.toContainText('Treated')
+})
+
 test('on a phone, the names in the open list can be read in full', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await patient(page, [decay('46', 'MO')])

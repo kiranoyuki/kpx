@@ -33,7 +33,8 @@ export function earlier(chart: Chart, f: ChartFinding): ChartFinding[] {
  * The items that treat a finding: those planned against it, also as it was
  * written before, open ones on its tooth that name no finding, and open ones
  * there of the kind it needs (a scaling for the plaque as well as the tartar;
- * but one on surfaces of its own is a separate cavity). A film treats nothing.
+ * but one on surfaces of its own is a separate cavity, and a filling chosen for
+ * a loose tooth is not for the wear beside it). A film treats nothing.
  * An item the patient declined still counts while its plan is open, because it
  * can be proposed again there.
  */
@@ -44,10 +45,11 @@ export function itemsFor(chart: Chart, f: ChartFinding): ChartProcedure[] {
     const sameWork = f.surfaces === null && f.usualWork !== null && p.usualWork === f.usualWork
     return chart.procedureTeeth.some((x) => {
       if (x.procedureId !== p.id) return false
-      if (ahead && sameWork && x.toothCode === f.toothCode) return true
+      const named = x.addressesConditionId === null ? undefined : nowOf(chart, x.addressesConditionId)
+      if (ahead && sameWork && x.toothCode === f.toothCode && (named === undefined || named.usualWork === f.usualWork)) return true
       if (x.addressesConditionId === null) return ahead && p.leavesSomething && x.toothCode === f.toothCode
       if (x.addressesConditionId === f.id) return ahead || p.status === 'Completed'
-      return ahead && nowOf(chart, x.addressesConditionId)?.id === f.id
+      return ahead && named?.id === f.id
     })
   })
 }

@@ -64,6 +64,21 @@ describe('the items to add', () => {
     expect(lines({ teeth: ['36'] }, film, [one])).toEqual([{ teeth: [{ toothCode: '36' }] }])
   })
 
+  it('of two conditions on a tooth, it is for the one it was asked for, also when its kind of work is another or none', () => {
+    const [worn, loose] = [finding('worn', '11'), finding('loose', '11', null)]
+    const asked = (chosen: Service, at: ChartFinding, open = [worn, loose]) => linesOf({ ...NOTHING, teeth: ['11'] }, chosen, open, new Set(), at)
+    const on = (id: string) => [{ teeth: [{ toothCode: '11', addressesConditionId: id }] }]
+    expect([asked(crown, worn), asked(crown, loose)]).toEqual([on('worn'), on('loose')])
+    expect([asked(services[2] as Service, worn), asked(services[2] as Service, loose)]).toEqual([on('worn'), on('loose')])
+    // It has a service already, and gets a second one: not the other condition, which is the only one still waiting.
+    expect(asked(crown, worn, [loose])).toEqual(on('worn'))
+    // A film treats nothing, and what is only noted or already restored is not what the work is for.
+    expect(asked(film, loose)).toEqual([{ teeth: [{ toothCode: '11' }] }])
+    expect(asked(crown, { ...loose, id: 'leans', layer: 'Note' })).toEqual([{ teeth: [{ toothCode: '11' }] }])
+    // Another tooth chosen in the window goes by its own conditions.
+    expect(linesOf({ ...NOTHING, teeth: ['21'] }, crown, [worn, finding('far', '21')], new Set(), worn)).toEqual([{ teeth: [{ toothCode: '21', addressesConditionId: 'far' }] }])
+  })
+
   it('a bridge is one item: a tooth that is gone is the pontic, unless it is said otherwise', () => {
     expect(lines({ teeth: ['24', '25', '26'], roles: { 26: 'Pontic' } }, bridge, [], ['25'])).toEqual([{ teeth: [{ toothCode: '24', role: 'Abutment' }, { toothCode: '25', role: 'Pontic' }, { toothCode: '26', role: 'Pontic' }] }])
     expect(lines({}, bridge)).toEqual([])
@@ -96,6 +111,12 @@ describe('what stays open once these are added', () => {
   it('all of it after a film, and nothing is said while no item would be added', () => {
     expect(left({ teeth: ['36'] }, film, [decay])).toEqual(['decay'])
     expect(left({}, crown, [decay])).toEqual([])
+  })
+
+  it('the other condition of the tooth, when it was asked for one of them', () => {
+    const [worn, loose] = [finding('worn', '11'), finding('loose', '11', null)]
+    const after = (chosen: Service, at: ChartFinding) => { const on = { ...NOTHING, teeth: ['11'] }; return stillOpen(on, chosen, linesOf(on, chosen, [worn, loose], new Set(), at), [worn, loose], at).map((f) => f.id) }
+    expect([after(crown, loose), after(crown, worn), after(services[2] as Service, loose)]).toEqual([['worn'], ['loose'], ['worn']])
   })
 
   it('one scaling is for the tartar and the plaque of the same tooth', () => {

@@ -82,6 +82,15 @@ describe('finished work on the chart', () => {
     expect(onTooth(db, '26')).toEqual(expect.arrayContaining([['Caries', 'O', 'Resolved'], ['Sensitivity', null, 'Monitoring'], ['TiltedBuccal', null, 'Active'], ['Filling', 'MO', 'Active']]))
   })
 
+  it('a filling planned for a loose tooth leaves the wear beside it open', () => {
+    const { db, deps } = setup()
+    chart(deps, { toothCode: '11', conditionType: 'Abrasion', surfaces: null })
+    const loose = chart(deps, { toothCode: '11', conditionType: 'Mobility', surfaces: null })
+    finish(deps, item(deps, 'dv00066', { toothCode: '11', addressesConditionId: loose }))
+
+    expect(onTooth(db, '11')).toEqual(expect.arrayContaining([['Abrasion', null, 'Active'], ['Mobility', null, 'Resolved'], ['FilledHere', null, 'Active']]))
+  })
+
   it('caries under a root canal and a crown is resolved only when both are done', () => {
     const { db, deps } = setup()
     completeSession({ ...deps, input: { sessionId: 'ps-05', progressNote: null, nextStepNote: null, dictatedBy: null } })

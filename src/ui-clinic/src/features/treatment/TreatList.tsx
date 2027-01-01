@@ -112,14 +112,14 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, at, 
     void message.success(said())
   }
 
+  /** What a service chosen on this row is for. */
+  const askedOn = (row: TreatRow | undefined) => row?.findings.find((f) => waiting.some((x) => x.id === f.id)) ?? row?.findings.find(isCurrent)
   const add = (service: Service, row?: TreatRow) => touch(() => {
-    const finding = row?.findings.find((f) => waiting.some((x) => x.id === f.id)) ?? row?.findings.find(isCurrent)
+    const finding = askedOn(row)
     const teeth = !byTooth(service) ? [] : row?.teeth.length === 1 ? row.teeth : []
     if (!saysEnough(service, teeth, plan)) return onWindow({ ...(row?.teeth.length === 1 && row.teeth[0] !== undefined ? { tooth: row.teeth[0] } : {}), ...(finding === undefined ? {} : { finding }), service: service.id })
-    // A tooth can have two that wait: the one it was pressed beside goes first.
-    const open = [...waiting].sort((a, b) => Number(b.id === finding?.id) - Number(a.id === finding?.id))
     const gone = new Set(chart.findings.filter((f) => isCurrent(f) && f.layer === 'Gone').map((f) => f.toothCode))
-    const procedures = linesOf(pickedFor(teeth, service), service, open, gone).map((line) => ({ ...line, serviceCategoryId: service.id }))
+    const procedures = linesOf(pickedFor(teeth, service), service, waiting, gone, finding).map((line) => ({ ...line, serviceCategoryId: service.id }))
     const lead = leaderOf(people, finding)
     let made: string[] = []
     const undo = () => void run('undo', async () => {
@@ -179,7 +179,7 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, at, 
   const finder = (row?: TreatRow) => (
     <Finder
       {...offered(row)} what={row?.teeth.join(', ') ?? t('mouth')} busy={busy !== null} onAdd={(s) => add(s, row)} onClose={() => setFinding(null)}
-      onWindow={() => touch(() => { const finding = row?.findings.find(isCurrent); setFinding(null); onWindow({ ...(row?.teeth.length === 1 && row.teeth[0] !== undefined ? { tooth: row.teeth[0] } : {}), ...(finding === undefined ? {} : { finding }) }) })}
+      onWindow={() => touch(() => { const finding = askedOn(row); setFinding(null); onWindow({ ...(row?.teeth.length === 1 && row.teeth[0] !== undefined ? { tooth: row.teeth[0] } : {}), ...(finding === undefined ? {} : { finding }) }) })}
     />
   )
 

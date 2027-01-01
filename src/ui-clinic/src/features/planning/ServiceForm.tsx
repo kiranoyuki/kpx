@@ -25,8 +25,10 @@ interface ServiceFormProps {
   /** None yet: its doctor is asked for with it, not here. */
   plan: PlanPageData | undefined
   chart: PatientChart
-  /** What the record says still waits for a service; of two on one tooth, the first is what it is for. */
+  /** What the record says still waits for a service. */
   open: readonly ChartFinding[]
+  /** The condition it was asked for; of two on one tooth, the service is for this one. */
+  asked: ChartFinding | undefined
   groups: PlanningOptions['groups']
   services: readonly Service[]
   picked: Picked
@@ -42,7 +44,7 @@ interface ServiceFormProps {
   children?: ReactNode
 }
 
-export function ServiceForm({ plan, chart, open, groups, services, picked, onPick, onAdd, saving, problem, onClose, loading = false, needs = false, children }: ServiceFormProps) {
+export function ServiceForm({ plan, chart, open, asked, groups, services, picked, onPick, onAdd, saving, problem, onClose, loading = false, needs = false, children }: ServiceFormProps) {
   const t = useT(planMessages)
   const d = useT(deskMessages)
   const nameOf = useServiceName()
@@ -58,11 +60,11 @@ export function ServiceForm({ plan, chart, open, groups, services, picked, onPic
 
   const gone = new Set(chart.findings.filter((f) => isCurrent(f) && f.layer === 'Gone').map((f) => f.toothCode))
   const service = services.find((s) => s.id === picked.serviceId)
-  const lines = linesOf(picked, service, open, gone)
+  const lines = linesOf(picked, service, open, gone, asked)
   const places = service === undefined ? undefined : PLACES[service.toothScope]
   const pieces = service?.toothScope === 'Quantity' ? quantity : 1
   const needsWhy = service?.isSpecial === true && (plan?.justification ?? null) === null
-  const left = service === undefined ? [] : stillOpen(picked, service, lines, open)
+  const left = service === undefined ? [] : stillOpen(picked, service, lines, open, asked)
 
   const doctors = people.filter((p) => p.role === 'Doctor' && (p.working || p.userId === plan?.doctorUserId)).map((p) => ({ value: p.userId, label: p.name }))
   const units = lines.length * pieces * (service?.pricingBasis === 'PerTooth' && service.toothScope !== 'SingleTooth' ? picked.teeth.length : 1)
