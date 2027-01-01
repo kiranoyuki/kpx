@@ -185,6 +185,28 @@ describe('POST /staff/:id/wage', () => {
     expect([page.wage.rateVnd, page.wageOpenFrom]).toEqual([32_000_000, '2026-09-01'])
   })
 
+  it('is in the staff list with the next one to start, and only the first of those', async () => {
+    const t = api()
+    const listed = async () => (await t.get('/desk/staff'))[1].staff.find((s: { id: string }) => s.id === 'st-doc04')
+    expect((await listed()).nextWage).toBeNull()
+    await t.post('/staff/st-doc04/wage', { type: 'Monthly', rateVnd: 38_000_000, from: '2026-12-01' })
+    await t.post('/staff/st-doc04/wage', { type: 'Hourly', rateVnd: 200_000, from: '2026-10-01' })
+    expect(await listed()).toMatchObject({ wage: { type: 'Monthly', rateVnd: 32_000_000 }, nextWage: { type: 'Hourly', rateVnd: 200_000, from: '2026-10-01' } })
+  })
+
+  it('can be 0, and then only commission is left of the pay; less than 0 is refused', async () => {
+    const t = api()
+    const before = wages(t, 'st-doc04')
+    expect((await t.post('/staff/st-doc04/wage', { type: 'Monthly', rateVnd: 0, from: '2026-09-01' }))[0]).toBe(200)
+    expect(wages(t, 'st-doc04')).toEqual([...before, { wage_type: 'Monthly', rate: 0, effective_from: '2026-09-01', reason: null }])
+    const [, page] = await t.get('/desk/staff/st-doc04')
+    expect([page.wage, page.baseVnd]).toEqual([{ type: 'Monthly', rateVnd: 0 }, 0])
+    expect(page.payVnd).toBe(page.commissionVnd + page.adjustments.reduce((n: number, a: { amountVnd: number }) => n + a.amountVnd, 0))
+
+    const [status, { error }] = await t.post('/staff/st-doc04/wage', { type: 'Monthly', rateVnd: -1, from: '2026-09-01' })
+    expect([status, error.code, error.field]).toEqual([400, 'VALIDATION_FAILED', 'rateVnd'])
+  })
+
   it('cannot start before the job, nor in a month whose pay is approved', async () => {
     const t = api()
     const [, made] = await t.post('/staff', HUY)
