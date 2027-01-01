@@ -140,6 +140,36 @@ test('one service for two conditions of a tooth, when the doctor ticks both', as
   await expect(rows(page).getByText('Treated')).toHaveCount(2)
 })
 
+test('when the work is done, the doctor says which condition is over', async ({ page }) => {
+  await patient(page, [decay('46', 'MO')])
+  const done = async (service: string) => {
+    await addTo(page, '46').click()
+    await offers(page).getByRole('searchbox').fill(service)
+    await page.keyboard.press('Enter')
+    await row(page, '46').getByRole('button', { name: 'Patient agrees', exact: true }).click()
+    await row(page, '46').getByRole('button', { name: 'Mark as done', exact: true }).click()
+    return page.getByTestId('done-form')
+  }
+  // A film of the tooth: done, and the decay is still there.
+  const film = await done('DV00257')
+  const over = film.getByRole('group', { name: 'Over now' }).getByRole('checkbox', { name: 'Răng sâu MO' })
+  await expect(over).toBeChecked()
+  await over.uncheck()
+  await expect(film).toContainText('What is not ticked stays on the tooth')
+  await film.getByRole('button', { name: /^Save/ }).click()
+  await expect(film).toBeHidden()
+  await expect(rows(page)).toHaveCount(1)
+  await expect(row(page, '46')).toContainText('Needs another service')
+  await expect(row(page, '46')).not.toContainText('Treated')
+  await expect(page.getByRole('button', { name: /^Tooth 46, Răng sâu MO/ })).toBeVisible()
+
+  const filling = await done('DV00064')
+  await expect(filling.getByRole('checkbox', { name: 'Răng sâu MO' })).toBeChecked()
+  await filling.getByRole('button', { name: /^Save/ }).click()
+  await expect(row(page, '46')).toContainText('Treated')
+  await expect(row(page, '46')).not.toContainText('Needs another service')
+})
+
 test('on a phone, the names in the open list can be read in full', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await patient(page, [decay('46', 'MO')])

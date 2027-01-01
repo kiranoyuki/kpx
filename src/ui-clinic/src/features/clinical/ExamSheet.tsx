@@ -192,7 +192,7 @@ export function ExamSheet({ personId, chart, options, plan, exam: { lines, on, i
     if (reason !== undefined) why.set(reason, [...(why.get(reason) ?? []), `${t('tooth', { code: f.toothCode })}, ${f.conditionName}`])
   }
   const drawn = withExam(chart, lines, options.teeth)
-  const marks = drawn.findings.filter((f) => f.toothCode === at?.code && isCurrent(f)).map((f) => ({ ...f, layer: drawnAs(drawn, f) }))
+  const marks = drawn.findings.filter((f) => f.toothCode === at?.code && isCurrent(f)).map((f) => ({ ...f, layer: drawnAs(f) }))
   const milkNeeded = (at !== null && isMilk(at.code)) || rows.some((r) => isMilk(r.now.toothCode))
   const inHand = (
     <div className={at === null ? 'k-armed' : 'k-armed k-one'} aria-live="polite">

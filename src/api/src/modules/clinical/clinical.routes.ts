@@ -142,7 +142,7 @@ async function registerClinical(app: FastifyInstance): Promise<void> {
       input: {
         procedureId: id, performedBy: body.performedBy ?? null, assistantId: body.assistantId, sessionsDone: body.sessionsDone,
         progressNote: body.progressNote ?? null, nextStepNote: body.nextStepNote ?? null,
-        clinicalJustification: body.clinicalJustification ?? null,
+        clinicalJustification: body.clinicalJustification ?? null, treated: body.treated,
       },
       tx: app.tx, clock: app.clock, ids: app.ids, actingUserId: attributedTo(request), recordedBy: loginOf(request),
     })

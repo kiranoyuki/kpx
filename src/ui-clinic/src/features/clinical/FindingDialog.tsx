@@ -18,7 +18,7 @@ import { choiceOf } from './conditions'
 import { Examiner } from './Examiner'
 import { GradePicker } from './GradePicker'
 import { recordMessages } from './recordMessages'
-import { carried, flip, isCurrent, isTreated, itemsFor, samePlace } from './teeth'
+import { carried, flip, isCurrent, itemsFor, samePlace } from './teeth'
 import { ToothRing } from './ToothDrawing'
 import { useConditionTypes } from './useConditionTypes'
 import { useExaminer } from './useExaminer'
@@ -58,7 +58,7 @@ export function FindingDialog({ finding: was, chart, nameOf, options, doctorUser
   }
   const same = samePlace(was, now)
   const unchanged = same && was.decayLevel === now.decayLevel && was.grade === now.grade && (was.note ?? '') === now.note && was.status === now.status
-  const clash = chart.findings.find((f) => f.id !== was.id && isCurrent(f) && !isTreated(chart, f) && f.toothCode === now.toothCode && f.conditionType === now.conditionType)
+  const clash = chart.findings.find((f) => f.id !== was.id && isCurrent(f) && f.toothCode === now.toothCode && f.conditionType === now.conditionType)
   const touched = same ? [] : itemsFor(chart, was).filter((p) => p.status !== 'Declined' && p.status !== 'Completed')
 
   const moveTo = (to: string) => {

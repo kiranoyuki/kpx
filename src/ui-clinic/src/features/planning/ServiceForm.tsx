@@ -14,8 +14,8 @@ import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
 import type { ChartFinding, PatientChart } from '../clinical/api'
+import { ConditionTicks } from '../clinical/ConditionTicks'
 import { isCurrent, nowOf } from '../clinical/teeth'
-import { ForWhat } from './ForWhat'
 import { planMessages } from './messages'
 import { byTooth, choicesOf, linesOf, PLACES, roleOf, type Picked } from './pick'
 import { ServicePicker } from './ServicePicker'
@@ -65,6 +65,7 @@ export function ServiceForm({ plan, chart, open, asked: askedIds, onAsk, groups,
   const current = chart.findings.filter(isCurrent)
   // One corrected while this is open is asked for as it stands now.
   const asked = askedIds.flatMap((id) => nowOf(chart, id) ?? []).filter(isCurrent)
+  const choices = service === undefined ? [] : choicesOf(picked, service, current, open, asked)
   const lines = linesOf(picked, service, asked, gone)
   const places = service === undefined ? undefined : PLACES[service.toothScope]
   const pieces = service?.toothScope === 'Quantity' ? quantity : 1
@@ -91,7 +92,10 @@ export function ServiceForm({ plan, chart, open, asked: askedIds, onAsk, groups,
       {service !== undefined && (
         <div className="k-chosen" data-testid="chosen-service">
           <b>{nameOf(service.name, service.nameVi)}</b>
-          <ForWhat choices={choicesOf(picked, service, current, open, asked)} asked={asked.map((f) => f.id)} onAsk={onAsk} manyTeeth={!byTooth(service) || picked.teeth.length > 1} />
+          <ConditionTicks
+            legend={t('forWhat')} testId="for-what" choices={choices} ticked={asked.map((f) => f.id)} onTick={onAsk} manyTeeth={!byTooth(service) || picked.teeth.length > 1}
+            hint={choices.some((c) => c.findings.some((f) => asked.includes(f))) ? undefined : t('forNone')}
+          />
           {service.toothScope === 'Bridge' && picked.teeth.length > 0 && (
             <div className="k-seg" role="group" aria-label={t('roles')}>
               <span>{t('roles')}</span>

@@ -26,8 +26,8 @@
  * and the trail row (rule 127) records both. `performed_by` is untouched —
  * the typist never becomes the performer (rule 130).
  *
- * The session that finishes the item also updates the tooth chart
- * (`chart-finished-work.ts`).
+ * The session that finishes the item also updates the tooth chart, and the doctor
+ * says there which findings are over (`chart-finished-work.ts`).
  *
  * Commission (slice S19): if an issued invoice already binds the session's
  * value, the doctor and assistant earn in this same write
@@ -61,6 +61,8 @@ export interface CompleteSessionInput {
   nextStepNote: string | null
   /** `staff_profile.id` of the clinician who dictated the note, when someone else types it. */
   dictatedBy: string | null
+  /** Read when this finishes the procedure: the findings it was for that the doctor says are over. Undefined: nobody was asked. */
+  treated?: readonly string[] | undefined
 }
 
 export interface CompleteSessionDeps {
@@ -133,7 +135,7 @@ export function completeSessionWithin(t: Tx, { input, at, ids, actingUserId }: {
     ids,
   })
   if (target === 'Completed' && procedure.status !== 'Completed') {
-    chartFinishedWork(t, { procedureId: procedure.id, patientId: procedure.patient_id, at, ids, actingUserId })
+    chartFinishedWork(t, { procedureId: procedure.id, patientId: procedure.patient_id, at, ids, actingUserId, said: input.treated })
   }
   earnSessionCommission(t, { sessionId: session.id, at, ids })
 

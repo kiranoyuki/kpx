@@ -169,6 +169,20 @@ describe('the chart', () => {
   })
 })
 
+it('a session completed with nothing said to be over leaves the finding open', async () => {
+  const t = api()
+  const { findings } = (await post(t, '/api/clinic/patients/u-pat03/findings', { findings: [{ toothCode: '47', conditionType: 'Caries', surfaces: 'O' }] })).json<{ findings: Array<{ id: string }> }>()
+  await post(t, '/api/clinic/procedures/pr-08/teeth', { toothCode: '47', addressesConditionIds: [findings[0]?.id] })
+  const status = async () => (await get(t, '/api/clinic/patients/u-pat03/chart')).json<Chart>().findings.find((f) => f.id === findings[0]?.id)?.status
+  // Two sessions: what is said at the first is not the end of the work.
+  for (const treated of [[findings[0]?.id], []]) {
+    const { id } = (await post(t, '/api/clinic/procedures/pr-08/sessions', { performedBy: 'st-doc01' })).json<{ id: string }>()
+    expect((await post(t, `/api/clinic/sessions/${id}/complete`, { treated })).statusCode).toBe(200)
+    expect(await status()).toBe('Active')
+  }
+  expect((await post(t, '/api/clinic/sessions/ps-05/complete', { treated: 'tc-07' })).statusCode).toBe(400)
+})
+
 describe('charting findings', () => {
   it('201 charts the finding, upper-casing the surfaces as typed, and it is on the chart', async () => {
     const t = api()

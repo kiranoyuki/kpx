@@ -5,12 +5,16 @@ import { Button } from 'antd'
 import type { PlanItem, PlanPageData } from '../../shared/desk/api'
 import { useT } from '../../shared/i18n/messages'
 import type { PatientChart } from '../clinical/api'
+import { useWholeChart } from '../clinical/records'
 import { planMessages } from './messages'
 import { usePlanForms } from './usePlanForms'
 
 export function ItemActions({ plan, item, chart }: { plan: PlanPageData; item: PlanItem; chart: PatientChart }) {
   const t = useT(planMessages)
   const forms = usePlanForms()
+  // The record in use, also on a plan of an older one: that is where finished work is drawn.
+  const chartNow = useWholeChart(plan.personId).data
+  const now = chartNow?.personId === plan.personId ? chartNow : undefined
   if (['Completed', 'Cancelled'].includes(plan.status) || ['Completed', 'Skipped'].includes(item.status)) return null
   const visit = item.nextVisit
   const recordLabel = item.plannedSessions > 1 ? t('session', { n: item.sessionsDone + 1, total: item.plannedSessions }) : t('result')
@@ -22,13 +26,13 @@ export function ItemActions({ plan, item, chart }: { plan: PlanPageData; item: P
         <>
           {/* Booked in name only: its time has passed or was cancelled, so it needs a new one. */}
           {visit === null && <Button type="primary" onClick={() => forms.book(plan, item)}>{t('book')}</Button>}
-          <Button type={visit === null ? 'default' : 'primary'} onClick={() => (item.openSession === null ? forms.startWork(plan, item) : forms.session(plan, item))}>{item.openSession === null ? t('startWork') : recordLabel}</Button>
+          <Button type={visit === null ? 'default' : 'primary'} disabled={now === undefined} onClick={() => (item.openSession === null ? forms.startWork(plan, item) : now !== undefined && forms.session(plan, item, now))}>{item.openSession === null ? t('startWork') : recordLabel}</Button>
           <Button onClick={() => forms.unbook(item)}>{t('unbook')}</Button>
         </>
       )}
       {item.status === 'InProgress' && (
         <>
-          <Button type="primary" onClick={() => forms.session(plan, item)}>{recordLabel}</Button>
+          <Button type="primary" disabled={now === undefined} onClick={() => now !== undefined && forms.session(plan, item, now)}>{recordLabel}</Button>
           {item.plannedSessions > 1 && visit === null && <Button onClick={() => forms.book(plan, item)}>{t('bookNext')}</Button>}
         </>
       )}

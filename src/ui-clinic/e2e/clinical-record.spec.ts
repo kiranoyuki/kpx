@@ -85,6 +85,7 @@ test('a condition recorded in the plan becomes an item, and doing it changes the
   await save(page, 'Start')
   await panel.getByRole('button', { name: 'Record result' }).click()
   await dialog(page).getByLabel('What was done').fill('Shade A2.')
+  await expect(dialog(page).getByRole('group', { name: 'Over now' }).getByRole('checkbox')).toBeChecked()
   await save(page, 'Save and finish the item')
 
   await expect(tooth(page, '26')).toHaveAccessibleName('Tooth 26, Đã trám ở PK MO, in this plan')

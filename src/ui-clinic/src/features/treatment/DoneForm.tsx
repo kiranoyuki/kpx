@@ -1,4 +1,4 @@
-/** "Làm xong": what was done is filled in from the service and the tooth, and can be changed. Several are saved one after another; what was refused stays, with the reason. */
+/** "Làm xong": what was done is filled in from the service and the tooth, and can be changed, and the doctor says which conditions are over. Several are saved one after another; what was refused stays, with the reason. */
 
 import { Alert, App, Button, Input, Select } from 'antd'
 import { useQueryClient } from '@tanstack/react-query'
@@ -10,6 +10,9 @@ import { Stamp } from '../../shared/desk/parts'
 import { reloadThen } from '../../shared/desk/reload'
 import { refusalText } from '../../shared/forms/fieldErrors'
 import { useT } from '../../shared/i18n/messages'
+import type { PatientChart } from '../clinical/api'
+import { OverTicks } from '../clinical/ConditionTicks'
+import { endedBy, endingsOf, overAtFirst } from '../clinical/teeth'
 import { planMessages } from '../planning/messages'
 import { treatMessages } from './messages'
 import type { Work } from './rows'
@@ -19,6 +22,7 @@ let lastAssistant: string | undefined
 
 interface DoneFormProps {
   works: readonly Work[]
+  chart: PatientChart
   /** "46", or what the service is called. */
   shortOf: (w: Work) => string
   /** What its nth session is filled in with. */
@@ -29,7 +33,7 @@ interface DoneFormProps {
   onClose: () => void
 }
 
-export function DoneForm({ works, shortOf, noteOf, notes, onNote, onClose }: DoneFormProps) {
+export function DoneForm({ works, chart, shortOf, noteOf, notes, onNote, onClose }: DoneFormProps) {
   const t = useT(treatMessages)
   const p = useT(planMessages)
   const d = useT(deskMessages)
@@ -46,6 +50,11 @@ export function DoneForm({ works, shortOf, noteOf, notes, onNote, onClose }: Don
   const [assistant, setAssistant] = useState<string | null>()
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  // Asked once for all of them: the conditions of those that this finishes.
+  const finished = works.filter((w) => doneOf(w) + 1 >= w.item.plannedSessions).map((w) => w.item.id)
+  const endings = endingsOf(chart, finished)
+  const [said, setSaid] = useState<string>()
+  const over = said ?? overAtFirst(endings)
 
   const working = (role: Role, also?: string | null) => people.filter((x) => x.role === role && (x.working || x.staffId === also)).map((x) => ({ value: x.staffId, label: x.name }))
   // Each service has its own doctor until one is chosen here for all of them.
@@ -56,10 +65,11 @@ export function DoneForm({ works, shortOf, noteOf, notes, onNote, onClose }: Don
   const save = async () => {
     setSaving(true)
     setProblem(null)
+    const ends = endedBy(chart, finished, over.split(','))
     for (const w of works) {
       try {
         const performedBy = doctorOf(w)
-        await send(`/procedures/${w.item.id}/session-records`, { progressNote: saysOf(w), performedBy, assistantId: assistantOf(w), sessionsDone: doneOf(w), doneBy: people.find((x) => x.staffId === performedBy)?.userId })
+        await send(`/procedures/${w.item.id}/session-records`, { progressNote: saysOf(w), treated: ends[finished.indexOf(w.item.id)], performedBy, assistantId: assistantOf(w), sessionsDone: doneOf(w), doneBy: people.find((x) => x.staffId === performedBy)?.userId })
       } catch (error) {
         const why = works.length === 1 ? refusalText(error) : t('notSaved', { what: shortOf(w), why: refusalText(error) })
         // Those before it are saved, and leave the form.
@@ -88,6 +98,7 @@ export function DoneForm({ works, shortOf, noteOf, notes, onNote, onClose }: Don
           <Input.TextArea autoSize autoFocus={i === 0} aria-label={t('whatFor', { what: shortOf(w) })} value={saysOf(w)} onChange={(e) => onNote(keyOf(w), e.target.value)} />
         </div>
       ))}
+      <OverTicks endings={endings} value={over} onChange={setSaid} />
       {problem !== null && <Alert type="error" showIcon title={problem} />}
       <div className="k-row">
         {who('Doctor', doctorOf, setDoctor)}

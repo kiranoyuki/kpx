@@ -185,6 +185,23 @@ describe('work of an older plan', () => {
     expect(lines(await chartOf(t))).toEqual([['36', 'Caries', 'Active'], ['36', 'RootCanalTreated', 'Active']])
   })
 
+  it('the doctor says what is over of the record in use: the chart names it, on either record', async () => {
+    const t = api()
+    await newRecord(t, [caries])
+    const chart = await chartOf(t)
+    const found = chart.findings.find((f: any) => f.conditionType === 'Caries').id
+    const treats = (c: any) => c.procedureTeeth.filter((x: any) => ['pr-07', 'pr-08'].includes(x.procedureId)).map((x: any) => [x.procedureId, x.addressesConditionIds, x.treatsIds, x.takesTooth]).sort()
+    expect(treats(chart)).toEqual([['pr-07', ['tc-07'], [found], false], ['pr-08', ['tc-07'], [found], false]])
+    expect(treats((await t.get(`/patients/u-pat03/chart?record=${OLD}`))[1])).toEqual(treats(chart))
+
+    const done = (treated: string[]) => t.post('/procedures/pr-07/session-records', { performedBy: 'st-doc01', progressNote: 'Done.', treated })
+    expect(code(await done(['tc-07']))).toEqual([422, 'REFERENCED_ROW_MISSING', 'treated'])
+    expect((await done([found]))[0]).toBe(201)
+    expect(lines(await chartOf(t))).toEqual([['36', 'Caries', 'Resolved'], ['36', 'RootCanalTreated', 'Active']])
+    // Over, it is not asked about again by the crown, which is still to be made.
+    expect(treats(await chartOf(t))).toEqual([['pr-07', ['tc-07'], [], false], ['pr-08', ['tc-07'], [], false]])
+  })
+
   it('on a tooth found sound, only what it leaves is drawn', async () => {
     const t = api()
     await newRecord(t)

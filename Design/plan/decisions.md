@@ -21,6 +21,9 @@ What changed, why, and which workflow docs and tests moved with it
   ticked. One service can be for several, also on the same tooth, which KPX could not say before. A service on no tooth in
   particular, as a scaling, has one box for each condition that waits, with its teeth: "Vôi răng: 16, 31".
 - **Nothing else is treated with it.** A scaling for tartar leaves the plaque beside it, unless it is for that as well.
+- **The doctor says what is over.** Writing down the last session of a service, they see a box for each condition it was for,
+  under "Tình trạng đã xử lý xong". What is not ticked stays on the tooth and says "Cần thêm dịch vụ" until another service ends
+  it: the decay a film was taken for, or a tooth still loose after the crown.
 
 Kept, because they are about the tooth and not about a guess: pulling a tooth still ends everything on it, a gap is over once
 a bridge or an implant stands there, and finished work still draws its result on the tooth.
@@ -29,11 +32,18 @@ Decided while building it, for the owner to change:
 
 - The teeth with tartar, plaque or "cần cạo vôi" that wait for a service still share one row, and a service chosen there is for
   all of them. They are grouped by the condition itself, not by a kind of work.
+- The boxes under "Tình trạng đã xử lý xong" start ticked, so one press still finishes a filling. One starts empty while another
+  service is still to be done for the same condition: a root canal does not end the decay that also needs a crown.
+- With more than eight conditions there is one box for each kind, with its teeth, and not one for each tooth.
+- Recorded again on the same tooth, a condition that was left open is the same one, and its line is updated. One that is over
+  starts a new line, as before.
 
 **Consequences.** `condition_type.usual_work`, `service_category.usual_work` and `service_category.cavity_class` are gone.
 `db/upgrades/2027-01-01-no-suggested-services.sql` takes them out of a database already in use, together with this release.
 What a service is for moved from a field of `procedure_tooth` to a table of its own, `procedure_tooth_condition`;
-`db/upgrades/2027-01-01-several-conditions.sql`, run after the other, moves what is there.
+`db/upgrades/2027-01-01-several-conditions.sql`, run after the other, moves what is there. The screens used to call a condition
+treated when every service for it was done, whatever the record said. Now they go by the record alone, so the same upgrade
+writes that down for the older ones (2026-12-22, below, had left them as they were).
 A service saved before this without a condition no longer counts for the tooth: its condition says "Chưa có dịch vụ" again. This
 overrules what the entries of 2026-12-26 and 2026-12-31 say about suggestions, and the last part of the next one.
 

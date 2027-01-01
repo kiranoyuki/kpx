@@ -34,6 +34,13 @@ describe('the rows of teeth and services', () => {
     ])
   })
 
+  it('what a finished service did not end stays on its row and waits there', () => {
+    const film: Made = { id: 'film', status: 'Completed', on: [['36', 'decay']] }
+    expect(patient([finding('decay', '36')], [film])()).toEqual([{ key: 'decay', teeth: '36', works: 'film', waits: true, stands: 'Open' }])
+    const scaling: Made = { id: 'scaling', status: 'Completed', on: [['31', 'a'], ['41', 'b']] }
+    expect(patient([tartar('a', '31'), tartar('b', '41', { status: 'Resolved' }), tartar('c', '11')], [scaling])().map((r) => [r.teeth, r.works, r.waits])).toEqual([['11', '', true], ['41 31', 'scaling', true]])
+  })
+
   it('one scaling is one row for all its teeth, before it is added as well', () => {
     const teeth = [tartar('a', '31'), tartar('b', '41'), tartar('c', '11')]
     expect(patient(teeth, [])()).toEqual([{ key: 'c', teeth: '11 41 31', works: '', waits: true, stands: 'Open' }])

@@ -61,18 +61,39 @@ export function toCheck(chart: Chart, itemId: string): { linkId: string; was: Ch
   return undefined
 }
 
-/** Every item planned against it is done. The API resolves these now; older ones were left open. */
-export const isTreated = (chart: Chart, f: ChartFinding): boolean => {
-  if (f.status === 'Resolved') return true
-  const items = itemsFor(chart, f)
-  return items.length > 0 && items.every((p) => p.status === 'Completed')
+/** The doctor said so when the work on it was done. Until then it is open, whatever was done for it. */
+export const isTreated = (f: ChartFinding): boolean => f.status === 'Resolved'
+
+const needsWork = (f: ChartFinding): boolean => f.status === 'Active' && f.layer === 'Care'
+
+/** Problems on the record with nothing still to be done for them in any plan. */
+export const unplanned = (chart: Chart): ChartFinding[] => chart.findings.filter((f) => needsWork(f) && itemsFor(chart, f).every((p) => p.status === 'Completed'))
+
+/** What an unplanned one says: it never had a service, or those done did not end it. */
+export const lacks = (items: readonly unknown[]): 'unplanned' | 'needsMore' => (items.length === 0 ? 'unplanned' : 'needsMore')
+
+/** A condition that finishing a service can end. `over`: ticked until the doctor says otherwise, unless another service is still to be done for it. */
+export interface Ending { finding: ChartFinding; over: boolean }
+
+export function endingsOf(chart: Pick<PatientChart, 'findings' | 'procedureTeeth'>, itemIds: readonly string[]): Ending[] {
+  const by = (f: ChartFinding) => chart.procedureTeeth.filter((x) => x.treatsIds.includes(f.id))
+  return chart.findings.filter((f) => by(f).some((x) => itemIds.includes(x.procedureId) && !x.takesTooth)).sort(byPlace)
+    .map((finding) => ({ finding, over: by(finding).every((x) => itemIds.includes(x.procedureId)) }))
 }
 
-export const needsWork = (chart: Chart, f: ChartFinding): boolean =>
-  f.status === 'Active' && f.layer === 'Care' && !isTreated(chart, f)
+/** What is ticked before the doctor looks, as the form keeps it. */
+export const overAtFirst = (endings: readonly Ending[]): string => endings.filter((e) => e.over).map((e) => e.finding.id).join()
 
-/** Problems on the record that no plan covers yet. */
-export const unplanned = (chart: Chart): ChartFinding[] => chart.findings.filter((f) => needsWork(chart, f) && itemsFor(chart, f).length === 0)
+/** What each of these items ends, finished one after another: a condition goes with the last one that is for it. */
+export function endedBy(chart: Pick<PatientChart, 'procedureTeeth'>, itemIds: readonly string[], over: readonly string[]): string[][] {
+  const treats = itemIds.map((id) => chart.procedureTeeth.filter((x) => x.procedureId === id).flatMap((x) => x.treatsIds))
+  return treats.map((ids, i) => [...new Set(ids)].filter((id) => over.includes(id) && !treats.slice(i + 1).some((later) => later.includes(id))))
+}
+
+/** One box to tick: a condition or, when they are many, the same one on all its teeth. */
+export interface Choice { key: string; findings: readonly ChartFinding[] }
+export const byName = (findings: readonly ChartFinding[]): Choice[] =>
+  [...new Set(findings.map((f) => f.conditionName))].map((name) => ({ key: name, findings: findings.filter((f) => f.conditionName === name) }))
 
 /** The teeth with a service in any plan that is open. */
 export function teethInPlans(chart: Chart): Set<string> {
@@ -87,12 +108,12 @@ export function waitsAgain(chart: Chart, itemId: string): string[] {
   return [...new Set(then.filter((f) => !was.has(f.id)).sort(byPlace).map((f) => f.toothCode))]
 }
 
-/** What a finding is drawn as: only watched, or put right by work already done. */
-export const drawnAs = (chart: Chart, f: ChartFinding): Layer => (f.status === 'Monitoring' ? 'Watch' : f.layer === 'Care' && isTreated(chart, f) ? 'Fixed' : f.layer)
+/** What a finding on the tooth is drawn as. */
+export const drawnAs = (f: ChartFinding): Layer => (f.status === 'Monitoring' ? 'Watch' : f.layer)
 
 /** The colour of a tooth: the most pressing thing on it. */
 export function toothLook(chart: Chart, toothCode: string): '' | 'k-gone' | 'k-care' | 'k-watch' | 'k-fixed' | 'k-noted' {
-  const on = new Set(chart.findings.filter((f) => f.toothCode === toothCode && isCurrent(f)).map((f) => drawnAs(chart, f)))
+  const on = new Set(chart.findings.filter((f) => f.toothCode === toothCode && isCurrent(f)).map(drawnAs))
   if (on.has('Care')) return 'k-care'
   if (on.has('Gone') && !on.has('Fixed')) return 'k-gone'
   return on.has('Watch') ? 'k-watch' : on.has('Fixed') ? 'k-fixed' : on.has('Note') ? 'k-noted' : ''

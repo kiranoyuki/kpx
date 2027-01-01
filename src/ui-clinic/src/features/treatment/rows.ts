@@ -20,13 +20,13 @@ export interface TreatRow {
   findings: ChartFinding[]
   works: Work[]
   teeth: string[]
-  /** It needs a service and has none. */
+  /** It needs a service, and none is still to be done. */
   waits: boolean
   /** Something is left to do, or was done today; `Now`: only on the tooth; `Past`: neither. */
   stands: 'Open' | 'Now' | 'Past'
 }
 
-/** They lie on many teeth at once, so the teeth that have them wait on one row, and a service chosen there is for them all. */
+/** They lie on many teeth at once, so the teeth that have them and had nothing done wait on one row, and a service chosen there is for them all. */
 const TOGETHER = ['Calculus', 'Plaque', 'NeedsScaling']
 
 export const isOpenWork = ({ plan, item }: Work): boolean => isLive(plan) && !['Completed', 'Declined', 'Skipped'].includes(item.status)
@@ -34,7 +34,7 @@ export const isOpenWork = ({ plan, item }: Work): boolean => isLive(plan) && !['
 export function treatRows(chart: PatientChart, plans: readonly PlanPageData[], withMistakes: boolean, today: string): TreatRow[] {
   const works = new Map(plans.flatMap((plan) => plan.procedures.filter((i) => i.status !== 'Skipped').map((item): [string, Work] => [item.id, { plan, item }])))
   const waiting = new Set(unplanned(chart).map((f) => f.id))
-  const together = (f: ChartFinding) => waiting.has(f.id) && TOGETHER.includes(f.conditionType)
+  const together = (f: ChartFinding) => waiting.has(f.id) && TOGETHER.includes(f.conditionType) && itemsFor(chart, f).length === 0
 
   let groups: Array<{ findings: ChartFinding[]; items: Set<string> }> = []
   const join = (findings: readonly ChartFinding[], items: readonly string[]) => {

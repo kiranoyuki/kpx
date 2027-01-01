@@ -27,10 +27,14 @@ export function toStartSessionInput(procedureId: string, body: z.infer<typeof st
   }
 }
 
+/** The findings the doctor says are over, when the session finishes the service. Left out: those it was for. */
+const treated = z.array(id).max(200).optional()
+
 export const completeSessionBody = z.object({
   progressNote: optionalText(2000),
   nextStepNote: optionalText(1000),
   dictatedBy: optionalId,
+  treated,
 })
 
 export const recordSessionBody = z.object({
@@ -41,6 +45,7 @@ export const recordSessionBody = z.object({
   progressNote: optionalText(2000),
   nextStepNote: optionalText(1000),
   clinicalJustification: optionalText(2000),
+  treated,
 })
 
 export function toCompleteSessionInput(
@@ -52,6 +57,7 @@ export function toCompleteSessionInput(
     progressNote: body.progressNote ?? null,
     nextStepNote: body.nextStepNote ?? null,
     dictatedBy: body.dictatedBy ?? null,
+    treated: body.treated,
   }
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ChartFinding, ChartProcedure, ChartProcedureTooth, PatientChart } from '../src/features/clinical/api'
-import { allSurfaces, carried, earlier, itemsFor, itemsOn, teethInPlans, toCheck, toothLook, unplanned, waitsAgain } from '../src/features/clinical/teeth'
+import { allSurfaces, carried, earlier, endedBy, endingsOf, itemsFor, itemsOn, teethInPlans, toCheck, toothLook, unplanned, waitsAgain } from '../src/features/clinical/teeth'
 
 const finding = (over: Partial<ChartFinding> = {}): ChartFinding => ({
   id: 'f1', toothCode: '26', surfaces: 'O', conditionType: 'Caries', conditionName: 'Răng sâu', layer: 'Care', status: 'Active', decayLevel: null, grade: null, severity: null, note: null,
@@ -11,7 +11,7 @@ const item = (id: string, status: string, planStatus = 'Active'): ChartProcedure
   id, planId: 'p', onRecord: true, planTitle: 'Plan', planStatus, sequence: 1, service: 'Filling', serviceVi: null, material: null, area: null, quantity: 1, toothScope: 'SingleTooth', status, plannedSessions: 1, linkable: true, unlinkable: true, sessions: [], materials: [],
 })
 const link = (procedureId: string, chosenFor: string | string[] | null, toothCode = '26'): ChartProcedureTooth => ({
-  id: `l-${procedureId}`, procedureId, toothCode, surfaces: null, addressesConditionIds: [chosenFor ?? []].flat(), role: null, service: 'Filling', procedureStatus: '', planned: true,
+  id: `l-${procedureId}`, procedureId, toothCode, surfaces: null, addressesConditionIds: [chosenFor ?? []].flat(), treatsIds: [chosenFor ?? []].flat(), takesTooth: false, role: null, service: 'Filling', procedureStatus: '', planned: true,
 })
 const chart = (findings: ChartFinding[], procedures: ChartProcedure[] = [], procedureTeeth: ChartProcedureTooth[] = []): PatientChart => ({
   personId: 'u', patientId: 'pp', patientName: 'Ngọc', openVisit: null, record: null, records: [], away: null, findings, procedures, procedureTeeth,
@@ -42,6 +42,12 @@ describe('what no plan covers yet', () => {
     expect(missing(chart([finding()], [item('a', 'Declined', 'Completed')], [link('a', 'f1')]))).toEqual(['f1'])
   })
 
+  it('one left open by the work done for it needs another service', () => {
+    const done = item('film', 'Completed')
+    expect(missing(chart([finding()], [done], [link('film', 'f1')]))).toEqual(['f1'])
+    expect(missing(chart([finding()], [done, item('filling', 'Accepted')], [link('film', 'f1'), link('filling', 'f1')]))).toEqual([])
+  })
+
   it('a deleted item leaves the tooth, and its condition waits again unless something else is for it', () => {
     const [one, two] = [item('a', 'Accepted'), item('b', 'Proposed')]
     expect(waitsAgain(chart([finding()], [one], [link('a', 'f1')]), 'a')).toEqual(['26'])
@@ -64,10 +70,10 @@ describe('what no plan covers yet', () => {
 })
 
 describe('how a tooth is drawn', () => {
-  it('red while it needs work, and no longer once everything planned against it is done', () => {
-    const done = item('a', 'Completed')
-    expect(toothLook(chart([finding()], [done, item('b', 'Accepted')], [link('a', 'f1'), link('b', 'f1')]), '26')).toBe('k-care')
-    expect(toothLook(chart([finding()], [done], [link('a', 'f1')]), '26')).toBe('k-fixed')
+  it('red while it needs work, also when everything planned for it is done and the doctor left it open', () => {
+    const filled = finding({ id: 'filled', conditionType: 'FilledHere', layer: 'Fixed' })
+    expect(toothLook(chart([finding(), filled], [item('a', 'Completed')], [link('a', 'f1')]), '26')).toBe('k-care')
+    expect(toothLook(chart([finding({ status: 'Resolved' }), filled], [item('a', 'Completed')], [link('a', 'f1')]), '26')).toBe('k-fixed')
   })
 
   it('watched, missing, replaced, and nothing recorded', () => {
@@ -118,6 +124,29 @@ describe('a finding corrected after work was planned for it', () => {
   it('surfaces go along to another tooth, O at the back being I in front', () => {
     expect(carried('MO', { validSurfaces: 'MIDBL' })).toBe('MI')
     expect(carried('ID', { validSurfaces: 'MODBL' })).toBe('OD')
+  })
+})
+
+describe('what is over once a service is finished', () => {
+  const two = [finding({ id: 'worn' }), finding({ id: 'loose' })]
+  const ends = (links: ChartProcedureTooth[], ...items: string[]) => endingsOf(chart(two, [], links), items).map((e) => [e.finding.id, e.over])
+
+  it('asks about the conditions it was for, each ticked unless another service is still to be done for it', () => {
+    expect(ends([link('a', ['worn'])], 'a')).toEqual([['worn', true]])
+    expect(ends([link('a', ['worn', 'loose']), link('b', 'loose')], 'a')).toEqual([['worn', true], ['loose', false]])
+    expect(ends([link('a', ['worn', 'loose']), link('b', 'loose')], 'a', 'b')).toEqual([['worn', true], ['loose', true]])
+    expect(ends([link('a', null)], 'a')).toEqual([])
+  })
+
+  it('a service that takes the tooth out asks nothing: everything goes with the tooth', () => {
+    expect(ends([{ ...link('a', ['worn']), takesTooth: true }], 'a')).toEqual([])
+  })
+
+  it('finished together, a condition goes with the last service that is for it', () => {
+    const c = chart(two, [], [link('a', ['worn', 'loose']), link('b', 'loose')])
+    expect(endedBy(c, ['a', 'b'], ['worn', 'loose'])).toEqual([['worn'], ['loose']])
+    expect(endedBy(c, ['a', 'b'], ['worn'])).toEqual([['worn'], []])
+    expect(endedBy(c, ['b', 'a'], ['loose'])).toEqual([[], ['loose']])
   })
 })
 

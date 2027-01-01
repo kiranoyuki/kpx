@@ -39,6 +39,7 @@ To deliver them:
 
 | From | Gap | What it would take |
 |---|---|---|
+| What is over (2027-01-01) | The doctor says which conditions are over only when a service is finished. One left open by mistake, or that healed by itself, cannot be closed later without another service; one closed by mistake has to be recorded again. | “Đã xử lý xong” and its undo on the condition itself. |
 | Chairs (2026-12-31) | Nothing on the screens sets a chair to "Đang sửa" or back, so Ghế chỉnh nha stays as it is. | A switch in the chair's own row on Hôm nay, once the owner wants it. |
 | Chairs (2026-12-31) | A new chair is an ordinary one: its type (surgery, X-ray) is not asked, and nothing uses it yet. | A choice in the chair's row, when booking starts to look at the type. |
 | Chairs (2026-12-31) | Chairs cannot be changed on a phone, where "Các ghế hôm nay" is not shown. | The owner's word, then a short list of chairs at phone width. |

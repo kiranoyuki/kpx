@@ -2,7 +2,7 @@
 
 import { ON_TEETH } from '../../shared/desk/useItemWords'
 import type { ChartFinding } from '../clinical/api'
-import { byPlace, isUpper } from '../clinical/teeth'
+import { byName, byPlace, isUpper, type Choice } from '../clinical/teeth'
 import { fits, type Service } from './services'
 
 export type Role = 'Abutment' | 'Pontic'
@@ -64,15 +64,11 @@ export function linesOf(picked: Picked, service: Service | undefined, asked: rea
   return picked.areas.map((area) => ({ area, teeth: on(all.filter((code) => inArea(code, area))) }))
 }
 
-/** One box to tick: a condition of a chosen tooth or, where no teeth are chosen, one condition on every tooth that waits with it. */
-export interface Choice { key: string; findings: readonly ChartFinding[] }
-
-/** What the doctor can say this service is for. `waiting`: the conditions without a service. */
+/** What the doctor can say this service is for: each condition of the chosen teeth or, where no teeth are chosen, one condition on every tooth that waits with it. `waiting`: the conditions without a service. */
 export function choicesOf(picked: Picked, service: Service, current: readonly ChartFinding[], waiting: readonly ChartFinding[], asked: readonly ChartFinding[]): Choice[] {
   const has = (list: readonly ChartFinding[], f: ChartFinding) => list.some((x) => x.id === f.id)
   if (byTooth(service)) {
     return current.filter((f) => picked.teeth.includes(f.toothCode)).sort((a, b) => byPlace(a, b) || Number(has(waiting, b)) - Number(has(waiting, a))).map((f) => ({ key: f.id, findings: [f] }))
   }
-  const here = current.filter((f) => (has(waiting, f) || has(asked, f)) && (picked.areas.length === 0 || picked.areas.some((area) => inArea(f.toothCode, area)))).sort(byPlace)
-  return [...new Set(here.map((f) => f.conditionName))].map((name) => ({ key: name, findings: here.filter((f) => f.conditionName === name) }))
+  return byName(current.filter((f) => (has(waiting, f) || has(asked, f)) && (picked.areas.length === 0 || picked.areas.some((area) => inArea(f.toothCode, area)))).sort(byPlace))
 }

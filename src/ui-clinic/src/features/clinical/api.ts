@@ -104,6 +104,10 @@ export interface ChartProcedureTooth {
   surfaces: string | null
   /** What the doctor chose it for, on this tooth; none when it is for none in particular. */
   addressesConditionIds: string[]
+  /** Those of them that are open now, while it is still to be done: finishing it, the doctor says which are over. */
+  treatsIds: string[]
+  /** Done, the tooth is gone, and everything on it with it. */
+  takesTooth: boolean
   role: string | null
   service: string
   procedureStatus: string
@@ -212,7 +216,7 @@ export const clinicalApi = {
   trail: (personId: string) => apiFetch<ClinicalTrail>(`/api/clinic/patients/${enc(personId)}/clinical-trail`),
   completeSession: (
     sessionId: string,
-    body: { progressNote: string | null; nextStepNote: string | null; dictatedBy: string | null },
+    body: { progressNote: string | null; nextStepNote: string | null; dictatedBy: string | null; treated: string[] },
   ) =>
     apiFetch<{ id: string; sessionNumber: number; procedureStatus: string; completedSessions: number; plannedSessions: number }>(
       `/api/clinic/sessions/${enc(sessionId)}/complete`,

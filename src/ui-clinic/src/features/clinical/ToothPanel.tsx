@@ -43,7 +43,7 @@ export function ToothPanel({ at, chart, rows, busy, onChange, onDrop, onEdit, in
           const { now, was, line } = r
           return (
             <li key={now.id} data-testid={line === undefined ? 'recorded-line' : 'exam-line'} className={line === undefined ? undefined : 'k-unsaved'}>
-              <div className="k-row"><b>{words.state(now)}</b>{line !== undefined ? <span className="k-flag">{line.replacesId === null ? t('isNew') : t('isChanged')}</span> : isTreated(chart, was) && <span className="k-flag">{t('resolved')}</span>}</div>
+              <div className="k-row"><b>{words.state(now)}</b>{line !== undefined ? <span className="k-flag">{line.replacesId === null ? t('isNew') : t('isChanged')}</span> : isTreated(was) && <span className="k-flag">{t('resolved')}</span>}</div>
               {line !== undefined ? (
                 <div className="k-row">
                   <Input size="small" maxLength={1000} placeholder={t('note')} aria-label={label(t('note'))} value={now.note ?? ''} disabled={busy} onChange={(e) => onChange(r, { note: e.target.value === '' ? null : e.target.value })} />
@@ -53,7 +53,7 @@ export function ToothPanel({ at, chart, rows, busy, onChange, onDrop, onEdit, in
               ) : (
                 <div className="k-row">
                   {now.note !== null && <span className="k-sub">{now.note}</span>}
-                  {!isTreated(chart, was) && <button type="button" className="k-link k-sub" disabled={busy} onClick={() => onEdit(was)}>{t('edit')}</button>}
+                  {!isTreated(was) && <button type="button" className="k-link k-sub" disabled={busy} onClick={() => onEdit(was)}>{t('edit')}</button>}
                   <button type="button" className="k-link k-sub" disabled={busy} onClick={() => forms.mistake(was)}>{t('mistake')}</button>
                 </div>
               )}

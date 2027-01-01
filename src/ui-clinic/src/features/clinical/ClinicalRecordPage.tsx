@@ -41,6 +41,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useActingUser } from '../../shared/api/actingUser'
 import type { ApiError } from '../../shared/api/client'
 import { applyFieldError, errorText, type FieldFor } from '../../shared/forms/fieldErrors'
+import { list } from '../../shared/desk/entry'
 import { typedSearch } from '../../shared/desk/format'
 import { useLanguage } from '../../shared/i18n/language'
 import { useT, type Translate, type Worded } from '../../shared/i18n/messages'
@@ -55,9 +56,11 @@ import {
 } from './api'
 import { MaterialsModal, type ForProcedure } from '../inventory/MaterialsModal'
 import { inventoryMessages } from '../inventory/messages'
+import { OverTicks } from './ConditionTicks'
 import { CorrectSessionModal, type Correcting } from './CorrectSessionModal'
 import { EnteredBy } from './EnteredBy'
 import { clinicalMessages } from './messages'
+import { endingsOf, overAtFirst } from './teeth'
 import { TrailDrawer } from './TrailDrawer'
 import { trailMessages } from './trailMessages'
 import { ChartLegend, ToothChart } from './ToothChart'
@@ -113,6 +116,8 @@ interface CompleteValues {
   progressNote?: string
   nextStepNote?: string
   dictatedBy?: string
+  /** The conditions that are over, when it is the last session. */
+  treated?: string
 }
 
 /**
@@ -296,6 +301,7 @@ export function ClinicalRecordPage() {
         progressNote: blank(values.progressNote),
         nextStepNote: blank(values.nextStepNote),
         dictatedBy: values.dictatedBy ?? null,
+        treated: list(values.treated),
       })
     },
     onSuccess: async (done) => {
@@ -312,6 +318,8 @@ export function ClinicalRecordPage() {
   })
 
   const data: PatientChart | undefined = chart.data
+  const isLast = completing !== undefined && completing.procedure.sessions.filter((s) => s.status === 'Completed').length + 1 >= completing.procedure.plannedSessions
+  const endings = data !== undefined && isLast ? endingsOf(data, [completing.procedure.id]) : []
   const teeth = options.data?.teeth ?? []
   // Each language leads with its own tooth name; the other one stays beside it on the tooth card.
   const toothName = (tooth: { name: string; nameVi: string }) => (language === 'vi' ? tooth.nameVi : tooth.name)
@@ -765,16 +773,13 @@ export function ClinicalRecordPage() {
         destroyOnHidden
       >
         <Paragraph type="secondary">
-          {completing !== undefined &&
-          completing.procedure.sessions.filter((s) => s.status === 'Completed').length + 1 >= completing.procedure.plannedSessions
-            ? t('complete.last')
-            : t('complete.notLast')}
+          {isLast ? t('complete.last') : t('complete.notLast')}
         </Paragraph>
         <Form<CompleteValues>
           form={completeForm}
           layout="vertical"
           // Someone other than a doctor is typing the doctor's words: say whose.
-          initialValues={{ dictatedBy: completing?.session.performedBy }}
+          initialValues={{ dictatedBy: completing?.session.performedBy, treated: overAtFirst(endings) }}
           onFinish={(values) => completeSession.mutate(values)}
         >
           <Descriptions size="small" column={2} style={{ marginBottom: 12 }}>
@@ -788,6 +793,7 @@ export function ClinicalRecordPage() {
               options={doctors.map((d) => ({ value: d.id, label: d.fullName }))}
             />
           </Form.Item>
+          {endings.length > 0 && <Form.Item name="treated"><OverTicks endings={endings} /></Form.Item>}
           <Form.Item label={t('complete.progress')} name="progressNote">
             <Input.TextArea rows={2} aria-label={t('complete.progress')} />
           </Form.Item>

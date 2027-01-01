@@ -202,7 +202,7 @@ function List({ personId, chart, plan, withMistakes, instead, tools: extra, at, 
     >
       {instead ?? (
         <>
-          {panel?.kind === 'doneAll' && ready.length > 0 && <DoneForm works={ready} shortOf={shortOf} noteOf={noteOf} notes={notes} onNote={tools.onNote} onClose={() => setPanel(null)} />}
+          {panel?.kind === 'doneAll' && ready.length > 0 && <DoneForm works={ready} chart={chart} shortOf={shortOf} noteOf={noteOf} notes={notes} onNote={tools.onNote} onClose={() => setPanel(null)} />}
           {rows.length === 0 ? <Empty>{t('none')}</Empty> : <ul className="k-treat">{rows.map((r) => <Row key={r.key} row={r} tools={tools} />)}</ul>}
           <div className="k-addhere">
             {finding === FOOT ? finder() : <Button icon={<span aria-hidden="true">+</span>} onClick={() => tools.find(FOOT)}>{t('withoutTooth')}</Button>}

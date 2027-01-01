@@ -7,7 +7,7 @@
 import { useNavigate } from 'react-router-dom'
 
 import { read, send, usePeople, type PlanItem, type PlanPageData, type Removal } from '../../shared/desk/api'
-import { useAsk, type Field, type Values } from '../../shared/desk/entry'
+import { list, useAsk, type Field, type Values } from '../../shared/desk/entry'
 import { fullDate, money, todayHere } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { useItemWords } from '../../shared/desk/useItemWords'
@@ -15,7 +15,8 @@ import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
 import { useSeesMoney } from '../../shared/role/viewRole'
 import type { ChartFinding, PatientChart } from '../clinical/api'
-import { waitsAgain } from '../clinical/teeth'
+import { OverTicks } from '../clinical/ConditionTicks'
+import { endingsOf, overAtFirst, waitsAgain } from '../clinical/teeth'
 import { LabWorkLeft } from '../lab/WhereAtLab'
 import { useBooking } from '../scheduling/useBooking'
 import { planMessages } from './messages'
@@ -36,7 +37,7 @@ export function usePlanForms() {
     [nameOf(i.service, i.serviceVi), i.material, ...where(beside && i.toothScope !== 'Bridge' ? { ...i, teeth: [] } : i)].filter(Boolean).join(', ')
   const userOf = (staffId: Values[string]) => people.find((p) => p.staffId === staffId)?.userId
   /** Work at the chair is entered for whoever did it. */
-  const treated = (v: Values): Values => ({ ...v, doneBy: userOf(v['performedBy']) })
+  const byPerformer = (v: Values): Values => ({ ...v, doneBy: userOf(v['performedBy']) })
   const note: Field = { kind: 'area', name: 'note', label: d('dialog.note'), optional: true }
   const reason = (label = d('dialog.reason')): Field => ({ kind: 'area', name: 'reason', label })
   /** Asked for once per plan, when a special service is added; an older item without one is asked at its next step. */
@@ -143,17 +144,20 @@ export function usePlanForms() {
       title: t('unbook'), ok: t('unbook'), done: t('unbookDone'), intro: itemName(i), fields: [reason(), { kind: 'who', role: 'Receptionist', name: 'doneBy' }], submit: (v) => decide(i, 'Accepted', v),
     }),
     startWork: (p: PlanPageData, i: PlanItem) => ask({
-      title: t('startWork'), ok: t('startWorkOk'), done: t('startWorkDone'), intro: itemName(i), fields: [justify(p, i.isSpecial), performer(i.nextVisit?.doctorId ?? p.doctorId), helper()], submit: (v) => send(`/procedures/${i.id}/sessions`, treated(v)),
+      title: t('startWork'), ok: t('startWorkOk'), done: t('startWorkDone'), intro: itemName(i), fields: [justify(p, i.isSpecial), performer(i.nextVisit?.doctorId ?? p.doctorId), helper()], submit: (v) => send(`/procedures/${i.id}/sessions`, byPerformer(v)),
     }),
-    session: (p: PlanPageData, i: PlanItem) => {
+    /** The last one also asks which conditions are over: `chart` is of the record in use, with the work of every plan. */
+    session: (p: PlanPageData, i: PlanItem, chart: PatientChart) => {
       const n = i.sessionsDone + 1
+      const endings = n >= i.plannedSessions ? endingsOf(chart, [i.id]) : []
       const price = !seesMoney || i.priceVnd === null || i.isFree || p.paymentMode === 'Upfront' ? null : Math.round(i.priceVnd / i.plannedSessions)
       ask({
         title: i.plannedSessions > 1 ? t('session', { n, total: i.plannedSessions }) : t('result'), ok: n >= i.plannedSessions ? t('sessionLast') : t('sessionSave'), done: t('sessionDone'),
         intro: price === null ? itemName(i) : `${itemName(i)}. ${t('quote', { amount: money(price) })}`,
-        fields: [justify(p, i.isSpecial && i.openSession === null), { kind: 'area', name: 'progressNote', label: t('whatDone') }, performer(i.openSession?.performedBy ?? p.doctorId), helper(i.openSession?.assistantId)],
+        fields: [justify(p, i.isSpecial && i.openSession === null), { kind: 'area', name: 'progressNote', label: t('whatDone') },
+          endings.length > 0 && { kind: 'own', name: 'treated', control: <OverTicks endings={endings} />, value: overAtFirst(endings) }, performer(i.openSession?.performedBy ?? p.doctorId), helper(i.openSession?.assistantId)],
         // Left empty, nobody helped, whoever the session was opened with.
-        submit: (v) => send(`/procedures/${i.id}/session-records`, { ...treated(v), assistantId: v['assistantId'] ?? null, sessionsDone: i.sessionsDone }),
+        submit: (v) => send(`/procedures/${i.id}/session-records`, { ...byPerformer(v), treated: list(v['treated']), assistantId: v['assistantId'] ?? null, sessionsDone: i.sessionsDone }),
       })
     },
   }

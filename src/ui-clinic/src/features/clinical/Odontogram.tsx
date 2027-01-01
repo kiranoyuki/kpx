@@ -41,7 +41,7 @@ export function Odontogram({ chart, planned, anyPlan = false, selected, milk, on
 
   const tooth = (code: string) => {
     const here = chart.findings.filter((f) => f.toothCode === code && isCurrent(f))
-    const marks = here.map((f) => ({ ...f, layer: drawnAs(chart, f) }))
+    const marks = here.map((f) => ({ ...f, layer: drawnAs(f) }))
     const mine = planned?.has(code) === true
     const on = many ? selected.includes(code) : code === selected
     const look = ['k-t', '3478'.includes(code.charAt(0)) && 'k-lower', toothLook(chart, code), mine && 'k-planned', on && 'k-on'].filter(Boolean).join(' ')

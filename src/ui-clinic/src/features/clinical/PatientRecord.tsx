@@ -38,7 +38,7 @@ import { ItemLine, SeenBy } from './RecordParts'
 import { recordMessages } from './recordMessages'
 import { inUseOf, namesWithNew, recordName, recordPath, startRecord, useChart, useWholeChart } from './records'
 import { SessionsDone } from './SessionsDone'
-import { byPlace, earlier, isCurrent, isMilk, isTreated, itemsFor, itemsOn, teethInPlans, unplanned } from './teeth'
+import { byPlace, earlier, isCurrent, isMilk, isTreated, itemsFor, itemsOn, lacks, teethInPlans, unplanned } from './teeth'
 import { useFindingWords } from './useFindingWords'
 import { useRecordForms } from './useRecordForms'
 
@@ -123,7 +123,7 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
   }
 
   const flag = (f: ChartFinding) => {
-    const says = f.status === 'EnteredInError' ? t('wrong') : isTreated(chart, f) ? t('resolved') : f.status === 'Monitoring' ? t('watching') : null
+    const says = f.status === 'EnteredInError' ? t('wrong') : isTreated(f) ? t('resolved') : f.status === 'Monitoring' ? t('watching') : null
     return says !== null && <span className="k-flag">{says}</span>
   }
 
@@ -223,9 +223,9 @@ function RecordBody({ personId, base, tooth, plan, onPatient = false, chart, who
                           {f.note !== null && <div className="k-sub">{f.note}</div>}
                         </td>
                         <td>
-                          {open.has(f.id) ? <div className="k-stack" style={{ gap: 6, justifyItems: 'start' }}><span className="k-flag k-red">{t('unplanned')}</span>{canWrite && <Button onClick={() => touch(() => add({ tooth: f.toothCode, findings: [f] }))}>{t('addToPlan')}</Button>}</div>
-                            : f.status === 'EnteredInError' ? null
-                            : items.length === 0 ? <span className="k-dim">{t('noItem')}</span>
+                          {open.has(f.id) && <div className="k-stack" style={{ gap: 6, justifyItems: 'start' }}><span className="k-flag k-red">{t(lacks(items))}</span>{canWrite && <Button onClick={() => touch(() => add({ tooth: f.toothCode, findings: [f] }))}>{t('addToPlan')}</Button>}</div>}
+                          {f.status === 'EnteredInError' ? null
+                            : items.length === 0 ? !open.has(f.id) && <span className="k-dim">{t('noItem')}</span>
                             : items.map((p) => <div key={p.id}><ItemLine item={p} name={forms.itemName(p)} chart={chart} planId={plan?.id} /></div>)}
                         </td>
                         <td className="k-sub"><div className="k-whos"><SeenBy finding={f} /></div></td>

@@ -20,7 +20,7 @@ import { useMoneyForms } from '../cashier/useMoneyForms'
 import type { PatientChart } from '../clinical/api'
 import { recordMessages } from '../clinical/recordMessages'
 import { recordPath, useChart, useWholeChart } from '../clinical/records'
-import { isCurrent, isTreated, unplanned } from '../clinical/teeth'
+import { isCurrent, itemsFor, lacks, unplanned } from '../clinical/teeth'
 import { useFindingWords } from '../clinical/useFindingWords'
 import { useLabOrders, type LabOrder } from '../lab/api'
 import { LabAtVisit } from '../lab/LabAtVisit'
@@ -152,7 +152,7 @@ function Overview({ patient: p, plans, chart }: { patient: Patient; plans: Plans
             <ul className="k-list">
               {found.map((f) => (
                 <li key={f.id} data-testid="finding">
-                  <div><Link to={`${record}/${f.toothCode}`}><b className="k-num">{f.toothCode}</b></Link> {words.state(f)} {chart.data !== undefined && isTreated(chart.data, f) ? <span className="k-flag">{r('resolved')}</span> : f.status === 'Monitoring' && <span className="k-flag">{r('watching')}</span>} {open.has(f.id) && <span className="k-flag k-red">{r('unplanned')}</span>}</div>
+                  <div><Link to={`${record}/${f.toothCode}`}><b className="k-num">{f.toothCode}</b></Link> {words.state(f)} {f.status === 'Monitoring' && <span className="k-flag">{r('watching')}</span>} {chart.data !== undefined && open.has(f.id) && <span className="k-flag k-red">{r(lacks(itemsFor(chart.data, f)))}</span>}</div>
                   <span className="k-sub">{f.note}</span>
                 </li>
               ))}

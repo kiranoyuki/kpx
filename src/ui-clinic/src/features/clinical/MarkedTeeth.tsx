@@ -17,7 +17,7 @@ import { ByCondition, ByTabs } from './ByCondition'
 import type { ExamRow } from './exam'
 import { ItemLine, SeenBy } from './RecordParts'
 import { recordMessages } from './recordMessages'
-import { byPlace, drawnAs, earlier, isCurrent, isTreated, itemsFor, itemsOn, toothLook, unplanned } from './teeth'
+import { byPlace, drawnAs, earlier, isCurrent, isTreated, itemsFor, itemsOn, lacks, toothLook, unplanned } from './teeth'
 import { Badge, ToothArt, ToothRing } from './ToothDrawing'
 import { useConditionTypes } from './useConditionTypes'
 import { useFindingWords } from './useFindingWords'
@@ -86,8 +86,9 @@ export function MarkedTeeth({ chart, drawn, rows, at, plan, saving, refused, who
     const items = services[i] ?? []
     const open = finding !== undefined && waiting.has(finding.id)
     const add = <Button size="small" onClick={() => onAdd(code, finding)}>{open ? t('addToPlan') : t('addItem')}</Button>
-    if (items.length === 0) return <div className="k-row" style={{ gap: '4px 8px' }}>{open ? <span className="k-flag k-red">{t('unplanned')}</span> : <span className="k-dim">{t('noItem')}</span>}{add}</div>
-    return <>{items.map((p) => service(p, code, services.slice(0, i).some((list) => list.includes(p))))}{code === at && add}</>
+    const flag = open && <span className="k-flag k-red">{t(lacks(items))}</span>
+    if (items.length === 0) return <div className="k-row" style={{ gap: '4px 8px' }}>{flag || <span className="k-dim">{t('noItem')}</span>}{add}</div>
+    return <>{flag}{items.map((p) => service(p, code, services.slice(0, i).some((list) => list.includes(p))))}{code === at && add}</>
   }
 
   /** What the line said before, each with when it was changed. */
@@ -98,7 +99,7 @@ export function MarkedTeeth({ chart, drawn, rows, at, plan, saving, refused, who
   const row = (r: ExamRow, i: number, code: string, services: ChartProcedure[][], picture: ReactNode) => {
     const { now, was, line } = r
     const type = types.get(now.conditionType)
-    const treated = was !== undefined && line === undefined && isTreated(chart, was)
+    const treated = was !== undefined && line === undefined && isTreated(was)
     const why = line === undefined ? undefined : refused.get(line)
     const locked = treated || saving !== null
     const label = (what: string) => t('ofTooth', { what, code })
@@ -106,7 +107,7 @@ export function MarkedTeeth({ chart, drawn, rows, at, plan, saving, refused, who
       <tr key={now.id} data-testid={line === undefined ? 'recorded-line' : 'exam-line'} className={line === undefined ? undefined : 'k-unsaved'}>
         {i === 0 && picture}
         <td>
-          <div className="k-what">{type !== undefined && <Badge type={type} layer={drawnAs(drawn, now)}>{now.decayLevel === null ? type.badge : `S${String(now.decayLevel)}`}</Badge>}<b>{words.state({ ...now, grade: null })}</b></div>
+          <div className="k-what">{type !== undefined && <Badge type={type} layer={drawnAs(now)}>{now.decayLevel === null ? type.badge : `S${String(now.decayLevel)}`}</Badge>}<b>{words.state({ ...now, grade: null })}</b></div>
           {line !== undefined ? <span className="k-flag">{line.replacesId === null ? t('isNew') : t('isChanged')}</span> : (
             <>
               {treated && <span className="k-flag">{t('resolved')}</span>}
@@ -154,7 +155,7 @@ export function MarkedTeeth({ chart, drawn, rows, at, plan, saving, refused, who
             {teeth.map((code) => {
               const here = rows.filter((r) => r.now.toothCode === code).sort((a, b) => a.now.conditionName.localeCompare(b.now.conditionName, 'vi'))
               const services = servicesOf(code, here)
-              const marks = drawn.findings.filter((f) => f.toothCode === code && isCurrent(f)).map((f) => ({ ...f, layer: drawnAs(drawn, f) }))
+              const marks = drawn.findings.filter((f) => f.toothCode === code && isCurrent(f)).map((f) => ({ ...f, layer: drawnAs(f) }))
               const picture = (
                 <td rowSpan={Math.max(1, here.length)} className="k-pic">
                   <button type="button" className={`k-mini ${toothLook(drawn, code)}`} aria-pressed={code === at} aria-label={t('tooth', { code })} onClick={() => pick(code)}>

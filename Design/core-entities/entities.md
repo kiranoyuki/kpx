@@ -666,7 +666,7 @@ Pathology and restorations sit in one list deliberately: a dentist charting a mo
 **Invariants**
 - `surfaces` must be a subset of that tooth's `validSurfaces` — an `O` on an incisor is nonsense and should be rejected.
 - A condition whose type is not `bySurface` carries `surfaces = null`. Entries from before 2026-12-26 may still name surfaces.
-- `status = Resolved` requires `resolvedAt`. Resolution is confirmed by the clinician, and normally follows the last procedure addressing it reaching Completed.
+- `status = Resolved` requires `resolvedAt`. Resolution is the clinician's word, given when a procedure addressing it is completed.
 - **Rows are append-only.** A finding recorded in error is marked `EnteredInError`, never deleted or edited — a clinical record has to show what was believed at the time, and by whom.
 
 > **A finding links to treatment through `ProcedureToothCondition`, not a field here.** That inversion is what allows *one finding to need several procedures* — deep caries on 46 requiring a root canal and then a crown is two procedures, each with a `ProcedureTooth` row on 46 pointing at the same finding. It also allows one procedure to be for many findings: a full-mouth scaling has a `ProcedureTooth` row per tooth, each for that tooth's calculus, and one crown can be for the crack and the wear of the same tooth. Only the doctor says which (`decisions.md`, 2027-01-01).
@@ -690,7 +690,7 @@ A proposal is a *drawing*, not a fact. The chart shows three layers, and only on
 
 For a single-session procedure — most of them — the final session *is* the session, so "completed session updates the record" holds exactly. For a multi-session crown, the `Crown` condition appears when it is cemented, not when the tooth is prepared.
 
-The same final session marks the findings the work treated as `Resolved`: the one each `ProcedureTooth` addresses, or the open problems on the tooth when it names none. A finding that other unfinished work also addresses waits for that work.
+At the same final session the doctor says which of the findings the work was for are over, and those become `Resolved`. The others stay open: a film shows the caries and does not end it. A finding that other unfinished work also addresses is not taken for over unless the doctor says so. Pulling a tooth ends every finding on it.
 
 > **The dental exam needs no entity of its own.** An exam is already a `TreatmentProcedure` of a Consultation category: billable, dated, attributed to a doctor. `observedDuringProcedureId` groups the findings charted at it. One nullable FK does the work of a whole `DentalExamination` table, and the exam gets billed through the same path as every other piece of work.
 

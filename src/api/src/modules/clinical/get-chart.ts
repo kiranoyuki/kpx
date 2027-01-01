@@ -17,6 +17,7 @@ import { vietnameseName } from '../services/domain/names.js'
 import { clinicDateOf, instantOfStored } from '../../shared/time.js'
 import {
   clinicalRecordsOf,
+  findingOnRecord,
   findingsOf,
   listClinicalStaff,
   listConditionTypes,
@@ -32,7 +33,7 @@ import {
   type FindingRow,
 } from './clinical.repository.js'
 import { lastEntryByRecord, trailEntries, type LastEntry } from './get-clinical-trail.js'
-import { CHARTABLE_STATUSES, type Layer } from './domain/conditions.js'
+import { CHARTABLE_STATUSES, isCurrentFinding, type Layer } from './domain/conditions.js'
 import { timeAway, type TimeAway } from './domain/time-away.js'
 import { isOpenProcedure, toothLinkRefusal, toothUnlinkRefusal } from './domain/tooth-links.js'
 
@@ -80,6 +81,10 @@ export interface ChartProcedureTooth {
   surfaces: string | null
   /** The findings the doctor chose it for; none when it is for none in particular. */
   addressesConditionIds: string[]
+  /** Still to be done: the findings it was chosen for, as they are on the record in use. Finishing it, the doctor says which are over. */
+  treatsIds: string[]
+  /** Done, the tooth is gone, and everything on it with it. */
+  takesTooth: boolean
   role: string | null
   service: string
   procedureStatus: string
@@ -158,6 +163,10 @@ export function getPatientChart(tx: Transactor, personId: string, recordId?: str
     const drawnBy = new Set(findings.map((f) => f.observed_during_procedure_id))
 
     const procedures = proceduresOfPatient(t, patient.id)
+    const ahead = new Set(procedures.filter((p) => toothLinkRefusal(p.status, p.plan_status) === null).map((p) => p.id))
+    const takesTooth = new Set(procedures.filter((p) => p.leaves_layer === 'Gone').map((p) => p.id))
+    const inUse = records[0]
+    const open = new Set((inUse === undefined ? [] : inUse === record ? findings : findingsOf(t, inUse.id)).filter((f) => isCurrentFinding(f.status) && f.layer !== 'Fixed').map((f) => f.id))
     const sessions = sessionsFor(
       t,
       procedures.map((p) => p.id),
@@ -198,6 +207,8 @@ export function getPatientChart(tx: Transactor, personId: string, recordId?: str
         toothCode: row.tooth_code,
         surfaces: row.surfaces,
         addressesConditionIds: row.condition_ids,
+        treatsIds: inUse !== undefined && ahead.has(row.procedure_id) ? [...new Set(row.condition_ids.map((id) => findingOnRecord(t, inUse.id, id)))].filter((id) => open.has(id)) : [],
+        takesTooth: takesTooth.has(row.procedure_id),
         role: row.role,
         service: row.service,
         procedureStatus: row.procedure_status,

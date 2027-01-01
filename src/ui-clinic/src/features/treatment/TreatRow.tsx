@@ -9,7 +9,7 @@ import { deskMessages } from '../../shared/desk/messages'
 import { useT } from '../../shared/i18n/messages'
 import type { ChartFinding, PatientChart } from '../clinical/api'
 import { recordMessages } from '../clinical/recordMessages'
-import { isCurrent, isTreated } from '../clinical/teeth'
+import { isCurrent, isTreated, lacks } from '../clinical/teeth'
 import { useFindingWords } from '../clinical/useFindingWords'
 import type { LabOrder } from '../lab/api'
 import { useLabForms } from '../lab/useLabForms'
@@ -56,9 +56,9 @@ export function Row({ row, tools }: { row: TreatRow; tools: RowTools }) {
   const t = useT(treatMessages)
   const r = useT(recordMessages)
   const words = useFindingWords()
-  const { chart, busy } = tools
+  const { busy } = tools
   const [only] = row.teeth
-  const flag = (f: ChartFinding) => (f.status === 'EnteredInError' ? r('wrong') : isTreated(chart, f) ? r('resolved') : f.status === 'Monitoring' ? r('watching') : null)
+  const flag = (f: ChartFinding) => (f.status === 'EnteredInError' ? r('wrong') : isTreated(f) ? r('resolved') : f.status === 'Monitoring' ? r('watching') : null)
   const here = row.findings.some(isCurrent)
   const open = row.works.some(isOpenWork)
   /** Several teeth with one service: each condition once, not once for each tooth. */
@@ -75,7 +75,7 @@ export function Row({ row, tools }: { row: TreatRow; tools: RowTools }) {
         {only === undefined ? <span className="k-dim">{t('mouth')}</span> : row.teeth.length === 1 ? <button type="button" className="k-link" onClick={() => tools.onTooth(only)}><b>{only}</b></button>
           : <><b>{t('manyTeeth', { n: row.teeth.length })}</b><div className="k-sub">{row.teeth.join(', ')}</div></>}
       </div>
-      <div>{said}{row.waits && <span className="k-flag k-red">{r('unplanned')}</span>}</div>
+      <div>{said}{row.waits && <span className="k-flag k-red">{r(lacks(row.works))}</span>}</div>
       <div className="k-works">
         {row.works.map((w) => <OneWork key={w.item.id} row={row} work={w} tools={tools} />)}
         {tools.finding === row.key ? tools.finder(row) : here && !open && <Button icon={<span aria-hidden="true">+</span>} disabled={busy !== null} onClick={() => tools.find(row.key)}>{t('addOne')}</Button>}
@@ -118,7 +118,7 @@ function OneWork({ row, work, tools }: { row: TreatRow; work: Work; tools: RowTo
     { key: 'delete', label: p('delete'), danger: true, onClick: () => void tools.askDelete(work) },
   ].filter((x) => x !== false)
 
-  const finish = () => (tools.lacksReason(work) && item.openSession === null ? forms.session(plan, item) : setPanel({ kind: 'done', for: item.id }))
+  const finish = () => (tools.lacksReason(work) && item.openSession === null ? forms.session(plan, item, chart) : setPanel({ kind: 'done', for: item.id }))
   return (
     <div className="k-onework" data-testid="work">
       <ItemFacts item={item} orders={tools.orders} beside={sameTeeth} more={<>{paid !== undefined && <span className={paid === 'Owed' ? 'k-bad' : undefined}>{m(paid === 'Owed' ? 'rowOwed' : 'rowPaid')}</span>}{tools.severalPlans && <Link to={`/plans/${plan.id}`}>{plan.title}</Link>}</>}>
@@ -132,7 +132,7 @@ function OneWork({ row, work, tools }: { row: TreatRow; work: Work; tools: RowTo
           <Dropdown trigger={['click']} placement="bottomRight" autoFocus menu={{ items: others }}><Button className="k-dots3" disabled={busy !== null} aria-label={t('more', { what: name })}>⋯</Button></Dropdown>
         </div>
       ) : item.status === 'Declined' && isLive(plan) && <Button onClick={() => forms.repropose(plan, item)}>{p('repropose')}</Button>}
-      {on === 'done' && isOpenWork(work) && <DoneForm works={[work]} shortOf={tools.shortOf} noteOf={tools.noteOf} notes={tools.notes} onNote={tools.onNote} onClose={() => setPanel(null)} />}
+      {on === 'done' && isOpenWork(work) && <DoneForm works={[work]} chart={chart} shortOf={tools.shortOf} noteOf={tools.noteOf} notes={tools.notes} onNote={tools.onNote} onClose={() => setPanel(null)} />}
       {on === 'delete' && (
         <div className="k-doneform" role="group" aria-label={t('whyDelete', { what: name })} onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null) }}>
           <b>{t('whyDelete', { what: name })}</b>

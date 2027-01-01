@@ -13,6 +13,9 @@
  * another number by now, the same work was saved on another screen, or by this
  * one with its answer lost, and it is not written down twice.
  *
+ * When it finishes the service, `treated` says which of the findings it was for
+ * are over (`chart-finished-work.ts`).
+ *
  * | Code                       | Field          | Status |
  * |----------------------------|----------------|--------|
  * | `SESSION_ALREADY_RECORDED` | `sessionsDone` | 409    |
@@ -28,7 +31,7 @@ import { completeSessionWithin, type CompletedSession } from './complete-session
 import { startSessionWithin } from './start-session.js'
 
 export interface RecordSessionDeps {
-  input: { procedureId: string; performedBy: string | null; assistantId: string | null | undefined; progressNote: string | null; nextStepNote: string | null; clinicalJustification?: string | null; sessionsDone?: number | undefined }
+  input: { procedureId: string; performedBy: string | null; assistantId: string | null | undefined; progressNote: string | null; nextStepNote: string | null; clinicalJustification?: string | null; sessionsDone?: number | undefined; treated?: readonly string[] | undefined }
   tx: Transactor
   clock: Clock
   ids: Ids
@@ -55,7 +58,7 @@ export function recordSession({ input, tx, clock, ids, actingUserId, recordedBy 
       at, ids, actingUserId, recordedBy,
     }).id
     return completeSessionWithin(t, {
-      input: { sessionId, progressNote: input.progressNote, nextStepNote: input.nextStepNote, dictatedBy: null },
+      input: { sessionId, progressNote: input.progressNote, nextStepNote: input.nextStepNote, dictatedBy: null, treated: input.treated },
       at, ids, actingUserId,
     })
   })

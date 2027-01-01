@@ -157,10 +157,7 @@ export function latestVersionOf(tx: Tx, id: string): FindingHeadRow | undefined 
   return next === undefined ? getFinding(tx, id) : latestVersionOf(tx, next.id)
 }
 
-/**
- * This condition on this tooth, if it is on this record and still open. One that
- * finished work was already for is not: found again, it is a new problem.
- */
+/** This condition on this tooth, if it is on this record and still open: also after work on it that did not end it. */
 export function openFindingOf(tx: Tx, recordId: string, toothCode: string, conditionType: string, besides = ''): FindingHeadRow | undefined {
   return tx.get<FindingHeadRow>(
     tx.qb
@@ -171,19 +168,17 @@ export function openFindingOf(tx: Tx, recordId: string, toothCode: string, condi
       .where('c.tooth_code', '=', toothCode)
       .where('c.condition_type', '=', conditionType)
       .where('c.status', 'in', ['Active', 'Monitoring'])
-      .where((eb) => eb.not(eb.exists(
-        eb
-          .selectFrom('procedure_tooth_condition as pc')
-          .innerJoin('procedure_tooth as pt', 'pt.id', 'pc.procedure_tooth_id')
-          .innerJoin('treatment_procedure as pr', 'pr.id', 'pt.procedure_id')
-          .select('pt.id')
-          .whereRef('pc.condition_id', '=', 'c.id')
-          .where('pr.status', '=', 'Completed'),
-      )))
       .orderBy('c.observed_at', 'desc')
       .orderBy('c.id', 'desc')
       .limit(1),
   )
+}
+
+/** The finding work was planned for or, when that is on an older record, the same condition of its tooth on this one. */
+export function findingOnRecord(tx: Tx, recordId: string, findingId: string): string {
+  const planned = latestVersionOf(tx, findingId)
+  if (planned === undefined || planned.clinical_record_id === recordId) return findingId
+  return openFindingOf(tx, recordId, planned.tooth_code, planned.condition_type)?.id ?? findingId
 }
 
 export interface ProcedureContextRow {
@@ -707,6 +702,8 @@ export interface PatientProcedureRow {
   area: string | null
   quantity: number
   tooth_scope: string
+  /** What its result means for the tooth; null when it leaves nothing. */
+  leaves_layer: string | null
 }
 
 export function proceduresOfPatient(tx: Tx, patientId: string): PatientProcedureRow[] {
@@ -716,6 +713,7 @@ export function proceduresOfPatient(tx: Tx, patientId: string): PatientProcedure
       .innerJoin('treatment_plan as tp', 'tp.id', 'pr.treatment_plan_id')
       .innerJoin('service_category as sc', 'sc.id', 'pr.service_category_id')
       .leftJoin('material_option as mo', 'mo.id', 'pr.material_option_id')
+      .leftJoin('condition_type as rt', 'rt.code', 'sc.resulting_condition_type')
       .select([
         'pr.id as id',
         'tp.id as plan_id',
@@ -731,6 +729,7 @@ export function proceduresOfPatient(tx: Tx, patientId: string): PatientProcedure
         'pr.area as area',
         'pr.quantity as quantity',
         'sc.tooth_scope as tooth_scope',
+        'rt.layer as leaves_layer',
       ])
       .where('tp.patient_id', '=', patientId)
       .orderBy('tp.created_at', 'desc')
