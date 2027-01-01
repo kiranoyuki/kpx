@@ -433,6 +433,9 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.5 "In
 .k-seg .k-stamp { background: var(--paper); vertical-align: middle; margin-right: 5px; } .k-findrow .k-whoshow { max-width: 100%; overflow-x: auto; }
 @media (max-width: 1180px) { .k .k-stafftable th { white-space: normal; vertical-align: bottom; } .k .k-stafftable :is(th, td) { padding-inline: 8px; } .k .k-stafftable :is(th, td):first-child { padding-left: var(--x); } .k .k-stafftable :is(th, td):last-child { padding-right: var(--x); } }
 .k-week { display: grid; } .k-week > div { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 4px 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); } .k-week > div:first-child { border-top: 0; } .k-week > div > div { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; } .k-week .ant-picker { width: 88px; }
+/* A wage in the list is pressed to change it. The frame shows under the pointer; where none is set it is always there. */
+.k-wage { font: inherit; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ac-2); background: none; border: 1px solid transparent; border-radius: 6px; padding: 2px 8px; margin: -3px -9px -3px 0; cursor: pointer; } .k-wage:hover { border-color: var(--ac); background: var(--soft); } .k-wage small { font-size: 12.5px; color: var(--ink-2); }
+.k-wage.k-unset { border: 1px dashed var(--line-2); font-weight: 550; margin-right: 0; } .k-wage.k-unset:hover { border: 1px solid var(--ac); }
 /* Work at a labo: an order with its trips there and back. */
 .k-order { padding: 14px var(--x) var(--x); display: grid; gap: 10px; } .k-order + .k-order { border-top: 1px solid var(--line); }
 .k-order > div:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; align-items: flex-start; } .k-order > div:first-child > div:first-child { flex: 1 1 320px; min-width: 0; }
