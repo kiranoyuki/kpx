@@ -81,10 +81,47 @@ export const moveQuestion = (page: string, from: number, by: 1 | -1) => inPart(p
   return { ...p, questions }
 })
 
+/** A new question, or one that was changed, goes into the part chosen for it: where it was, or at the end of another. */
+export const saveQuestion = (q: Question, to: string) => (pages: PagePart[]): PagePart[] => pages.map((p) => {
+  const was = p.questions.some((x) => x.key === q.key)
+  if (p.key === to) return { ...p, questions: was ? p.questions.map((x) => (x.key === q.key ? q : x)) : [...p.questions, { ...q, moved: true }] }
+  return was ? { ...p, questions: p.questions.filter((x) => x.key !== q.key) } : p
+})
+
 export const addPart = (part: Part, title: string, key: string) => (pages: PagePart[]): PagePart[] => [...pages, { key, part, title, was: null, questions: [] }]
 export const renamePart = (key: string, title: string) => inPart(key, (p) => ({ ...p, title }))
 export const cutPart = (key: string) => (pages: PagePart[]): PagePart[] => pages.flatMap((p) => (p.key !== key ? [p] : p.was === null ? [] : [{ ...p, cut: true as const }]))
 export const keepPart = (key: string) => inPart(key, (p) => ({ ...p, cut: undefined }))
+
+// ---- One question, as a patient will get it ------------------------------------
+
+const YES_NO = [{ value: 'Yes', label: 'Có' }, { value: 'No', label: 'Không' }]
+const IN_PERSON = { value: 'InPerson', label: 'Nói riêng với bác sĩ' }
+
+/**
+ * What is typed, with the answers and the lines that come with it. The API makes
+ * the same of it once it is applied (`domain/design.ts`), from the question as it
+ * `was` in the list.
+ */
+export function completed(d: DraftQuestion, was: OpenQuestion | undefined): OpenQuestion {
+  const items = d.kind === 'List' ? d.items : []
+  const asks = d.kind !== 'Written'
+  const same = was?.kind === d.kind
+  const before = was !== undefined && (same || was.kind === 'YesNo' || was.kind === 'List') ? was : { choices: YES_NO, opensOn: 'Yes' }
+  return {
+    ...d, items, number: was?.number ?? '', record: d.isPrivate || !asks || d.kind === 'Choice' ? null : d.record,
+    choices: !asks ? [] : [...before.choices.filter((c) => c.value !== IN_PERSON.value), ...(d.isPrivate ? [IN_PERSON] : [])],
+    opensOn: !asks ? null : (before.opensOn ?? (d.kind === 'List' ? 'Yes' : null)),
+    hint: same && JSON.stringify(was.items) === JSON.stringify(items) ? was.hint : items.length === 0 ? null : `${items.map((i) => i.label).join(', ')}.`,
+    detail: was !== undefined && (same || was.detail !== null) ? was.detail : 'Mô tả',
+  }
+}
+
+/** The first words of a question, for one without a short name. */
+export function firstWords(text: string): string {
+  const [all, most] = [text.trim(), 45]
+  return all.length <= most ? all : `${all.slice(0, most + 1).replace(/\s+\S*$/, '')}…`
+}
 
 // ---- Reading it ---------------------------------------------------------------
 
