@@ -12,10 +12,12 @@ import { Empty, PageHead, Waiting } from '../../shared/desk/parts'
 import { refusalText } from '../../shared/forms/fieldErrors'
 import { useT } from '../../shared/i18n/messages'
 import { questionMessages } from './messages'
+import { PhoneForm } from './Phone'
 import {
-  addPart, countOf, cutPart, cutQuestion, forgetChanges, keepPart, keepQuestion, livePages, markOf, moveQuestion, numbersOf, PARTS, renamePart, sent, useDesign, useQuestions,
+  addPart, countOf, cutPart, cutQuestion, forgetChanges, keepPart, keepQuestion, livePages, markOf, moveQuestion, numbersOf, PARTS, renamePart, saveQuestion, sent, useDesign, useQuestions,
   type PagePart, type Part, type Question, type QuestionList,
 } from './questions'
+import { QuestionWindow } from './QuestionWindow'
 
 export function QuestionsPage() {
   const t = useT(questionMessages)
@@ -34,6 +36,9 @@ function Designer({ list }: { list: QuestionList }) {
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [asked, setAsked] = useState<{ go: () => void } | null>(null)
+  /** The question in the window; `null` in it is a new one. */
+  const [open, setOpen] = useState<{ question: Question | null } | null>(null)
+  const [trying, setTrying] = useState(false)
   const n = countOf(design, list)
   useLeaveGuard(n > 0, (go) => setAsked({ go }))
 
@@ -93,7 +98,7 @@ function Designer({ list }: { list: QuestionList }) {
 
   return (
     <>
-      <PageHead title={t('title')} sub={t('sub')} />
+      <PageHead title={t('title')} sub={t('sub')}><Button disabled={live.every((p) => p.questions.length === 0)} onClick={() => setTrying(true)}>{t('try')}</Button></PageHead>
       <div className="k-pricegrid">
         <div className="k-svcgroups" role="group" aria-label={t('parts')}>
           {PARTS.map((part) => (
@@ -123,11 +128,12 @@ function Designer({ list }: { list: QuestionList }) {
                 {page.questions.map((q, i) => (
                   <Row
                     key={q.key} question={q} number={numbers.get(q.key) ?? ''} mark={markOf(q, list)} fixed={page.cut === true} first={i === 0} last={i === page.questions.length - 1}
-                    onMove={(by) => { does(moveQuestion(page.key, i, by)); focusAfterMove(q.key, by) }} onCut={() => cut(q)} onKeep={() => does(keepQuestion(q.key))}
+                    onMove={(by) => { does(moveQuestion(page.key, i, by)); focusAfterMove(q.key, by) }} onEdit={() => setOpen({ question: q })} onCut={() => cut(q)} onKeep={() => does(keepQuestion(q.key))}
                   />
                 ))}
               </ul>
             )}
+            {page.cut !== true && <div className="k-askadd"><Button onClick={() => setOpen({ question: null })}>+ {t('addQuestion')}</Button></div>}
           </section>
         )}
       </div>
@@ -138,6 +144,17 @@ function Designer({ list }: { list: QuestionList }) {
           <Button onClick={() => modal.confirm({ title: t('dropTitle', { n }), content: t('dropWhy'), okText: t('drop'), cancelText: t('dropNo'), onOk: drop })}>{t('drop')}</Button>
           <Button type="primary" loading={saving} onClick={() => void apply()}>{t('apply')}</Button>
         </div>
+      )}
+      {open !== null && page !== undefined && (
+        <QuestionWindow
+          question={open.question} was={list.pages.flatMap((p) => p.questions).find((q) => q.id !== null && q.id === open.question?.id)} number={numbers.get(open.question?.key ?? '') ?? ''} page={page} pages={design.pages}
+          onClose={() => setOpen(null)} onSave={(q, to) => { does(saveQuestion(q, to.key)); look(to); setOpen(null) }}
+        />
+      )}
+      {trying && (
+        <Modal open className="k-dialog" width={430} title={t('tryTitle')} footer={null} onCancel={() => setTrying(false)}>
+          <p className="k-sub">{t('tryWhy')}</p><PhoneForm pages={live} from={page?.key} name={t('tryTitle')} onClose={() => setTrying(false)} />
+        </Modal>
       )}
       {asked !== null && (
         <Modal
@@ -164,9 +181,9 @@ function focusAfterMove(key: string, by: 1 | -1): void {
   })
 }
 
-function Row({ question: q, number, mark, fixed, first, last, onMove, onCut, onKeep }: {
+function Row({ question: q, number, mark, fixed, first, last, onMove, onEdit, onCut, onKeep }: {
   question: Question; number: string; mark: ReturnType<typeof markOf>; /** Its part is going: nothing to do to it. */ fixed: boolean; first: boolean; last: boolean
-  onMove: (by: 1 | -1) => void; onCut: () => void; onKeep: () => void
+  onMove: (by: 1 | -1) => void; onEdit: () => void; onCut: () => void; onKeep: () => void
 }) {
   const t = useT(questionMessages)
   const kind = q.kind === 'Choice' || q.kind === 'Written' ? t(`kind.${q.kind}`) : q.choices.map((c) => t.value('choice', c.value)).join(' / ')
@@ -190,6 +207,7 @@ function Row({ question: q, number, mark, fixed, first, last, onMove, onCut, onK
                 <button type="button" id={`up-${q.key}`} disabled={first} aria-label={`${t('up')}: ${q.short}`} onClick={() => onMove(-1)}><Icon name="up" /></button>
                 <button type="button" id={`down-${q.key}`} disabled={last} aria-label={`${t('down')}: ${q.short}`} onClick={() => onMove(1)}><Icon name="down" /></button>
               </span>
+              <button type="button" className="k-link" aria-label={`${t('edit')}: ${q.short}`} onClick={onEdit}>{t('edit')}</button>
               <button type="button" className="k-link k-bad" aria-label={`${t('cut')}: ${q.short}`} onClick={onCut}>{t('cut')}</button>
             </>
           )}
