@@ -67,6 +67,8 @@ export type SurveyAnswers = Record<string, SurveyAnswer>
 export interface SurveyForm {
   patient: { fullName: string; phone: string; dateOfBirth: string | null; doctor: string | null }
   today: string; pages: SurveyPage[]; answers: SurveyAnswers
+  /** The form they signed before: its day, and what of it this one started with. */
+  previous: { date: string; answers: SurveyAnswers } | null
 }
 export interface SignedSurvey { answers: SurveyAnswers; detailsNote: string | null; signer: 'Patient' | 'Guardian'; signerName: string | null; signature: string }
 

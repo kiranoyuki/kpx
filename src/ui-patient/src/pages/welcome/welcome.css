@@ -28,7 +28,7 @@ body:has(> #root > .w) { margin: 0; }
 .w-foot { position: fixed; inset: auto 0 0; background: #fff; border-top: 1px solid var(--line); padding: 12px max(20px, 50% - 400px); display: flex; gap: 12px; align-items: center; justify-content: space-between; } .w-foot p { flex: 1; text-align: right; color: var(--bad); font-size: 15px; font-weight: 600; line-height: 1.3; }
 
 .w-qs { margin-top: 18px; } .w-q { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px 6px; padding: 18px 0; border-top: 1px solid var(--line); }
-.w-n { color: var(--ink-2); font-variant-numeric: tabular-nums; } .w-q h3 { font-size: 17px; font-weight: 550; line-height: 1.45; } .w-q h3 small { display: block; font-size: 15px; font-weight: 400; color: var(--ink-2); }
+.w-n { color: var(--ink-2); font-variant-numeric: tabular-nums; } .w-q h3 { font-size: 17px; font-weight: 550; line-height: 1.45; } .w-q h3 small { display: block; font-size: 15px; font-weight: 400; color: var(--ink-2); } .w-q h3 .w-was { color: #7a4b00; }
 .w-q > :is(.w-ans, .w-more, .w-miss, .w-in) { grid-column: 2; } .w-ans, .w-ticks { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 8px; }
 .w-a { position: relative; display: inline-flex; cursor: pointer; } .w-a input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .w-a span { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; min-width: 84px; padding: 8px 16px; border: 1px solid var(--edge); border-radius: 8px; background: #fff; font-weight: 550; line-height: 1.25; text-align: center; }

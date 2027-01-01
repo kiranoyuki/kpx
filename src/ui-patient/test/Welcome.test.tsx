@@ -8,7 +8,7 @@ const YES_NO = [{ value: 'Yes', label: 'Có' }, { value: 'No', label: 'Không' }
 const q = (id: string, number: string, text: string, more: Partial<SurveyQuestion> = {}): SurveyQuestion =>
   ({ id, number, text, short: `${text} (ngắn)`, hint: null, choices: YES_NO, opensOn: 'Yes', options: [], detail: 'Mô tả', notice: ['Yes'], isPrivate: false, ...more })
 const FORM: SurveyForm = {
-  patient: { fullName: 'Trần Thị Mai', phone: '0912 000 333', dateOfBirth: '1988-03-14', doctor: null }, today: '2026-12-27', answers: {},
+  patient: { fullName: 'Trần Thị Mai', phone: '0912 000 333', dateOfBirth: '1988-03-14', doctor: null }, today: '2026-12-27', answers: {}, previous: null,
   pages: [
     { part: 'Medical', title: 'Thuốc và dị ứng', questions: [q('m1', '1', 'Dị ứng thuốc?', { options: [{ value: 'Penicillin', label: 'Penicillin' }] }), q('m2', '2', 'HIV?', { isPrivate: true })] },
     { part: 'Dental', title: 'Lần trước', questions: [q('d1', '1', 'Nghiến răng?'), q('d2', '2', 'Muốn thay đổi gì?', { choices: [], opensOn: null, notice: [] })] },
@@ -131,5 +131,80 @@ describe('the new patient\'s form', () => {
     press('Ký và gửi')
     await waitFor(() => expect(screen.getByRole('status')).not.toHaveTextContent(/^$/))
     expect(screen.getByRole('button', { name: 'Ký và gửi' })).toBeEnabled()
+  })
+})
+
+describe('the form filled in again', () => {
+  const no = { choice: 'No', options: [], detail: '' }
+  const LAST = { m1: { choice: 'Yes', options: ['Penicillin'], detail: '' }, d1: no, d2: { choice: null, options: [], detail: 'Răng trắng hơn' } }
+  const AGAIN: SurveyForm = { ...FORM, answers: LAST, previous: { date: '2026-06-15', answers: LAST } }
+  const signIt = () => { const pad = screen.getByRole('img', { name: 'Khung ký tên' }); fireEvent.pointerDown(pad); fireEvent.pointerUp(pad); press('Ký và gửi') }
+  const begin = async () => { open(); fireEvent.click(await screen.findByRole('button', { name: 'Xem lại' })); press('Đúng rồi, tiếp tục') }
+
+  it('welcomes them back, says where the answers come from, and goes through every page', async () => {
+    api([200, AGAIN])
+    open()
+    expect(await screen.findByRole('heading', { name: 'Chào bạn trở lại, Trần Thị Mai!' })).toBeInTheDocument()
+    expect(screen.getByText(/Bạn đã khai tiền sử ngày 15\/06\/2026/)).toBeInTheDocument()
+    expect(screen.getByText(/Các câu riêng tư không được điền sẵn/)).toBeInTheDocument()
+    press('Xem lại')
+    press('Đúng rồi, tiếp tục')
+    expect(screen.getByRole('heading', { name: 'Thuốc và dị ứng' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Penicillin')).toBeChecked()
+    press('Tiếp')
+    expect(screen.getByRole('status')).toHaveTextContent('Còn 1 câu chưa trả lời')
+  })
+
+  it('shows what they said last time only beside an answer that is different now', async () => {
+    api([200, AGAIN])
+    await begin()
+    expect(screen.queryByText(/Lần trước/)).toBeNull()
+    pick('Dị ứng thuốc?', 'Không')
+    expect(screen.getByText('Lần trước: Có: Penicillin')).toBeInTheDocument()
+    pick('HIV?', 'Không')
+    expect(screen.getAllByText(/Lần trước/)).toHaveLength(1)
+    pick('Dị ứng thuốc?', 'Có')
+    expect(screen.queryByText(/Lần trước/)).toBeNull()
+  })
+
+  it('ends with what they changed, and what they answered for the first time', async () => {
+    api([200, AGAIN])
+    await begin()
+    pick('Dị ứng thuốc?', 'Không')
+    pick('HIV?', 'Có')
+    press('Tiếp')
+    fireEvent.change(screen.getByRole('textbox', { name: /Muốn thay đổi gì/ }), { target: { value: '' } })
+    press('Tiếp')
+    expect(screen.getByRole('heading', { name: 'Những gì bạn đã đổi' })).toBeInTheDocument()
+    expect(screen.getByText('Dị ứng thuốc? (ngắn)').parentElement).toHaveTextContent('Có: Penicillin → Không')
+    expect(screen.getByText('Muốn thay đổi gì? (ngắn)').parentElement).toHaveTextContent('Răng trắng hơn → Để trống')
+    expect(screen.getByText('HIV? (ngắn)').parentElement).toHaveTextContent('HIV? (ngắn)Có')
+    expect(screen.queryByText('Nghiến răng? (ngắn)')).toBeNull()
+    signIt()
+    expect(await screen.findByRole('heading', { name: 'Cảm ơn bạn!' })).toBeInTheDocument()
+    expect(sent.at(-1)).toMatchObject(['sign', { answers: { m1: { choice: 'No' }, d1: no, d2: { detail: '' } } }])
+  })
+
+  it('says so when nothing was changed', async () => {
+    api([200, { ...AGAIN, pages: FORM.pages.map((p) => ({ ...p, questions: p.questions.filter((x) => !x.isPrivate) })) }])
+    open()
+    expect(await screen.findByRole('heading', { name: /Chào bạn trở lại/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Các câu riêng tư/)).toBeNull()
+    press('Xem lại')
+    press('Đúng rồi, tiếp tục')
+    press('Tiếp')
+    press('Tiếp')
+    expect(screen.getByText('Bạn không đổi câu nào.')).toBeInTheDocument()
+  })
+})
+
+describe('a list the clinic made itself', () => {
+  it('shows only the part it has, and no range for a page with one question', async () => {
+    api([200, { ...FORM, pages: [{ part: 'Dental', title: 'Răng', questions: [q('q2-1', '1', 'Nghiến răng?')] }] }])
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu' }))
+    expect(screen.queryByText('Tiền sử y khoa')).toBeNull()
+    press('Đúng rồi, tiếp tục')
+    expect(screen.getByText('Câu 1 trong 1 câu')).toBeInTheDocument()
   })
 })

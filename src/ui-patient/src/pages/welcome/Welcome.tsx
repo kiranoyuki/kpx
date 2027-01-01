@@ -4,15 +4,18 @@
  * time, then a look back and a signature. Answers are kept at every step, so a
  * phone that was closed carries on where it was. The step is in the address
  * (#3), so the phone's own Back goes one step back and not out of the form.
+ *
+ * Somebody who has signed one before gets last time's answers to look through,
+ * and sees at the end what they changed.
  */
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
-import { ApiError, publicApi, type SurveyAnswer, type SurveyAnswers, type SurveyForm } from '../../api'
+import { ApiError, publicApi, type SurveyAnswer, type SurveyAnswers, type SurveyForm, type SurveyQuestion } from '../../api'
 import { CLINIC } from '../../clinic'
 import { useLang, type Lang } from '../../i18n'
-import { EMPTY, isLeft, isNoted, progressOf, wordsOf } from './progress'
+import { EMPTY, isLeft, isNoted, progressOf, saidBefore, saidOf, wordsOf } from './progress'
 import { Question } from './Question'
 import { SignaturePad } from './SignaturePad'
 import './welcome.css'
@@ -69,7 +72,8 @@ function End({ title, lines = [], children }: { title: string; lines?: string[];
 
 function Form({ code, form, onEnd }: { code: string; form: SurveyForm; onEnd: (ending: Shown) => void }) {
   const say = useSay()
-  const { patient, pages } = form
+  const { patient, pages, previous } = form
+  const before = previous?.answers ?? {}
   const navigate = useNavigate()
   const { hash } = useLocation()
   const [answers, setAnswers] = useState<SurveyAnswers>(form.answers)
@@ -118,6 +122,8 @@ function Form({ code, form, onEnd }: { code: string; form: SurveyForm; onEnd: (e
   }
 
   const start = () => {
+    // Filled in already: they look through all of it, from their details on.
+    if (previous !== null) return go(1)
     const at = pages.findIndex((p) => p.questions.some((q) => isLeft(q, answers)))
     go(answered === 0 ? 1 : at === -1 ? last : at + 2)
   }
@@ -158,20 +164,28 @@ function Form({ code, form, onEnd }: { code: string; form: SurveyForm; onEnd: (e
       <main className="w w-hi">
         <header><b>{CLINIC.name}</b><Languages /></header>
         <div className="w-mid">
-          <div className="w-hello"><Tooth /><h1>{say.hello(patient.fullName)}</h1><p>{say.thanksForComing(CLINIC.name)}</p><p>{say.mostlyTaps}</p></div>
-          <ol><li>{say.details}</li><li>{say.Medical} <span>{say.count(numbers('Medical'))}</span></li><li>{say.Dental} <span>{say.count(numbers('Dental'))}</span></li><li>{say.review}</li></ol>
+          {previous === null ? <div className="w-hello"><Tooth /><h1>{say.hello(patient.fullName)}</h1><p>{say.thanksForComing(CLINIC.name)}</p><p>{say.mostlyTaps}</p></div>
+            : <div className="w-hello"><Tooth /><h1>{say.helloAgain(patient.fullName)}</h1><p>{say.filledIn(day(previous.date))}</p>{pages.some((p) => p.questions.some((q) => q.isPrivate)) && <p>{say.privateEmpty}</p>}</div>}
+          <ol><li>{say.details}</li>{(['Medical', 'Dental'] as const).filter((part) => numbers(part) > 0).map((part) => <li key={part}>{say[part]} <span>{say.count(numbers(part))}</span></li>)}<li>{say.review}</li></ol>
         </div>
-        <div className="w-start"><button type="button" className="w-btn" onClick={start}>{answered === 0 ? say.start : say.resume}</button><p>{answered === 0 ? say.help : say.answered(answered, total)}</p></div>
+        <div className="w-start"><button type="button" className="w-btn" onClick={start}>{previous !== null ? say.lookThrough : answered === 0 ? say.start : say.resume}</button><p>{previous !== null || answered === 0 ? say.help : say.answered(answered, total)}</p></div>
       </main>
     )
   }
 
-  const noted = pages.flatMap((p) => p.questions).filter((q) => isNoted(q, answers))
+  const all = pages.flatMap((p) => p.questions)
+  /** To look at before signing: what the doctor will notice, or, on a form filled in again, what is new. */
+  const toCheck: Array<{ q: SurveyQuestion; words: string }> = previous === null
+    ? all.filter((q) => isNoted(q, answers)).map((q) => ({ q, words: wordsOf(q, answers[q.id]) }))
+    : all.flatMap((q) => {
+      const [was, now] = [saidBefore(q, answers[q.id], before), saidOf(q, answers[q.id]) || say.leftEmpty]
+      return was !== null ? [{ q, words: `${was} → ${now}` }] : before[q.id] === undefined && isNoted(q, answers) ? [{ q, words: now }] : []
+    })
   return (
     <div className="w">
       <header className="w-top">
-        <div><b>{CLINIC.name}</b><span>{say.answered(answered, total)}</span></div>
-        <div className="w-bar" aria-hidden="true"><i style={{ width: `${String((answered / total) * 100)}%` }} /></div>
+        <div><b>{CLINIC.name}</b><span>{previous === null ? say.answered(answered, total) : page === undefined ? '' : say.pageOf(step - 1, pages.length)}</span></div>
+        <div className="w-bar" aria-hidden="true"><i style={{ width: `${String((previous === null ? answered / total : step / last) * 100)}%` }} /></div>
       </header>
       <main className="w-body">
         {step === 1 && (
@@ -193,15 +207,15 @@ function Form({ code, form, onEnd }: { code: string; form: SurveyForm; onEnd: (e
             <p className="w-part">{say[page.part]}</p>
             <h1 ref={heading} tabIndex={-1}>{page.title}</h1>
             <p className="w-dim">{say.range(plainNumber(page.questions[0]?.number), plainNumber(page.questions.at(-1)?.number), progressOf(pages.filter((p) => p.part === page.part), {}).total)}</p>
-            <div className="w-qs">{page.questions.map((q) => <Question key={q.id} question={q} answer={answers[q.id] ?? EMPTY} missed={missed && isLeft(q, answers)} onChange={(a) => change(q.id, a)} />)}</div>
+            <div className="w-qs">{page.questions.map((q) => <Question key={q.id} question={q} answer={answers[q.id] ?? EMPTY} last={saidBefore(q, answers[q.id], before)} missed={missed && isLeft(q, answers)} onChange={(a) => change(q.id, a)} />)}</div>
           </>
         )}
         {step === last && (
           <>
-            <h1 ref={heading} tabIndex={-1}>{say.checkFirst}</h1>
-            <p className="w-dim">{noted.length === 0 ? say.nothingToNote : say.checkLead}</p>
+            <h1 ref={heading} tabIndex={-1}>{previous === null ? say.checkFirst : say.changed}</h1>
+            {previous === null ? <p className="w-dim">{toCheck.length === 0 ? say.nothingToNote : say.checkLead}</p> : toCheck.length === 0 && <p className="w-dim">{say.nothingChanged}</p>}
             <ul className="w-sum">
-              {noted.map((q) => <li key={q.id}><div><b>{q.short}</b><div className="w-dim">{wordsOf(q, answers[q.id])}</div></div><button type="button" className="w-txt" aria-label={say.changeOf(q.short)} onClick={() => go(stepOf(q.id), q.id)}>{say.change}</button></li>)}
+              {toCheck.map(({ q, words }) => <li key={q.id}><div><b>{q.short}</b><div className="w-dim">{words}</div></div><button type="button" className="w-txt" aria-label={say.changeOf(q.short)} onClick={() => go(stepOf(q.id), q.id)}>{say.change}</button></li>)}
             </ul>
             <p className="w-oath">{say.oath}</p>
             <div className="w-row"><b id="signer">{say.signer}</b>
