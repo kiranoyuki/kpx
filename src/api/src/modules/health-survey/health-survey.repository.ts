@@ -4,7 +4,7 @@ import { sql, type Tx } from '@kpx/db'
 
 import type { Instant } from '../../shared/time.js'
 import type { Span } from '../desk/clinic-day.js'
-import type { Answers } from './domain/answers.js'
+import { saidFor, type Added, type Answers } from './domain/answers.js'
 import { PAPER } from './domain/english.js'
 import type { KeptPage, QuestionSet } from './domain/questions.js'
 
@@ -50,6 +50,7 @@ export interface SignedRow {
   id: string
   version: number
   answers: string
+  record_added: string | null
   details_note: string | null
   signer: string
   signer_name: string | null
@@ -62,15 +63,22 @@ export interface SignedRow {
 
 const signedForms = (tx: Tx) =>
   tx.qb.selectFrom('health_survey as s').innerJoin('patient_profile as pp', 'pp.id', 's.patient_id').leftJoin('app_user as r', 'r.id', 's.reviewed_by')
-    .select(['s.id as id', 's.questions_version as version', 's.answers as answers', 's.details_note as details_note', 's.signer as signer', 's.signer_name as signer_name', 's.signature as signature',
+    .select(['s.id as id', 's.questions_version as version', 's.answers as answers', 's.record_added as record_added', 's.details_note as details_note', 's.signer as signer', 's.signer_name as signer_name', 's.signature as signature',
       's.signed_at as signed_at', 's.language as language', 'r.full_name as reviewer', 's.reviewed_at as reviewed_at'])
     .where('s.signed_at', 'is not', null)
 
+const signedBy = (tx: Tx, personId: string) => signedForms(tx).where('pp.user_id', '=', personId).orderBy(sql`datetime(s.signed_at)`, 'desc').orderBy(sql`s.rowid`, 'desc')
+
 /** The form that counts: the last one they signed. */
-export const signedSurvey = (tx: Tx, personId: string): SignedRow | undefined =>
-  tx.get<SignedRow>(signedForms(tx).where('pp.user_id', '=', personId).orderBy(sql`datetime(s.signed_at)`, 'desc').orderBy(sql`s.rowid`, 'desc').limit(1))
+export const signedSurvey = (tx: Tx, personId: string): SignedRow | undefined => tx.get<SignedRow>(signedBy(tx, personId).limit(1))
+
+/** Every form they signed, the one that counts first. */
+export const signedSurveys = (tx: Tx, personId: string): SignedRow[] => tx.all<SignedRow>(signedBy(tx, personId))
 
 export const signedSurveyById = (tx: Tx, id: string): SignedRow | undefined => tx.get<SignedRow>(signedForms(tx).where('s.id', '=', id))
+
+/** What signing it put into the record; worked out again for one signed before that was kept. */
+export const addedBy = (tx: Tx, s: SignedRow): Added[] => (s.record_added === null ? saidFor(questionsOn(tx, s), answersOf(s)) : (JSON.parse(s.record_added) as Added[]))
 
 export function markReviewed(tx: Tx, id: string, by: string, at: Instant): void {
   tx.run(tx.qb.updateTable('health_survey').set({ reviewed_by: by, reviewed_at: at }).where('id', '=', id).where('reviewed_at', 'is', null))
@@ -85,9 +93,9 @@ export function wasHereBefore(tx: Tx, personId: string, today: Span): boolean {
   return tx.get(visit) !== undefined || tx.get(kept) !== undefined || tx.get(plan) !== undefined
 }
 
-export function insertSurvey(tx: Tx, s: { id: string; patientId: string; code: string; version: number; openedBy: string; openedAt: Instant; expiresAt: Instant }): void {
+export function insertSurvey(tx: Tx, s: { id: string; patientId: string; code: string; version: number; answers: Answers; openedBy: string; openedAt: Instant; expiresAt: Instant }): void {
   tx.run(tx.qb.insertInto('health_survey').values({
-    id: s.id, patient_id: s.patientId, code: s.code, questions_version: s.version, opened_by: s.openedBy, opened_at: s.openedAt, expires_at: s.expiresAt,
+    id: s.id, patient_id: s.patientId, code: s.code, questions_version: s.version, answers: JSON.stringify(s.answers), opened_by: s.openedBy, opened_at: s.openedAt, expires_at: s.expiresAt,
   }))
 }
 
@@ -99,6 +107,10 @@ export function signRow(tx: Tx, id: string, s: { answers: Answers; detailsNote: 
   tx.run(tx.qb.updateTable('health_survey').set({
     answers: JSON.stringify(s.answers), details_note: s.detailsNote, signer: s.signer, signer_name: s.signerName, signature: s.signature, signed_at: s.at, language: s.language,
   }).where('id', '=', id).where('signed_at', 'is', null))
+}
+
+export function keepAdded(tx: Tx, id: string, added: readonly Added[]): void {
+  tx.run(tx.qb.updateTable('health_survey').set({ record_added: JSON.stringify(added) }).where('id', '=', id))
 }
 
 export interface FormPerson { full_name: string; phone: string; date_of_birth: string | null; doctor: string | null }

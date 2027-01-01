@@ -9,7 +9,7 @@ import { PAGES, QUESTIONS, type QuestionSet } from './questions.js'
 const cleanAnswers = (given: Answers) => rules.cleanAnswers(PAPER, given)
 const missingAnswers = (answers: Answers) => rules.missingAnswers(PAPER, answers)
 const progressOf = (answers: Answers) => rules.progressOf(PAPER, answers)
-const healthAfter = (before: HealthText, answers: Answers) => rules.healthAfter(before, PAPER, answers)
+const healthAfter = (before: HealthText, answers: Answers) => rules.healthAfter(before, PAPER, answers).health
 
 const say = (choice: string | null, detail = '', options: string[] = []): Answer => ({ choice, detail, options })
 /** Everybody's "Không", with these instead. */
@@ -90,9 +90,9 @@ describe('a list the clinic made itself', () => {
   })
 
   it('goes into the record under its short name', () => {
-    expect(rules.healthAfter(EMPTY, OWN, { 'q2-1': say('Yes', 'từ 2020'), 'q2-2': say('Yes', 'đồng hồ', ['v2-1']) }))
+    expect(rules.healthAfter(EMPTY, OWN, { 'q2-1': say('Yes', 'từ 2020'), 'q2-2': say('Yes', 'đồng hồ', ['v2-1']) }).health)
       .toEqual({ allergies: 'Dị ứng kim loại: Niken, đồng hồ', medications: 'Không', conditions: 'Loãng xương: từ 2020' })
-    expect(rules.healthAfter(EMPTY, OWN, { 'q2-1': say('No'), 'q2-2': say('Yes') })).toMatchObject({ allergies: 'Dị ứng kim loại', conditions: 'Không' })
+    expect(rules.healthAfter(EMPTY, OWN, { 'q2-1': say('No'), 'q2-2': say('Yes') }).health).toMatchObject({ allergies: 'Dị ứng kim loại', conditions: 'Không' })
   })
 
   it('reads in Vietnamese where nobody wrote the English, and keeps to itself what it puts in the record', () => {
@@ -142,5 +142,72 @@ describe('the health record after the form', () => {
   it('never copies HIV, mental health or addiction', () => {
     const after = healthAfter(EMPTY, allNo({ m8: say('Yes', 'từ 2019'), m16: say('Yes', 'trầm cảm'), m17: say('Yes') }))
     expect(after).toEqual({ allergies: 'Không', medications: 'Không', conditions: 'Không' })
+  })
+})
+
+describe('the form filled in again', () => {
+  /** The paper with some of its questions written another way; null takes one off the list. */
+  const changed = (but: Record<string, object | null>): QuestionSet => ({
+    version: 2, pages: PAPER.pages.map((p) => ({ ...p, questions: p.questions.filter((q) => but[q.id] !== null).map((q) => ({ ...q, ...but[q.id] })) })),
+  })
+  const LAST = allNo({ m3: say('Yes', 'Amlodipine 5mg'), m8: say('InPerson'), m12: say('Yes', '', ['Penicillin', 'Aspirin']), m18a: say('Yes', '3 tháng'), d23: say(null, 'Răng trắng hơn') })
+
+  describe('starts with last time\'s answers', () => {
+    it('all of them, except the private ones', () => {
+      const start = rules.carriedOver(PAPER, LAST, PAPER)
+      expect(start).toMatchObject({ m3: say('Yes', 'Amlodipine 5mg'), m7: say('No'), m12: say('Yes', '', ['Penicillin', 'Aspirin']), d23: say(null, 'Răng trắng hơn') })
+      expect(rules.missingAnswers(PAPER, start)).toEqual(['m8', 'm16', 'm17'])
+    })
+
+    it('but asks afresh where the question or a ticked answer now says something else, or has become private', () => {
+      const relabelled = PAPER.pages[2]!.questions[0]!.options.map((o) => (o.value === 'Aspirin' ? { ...o, label: 'Aspirin và Ibuprofen' } : o))
+      const now = changed({ m3: { text: 'Bạn có đang dùng thuốc chống đông không?' }, m7: { isPrivate: true }, m12: { options: relabelled }, m9: null })
+      const start = rules.carriedOver(PAPER, LAST, now)
+      expect(rules.missingAnswers(now, start)).toEqual(['m3', 'm7', 'm8', 'm12', 'm16', 'm17'])
+      expect(start['m9']).toBeUndefined()
+      expect(rules.carriedOver(PAPER, { m12: say('Yes', '', ['Penicillin']) }, now)).toEqual({ m12: say('Yes', '', ['Penicillin']) })
+    })
+  })
+
+  describe('and the health record', () => {
+    const first = rules.healthAfter({ allergies: 'Latex', medications: null, conditions: null }, PAPER, LAST)
+    const again = (now: QuestionSet, answers: Answers, before = first.health) => rules.healthAfter(before, now, answers, first.added)
+
+    it('says what the patient says now, and keeps what staff wrote', () => {
+      expect(first.health).toEqual({ allergies: 'Latex; Penicillin; Aspirin', medications: 'Amlodipine 5mg', conditions: 'Đang mang thai: 3 tháng' })
+      expect(again(PAPER, allNo({ m3: say('Yes', 'Losartan 50mg') })).health).toEqual({ allergies: 'Latex', medications: 'Losartan 50mg', conditions: 'Không' })
+      expect(again(PAPER, LAST).health).toEqual(first.health)
+    })
+
+    it('keeps what staff added or changed since the first form', () => {
+      const since = { allergies: 'Latex; Penicillin; Aspirin; Tôm', medications: 'Amlodipine 10mg', conditions: 'Đang mang thai: 3 tháng; Hen suyễn' }
+      expect(again(PAPER, allNo(), since).health).toEqual({ allergies: 'Latex; Tôm', medications: 'Amlodipine 10mg', conditions: 'Hen suyễn' })
+    })
+
+    it('never takes out a warning staff wrote themselves, though the form said the same', () => {
+      const typed = rules.healthAfter({ allergies: 'penicillin', medications: null, conditions: null }, PAPER, allNo({ m12: say('Yes', '', ['Penicillin']) }))
+      expect(typed.health.allergies).toBe('penicillin')
+      expect(rules.healthAfter(typed.health, PAPER, allNo(), typed.added).health.allergies).toBe('penicillin')
+    })
+
+    it('keeps what was said to a question that is not asked any more, for as long as it is not', () => {
+      const without = changed({ m12: null, m18a: { record: null } })
+      const second = again(without, allNo())
+      expect(second.health).toEqual({ allergies: 'Latex; Penicillin; Aspirin', medications: 'Không', conditions: 'Đang mang thai: 3 tháng' })
+      expect(rules.healthAfter(second.health, PAPER, allNo(), second.added).health).toEqual({ allergies: 'Latex', medications: 'Không', conditions: 'Không' })
+    })
+  })
+
+  it('shows what is different from last time, and only that', () => {
+    const now = changed({ m9: null, m11: { id: 'q2-1', text: 'Bạn có loãng xương không?', short: 'Loãng xương' }, d16: { id: 'q2-2', short: 'Khô mắt' } })
+    const answers = { ...LAST, m3: say('Yes', 'Losartan 50mg'), m18a: say('No'), m8: say('No'), d23: say(null), 'q2-1': say('Yes'), 'q2-2': say('No') }
+    expect(rules.changesOf({ set: PAPER, answers: LAST }, { set: now, answers }, 'vi')).toEqual([
+      { part: 'Medical', number: '3', short: 'Đang dùng thuốc', was: 'Có: Amlodipine 5mg', now: 'Có: Losartan 50mg', isPrivate: false },
+      { part: 'Medical', number: '8', short: 'HIV/AIDS', was: 'Nói riêng với bác sĩ', now: 'Không', isPrivate: true },
+      { part: 'Medical', number: '11', short: 'Loãng xương', was: null, now: 'Có', isPrivate: false },
+      { part: 'Medical', number: '18a', short: 'Đang mang thai', was: 'Có: 3 tháng', now: 'Không', isPrivate: false },
+      { part: 'Dental', number: '23', short: 'Muốn thay đổi', was: 'Răng trắng hơn', now: '', isPrivate: false },
+    ])
+    expect(rules.changesOf({ set: PAPER, answers: LAST }, { set: PAPER, answers: LAST }, 'vi')).toEqual([])
   })
 })
