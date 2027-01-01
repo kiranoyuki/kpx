@@ -55,8 +55,7 @@ function AddServiceForm({ personId, plan: usual, tooth, finding, service, chart,
   const r = useT(recordMessages)
   const words = useFindingWords()
   const people = usePeople()
-  // A tooth can have two that wait: the one asked for goes first.
-  const open = [...unplanned(chart)].sort((a, b) => Number(b.id === finding?.id) - Number(a.id === finding?.id))
+  const open = unplanned(chart)
   const found = chart.findings.filter(isCurrent)
   const [into, setInto] = useState(usual?.id ?? NEW)
   const offered = useClinic<{ plans: PlanEntry[] }>(usual === undefined ? null : `/patients/${personId}/plans`).data?.plans.filter((p) => isLive(p) && p.record.id === usual?.record.id) ?? []
@@ -104,7 +103,7 @@ function AddServiceForm({ personId, plan: usual, tooth, finding, service, chart,
           </Labelled>
         )}
         <ServiceForm
-          plan={plan} chart={chart} open={open} groups={groups} services={services} picked={picked} onPick={setPicked} saving={saving} problem={problem} onClose={onClose}
+          plan={plan} chart={chart} open={open} asked={finding} groups={groups} services={services} picked={picked} onPick={setPicked} saving={saving} problem={problem} onClose={onClose}
           needs={into === NEW && title.trim() === '' && t('needsPlan')} loading={loading}
           onAdd={(items, doneBy) => void (into === NEW ? add(items, lead.doneBy, { title, doctorId: doctor?.staffId ?? '', paymentMode }, usual !== undefined) : add(items, doneBy))}
         >

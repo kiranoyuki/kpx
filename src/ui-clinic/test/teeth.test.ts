@@ -58,6 +58,12 @@ describe('what no plan covers yet', () => {
     expect(missing(chart([finding(), cavity], [item('a', 'Accepted')], [link('a', 'f1')]))).toEqual(['c'])
   })
 
+  it('a filling chosen for a loose tooth does not cover the wear beside it', () => {
+    const [worn, loose] = [finding({ id: 'worn', surfaces: null }), finding({ id: 'loose', surfaces: null, usualWork: null })]
+    expect(missing(chart([worn, loose], [item('a', 'Accepted')], [link('a', 'loose')]))).toEqual(['worn'])
+    expect(missing(chart([worn, loose], [item('a', 'Accepted')], [link('a', 'worn')]))).toEqual(['loose'])
+  })
+
   it('a film on the tooth covers nothing', () => {
     expect(missing(chart([finding()], [{ ...item('film', 'Accepted'), usualWork: null, leavesSomething: false }], [link('film', null)]))).toEqual(['f1'])
   })

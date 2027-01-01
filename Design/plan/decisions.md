@@ -5,6 +5,29 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2027-01-01 — A service is for the condition it was chosen beside
+
+**Was.** With two conditions on a tooth, a service was tied to one of them only if it was the usual work for it. "Lung lay" has
+no usual work, so a crown added there named no condition, and a service that names none counts for the whole tooth: both
+conditions showed it and lost "Chưa có dịch vụ". A filling added on "Lung lay" went to "Mòn cơ học" instead.
+
+**Now.** The owner wants a treatment of its own for each condition:
+
+- **The button decides.** What is added on a condition's row, in the list or in the window, is for that condition. The other
+  one keeps "Chưa có dịch vụ" and its own button.
+- **Finishing it treats that condition only,** and the other stays open.
+
+Decided while building it, for the owner to change:
+
+- One service still covers two conditions that need the same kind of work, as one scaling does for tartar and plaque
+  (2026-12-26, below). So one filling covers two conditions that both need a filling, unless they are on surfaces of their own.
+- What leaves nothing on the tooth, such as a film, is still for no condition and has a row of its own.
+
+**Consequences.** No change to the tables. Services added before this keep what they were saved with: one that names no condition
+still counts for the whole tooth, until it is deleted and added again.
+
+---
+
 ## 2026-12-31 — No service stands on a tooth before one is chosen
 
 **Was.** On "Điều trị", a tooth without a service showed the two services that suit it best, with their prices, and one press

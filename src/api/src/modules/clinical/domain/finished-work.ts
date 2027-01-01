@@ -38,7 +38,8 @@ export const leftOn = (result: string | null, role: string | null): string | nul
  * Pulling the tooth ends everything on it. Otherwise it is the finding the
  * work names, with any other on that tooth that needs the same kind of work:
  * one scaling takes tartar and plaque alike. One on surfaces of its own is a
- * separate cavity, and stays. With none named it is the open
+ * separate cavity, and stays; so does the wear beside a loose tooth, when the
+ * filling was planned for the loose tooth. With none named it is the open
  * problems on the tooth, unless the work leaves nothing there, as a film does. A finding
  * that also needs other work waits for it: caries under a root canal and a
  * crown is treated when both are done.
@@ -46,7 +47,11 @@ export const leftOn = (result: string | null, role: string | null): string | nul
 export function treatedBy({ result, usualWork, addressesConditionId, current, stillNeeded }: FinishedTooth): CurrentFinding[] {
   if (result?.layer === 'Gone') return current.filter((f) => f.conditionType !== result.code)
   const waiting = current.filter((f) => !stillNeeded.has(f.id))
-  if (addressesConditionId !== null) return waiting.filter((f) => f.id === addressesConditionId || (f.status === 'Active' && f.surfaces === null && usualWork !== null && f.usualWork === usualWork))
+  if (addressesConditionId !== null) {
+    const named = current.find((f) => f.id === addressesConditionId)
+    const alike = usualWork !== null && (named === undefined || named.usualWork === usualWork)
+    return waiting.filter((f) => f.id === addressesConditionId || (alike && f.status === 'Active' && f.surfaces === null && f.usualWork === usualWork))
+  }
   if (result === null) return []
   return waiting.filter((f) => f.status === 'Active' && (f.layer === 'Care' || f.layer === 'Gone'))
 }
