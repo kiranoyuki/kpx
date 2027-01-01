@@ -309,6 +309,16 @@ export function wagesOn(tx: Tx, day: string): Array<{ staff_id: string; wage_typ
   )
 }
 
+/** The first wage to start after a day, for everyone who has one coming. */
+export function wagesAfter(tx: Tx, day: string): Array<{ staff_id: string; wage_type: 'Monthly' | 'Hourly'; rate: number; effective_from: string }> {
+  return tx.all<{ staff_id: string; wage_type: 'Monthly' | 'Hourly'; rate: number; effective_from: string }>(
+    tx.qb.selectFrom('wage_rate as w').select(['w.staff_id as staff_id', 'w.wage_type as wage_type', 'w.rate as rate', 'w.effective_from as effective_from'])
+      .where('w.effective_from', '=', (eb) =>
+        eb.selectFrom('wage_rate as x').select((e) => e.fn.min<string>('x.effective_from').as('m'))
+          .whereRef('x.staff_id', '=', 'w.staff_id').where('x.effective_from', '>', day)),
+  )
+}
+
 /** Everything one person has been paid by, the newest first. */
 export function wagesOf(tx: Tx, staffId: string): Array<{ wage_type: 'Monthly' | 'Hourly'; rate: number; effective_from: string; reason: string | null }> {
   return tx.all<{ wage_type: 'Monthly' | 'Hourly'; rate: number; effective_from: string; reason: string | null }>(
