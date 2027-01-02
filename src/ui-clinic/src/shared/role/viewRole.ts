@@ -58,5 +58,8 @@ export function setViewRole(role: ViewRole): void {
 export const useViewRole = (): ViewRole =>
   useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener) } }, () => viewRole, () => viewRole)
 
+/** What the labos ask for their work is written down by the manager and the doctors; the reception only fills it in. */
+export const useSetsLabPrices = (): boolean => useViewRole() !== 'Receptionist'
+
 /** Prices, invoices, deposits and payments: everyone but the doctor. */
 export const useSeesMoney = (): boolean => useViewRole() !== 'Doctor'

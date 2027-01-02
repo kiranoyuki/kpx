@@ -1,4 +1,4 @@
-/** "Labo": every piece of work at an outside labo, what is late, and what came back and waits for its patient. Beside it, what each labo costs. */
+/** "Labo": every piece of work at an outside labo, what is late, and what came back and waits for its patient. Beside it, what each labo asks for its work and what it costs. */
 
 import { Button, Pagination, Select } from 'antd'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
@@ -6,14 +6,18 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useClinic } from '../../shared/desk/api'
 import { Empty, PageHead, Sheet, Waiting } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
-import { useSeesMoney } from '../../shared/role/viewRole'
+import { useSeesMoney, useSetsLabPrices } from '../../shared/role/viewRole'
 import { PlanSearch } from '../planning/PlanSearch'
 import { useLabs, useOpenOrders, type LabOrderList } from './api'
 import { LabCostsView } from './LabCostsView'
+import { LabPriceLists } from './LabPriceLists'
 import { labMessages } from './messages'
 import { OrderTable } from './OrderTable'
 import { useLabForms } from './useLabForms'
 
+/** The parts of the page, and where each is. */
+const PARTS = { orders: '/labo', prices: '/labo/prices', costs: '/labo/costs' } as const
+type Part = keyof typeof PARTS
 type Show = 'open' | 'done'
 /** What is shown lives in the address, so Back from a patient returns to the same list. */
 const listAt = (params: URLSearchParams) => ({
@@ -23,24 +27,21 @@ const listAt = (params: URLSearchParams) => ({
   page: /^[1-9]\d{0,5}$/.test(params.get('page') ?? '') ? Number(params.get('page')) : 1,
 })
 
-export function LabPage({ costs = false }: { costs?: boolean }) {
+export function LabPage({ part = 'orders' }: { part?: Part }) {
   const t = useT(labMessages)
   const forms = useLabForms()
-  const seesMoney = useSeesMoney()
+  const sees: Record<Part, boolean> = { orders: true, prices: useSetsLabPrices(), costs: useSeesMoney() }
   const now = useOpenOrders().data
-  if (costs && !seesMoney) return <Navigate replace to="/labo" />
+  if (!sees[part]) return <Navigate replace to="/labo" />
   return (
     <>
       <PageHead title={t('title')} sub={now && t(now.late > 0 ? 'summaryLate' : 'summary', { n: now.open, late: now.late })}>
         <Button type="primary" onClick={() => void forms.sendFor()}>{t('send')}</Button>
       </PageHead>
-      {seesMoney && (
-        <nav className="k-tabs" aria-label={t('parts')}>
-          <Link to="/labo" aria-current={costs ? undefined : 'page'}>{t('part.orders')}</Link>
-          <Link to="/labo/costs" aria-current={costs ? 'page' : undefined}>{t('part.costs')}</Link>
-        </nav>
-      )}
-      {costs ? <LabCostsView /> : <LabOrders />}
+      <nav className="k-tabs" aria-label={t('parts')}>
+        {(Object.keys(PARTS) as Part[]).filter((p) => sees[p]).map((p) => <Link key={p} to={PARTS[p]} aria-current={p === part ? 'page' : undefined}>{t(`part.${p}`)}</Link>)}
+      </nav>
+      {part === 'costs' ? <LabCostsView /> : part === 'prices' ? <LabPriceLists /> : <LabOrders />}
     </>
   )
 }

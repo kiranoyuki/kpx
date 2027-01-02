@@ -452,7 +452,7 @@ describe(GROUPS, () => {
 
 describe('2026-12-30-lab-orders', () => {
   const LABS = '2026-12-30-lab-orders'
-  const NEW = ['lab_order_event', 'lab_trip_price', 'lab_trip', 'lab_order_item', 'lab_order', 'lab']
+  const NEW = ['lab_order_event', 'lab_trip_price', 'lab_trip', 'lab_order_item', 'lab_order', 'lab_product', 'lab']
   const corrections = () => db.prepare('SELECT * FROM attribution_correction ORDER BY rowid').all()
   const ledger = () => db.prepare('SELECT * FROM v_ledger ORDER BY kind, entry_id').all()
   const correct = (id: string, nowBy: string) => db.prepare(`INSERT INTO attribution_correction (id, entry_kind, entry_id, was_by, now_by, corrected_by, corrected_at)
@@ -487,5 +487,60 @@ describe('2026-12-30-lab-orders', () => {
     expect(upgrade(LABS)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
     expect([plainSchema(), corrections(), ledger()]).toEqual(was)
     expect(db.prepare('SELECT name FROM lab').pluck().all()).toEqual(['Labo An Phú'])
+  })
+})
+
+describe('2027-01-02-labo-price-lists', () => {
+  const LISTS = '2027-01-02-labo-price-lists'
+  const TABLES_OF_LABS = ['lab', 'lab_order', 'lab_order_item', 'lab_trip', 'lab_trip_price', 'lab_order_event']
+  const rows = () => TABLES_OF_LABS.map((table) => db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all() as Array<Record<string, unknown>>)
+  const ledger = () => db.prepare('SELECT * FROM v_ledger ORDER BY kind, entry_id').all()
+  /** As it was: one price for each service of a trip, no list, and a labo that could not go. */
+  const before = () => {
+    const view = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'v_ledger'").pluck().get() as string
+    db.exec(`DROP VIEW v_ledger; DROP TABLE lab_product; DROP TABLE lab_trip_price; DROP TABLE lab_order_event; ALTER TABLE lab DROP COLUMN removed_at;
+    CREATE TABLE lab_trip_price (lab_trip_id TEXT NOT NULL REFERENCES lab_trip(id) ON DELETE CASCADE, procedure_id TEXT NOT NULL REFERENCES treatment_procedure(id) ON DELETE CASCADE,
+      price_vnd INTEGER CHECK (price_vnd IS NULL OR price_vnd >= 0), units INTEGER NOT NULL CHECK (units > 0), PRIMARY KEY (lab_trip_id, procedure_id));
+    CREATE TABLE lab_order_event (id TEXT PRIMARY KEY, lab_order_id TEXT NOT NULL REFERENCES lab_order(id) ON DELETE CASCADE,
+      event TEXT NOT NULL CHECK (event IN ('Sent','Returned','Fitted','LabChanged','ShadeChanged','DueChanged','CostChanged','Cancelled')), trip_number INTEGER NOT NULL,
+      lab_id TEXT NOT NULL REFERENCES lab(id), was TEXT, now TEXT, done_by TEXT NOT NULL REFERENCES app_user(id), recorded_by TEXT NOT NULL REFERENCES app_user(id), recorded_at TEXT NOT NULL,
+      procedure_id TEXT REFERENCES treatment_procedure(id));
+    CREATE INDEX idx_lab_event_order ON lab_order_event(lab_order_id, recorded_at);
+    ${view.replace(",'ItemsChanged'", '')};`)
+  }
+  /** Two orders, the first sent twice; two lines of one moment, written in the other order than their names. */
+  const work = (position = '') => db.exec(`INSERT INTO lab (id, name, phone, added_by, added_at) VALUES ('lab-2', 'Labo An Phú', NULL, 'u-mgr01', '2026-12-30T03:00:00.000Z'), ('lab-1', 'Labo Hoa Sen', '028 5550 0103', 'u-mgr01', '2026-12-30T03:00:00.000Z');
+    INSERT INTO lab_order (id, treatment_plan_id, lab_id, shade) VALUES ('o-2', 'tp-03', 'lab-2', 'A2'), ('o-1', 'tp-01', 'lab-1', NULL);
+    INSERT INTO lab_order_item VALUES ('o-2', 'pr-08'), ('o-2', 'pr-07'), ('o-1', 'pr-04');
+    INSERT INTO lab_trip VALUES ('t-1', 'o-2', 1, 'First', 'Nhẹ', '2026-12-30', '2026-12-31', '2026-12-31'), ('t-2', 'o-2', 2, 'LabFault', 'Sai màu', '2026-12-31', '2027-01-04', NULL), ('t-3', 'o-1', 1, 'First', NULL, '2026-12-31', '2027-01-05', NULL);
+    INSERT INTO lab_trip_price (lab_trip_id, procedure_id, price_vnd, units${position && ', position'}) SELECT *${position} FROM (VALUES ('t-1', 'pr-08', 800000, 3), ('t-1', 'pr-07', NULL, 1), ('t-2', 'pr-08', 0, 1), ('t-2', 'pr-07', 0, 1), ('t-3', 'pr-04', 450000, 1));
+    INSERT INTO lab_order_event (id, lab_order_id, event, trip_number, lab_id, was, now, done_by, recorded_by, recorded_at, procedure_id) VALUES
+      ('z', 'o-2', 'Sent', 1, 'lab-2', NULL, NULL, 'u-ast01', 'u-mgr01', '2026-12-30T04:00:00.000Z', NULL), ('a', 'o-2', 'CostChanged', 1, 'lab-2', NULL, '2400000', 'u-ast01', 'u-mgr01', '2026-12-30T04:00:00.000Z', 'pr-08')`)
+
+  it('ends with the schema a fresh build has, and every labo, order, trip, price and ledger line as it was', () => {
+    const fresh = plainSchema()
+    before()
+    expect(plainSchema()).not.toEqual(fresh)
+    work()
+    const [labs, orders, items, trips, prices, events] = rows()
+    const was = ledger()
+
+    const ran = upgrade(LISTS)
+    expect([ran.status, ran.stderr]).toEqual([0, ''])
+    expect(plainSchema()).toEqual(fresh)
+    expect(rows()).toEqual([
+      labs?.map((l) => ({ ...l, removed_at: null })), orders, items, trips, prices?.map((p) => ({ ...p, position: 1, item: null, unit: null })), events,
+    ])
+    expect(was.length).toBeGreaterThan(2)
+    expect(ledger()).toEqual(was)
+    expect(db.prepare('SELECT count(*) FROM lab_product').pluck().get()).toBe(0)
+  })
+
+  it('changes nothing when it has already run', () => {
+    work(', 1')
+    db.exec("UPDATE lab_trip_price SET item = 'Răng sứ Titan', unit = 'răng' WHERE lab_trip_id = 't-1'")
+    const was = [plainSchema(), rows(), ledger()]
+    expect(upgrade(LISTS)).toMatchObject({ status: 1, stderr: expect.stringContaining('nothing was changed') as string })
+    expect([plainSchema(), rows(), ledger()]).toEqual(was)
   })
 })

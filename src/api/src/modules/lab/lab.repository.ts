@@ -10,7 +10,15 @@ export interface LabRow {
   phone: string | null
 }
 
-export const labs = (tx: Tx): LabRow[] => tx.all<LabRow>(tx.qb.selectFrom('lab').select(['id', 'name', 'phone']).orderBy('added_at').orderBy('id'))
+/** Null while it is on the clinic's list. */
+export interface KnownLab extends LabRow {
+  removed_at: string | null
+}
+
+/** Also those taken off the list, which old orders still name. */
+export const everyLab = (tx: Tx): KnownLab[] => tx.all<KnownLab>(tx.qb.selectFrom('lab').select(['id', 'name', 'phone', 'removed_at']).orderBy('added_at').orderBy('id'))
+
+export const labs = (tx: Tx): LabRow[] => everyLab(tx).filter((l) => l.removed_at === null).map(({ id, name, phone }) => ({ id, name, phone }))
 
 export function insertLab(tx: Tx, l: LabRow & { by: string; at: string }): void {
   tx.run(tx.qb.insertInto('lab').values({ id: l.id, name: l.name, phone: l.phone, added_by: l.by, added_at: l.at }))
@@ -18,6 +26,48 @@ export function insertLab(tx: Tx, l: LabRow & { by: string; at: string }): void 
 
 export function updateLab(tx: Tx, { id, name, phone }: LabRow): void {
   tx.run(tx.qb.updateTable('lab').set({ name, phone }).where('id', '=', id))
+}
+
+export function setLabRemoved(tx: Tx, id: string, at: string | null): void {
+  tx.run(tx.qb.updateTable('lab').set({ removed_at: at }).where('id', '=', id))
+}
+
+/** How many orders each labo has that are not fitted yet. One without any is left out. */
+export const openByLab = (tx: Tx): Map<string, number> => new Map(tx.all<{ lab_id: string; n: number }>(
+  tx.qb.selectFrom('lab_order').select((eb) => ['lab_id', eb.fn.countAll<number>().as('n')]).where('fitted_on', 'is', null).where('cancelled_at', 'is', null).groupBy('lab_id'),
+).map((r) => [r.lab_id, r.n]))
+
+/** What a line of a price list says. */
+export interface ProductWords {
+  name: string
+  unit: string | null
+  priceVnd: number | null
+  note: string | null
+}
+
+export interface ProductRow {
+  id: string
+  lab_id: string
+  name: string
+  unit: string | null
+  price_vnd: number | null
+  note: string | null
+}
+
+/** The lines of every labo, or of one, in the order they were typed. `onList` false: those taken off. */
+export function productsOf(tx: Tx, { labId, id, onList = true }: { labId?: string; id?: string; onList?: boolean } = {}): ProductRow[] {
+  let q = tx.qb.selectFrom('lab_product').select((eb) => [eb.ref('id').$notNull().as('id'), 'lab_id', 'name', 'unit', 'price_vnd', 'note']).where('removed_at', onList ? 'is' : 'is not', null)
+  if (labId !== undefined) q = q.where('lab_id', '=', labId)
+  if (id !== undefined) q = q.where('id', '=', id)
+  return tx.all<ProductRow>(q.orderBy(sql`rowid`))
+}
+
+export function insertProduct(tx: Tx, p: ProductWords & { id: string; labId: string; by: string; at: string }): void {
+  tx.run(tx.qb.insertInto('lab_product').values({ id: p.id, lab_id: p.labId, name: p.name, unit: p.unit, price_vnd: p.priceVnd, note: p.note, added_by: p.by, added_at: p.at }))
+}
+
+export function updateProduct(tx: Tx, id: string, set: Partial<{ name: string; unit: string | null; price_vnd: number | null; note: string | null; removed_at: string | null }>): void {
+  tx.run(tx.qb.updateTable('lab_product').set(set).where('id', '=', id))
 }
 
 export interface OrderRow {
@@ -221,7 +271,7 @@ export function insertTrip(tx: Tx, t: NewTrip): void {
   tx.run(tx.qb.insertInto('lab_trip').values({
     id: t.id, lab_order_id: t.orderId, number: t.number, reason: t.reason, instructions: t.instructions, sent_on: t.sentOn, due_on: t.dueOn,
   }))
-  tx.run(tx.qb.insertInto('lab_trip_price').values(t.prices.map((p) => ({ lab_trip_id: t.id, procedure_id: p.procedureId, price_vnd: p.priceVnd, units: p.units }))))
+  tx.run(tx.qb.insertInto('lab_trip_price').values(t.prices.map((p) => ({ lab_trip_id: t.id, procedure_id: p.procedureId, position: 1, price_vnd: p.priceVnd, units: p.units }))))
 }
 
 export function updatePrice(tx: Tx, tripId: string, procedureId: string, priceVnd: number | null): void {

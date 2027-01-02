@@ -51,6 +51,10 @@ export const findOrdersQuery = z.object({
 
 export const labBody = z.object({ name: z.string().trim().min(1).max(100), phone: words(30) })
 
+export const productBody = z.object({ name: z.string().trim().min(1).max(100), unit: words(20), priceVnd: price, note: words(200) })
+export const copyBody = z.object({ fromLabId: id })
+export const removeProductsBody = z.object({ productIds: z.array(id).min(1).max(500) })
+
 const side = z.preprocess(blankToUndefined, day.optional()).transform((v) => v ?? null)
 /** A side left empty has no limit. */
 export const costsQuery = z.object({ from: side, to: side }).refine((v) => v.from === null || v.to === null || v.from <= v.to, { message: 'must not be after `to`', path: ['from'] })

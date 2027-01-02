@@ -217,13 +217,15 @@ export function useLabForms() {
       })
     },
 
-    saveLab: (lab?: Lab) => ask({
+    /** `then`: with the labo's id, once it is saved. */
+    saveLab: (lab?: Lab, then?: (id: string) => void) => ask({
       title: t(lab === undefined ? 'addLab' : 'editLab'), done: t('labSaved'),
       fields: [
         { kind: 'text', name: 'name', label: t('nameOfLab'), half: true, value: lab?.name },
         { kind: 'text', name: 'phone', label: t('labPhone'), half: true, optional: true, value: lab?.phone },
       ],
       submit: (v) => send(lab === undefined ? '/labs' : `/labs/${lab.id}`, v),
+      then: (saved) => then?.((saved as { id: string }).id),
     }),
   }
 }

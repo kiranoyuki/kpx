@@ -5,6 +5,36 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2027-01-02 — Each labo has a price list of its own ("Bảng giá labo")
+
+**Was.** KPX knew what a labo asked only from the last time it made the same dịch vụ. What it makes, and for how much, was a
+list in the old program.
+
+**Now.** The owner's ruling, on a mockup:
+
+- **"Bảng giá labo", a part of the page Labo.** For each labo: its items, the unit (răng, khung, hàm…), the price and a
+  note. A line is changed where it stands, and Enter opens the next one.
+- **Quản lý and Bác sĩ write the prices.** Lễ tân does not have this part; the prices are filled in for them when work is
+  sent.
+- **The lists start empty.** The clinic types them itself. The list in the photo the owner sent is not entered.
+- **A labo can be deleted once none of its orders is open.** Its old orders go on naming it, and what it cost stays in "Các
+  labo và chi phí".
+
+Decided while building it, for the owner to change:
+
+- **An item without a price says "Chưa ghi";** 0 is a price.
+- **A labo has each item once,** however it is typed: "rang su titan" is Răng sứ Titan.
+- **"Chép từ labo khác" copies a whole list.** An item the labo already has keeps its own line.
+- **Deleting can be undone** for a few seconds: an item comes back in its place, and a labo with its list.
+- **A deleted labo takes no more work, not even its own again.** Another labo is put on the order first.
+- "Các labo và chi phí" stays with Quản lý and Lễ tân: what the clinic spends in a month is not on Bác sĩ's page.
+
+**Consequences.** This replaces "There is nothing to delete" of 2026-12-30. `lab_product` is new, and `lab.removed_at` keeps a
+deleted labo out of sight. Codes `LAB_PRODUCT_NAME_TAKEN`, `LAB_HAS_OPEN_WORK` and `LAB_REMOVED`. A database in use needs
+`db/upgrades/2027-01-02-labo-price-lists.sql`; it also makes room for several items for one dịch vụ.
+
+---
+
 ## 2027-01-01 — The doctor writes the questions of the health form
 
 **Was.** The 44 questions were the clinic's paper form, fixed in the program. Changing one word needed a new release.

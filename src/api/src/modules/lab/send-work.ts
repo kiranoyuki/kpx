@@ -8,6 +8,7 @@
  * | —    | `LAB_ITEM_NOT_OPEN`     | `procedureIds` | 422 — of another plan, or finished |
  * | —    | `LAB_ITEM_ALREADY_SENT` | `procedureIds` | 409 — on an order not fitted yet |
  * | —    | `LAB_NAME_TAKEN`        | `labName`      | 409 |
+ * | —    | `LAB_REMOVED`           | `labId`        | 409 |
  * | —    | `LAB_DAY_AFTER_TODAY`   | `sentOn`       | 422 |
  * | —    | `LAB_DUE_BEFORE_SENT`   | `dueOn`        | 422 |
  */
@@ -26,6 +27,7 @@ import { onOpenOrder } from './get-order.js'
 import { checkDay, checkDue } from './lab-days.js'
 import { insertOrder, insertOrderEvent, insertTrip } from './lab.repository.js'
 import { addNewLab, type WhichLab } from './new-lab.js'
+import { refuseRemoved } from './remove-lab.js'
 
 /** What the labo asks for one service. Null: not known yet. */
 export interface GivenPrice {
@@ -72,6 +74,7 @@ export function sendWork({ input, tx, clock, ids, actingUserId, recordedBy }: La
 
     const labId = 'labId' in input.lab ? input.lab.labId
       : addNewLab(t, { name: input.lab.labName, phone: input.lab.labPhone }, 'labName', { id: ids.next(), by: recordedBy, at })
+    refuseRemoved(t, labId, 'labId')
     const id = ids.next()
     insertOrder(t, { id, planId: plan.id, labId, shade: input.shade, procedureIds: input.procedureIds })
     insertTrip(t, {

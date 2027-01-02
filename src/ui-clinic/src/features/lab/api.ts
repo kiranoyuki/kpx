@@ -8,6 +8,21 @@ export interface Lab {
   phone: string | null
 }
 
+/** A line of a labo's own price list. `priceVnd` null: not written down yet. */
+export interface LabProduct {
+  id: string
+  name: string
+  unit: string | null
+  priceVnd: number | null
+  note: string | null
+}
+
+/** `open`: its orders still to be finished. Until then the labo cannot be deleted. */
+export interface LabPriceList extends Lab {
+  open: number
+  products: LabProduct[]
+}
+
 export interface LabOrderItem {
   id: string
   service: string
@@ -87,6 +102,8 @@ export interface LabOrderList {
 }
 
 export interface LabCosts extends Lab {
+  /** Deleted since; it is here for what was sent there in the span. */
+  removed: boolean
   /** Orders there now, whatever the span; `late` is part of `held`. */
   held: number
   late: number

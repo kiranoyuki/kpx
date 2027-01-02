@@ -154,7 +154,7 @@ SELECT 'Lab', e.id, datetime(e.recorded_at), pp.user_id, o.treatment_plan_id, e.
             JOIN treatment_procedure pr ON pr.id = oi.procedure_id
             JOIN service_category sc    ON sc.id = pr.service_category_id
             WHERE oi.lab_order_id = o.id AND oi.procedure_id = coalesce(e.procedure_id, oi.procedure_id) GROUP BY sc.name ORDER BY min(pr.sequence)) n),
-       NULL, CASE WHEN e.event IN ('LabChanged','ShadeChanged','DueChanged') THEN e.now ELSE l.name END,
+       NULL, CASE WHEN e.event IN ('LabChanged','ShadeChanged','DueChanged','ItemsChanged') THEN e.now ELSE l.name END,
        e.trip_number, NULL, CASE WHEN e.event = 'CostChanged' THEN CAST(e.now AS INTEGER) END,
        CASE WHEN e.event = 'Sent' THEN t.instructions END,
        CASE WHEN e.event = 'Cancelled' THEN o.cancel_reason END, NULL, e.done_by, NULL, NULL
