@@ -1,6 +1,6 @@
 /**
  * A labo on the clinic's list: a new one, or another name or phone for one it
- * has. There is nothing to delete: orders name it.
+ * has.
  *
  * | Rule | Code             | Field  | Status |
  * |------|------------------|--------|--------|

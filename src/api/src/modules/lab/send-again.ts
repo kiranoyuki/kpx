@@ -8,6 +8,7 @@
  * | —    | `LAB_ORDER_MOVED_ON`    |           | 409 — it is at the labo, or cancelled |
  * | —    | `PLAN_CLOSED`           |           | 409 — only for a cancelled plan |
  * | —    | `LAB_ITEM_ALREADY_SENT` |           | 409 — a service in it is on a later order |
+ * | —    | `LAB_REMOVED`           |           | 409 — put another labo on the order first |
  * | —    | `LAB_REDO_FREE`         | `prices`  | 422 — only the clinic's own mistake can cost more |
  * | —    | `LAB_DAY_AFTER_TODAY`   | `sentOn`  | 422 |
  * | —    | `LAB_DAY_TOO_EARLY`     | `sentOn`  | 422 — before it came back, or was fitted |
@@ -20,6 +21,7 @@ import { mayCost, type AgainReason } from './domain/lab-order.js'
 import { onOpenOrder, orderIn } from './get-order.js'
 import { checkDay, checkDue } from './lab-days.js'
 import { insertOrderEvent, insertTrip, itemsIn, updateOrder } from './lab.repository.js'
+import { refuseRemoved } from './remove-lab.js'
 import { priceIn, type GivenPrice, type LabDeps } from './send-work.js'
 
 export interface SendAgainInput {
@@ -40,6 +42,7 @@ export function sendAgain({ input, tx, clock, ids, actingUserId, recordedBy }: L
     if (order.plan_status === 'Cancelled') throw conflict('PLAN_CLOSED')
     const items = itemsIn(t, [order.id]).map((i) => i.procedure_id)
     if (onOpenOrder(t, order.plan_id, items, order.id)) throw conflict('LAB_ITEM_ALREADY_SENT')
+    refuseRemoved(t, order.lab_id)
     if (!mayCost(input.reason) && input.prices.some((p) => (p.priceVnd ?? 0) > 0)) throw unprocessable('LAB_REDO_FREE', undefined, 'prices')
     checkDay(input.sentOn, 'sentOn', { today, earliest: order.fitted_on ?? order.last.returned_on })
     checkDue(input.dueOn, input.sentOn)

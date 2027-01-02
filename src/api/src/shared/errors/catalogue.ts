@@ -402,6 +402,11 @@ export const CATALOGUE = {
   // ---- Work at an outside labo (module 15; decisions.md, 2026-12-30) ---------
   /** Compared without case, accents or spacing */
   LAB_NAME_TAKEN: { rule: null, en: 'there is already a lab with this name', vi: 'đã có labo này' },
+  /** Within one labo's list, compared the same way */
+  LAB_PRODUCT_NAME_TAKEN: { rule: null, en: 'this lab already has an item with this name', vi: 'labo này đã có hàng tên này' },
+  LAB_HAS_OPEN_WORK: { rule: null, en: 'this lab still has orders that are not fitted or cancelled', vi: 'labo này còn phiếu chưa gắn hoặc chưa huỷ' },
+  /** Chosen on a page that was open when it was deleted, or its own work sent again */
+  LAB_REMOVED: { rule: null, en: 'this lab was deleted; choose another lab on the order', vi: 'labo này đã bị xoá; hãy chọn labo khác cho phiếu' },
   LAB_ITEM_NOT_OPEN: { rule: null, en: 'one of these services is finished or belongs to another plan; look at the page again', vi: 'có dịch vụ đã xong hoặc thuộc kế hoạch khác; hãy xem lại trang' },
   /** One open order for each service: the work is made once */
   LAB_ITEM_ALREADY_SENT: { rule: null, en: 'one of these services is already on a lab order that is still open', vi: 'có dịch vụ đang nằm trên một phiếu labo chưa xong' },

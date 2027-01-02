@@ -1,4 +1,4 @@
-/** Routes for work made by an outside labo, under `/api/clinic`. No route erases an order or a trip. */
+/** Routes for work made by an outside labo, under `/api/clinic`. No route erases an order, a trip, or a labo that one names. */
 
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 
@@ -13,8 +13,10 @@ import { fitWork } from './fit-work.js'
 import { getLabCosts } from './get-lab-costs.js'
 import { getLastPrices } from './get-last-prices.js'
 import { getPatientLabOrders, getPlanLabOrders, getLabs } from './get-lab-orders.js'
-import { cancelBody, changeOrderBody, costsQuery, findOrdersQuery, fitBody, labBody, receiveBody, sendAgainBody, sendWorkBody, toChangeOrder, toSendWork } from './lab.http.js'
+import { addProduct, changeProduct, copyProducts, getPriceLists, removeProducts, restoreProduct } from './lab-products.js'
+import { cancelBody, changeOrderBody, copyBody, costsQuery, findOrdersQuery, fitBody, labBody, productBody, receiveBody, removeProductsBody, sendAgainBody, sendWorkBody, toChangeOrder, toSendWork } from './lab.http.js'
 import { receiveWork } from './receive-work.js'
+import { removeLab, restoreLab } from './remove-lab.js'
 import { addLab, changeLab } from './save-lab.js'
 import { sendAgain } from './send-again.js'
 import { sendWork } from './send-work.js'
@@ -27,6 +29,16 @@ export const labRoutes = routeGroup('lab', async (app: FastifyInstance) => {
   app.get('/labs/costs', async (request) => getLabCosts(app.tx, app.clock, parseRequest(costsQuery, request.query)))
   app.post('/labs', async (request, reply) => reply.status(201).send(addLab({ input: parseRequest(labBody, request.body), ...deps(request) })))
   app.post('/labs/:id', async (request) => changeLab({ input: { id: idOf(request), ...parseRequest(labBody, request.body) }, tx: app.tx }))
+  app.delete('/labs/:id', async (request) => removeLab({ labId: idOf(request), ...deps(request) }))
+  app.post('/labs/:id/restore', async (request) => restoreLab({ labId: idOf(request), tx: app.tx }))
+
+  app.get('/labs/products', async () => getPriceLists(app.tx))
+  app.post('/labs/:id/products', async (request, reply) => reply.status(201).send(addProduct({ input: { labId: idOf(request), ...parseRequest(productBody, request.body) }, ...deps(request) })))
+  app.post('/labs/:id/products/copy', async (request) => copyProducts({ input: { labId: idOf(request), ...parseRequest(copyBody, request.body) }, ...deps(request) }))
+  app.post('/lab-products/:id', async (request) => changeProduct({ input: { id: idOf(request), ...parseRequest(productBody, request.body) }, tx: app.tx }))
+  app.post('/lab-products/:id/restore', async (request) => restoreProduct({ id: idOf(request), tx: app.tx }))
+  app.post('/lab-products/remove', async (request) => removeProducts({ ...parseRequest(removeProductsBody, request.body), ...deps(request) }))
+
   app.get('/lab-orders', async (request) => findOrders(app.tx, app.clock, parseRequest(findOrdersQuery, request.query)))
   app.get('/plans/:id/lab-orders', async (request) => getPlanLabOrders(app.tx, app.clock, idOf(request)))
   app.get('/plans/:id/lab-prices', async (request) => getLastPrices(app.tx, idOf(request)))

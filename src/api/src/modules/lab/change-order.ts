@@ -7,6 +7,7 @@
  * |------|-----------------------|-----------|--------|
  * | —    | `LAB_ORDER_MOVED_ON`  |           | 409 — it was cancelled |
  * | —    | `LAB_NAME_TAKEN`      | `labName` | 409 |
+ * | —    | `LAB_REMOVED`         | `labId`   | 409 — the one it has may stay |
  * | —    | `LAB_DUE_BEFORE_SENT` | `dueOn`   | 422 |
  * | —    | `LAB_REDO_FREE`       | `prices`  | 422 — that trip costs nothing |
  */
@@ -18,6 +19,7 @@ import { orderIn } from './get-order.js'
 import { checkDue } from './lab-days.js'
 import { insertOrderEvent, labs, updateOrder, updatePrice, updateTrip, type NewOrderEvent } from './lab.repository.js'
 import { addNewLab, type WhichLab } from './new-lab.js'
+import { refuseRemoved } from './remove-lab.js'
 import type { GivenPrice, LabDeps } from './send-work.js'
 
 export interface ChangeOrderInput {
@@ -44,6 +46,7 @@ export function changeOrder({ input, tx, clock, ids, actingUserId, recordedBy }:
     }
 
     if (labId !== order.lab_id) {
+      refuseRemoved(t, labId, 'labId')
       // First, so a labo there is not is refused before its name is needed.
       updateOrder(t, order.id, { lab_id: labId })
       say('LabChanged', order.lab, labs(t).find((l) => l.id === labId)?.name ?? null)
