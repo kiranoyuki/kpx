@@ -68,13 +68,18 @@ test('the doctor sees five places, and nowhere what a patient pays or owes', asy
   await expect(page.getByRole('heading', { name: 'Patients', level: 1 })).toBeVisible()
   await expect(places(page)).toHaveText([/^Patients/, /^Appointments/, /^Lab/, /^Record book/, /^Health questions/])
 
-  for (const path of ['/plans/tp-02/record', '/patients', '/patients/u-pat02', '/patients/u-pat03', '/calendar', '/ledger', '/questions']) {
+  for (const path of ['/plans/tp-02/record', '/patients', '/patients/u-pat02', '/patients/u-pat03', '/calendar', '/questions']) {
     await page.goto(path)
     await expect(page.locator('.k-main h1')).toBeVisible()
     await page.waitForLoadState('networkidle')
     await expect(page.locator('.k-main')).not.toContainText(MONEY)
     await expect(page.getByRole('heading', { name: 'Invoices' })).toHaveCount(0)
   }
+
+  // The record book says what a labo asks, and nothing that was paid, given back or held.
+  await page.goto('/ledger')
+  await expect(page.getByTestId('ledger-entry').first()).toBeVisible()
+  await expect(page.getByTestId('ledger-entry').filter({ hasText: /Collected|Refunded|deposit/ })).toHaveCount(0)
 
   // What a service costs they do see (2027-01-02), on a plan and while adding one; not what the plan comes to.
   await page.goto('/plans/tp-01')
