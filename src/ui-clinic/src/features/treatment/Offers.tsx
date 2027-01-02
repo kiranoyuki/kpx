@@ -7,7 +7,6 @@ import { money } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
-import { useSeesMoney } from '../../shared/role/viewRole'
 import { planMessages } from '../planning/messages'
 import { findServices, type Service } from '../planning/suggest'
 import { treatMessages } from './messages'
@@ -15,11 +14,10 @@ import { treatMessages } from './messages'
 function Offer({ service, busy, onAdd }: { service: Service; busy: boolean; onAdd: (service: Service) => void }) {
   const p = useT(planMessages)
   const nameOf = useServiceName()
-  const seesMoney = useSeesMoney()
   return (
     <button type="button" className="k-offer" disabled={busy} onClick={() => onAdd(service)}>
       <i aria-hidden="true">+</i><span>{nameOf(service.name, service.nameVi)}</span>
-      <small>{!seesMoney ? service.code : service.unitPriceVnd === null ? p('noPrice') : money(service.unitPriceVnd)}</small>
+      <small>{service.unitPriceVnd === null ? p('noPrice') : money(service.unitPriceVnd)}</small>
     </button>
   )
 }

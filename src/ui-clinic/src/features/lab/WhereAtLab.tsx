@@ -10,6 +10,14 @@ export function WhereAtLab({ procedureId, orders }: { procedureId: string; order
   return order === undefined ? null : <span className={order.state === 'Late' ? 'k-bad' : undefined}>{words.where(order)}</span>
 }
 
+/** Under a service: the labo's items it was last sent with. */
+export function LabItems({ procedureId, orders }: { procedureId: string; orders: readonly LabOrder[] }) {
+  const t = useT(labMessages)
+  const its = orders.filter((o) => o.state !== 'Cancelled' && o.items.some((i) => i.id === procedureId))
+  const made = (its.find(isOpenOrder) ?? its[0])?.trips[0]?.prices.filter((p) => p.procedureId === procedureId && p.item !== null) ?? []
+  return made.length === 0 ? null : <div className="k-sub" data-testid="lab-items">{t('itemsAre', { items: made.map((p) => [p.units > 1 && p.units, p.item].filter(Boolean).join(' ')).join(', ') })}</div>
+}
+
 /** Before a plan is finished or cancelled: its work that is still at a labo, or back and not fitted. It warns, and stops nothing. */
 export function LabWorkLeft({ planId }: { planId: string }) {
   const t = useT(labMessages)

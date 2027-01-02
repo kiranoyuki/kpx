@@ -7,7 +7,6 @@ import { usePeople } from '../../shared/desk/api'
 import { dayOf, todayHere } from '../../shared/desk/format'
 import { PatientLink } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
-import { useSeesMoney } from '../../shared/role/viewRole'
 import { useBooking } from '../scheduling/useBooking'
 import { lastTrip, type LabOrder } from './api'
 import { Cost } from './Cost'
@@ -20,16 +19,14 @@ const GROUPS = ['Late', 'Out', 'Back'] as const
 /** `open`: in groups, by what they wait for. Otherwise one list of what is done. */
 export function OrderTable({ orders, open }: { orders: readonly LabOrder[]; open: boolean }) {
   const t = useT(labMessages)
-  const seesMoney = useSeesMoney()
-  const columns = seesMoney ? 6 : 5
   return (
     <div className="k-scroll">
       <table className="k-labtable">
-        <colgroup><col /><col className="k-c-lab" /><col className="k-c-due" /><col className="k-c-next" />{seesMoney && <col className="k-c-cost" />}<col className="k-c-act" /></colgroup>
+        <colgroup><col /><col className="k-c-lab" /><col className="k-c-due" /><col className="k-c-next" /><col className="k-c-cost" /><col className="k-c-act" /></colgroup>
         <thead>
           <tr>
             <th>{t('col.who')}</th><th>{t('lab')}</th><th>{t(open ? 'col.due' : 'col.back')}</th><th>{t(open ? 'col.visit' : 'col.fitted')}</th>
-            {seesMoney && <th className="k-r">{t('cost')}</th>}<th><span className="k-sr">{t('col.next')}</span></th>
+            <th className="k-r">{t('cost')}</th><th><span className="k-sr">{t('col.next')}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -37,7 +34,7 @@ export function OrderTable({ orders, open }: { orders: readonly LabOrder[]; open
             const here = orders.filter((o) => o.state === group)
             return here.length > 0 && (
               <Fragment key={group}>
-                <tr className={`k-labgroup${group === 'Late' ? ' k-red' : ''}`}><th colSpan={columns} scope="rowgroup">{t(`group.${group}`)} <span>{here.length}</span></th></tr>
+                <tr className={`k-labgroup${group === 'Late' ? ' k-red' : ''}`}><th colSpan={6} scope="rowgroup">{t(`group.${group}`)} <span>{here.length}</span></th></tr>
                 {here.map((o) => <OrderRow key={o.id} order={o} />)}
               </Fragment>
             )
@@ -51,7 +48,6 @@ export function OrderTable({ orders, open }: { orders: readonly LabOrder[]; open
 function OrderRow({ order: o }: { order: LabOrder }) {
   const t = useT(labMessages)
   const words = useLabWords()
-  const seesMoney = useSeesMoney()
   const trip = lastTrip(o)
   const closed = o.state === 'Fitted' || o.state === 'Cancelled'
   return (
@@ -71,7 +67,7 @@ function OrderRow({ order: o }: { order: LabOrder }) {
       <td data-label={o.state === 'Cancelled' ? undefined : t(closed ? 'col.fitted' : 'col.visit')}>
         {!closed ? <NextVisit order={o} /> : o.fittedOn === null || o.state === 'Cancelled' ? words.state(o) : <span className="k-num">{dayOf(o.fittedOn)}</span>}
       </td>
-      {seesMoney && <td className="k-r" data-label={t('cost')}><Cost of={o} count /></td>}
+      <td className="k-r" data-label={t('cost')}><Cost of={o} count /></td>
       <td><div className="k-row"><OrderButtons order={o} /></div></td>
     </tr>
   )

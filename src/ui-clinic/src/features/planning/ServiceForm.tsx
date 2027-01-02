@@ -12,7 +12,6 @@ import { money } from '../../shared/desk/format'
 import { deskMessages } from '../../shared/desk/messages'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
-import { useSeesMoney } from '../../shared/role/viewRole'
 import type { ChartFinding, PatientChart } from '../clinical/api'
 import { isCurrent } from '../clinical/teeth'
 import { planMessages } from './messages'
@@ -47,7 +46,6 @@ export function ServiceForm({ plan, chart, open, groups, services, picked, onPic
   const d = useT(deskMessages)
   const nameOf = useServiceName()
   const people = usePeople()
-  const seesMoney = useSeesMoney()
   const [quantity, setQuantity] = useState(1)
   const [sessions, setSessions] = useState(1)
   const [note, setNote] = useState('')
@@ -73,7 +71,7 @@ export function ServiceForm({ plan, chart, open, groups, services, picked, onPic
     (service?.toothScope === 'MultiTooth' || service?.toothScope === 'Bridge') && picked.teeth.length > 1 && t('itemAll'),
     needsWhy && why.trim() === '' && t('needsWhy'),
     needs,
-    seesMoney && price !== null && units > 0 && (units > 1 ? t('quoteMany', { amount: money(price * units), n: units, unit: money(price) }) : t('quote', { amount: money(price) })),
+    price !== null && units > 0 && (units > 1 ? t('quoteMany', { amount: money(price * units), n: units, unit: money(price) }) : t('quote', { amount: money(price) })),
   ].filter(Boolean).join(' ')
   const add = () => {
     if (service !== undefined) onAdd(lines.map((line) => ({ ...line, serviceCategoryId: service.id, quantity: pieces, plannedSessions: sessions, doctorNote: note, ...(needsWhy ? { clinicalJustification: why } : {}) })), doneBy)

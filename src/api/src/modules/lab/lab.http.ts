@@ -10,9 +10,13 @@ import type { SendWorkInput } from './send-work.js'
 const day = z.string().trim().refine(isCalendarDate, 'must be a real calendar day (YYYY-MM-DD)').transform(toLocalDate)
 /** Whole đồng. Left out: not known yet. */
 const price = z.preprocess(blankToUndefined, z.number().int().min(0).max(9_999_999_999).optional()).transform((v) => v ?? null)
-const priced = { procedureId: id, priceVnd: price }
-const prices = z.array(z.object(priced)).max(50).default([])
 const words = (max: number) => optionalText(max).transform((v) => v ?? null)
+/** One item for one service; several lines can be for the same one. */
+const priced = {
+  procedureId: id, item: words(100), unit: words(20), priceVnd: price, addToList: z.boolean().default(false),
+  units: z.preprocess(blankToUndefined, z.number().int().min(1).max(999).optional()).transform((v) => v ?? null),
+}
+const prices = z.array(z.object(priced)).max(500).default([])
 
 /** A labo there is, or the name of a new one. */
 const lab = { labId: optionalId, labName: optionalText(100), labPhone: words(30) }

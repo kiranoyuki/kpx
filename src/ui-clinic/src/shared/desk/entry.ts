@@ -51,6 +51,8 @@ export interface EntrySpec {
   fields: Maybe<Field>[] | ((values: Values) => Maybe<Field>[])
   ok?: string
   danger?: boolean
+  /** For a table in it. */
+  wide?: boolean
   /** Said once it is saved. */
   done?: string
   /** Absent: the dialog only shows. */

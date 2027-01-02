@@ -172,16 +172,16 @@ export function tripsOf(tx: Tx, orderIds: readonly string[]): TripRow[] {
   ))
 }
 
-/** Each trip with a price for every service in it, as the plan lists them. */
+/** Each trip with its items: the services as the plan lists them, and a line or more for each. */
 function withPrices<T extends { id: string }>(tx: Tx, trips: readonly T[]): Array<T & { prices: TripPrice[] }> {
   if (trips.length === 0) return []
-  const rows = tx.all<{ trip_id: string; procedure_id: string; price_vnd: number | null; units: number }>(
+  const rows = tx.all<{ trip_id: string; procedure_id: string; item: string | null; unit: string | null; price_vnd: number | null; units: number }>(
     tx.qb.selectFrom('lab_trip_price as p').innerJoin('treatment_procedure as pr', 'pr.id', 'p.procedure_id')
-      .select(['p.lab_trip_id as trip_id', 'p.procedure_id as procedure_id', 'p.price_vnd as price_vnd', 'p.units as units'])
-      .where('p.lab_trip_id', 'in', trips.map((t) => t.id)).orderBy('pr.sequence'),
+      .select(['p.lab_trip_id as trip_id', 'p.procedure_id as procedure_id', 'p.item as item', 'p.unit as unit', 'p.price_vnd as price_vnd', 'p.units as units'])
+      .where('p.lab_trip_id', 'in', trips.map((t) => t.id)).orderBy('pr.sequence').orderBy('p.position'),
   )
   const byTrip = new Map<string, TripPrice[]>(trips.map((t) => [t.id, []]))
-  for (const r of rows) byTrip.get(r.trip_id)?.push({ procedureId: r.procedure_id, priceVnd: r.price_vnd, units: r.units })
+  for (const r of rows) byTrip.get(r.trip_id)?.push({ procedureId: r.procedure_id, item: r.item, unit: r.unit, priceVnd: r.price_vnd, units: r.units })
   return trips.map((t) => ({ ...t, prices: byTrip.get(t.id) ?? [] }))
 }
 
@@ -193,31 +193,38 @@ export const servicesOf = (tx: Tx, planId: string): Array<{ id: string; tooth_sc
       .where('pr.treatment_plan_id', '=', planId).orderBy('pr.sequence'),
   )
 
-export interface LastPriceRow {
+export interface LastLineRow {
   procedure_id: string
   lab_id: string
-  price_vnd: number
+  trip_id: string
+  /** The service it was made for then. */
+  made_for: string
   sent_on: string
+  item: string | null
+  unit: string | null
+  price_vnd: number | null
+  units: number
 }
 
 /**
- * What each labo last asked for the same service as these, in the same material:
- * for a bridge the price of one tooth. The latest first; what it asked for a
- * mistake is another matter, and a cancelled order was never made.
+ * What each labo made before for the same service as these, in the same material,
+ * line by line, the latest first. What it asked for a mistake is another matter,
+ * a cancelled order was never made, and a line that says nothing is no help.
  */
-export function pricesBefore(tx: Tx, procedureIds: readonly string[]): LastPriceRow[] {
+export function linesBefore(tx: Tx, procedureIds: readonly string[]): LastLineRow[] {
   if (procedureIds.length === 0) return []
-  return tx.all<LastPriceRow>(
+  return tx.all<LastLineRow>(
     tx.qb.selectFrom('treatment_procedure as mine')
       .innerJoin('treatment_procedure as pr', 'pr.service_category_id', 'mine.service_category_id')
       .innerJoin('lab_trip_price as p', 'p.procedure_id', 'pr.id')
       .innerJoin('lab_trip as t', 't.id', 'p.lab_trip_id')
       .innerJoin('lab_order as o', 'o.id', 't.lab_order_id')
-      .select(['mine.id as procedure_id', 'o.lab_id as lab_id', 't.sent_on as sent_on'])
-      .select((eb) => eb.ref('p.price_vnd').$notNull().as('price_vnd'))
+      .select(['mine.id as procedure_id', 'o.lab_id as lab_id', 't.id as trip_id', 'pr.id as made_for', 't.sent_on as sent_on'])
+      .select(['p.item as item', 'p.unit as unit', 'p.price_vnd as price_vnd', 'p.units as units'])
       .where('mine.id', 'in', [...procedureIds]).where(sql<boolean>`pr.material_option_id IS mine.material_option_id`)
-      .where('t.reason', '=', 'First').where('p.price_vnd', 'is not', null).where('o.cancelled_at', 'is', null)
-      .orderBy('t.sent_on', 'desc').orderBy(sql`t.rowid`, 'desc'),
+      .where('t.reason', '=', 'First').where('o.cancelled_at', 'is', null)
+      .where((eb) => eb.or([eb('p.item', 'is not', null), eb('p.price_vnd', 'is not', null)]))
+      .orderBy('t.sent_on', 'desc').orderBy(sql`t.rowid`, 'desc').orderBy('pr.sequence').orderBy('p.position'),
   )
 }
 
@@ -271,11 +278,21 @@ export function insertTrip(tx: Tx, t: NewTrip): void {
   tx.run(tx.qb.insertInto('lab_trip').values({
     id: t.id, lab_order_id: t.orderId, number: t.number, reason: t.reason, instructions: t.instructions, sent_on: t.sentOn, due_on: t.dueOn,
   }))
-  tx.run(tx.qb.insertInto('lab_trip_price').values(t.prices.map((p) => ({ lab_trip_id: t.id, procedure_id: p.procedureId, position: 1, price_vnd: p.priceVnd, units: p.units }))))
+  insertLines(tx, t.id, t.prices)
 }
 
-export function updatePrice(tx: Tx, tripId: string, procedureId: string, priceVnd: number | null): void {
-  tx.run(tx.qb.updateTable('lab_trip_price').set({ price_vnd: priceVnd }).where('lab_trip_id', '=', tripId).where('procedure_id', '=', procedureId))
+/** Each service's lines keep the order they are given in. */
+function insertLines(tx: Tx, tripId: string, lines: readonly TripPrice[]): void {
+  tx.run(tx.qb.insertInto('lab_trip_price').values(lines.map((p, n) => ({
+    lab_trip_id: tripId, procedure_id: p.procedureId, position: lines.slice(0, n + 1).filter((q) => q.procedureId === p.procedureId).length,
+    item: p.item, unit: p.unit, price_vnd: p.priceVnd, units: p.units,
+  }))))
+}
+
+/** What one service of a trip has now, in place of what it had. */
+export function replaceLines(tx: Tx, tripId: string, procedureId: string, lines: readonly TripPrice[]): void {
+  tx.run(tx.qb.deleteFrom('lab_trip_price').where('lab_trip_id', '=', tripId).where('procedure_id', '=', procedureId))
+  insertLines(tx, tripId, lines)
 }
 
 export type TripColumns = Partial<{ due_on: string; returned_on: string }>
@@ -286,7 +303,7 @@ export function updateTrip(tx: Tx, id: string, set: TripColumns): void {
 export interface NewOrderEvent {
   id: string
   orderId: string
-  event: 'Sent' | 'Returned' | 'Fitted' | 'LabChanged' | 'ShadeChanged' | 'DueChanged' | 'CostChanged' | 'Cancelled'
+  event: 'Sent' | 'Returned' | 'Fitted' | 'LabChanged' | 'ShadeChanged' | 'DueChanged' | 'ItemsChanged' | 'CostChanged' | 'Cancelled'
   tripNumber: number
   labId: string
   /** What a correction changed. */

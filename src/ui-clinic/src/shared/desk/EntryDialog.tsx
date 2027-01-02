@@ -168,7 +168,7 @@ function EntryForm({ spec, people, close }: { spec: EntrySpec; people: readonly 
   const fixed = fields.filter((f) => f.kind === 'fixed')
   return (
     <Modal
-      open title={spec.title} onCancel={close} width={520} className="k-dialog" destroyOnHidden
+      open title={spec.title} onCancel={close} width={spec.wide === true ? 680 : 520} className="k-dialog" destroyOnHidden
       footer={[
         <Button key="close" onClick={close}>{t('dialog.close')}</Button>,
         ...(spec.others ?? []).map((o) => <Button key={o.label} danger={o.danger !== false} onClick={() => { close(); o.run() }}>{o.label}</Button>),

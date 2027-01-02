@@ -10,8 +10,8 @@ import { useSeesMoney } from '../../shared/role/viewRole'
 import { ledgerMessages } from './messages'
 import { useEntryWords } from './useEntryWords'
 
-/** Money taken or given back, or what a labo asks: left out for a role that does not see money. */
-const isMoney = (e: LedgerEntry): boolean => ['Payment', 'Deposit', 'DepositUse'].includes(e.kind) || (e.kind === 'Lab' && e.event === 'CostChanged')
+/** Money taken or given back: left out for a role that does not see money. */
+const isMoney = (e: LedgerEntry): boolean => ['Payment', 'Deposit', 'DepositUse'].includes(e.kind)
 
 export function LedgerList({ entries: all, withPatient = true, none }: { entries: readonly LedgerEntry[]; withPatient?: boolean; none?: string }) {
   const t = useT(ledgerMessages)

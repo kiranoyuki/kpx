@@ -61,5 +61,5 @@ export const useViewRole = (): ViewRole =>
 /** What the labos ask for their work is written down by the manager and the doctors; the reception only fills it in. */
 export const useSetsLabPrices = (): boolean => useViewRole() !== 'Receptionist'
 
-/** Prices, invoices, deposits and payments: everyone but the doctor. */
+/** What a patient pays and owes, and what the clinic spends: everyone but the doctor, who sees the price of a service and of a labo's work (`decisions.md`, 2027-01-02). */
 export const useSeesMoney = (): boolean => useViewRole() !== 'Doctor'

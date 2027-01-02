@@ -62,13 +62,13 @@ test('the receptionist sees Today and Appointments, and opens a patient and thei
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
 })
 
-test('the doctor sees five places and no money on any of them', async ({ page }) => {
+test('the doctor sees five places, and nowhere what a patient pays or owes', async ({ page }) => {
   await page.goto('/cashier')
   await viewAs(page, 'Doctor')
   await expect(page.getByRole('heading', { name: 'Patients', level: 1 })).toBeVisible()
   await expect(places(page)).toHaveText([/^Patients/, /^Appointments/, /^Lab/, /^Record book/, /^Health questions/])
 
-  for (const path of ['/plans/tp-01', '/plans/tp-02', '/plans/tp-02/record', '/plans/tp-03', '/patients', '/patients/u-pat02', '/patients/u-pat03', '/calendar', '/labo', '/ledger', '/questions']) {
+  for (const path of ['/plans/tp-02/record', '/patients', '/patients/u-pat02', '/patients/u-pat03', '/calendar', '/questions']) {
     await page.goto(path)
     await expect(page.locator('.k-main h1')).toBeVisible()
     await page.waitForLoadState('networkidle')
@@ -76,7 +76,16 @@ test('the doctor sees five places and no money on any of them', async ({ page })
     await expect(page.getByRole('heading', { name: 'Invoices' })).toHaveCount(0)
   }
 
-  // Nor while adding an item, where the others are quoted a price.
+  // The record book says what a labo asks, and nothing that was paid, given back or held.
+  await page.goto('/ledger')
+  await expect(page.getByTestId('ledger-entry').first()).toBeVisible()
+  await expect(page.getByTestId('ledger-entry').filter({ hasText: /Collected|Refunded|deposit/ })).toHaveCount(0)
+
+  // What a service costs they do see (2027-01-02), on a plan and while adding one; not what the plan comes to.
+  await page.goto('/plans/tp-01')
+  await expect(page.getByTestId('plan-item').getByText(MONEY).first()).toBeVisible()
+  await expect(page.locator('.k-main')).not.toContainText('Plan value')
+  await expect(page.getByRole('heading', { name: 'Invoices' })).toHaveCount(0)
   await page.goto('/plans/tp-03/record/46')
   await page.locator('[data-tooth="46"]').getByRole('button', { name: /^Add/ }).first().click()
   const form = page.getByTestId('add-service')
@@ -84,15 +93,13 @@ test('the doctor sees five places and no money on any of them', async ({ page })
   await page.keyboard.press('Enter')
   await expect(form.getByTestId('chosen-service')).toContainText('xoang II')
   await expect(form.getByRole('button', { name: 'Add to plan' })).toBeEnabled()
-  await expect(page.locator('body')).not.toContainText(MONEY)
-  // The consultation does have a price.
   await page.keyboard.press('Escape')
   await page.goto('/plans/tp-03/record')
   await page.locator('.k-main').getByRole('button', { name: 'Add item', exact: true }).click()
   await form.getByRole('searchbox', { name: 'Find a service' }).fill('kham')
   await page.keyboard.press('Enter')
   await expect(form.getByTestId('chosen-service')).toContainText('Consultation')
-  await expect(page.locator('body')).not.toContainText(MONEY)
+  await expect(form).toContainText(MONEY)
 })
 
 test('the doctor opens a plan from the patient, and the way back is Patients', async ({ page }) => {

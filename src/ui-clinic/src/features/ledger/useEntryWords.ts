@@ -20,6 +20,7 @@ export function useEntryWords() {
       : e.kind === 'Contact' && !['Reached', 'NoAnswer', 'CallbackRequested'].includes(e.event) ? 'Contact.other'
       : e.kind === 'Lab' && e.event === 'ShadeChanged' && e.detail === null ? 'Lab.noShade'
       : e.kind === 'Lab' && e.event === 'CostChanged' && e.amountVnd === null ? 'Lab.noCost'
+      : e.kind === 'Lab' && e.event === 'ItemsChanged' && e.detail === null ? 'Lab.noItems'
       : `${e.kind}.${e.event}`
     const slot = e.kind.startsWith('Appointment') && e.detail !== null ? `${dayOf(e.detail)} ${e.detail.slice(11, 16)}` : e.kind === 'Lab' && e.event === 'DueChanged' ? dayOf(e.detail ?? '') : ''
     const material = e.kind === 'Procedure' || e.kind === 'Session' ? e.detail : null

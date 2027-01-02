@@ -23,17 +23,12 @@ import { isOpenWork, isPlanClosed } from '../planning/domain/plan-chain.js'
 import { getPlan, proceduresOf } from '../planning/planning.repository.js'
 import { unitsOf } from './domain/lab-order.js'
 import { itemsByOrder } from './get-lab-orders.js'
+import { linesFor, listNew, type GivenPrice } from './given-lines.js'
 import { onOpenOrder } from './get-order.js'
 import { checkDay, checkDue } from './lab-days.js'
 import { insertOrder, insertOrderEvent, insertTrip } from './lab.repository.js'
 import { addNewLab, type WhichLab } from './new-lab.js'
 import { refuseRemoved } from './remove-lab.js'
-
-/** What the labo asks for one service. Null: not known yet. */
-export interface GivenPrice {
-  procedureId: string
-  priceVnd: number | null
-}
 
 export interface SendWorkInput {
   planId: string
@@ -43,7 +38,7 @@ export interface SendWorkInput {
   instructions: string | null
   sentOn: string
   dueOn: string
-  /** For a bridge, the price of one tooth. A service left out has none yet. */
+  /** One line or more for each service. A service left out has nothing written yet. */
   prices: readonly GivenPrice[]
 }
 
@@ -56,9 +51,6 @@ export interface LabDeps {
   /** The login typing it in. */
   recordedBy: string
 }
-
-/** The price given for a service, if there is one. */
-export const priceIn = (prices: readonly GivenPrice[], procedureId: string): number | null => prices.find((p) => p.procedureId === procedureId)?.priceVnd ?? null
 
 export function sendWork({ input, tx, clock, ids, actingUserId, recordedBy }: LabDeps & { input: SendWorkInput }): { id: string } {
   return tx.write((t) => {
@@ -75,11 +67,12 @@ export function sendWork({ input, tx, clock, ids, actingUserId, recordedBy }: La
     const labId = 'labId' in input.lab ? input.lab.labId
       : addNewLab(t, { name: input.lab.labName, phone: input.lab.labPhone }, 'labName', { id: ids.next(), by: recordedBy, at })
     refuseRemoved(t, labId, 'labId')
+    listNew(t, labId, input.prices, { nextId: () => ids.next(), by: recordedBy, at })
     const id = ids.next()
     insertOrder(t, { id, planId: plan.id, labId, shade: input.shade, procedureIds: input.procedureIds })
     insertTrip(t, {
       id: ids.next(), orderId: id, number: 1, reason: 'First', instructions: input.instructions, sentOn: input.sentOn, dueOn: input.dueOn,
-      prices: itemsByOrder(t, [id])(id).map((i) => ({ procedureId: i.id, priceVnd: priceIn(input.prices, i.id), units: unitsOf(i, 'First') })),
+      prices: itemsByOrder(t, [id])(id).flatMap((i) => linesFor(i.id, unitsOf(i, 'First'), input.prices)),
     })
     insertOrderEvent(t, { id: ids.next(), orderId: id, event: 'Sent', tripNumber: 1, labId, doneBy: actingUserId, recordedBy, at })
     return { id }

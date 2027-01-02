@@ -1,6 +1,6 @@
 /**
  * Put an order right ("Sửa phiếu labo"): another labo, the shade, the day the
- * last trip is due, and what the labo asks for each service. Each thing that changed is a line
+ * last trip is due, and what the labo makes and asks for each service. Each thing that changed is a line
  * of its own in the record book, with what it was.
  *
  * | Rule | Code                  | Field     | Status |
@@ -14,20 +14,21 @@
 
 import { notFound, unprocessable } from '../../shared/errors/AppError.js'
 import { clinicDateOf } from '../../shared/time.js'
-import { mayCost } from './domain/lab-order.js'
+import { costOf, itemsSaid, mayCost, type TripPrice } from './domain/lab-order.js'
 import { orderIn } from './get-order.js'
+import { linesFor, listNew, type GivenPrice } from './given-lines.js'
 import { checkDue } from './lab-days.js'
-import { insertOrderEvent, labs, updateOrder, updatePrice, updateTrip, type NewOrderEvent } from './lab.repository.js'
+import { insertOrderEvent, labs, replaceLines, updateOrder, updateTrip, type NewOrderEvent } from './lab.repository.js'
 import { addNewLab, type WhichLab } from './new-lab.js'
 import { refuseRemoved } from './remove-lab.js'
-import type { GivenPrice, LabDeps } from './send-work.js'
+import type { LabDeps } from './send-work.js'
 
 export interface ChangeOrderInput {
   orderId: string
   lab: WhichLab
   shade: string | null
   dueOn: string
-  /** By trip and service; any other keeps its own. Null: not known. */
+  /** By trip and service: all the lines it has now. Any other service keeps its own. */
   prices: ReadonlyArray<GivenPrice & { number: number }>
 }
 
@@ -53,14 +54,24 @@ export function changeOrder({ input, tx, clock, ids, actingUserId, recordedBy }:
     }
     if (say('ShadeChanged', order.shade, input.shade)) updateOrder(t, order.id, { shade: input.shade })
     if (say('DueChanged', order.last.due_on, input.dueOn)) updateTrip(t, order.last.id, { due_on: input.dueOn })
-    for (const { number, procedureId, priceVnd } of input.prices) {
+    const given = new Map(input.prices.map((p) => [`${String(p.number)} ${p.procedureId}`, p]))
+    for (const { number, procedureId } of given.values()) {
       const trip = order.trips.find((x) => x.number === number)
-      const is = trip?.prices.find((x) => x.procedureId === procedureId)
-      if (trip === undefined || is === undefined) throw notFound('NOT_FOUND')
+      const was = trip?.prices.filter((x) => x.procedureId === procedureId) ?? []
+      if (trip === undefined || was[0] === undefined) throw notFound('NOT_FOUND')
       if (!mayCost(trip.reason)) throw unprocessable('LAB_REDO_FREE', undefined, 'prices')
-      const cost = (price: number | null) => (price === null ? null : price * is.units)
-      if (say('CostChanged', cost(is.priceVnd), cost(priceVnd), { tripNumber: number, procedureId })) updatePrice(t, trip.id, procedureId, priceVnd)
+      const now = linesFor(procedureId, was[0].units, input.prices.filter((p) => p.number === number))
+      say('ItemsChanged', itemsSaid(was), itemsSaid(now), { tripNumber: number, procedureId })
+      say('CostChanged', costSoFar(was), costSoFar(now), { tripNumber: number, procedureId })
+      replaceLines(t, trip.id, procedureId, now)
     }
+    listNew(t, labId, input.prices, { nextId: () => ids.next(), by: recordedBy, at })
     return { id: order.id }
   })
+}
+
+/** Null while none of it is written down. */
+function costSoFar(lines: readonly TripPrice[]): number | null {
+  const { costVnd, notWritten } = costOf(lines)
+  return notWritten === lines.length ? null : costVnd
 }

@@ -114,7 +114,7 @@ describe('receiving it', () => {
     const t = api()
     const id = await sent(t)
     const before = written(t)
-    t.breakWritesTo('lab_trip_price', 'UPDATE')
+    t.breakWritesTo('lab_trip_price')
     expect((await t.post(`/lab-orders/${id}/receive`, { returnedOn: '2026-09-04', prices: [{ procedureId: CROWN, priceVnd: 5 }] }))[0]).toBe(500)
     expect(written(t)).toEqual(before)
   })
@@ -158,24 +158,25 @@ describe('what a labo asked last time', () => {
     expect((await prices(t, 'tp-01', 'pr-04')).last).toEqual([])
     t.db.sqlite.prepare("UPDATE treatment_procedure SET material_option_id = 'mo-crown-pfm' WHERE id = 'pr-04'").run()
     const labId = t.row('SELECT id FROM lab').id
-    expect((await prices(t, 'tp-01', 'pr-04')).last).toEqual([{ labId, priceVnd: 800_000, sentOn: '2026-08-20' }])
+    const at = (priceVnd: number, sentOn: string) => ({ labId, sentOn, prices: [{ item: null, unit: null, units: 1, priceVnd }] })
+    expect((await prices(t, 'tp-01', 'pr-04')).last).toEqual([at(800_000, '2026-08-20')])
 
     // Sent again after it was fitted, dearer: the latest counts. One with no price, and one that was cancelled, do not.
     await t.post(`/lab-orders/${first}/receive`, { returnedOn: '2026-08-21' })
     await t.post(`/lab-orders/${first}/fit`, { fittedOn: '2026-08-21' })
     await sent(t, { labName: undefined, labId, sentOn: '2026-08-25', prices: [{ procedureId: CROWN, priceVnd: 850_000 }] })
-    expect((await prices(t, 'tp-01', 'pr-04')).last).toEqual([{ labId, priceVnd: 850_000, sentOn: '2026-08-25' }])
+    expect((await prices(t, 'tp-01', 'pr-04')).last).toEqual([at(850_000, '2026-08-25')])
     const second = t.row("SELECT lab_order_id AS id FROM lab_trip WHERE sent_on = '2026-08-25'").id as string
     await t.post(`/lab-orders/${second}/cancel`, { reason: 'Ghi nhầm' })
     await made('Labo Hoa Sen', '2026-09-01', null)
-    expect((await prices(t, 'tp-01', 'pr-04')).last).toEqual([{ labId, priceVnd: 800_000, sentOn: '2026-08-20' }])
+    expect((await prices(t, 'tp-01', 'pr-04')).last).toEqual([at(800_000, '2026-08-20')])
   })
 
   it('of a bridge is that of one tooth, whatever its length', async () => {
     const t = api()
     await sent(t, { procedureIds: [bridgeOn(t, ['24', '25', '26'])], prices: [{ procedureId: 'pr-bridge', priceVnd: 700_000 }] })
     bridgeOn(t, ['34', '35', '36', '37'], 'pr-longer')
-    expect(await prices(t, 'tp-03', 'pr-longer')).toMatchObject({ units: 4, last: [{ priceVnd: 700_000 }] })
+    expect(await prices(t, 'tp-03', 'pr-longer')).toMatchObject({ units: 4, last: [{ prices: [{ priceVnd: 700_000, units: 3 }] }] })
     expect((await t.get('/plans/tp-99/lab-prices'))[0]).toBe(404)
   })
 })

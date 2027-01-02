@@ -1,3 +1,5 @@
+import { Fragment } from 'react'
+
 import { money } from '../../shared/desk/format'
 import { useT } from '../../shared/i18n/messages'
 import type { LabOrderItem, TripPrice } from './api'
@@ -16,18 +18,29 @@ export function Cost({ of: { costVnd, notWritten }, count = false }: { of: { cos
   )
 }
 
-/** One service of a trip and what it costs; the only one is named above, and says just how its price is multiplied. */
-export function PriceLine({ price, items }: { price: TripPrice; items: readonly LabOrderItem[] }) {
+/** Each service of a trip, with the labo's items and what they cost. The only one is named above already. */
+export function EachPrice({ prices, items }: { prices: readonly TripPrice[]; items: readonly LabOrderItem[] }) {
   const t = useT(labMessages)
   const words = useLabWords()
-  const item = items.find((i) => i.id === price.procedureId)
-  if (item === undefined) return null
-  const times = price.units > 1 && price.priceVnd !== null && <span className="k-num">{t(item.toothScope === 'Quantity' ? 'timesPiece' : 'times', { n: price.units, price: money(price.priceVnd) })}</span>
-  if (items.length === 1) return times
+  const cost = (p: TripPrice) => <Cost of={{ costVnd: (p.priceVnd ?? 0) * p.units, notWritten: p.priceVnd === null ? 1 : 0 }} />
   return (
-    <div className="k-eachprice">
-      <span>{words.itemsWords([item])}{times && <small>{times}</small>}</span>
-      <Cost of={{ costVnd: (price.priceVnd ?? 0) * price.units, notWritten: price.priceVnd === null ? 1 : 0 }} />
+    <div className="k-eachprices">
+      {items.map((item) => {
+        const own = prices.filter((p) => p.procedureId === item.id)
+        const name = items.length > 1 && words.itemsWords([item])
+        const [only] = own
+        if (only !== undefined && own.length === 1 && only.item === null) {
+          const times = only.units > 1 && only.priceVnd !== null && <span className="k-num">{t(item.toothScope === 'Quantity' ? 'timesPiece' : 'times', { n: only.units, price: money(only.priceVnd) })}</span>
+          return name === false ? <Fragment key={item.id}>{times}</Fragment> : <div key={item.id} className="k-eachprice"><span>{name}{times && <small>{times}</small>}</span>{cost(only)}</div>
+        }
+        if (only !== undefined && own.length === 1 && name === false) return <div key={item.id}>{words.product(only)}</div>
+        return (
+          <div key={item.id}>
+            {name !== false && <div className="k-eachname">{name}</div>}
+            {own.map((p, n) => <div key={n} className="k-eachprice"><span>{words.product(p)}</span>{cost(p)}</div>)}
+          </div>
+        )
+      })}
     </div>
   )
 }
