@@ -39,6 +39,8 @@ To deliver them:
 
 | From | Gap | What it would take |
 |---|---|---|
+| Labo price lists (2027-01-02) | A labo's list has only today's price: what an item cost before is on the old orders, not on the list. | A row for each price with its first day, as "Bảng giá" has. |
+| Labo price lists (2027-01-02) | The same item cannot be compared between labos on one page. | A table with a column for each labo, matched by name. |
 | Chairs (2026-12-31) | Nothing on the screens sets a chair to "Đang sửa" or back, so Ghế chỉnh nha stays as it is. | A switch in the chair's own row on Hôm nay, once the owner wants it. |
 | Chairs (2026-12-31) | A new chair is an ordinary one: its type (surgery, X-ray) is not asked, and nothing uses it yet. | A choice in the chair's row, when booking starts to look at the type. |
 | Chairs (2026-12-31) | Chairs cannot be changed on a phone, where "Các ghế hôm nay" is not shown. | The owner's word, then a short list of chairs at phone width. |

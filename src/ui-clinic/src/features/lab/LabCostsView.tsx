@@ -71,13 +71,13 @@ function LabList({ span }: { span: Span }) {
                     <tr data-testid="lab-costs" className="k-opens" onClick={(e) => { if ((e.target as Element).closest('.k-link') === null) toggle(lab.id) }}>
                       <td>
                         <button type="button" className="k-arrow" aria-expanded={opened.includes(lab.id)} aria-label={t('tripsOf', { lab: lab.name })} />
-                        <b>{lab.name}</b>{lab.phone !== null && <div className="k-sub k-num">{phoneOf(lab.phone)}</div>}
+                        <b>{lab.name}</b>{lab.removed && <span className="k-dim"> {t('labDeleted')}</span>}{lab.phone !== null && <div className="k-sub k-num">{phoneOf(lab.phone)}</div>}
                       </td>
                       <td className="k-r k-num" data-label={t('held')}>{lab.held}</td>
                       <td className={`k-r k-num${lab.late > 0 ? ' k-bad' : ''}`} data-label={t('lateCol')}>{lab.late}</td>
                       <td className="k-r k-num" data-label={t('redone')}>{lab.redone}</td>
                       <td className="k-r" data-label={t('cost')}>{cost(lab.costVnd, lab.notWritten)}</td>
-                      <td className="k-r"><button type="button" className="k-link k-sub" aria-label={t('editLabOf', { lab: lab.name })} onClick={() => forms.saveLab(lab)}>{t('change')}</button></td>
+                      <td className="k-r">{!lab.removed && <button type="button" className="k-link k-sub" aria-label={t('editLabOf', { lab: lab.name })} onClick={() => forms.saveLab(lab)}>{t('change')}</button>}</td>
                     </tr>
                     {opened.includes(lab.id) && (
                       <tr className="k-under">
