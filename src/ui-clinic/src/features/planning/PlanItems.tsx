@@ -19,7 +19,7 @@ import type { ChartRecord, PatientChart } from '../clinical/api'
 import { isCurrent } from '../clinical/teeth'
 import { useFindingWords } from '../clinical/useFindingWords'
 import { useLabOrders, type LabOrder } from '../lab/api'
-import { WhereAtLab } from '../lab/WhereAtLab'
+import { LabItems, WhereAtLab } from '../lab/WhereAtLab'
 import { useAppointmentForms } from '../scheduling/useAppointmentForms'
 import { AddHere } from './AddHere'
 import { ItemActions } from './ItemActions'
@@ -74,7 +74,6 @@ function NoItems({ plan, records }: { plan: PlanEntry; records: readonly ChartRe
 export function ItemFacts({ item, orders, beside = false, more, children }: { item: PlanItem; orders: readonly LabOrder[]; beside?: boolean; more?: ReactNode; children?: ReactNode }) {
   const t = useT(planMessages)
   const appointments = useAppointmentForms()
-  const seesMoney = useSeesMoney()
   const itemName = usePlanForms().itemName
   const visit = item.nextVisit
   return (
@@ -84,11 +83,12 @@ export function ItemFacts({ item, orders, beside = false, more, children }: { it
         <Status of="proc" value={item.status} />
         {item.serviceCode !== null && <span className="k-num">{item.serviceCode}</span>}
         {item.plannedSessions > 1 && <span className="k-num">{t('sessions', { done: item.sessionsDone, total: item.plannedSessions })}</span>}
-        {seesMoney && <span className="k-num">{item.isFree ? t('free') : item.priceVnd === null ? t('noPrice') : money(item.priceVnd)}{item.vatAddedVnd > 0 && ` ${t('vatAdded', { amount: money(item.vatAddedVnd) })}`}</span>}
+        <span className="k-num">{item.isFree ? t('free') : item.priceVnd === null ? t('noPrice') : money(item.priceVnd)}{item.vatAddedVnd > 0 && ` ${t('vatAdded', { amount: money(item.vatAddedVnd) })}`}</span>
         {visit !== null && <button type="button" className="k-link k-sub" onClick={() => void appointments.openOn(visit.date, visit.id)}><When date={visit.date} time={visit.time} /></button>}
         <WhereAtLab procedureId={item.id} orders={orders} />
         {more}
       </div>
+      <LabItems procedureId={item.id} orders={orders} />
       {item.doctorNote !== null && item.doctorNote !== '' && <div className="k-sub">{item.doctorNote}</div>}
       {!beside && item.teeth.length > 0 && !ON_TEETH.includes(item.toothScope) && <div className="k-sub">{t('forTeeth', { codes: item.teeth.map((x) => x.toothCode).join(', ') })}</div>}
       {children}

@@ -147,7 +147,7 @@ export function usePlanForms() {
     }),
     session: (p: PlanPageData, i: PlanItem) => {
       const n = i.sessionsDone + 1
-      const price = !seesMoney || i.priceVnd === null || i.isFree || p.paymentMode === 'Upfront' ? null : Math.round(i.priceVnd / i.plannedSessions)
+      const price = i.priceVnd === null || i.isFree || p.paymentMode === 'Upfront' ? null : Math.round(i.priceVnd / i.plannedSessions)
       ask({
         title: i.plannedSessions > 1 ? t('session', { n, total: i.plannedSessions }) : t('result'), ok: n >= i.plannedSessions ? t('sessionLast') : t('sessionSave'), done: t('sessionDone'),
         intro: price === null ? itemName(i) : `${itemName(i)}. ${t('quote', { amount: money(price) })}`,

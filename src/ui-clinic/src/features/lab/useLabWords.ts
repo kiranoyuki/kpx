@@ -1,12 +1,12 @@
 /** What an order is for and where it stands, in the words of the screen. */
 
-import { dayOf, todayHere } from '../../shared/desk/format'
+import { dayOf, money, todayHere } from '../../shared/desk/format'
 import { ON_TEETH, useItemWords } from '../../shared/desk/useItemWords'
 import { useServiceName } from '../../shared/desk/useServiceName'
 import { useT } from '../../shared/i18n/messages'
-import { lastTrip, type LabOrder, type LabOrderItem } from './api'
+import { lastTrip, type LabOrder, type LabOrderItem, type TripPrice } from './api'
 import { labMessages } from './messages'
-import type { PriceLine } from './prices'
+import type { ServiceLine } from './itemLines'
 
 export function useLabWords() {
   const t = useT(labMessages)
@@ -33,13 +33,20 @@ export function useLabWords() {
   const where = (o: LabOrder): string =>
     t(o.state === 'Back' ? 'backFrom' : o.state === 'Late' ? 'atLabLate' : 'atLab', { lab: o.lab.name, date: dayOf(lastTrip(o).dueOn), n: o.daysLate })
 
-  /** A service as a line to put a price on. */
-  const line = (i: LabOrderItem, units: number): Pick<PriceLine, 'id' | 'label' | 'service' | 'place' | 'units' | 'per'> =>
+  /** A service, to put the labo's items beside. */
+  const line = (i: LabOrderItem, units: number): ServiceLine =>
     ({ id: i.id, label: itemsWords([i]), service: serviceWords(i), place: placesOf(i).join(', '), units, per: i.toothScope === 'Quantity' ? 'piece' : 'tooth' })
+
+  /** "Attach đơn, 2 attach × 250.000 đ": one of something says only its name, since its price stands beside it. */
+  const product = (p: TripPrice): string => {
+    const number = p.units === 1 ? '' : [p.units, p.unit].filter(Boolean).join(' ')
+    return [p.item ?? t('noItemName'), number && (p.priceVnd === null ? number : `${number} × ${money(p.priceVnd)}`)].filter(Boolean).join(', ')
+  }
 
   return {
     itemsWords,
     line,
+    product,
     where,
     work: (o: LabOrder): string => itemsWords(o.items),
     state: (o: LabOrder): string =>

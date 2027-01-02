@@ -10,7 +10,7 @@ import { dayOf, money, phoneOf, todayHere } from '../../shared/desk/format'
 import { Empty, PatientLink, Sheet, Waiting } from '../../shared/desk/parts'
 import { useT } from '../../shared/i18n/messages'
 import { inLines, type LabCosts } from './api'
-import { Cost, PriceLine } from './Cost'
+import { Cost, EachPrice } from './Cost'
 import { labMessages } from './messages'
 import { isReversed, shortcuts, spanAt, spanWords, type Span } from './span'
 import { useLabForms } from './useLabForms'
@@ -91,7 +91,7 @@ function LabList({ span }: { span: Span }) {
                                     <div className="k-sub">{t('sentAt', { date: dayOf(x.sentOn) })}{x.number > 1 && `. ${t('trip', { n: x.number, why: t.value('why', x.reason) })}`}</div>
                                   </div>
                                   <Cost of={x} />
-                                  {inLines(x) && <div className="k-eachprices">{x.prices.map((p) => <PriceLine key={p.procedureId} price={p} items={x.items} />)}</div>}
+                                  {inLines(x) && <EachPrice prices={x.prices} items={x.items} />}
                                 </li>
                               ))}
                             </ul>

@@ -5,9 +5,8 @@ import { Fragment } from 'react'
 
 import { dayOf, daysApart, money } from '../../shared/desk/format'
 import { useT } from '../../shared/i18n/messages'
-import { useSeesMoney } from '../../shared/role/viewRole'
 import { inLines, type LabOrder } from './api'
-import { Cost, PriceLine } from './Cost'
+import { Cost, EachPrice } from './Cost'
 import { labMessages } from './messages'
 import { useLabForms } from './useLabForms'
 import { useLabWords } from './useLabWords'
@@ -29,7 +28,6 @@ export function OrderCard({ order }: { order: LabOrder }) {
   const t = useT(labMessages)
   const words = useLabWords()
   const forms = useLabForms()
-  const seesMoney = useSeesMoney()
   return (
     <article className="k-order" data-testid="lab-order">
       <div>
@@ -39,7 +37,7 @@ export function OrderCard({ order }: { order: LabOrder }) {
             <span className={`k-st k-lab${order.state}`}>{words.state(order)}</span>
             <span>{order.lab.name}</span>
             {order.shade !== null && <span>{t('shade', { shade: order.shade })}</span>}
-            {seesMoney && order.state !== 'Cancelled' && <><span className="k-num">{t('costIs', { amount: money(order.costVnd) })}</span>{order.notWritten > 0 && <span className="k-flag">{t('notWritten', { n: order.notWritten })}</span>}</>}
+            {order.state !== 'Cancelled' && <><span className="k-num">{t('costIs', { amount: money(order.costVnd) })}</span>{order.notWritten > 0 && <span className="k-flag">{t('notWritten', { n: order.notWritten })}</span>}</>}
           </div>
           {order.cancelReason !== null && <div className="k-sub">{t('cancelledFor', { reason: order.cancelReason })}</div>}
         </div>
@@ -50,21 +48,19 @@ export function OrderCard({ order }: { order: LabOrder }) {
       </div>
       <div className="k-scroll">
         <table className="k-trips">
-          <thead><tr><th>{t('col.trip')}</th><th>{t('col.why')}</th><th>{t('col.sent')}</th><th>{t('col.due')}</th><th>{t('col.back')}</th>{seesMoney && <th className="k-r">{t('cost')}</th>}</tr></thead>
+          <thead><tr><th>{t('col.trip')}</th><th>{t('col.why')}</th><th>{t('col.sent')}</th><th>{t('col.due')}</th><th>{t('col.back')}</th><th className="k-r">{t('cost')}</th></tr></thead>
           <tbody>
             {order.trips.map((trip) => (
               <Fragment key={trip.number}>
-              <tr className={seesMoney && inLines(trip) ? 'k-has' : undefined}>
+              <tr className={inLines(trip) ? 'k-has' : undefined}>
                 <td className="k-num">{trip.number}</td>
                 <td>{t.value('why', trip.reason)}{trip.instructions !== null && <div className="k-sub">{trip.instructions}</div>}</td>
                 <td className="k-num">{dayOf(trip.sentOn)}</td>
                 <td className="k-num">{dayOf(trip.dueOn)}</td>
                 <td className="k-num">{trip.returnedOn === null ? <span className="k-dim">{t('notYet')}</span> : <>{dayOf(trip.returnedOn)} {trip.returnedOn > trip.dueOn && <span className="k-flag">{t('lateBy', { n: daysApart(trip.dueOn, trip.returnedOn) })}</span>}</>}</td>
-                {seesMoney && <td className="k-r"><Cost of={trip} /></td>}
+                <td className="k-r"><Cost of={trip} /></td>
               </tr>
-              {seesMoney && inLines(trip) && trip.prices.map((p) => (
-                <tr key={p.procedureId} className="k-each"><td /><td colSpan={5}><PriceLine price={p} items={order.items} /></td></tr>
-              ))}
+              {inLines(trip) && <tr className="k-each"><td /><td colSpan={5}><EachPrice prices={trip.prices} items={order.items} /></td></tr>}
               </Fragment>
             ))}
           </tbody>
