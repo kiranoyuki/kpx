@@ -78,7 +78,7 @@ test('the doctor sees five places, and nowhere what a patient pays or owes', asy
 
   // What a service costs they do see (2027-01-02), on a plan and while adding one; not what the plan comes to.
   await page.goto('/plans/tp-01')
-  await expect(page.getByTestId('plan-item').filter({ hasText: MONEY }).first()).toBeVisible()
+  await expect(page.getByTestId('plan-item').getByText(MONEY).first()).toBeVisible()
   await expect(page.locator('.k-main')).not.toContainText('Plan value')
   await expect(page.getByRole('heading', { name: 'Invoices' })).toHaveCount(0)
   await page.goto('/plans/tp-03/record/46')

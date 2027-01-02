@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { LabProduct } from '../src/features/lab/api'
+import { piecesOf, type LabProduct } from '../src/features/lab/api'
 import { ItemBoxes } from '../src/features/lab/ItemBoxes'
 import { givenOf, linesOf, readChosen, unitsOf, writeChosen, type ItemLine, type ServiceLine } from '../src/features/lab/itemLines'
 import { setViewRole } from '../src/shared/role/viewRole'
@@ -31,6 +31,8 @@ describe('what a service is sent with', () => {
     const bridge = service('11', { units: 3, last: last(['Răng sứ Titan', 'răng', 5, 1], ['Attach đơn', 'attach', 2, 1]) })
     expect(filled(bridge).map(([, units]) => units)).toEqual([3, 2])
     expect(unitsOf(bridge, { item: 'Khung liên kết', unit: 'khung' })).toBe(1)
+    const teeth = ['24', '25', '26'].map((toothCode) => ({ toothCode, role: null }))
+    expect(['Bridge', 'MultiTooth', 'Quantity'].map((toothScope) => piecesOf({ toothScope, teeth, quantity: 2 }))).toEqual([3, 1, 2])
   })
 
   it('at another labo keeps the items that labo has too, at its price; with none of them, what that labo made last time', () => {

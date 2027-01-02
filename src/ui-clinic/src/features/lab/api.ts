@@ -142,5 +142,8 @@ export const inLines = (t: Pick<LabTrip, 'prices' | 'costVnd' | 'notWritten'>): 
   t.costVnd + t.notWritten > 0 && (t.prices.length > 1 || t.prices.some((p) => p.units > 1 || p.item !== null))
 /** Going on after a try-in is part of the first cost, and a labo mends its own mistake for nothing. */
 export const mayCost = (t: LabTrip): boolean => t.reason === 'First' || t.reason === 'ClinicFault'
+/** What an item by the tooth is counted by the first time: the teeth of a bridge. Work by the piece counts its pieces. */
+export const piecesOf = (i: Pick<LabOrderItem, 'toothScope' | 'quantity' | 'teeth'>): number =>
+  Math.max(1, i.toothScope === 'Bridge' ? i.teeth.length : i.toothScope === 'Quantity' ? i.quantity : 1)
 /** Every order has a first trip. */
 export const lastTrip = (o: LabOrder): LabTrip => o.trips.at(-1) as LabTrip

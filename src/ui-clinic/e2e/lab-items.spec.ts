@@ -24,10 +24,10 @@ async function ready(page: Page) {
   return { lab, labId, planId, items }
 }
 async function choose(page: Page, line: number, name: string) {
-  await dialog(page).getByTestId('lab-item').nth(line).getByRole('combobox').click()
   const list = page.locator('.ant-select-dropdown:visible')
-  // One still closing is there for a moment too.
-  await expect(list).toHaveCount(1)
+  // The one before is still closing for a moment.
+  await expect(list).toHaveCount(0)
+  await dialog(page).getByTestId('lab-item').nth(line).getByRole('combobox').click()
   await expect(list).not.toHaveClass(/slide/)
   await list.locator('.ant-select-item-option').filter({ hasText: name }).click()
 }

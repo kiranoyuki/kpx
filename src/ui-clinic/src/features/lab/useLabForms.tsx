@@ -5,9 +5,9 @@ import { text, useAsk, type Field, type Values } from '../../shared/desk/entry'
 import { dayOf, todayHere } from '../../shared/desk/format'
 import { useT } from '../../shared/i18n/messages'
 import { isLive } from '../planning/openPlan'
-import { isOpenOrder, lastTrip, mayCost, type GivenPrice, type Lab, type LabOrder, type LabPriceList, type LabTrip, type LastPrices, type VisitAhead } from './api'
+import { isOpenOrder, lastTrip, mayCost, piecesOf, type GivenPrice, type Lab, type LabOrder, type LabPriceList, type LabTrip, type LastPrices, type VisitAhead } from './api'
 import { ItemBoxes } from './ItemBoxes'
-import { givenOf, linesOf, readChosen, writeChosen, type Chosen, type ItemLine, type ServiceLine } from './itemLines'
+import { givenOf, linesOf, readChosen, writeChosen, type ItemLine, type ServiceLine } from './itemLines'
 import { labMessages } from './messages'
 import { useLabWords } from './useLabWords'
 
@@ -68,10 +68,10 @@ export function useLabForms() {
     return { kind: 'own', name: 'procedureIds', label: t('servicesAndPrices'), required: true, value: only, control: <ItemBoxes label={t('servicesAndPrices')} services={services} lab={lab} pick />, hint: services.length === 0 ? t('noServices') : undefined, warns: true }
   }
   /** What is written of a trip, to be put right; `fill`: a price not known yet may come from the labo's list. */
-  const written = (o: LabOrder, trip: LabTrip, { fill = false, of = o.items }: { fill?: boolean; of?: LabOrder['items'] } = {}): Required<Pick<Chosen, 'on'>> & { services: ServiceLine[]; value: string } => {
+  const written = (o: LabOrder, trip: LabTrip, { fill = false, of = o.items }: { fill?: boolean; of?: LabOrder['items'] } = {}): { services: ServiceLine[]; value: string } => {
     const linesIn = (id: string) => trip.prices.filter((p) => p.procedureId === id)
     const on = of.map((i): [string, ItemLine[]] => [i.id, linesIn(i.id).map((p) => ({ item: p.item, unit: p.unit, units: p.units, ...(fill && p.priceVnd === null ? {} : { price: p.priceVnd }) }))])
-    return { services: of.map((i) => words.line(i, linesIn(i.id)[0]?.units ?? 1)), on, value: writeChosen({ lab: o.lab.id, on }) }
+    return { services: of.map((i) => words.line(i, mayName(trip) ? piecesOf(i) : 1)), value: writeChosen({ lab: o.lab.id, on }) }
   }
   /** Everything typed for these services, as the API takes it. */
   const typedFor = (services: readonly ServiceLine[], typed: Values[string], lab: LabPriceList | undefined, writtenFor?: string): GivenPrice[] =>
