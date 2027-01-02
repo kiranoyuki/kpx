@@ -1785,6 +1785,27 @@ recorded (`plan/decisions.md`, 2026-12-30).
 | phone | string | nullable |
 | addedBy | UUID | FK → User |
 | addedAt | timestamp | |
+| removedAt | timestamp | nullable — set when it is taken off the list. Its orders go on naming it |
+
+**Relationships**
+- 1–N → `LabProduct`: its price list ("Bảng giá labo")
+
+### LabProduct
+What one labo makes, and what it asks for it today. Each labo has a list of its own, which starts empty.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | UUID | PK |
+| labId | UUID | FK → Lab |
+| name | string | "Răng sứ Titan"; once in a labo's list, however it is typed |
+| unit | string | nullable — what the price is for: răng, khung, hàm, cái |
+| priceVnd | int | nullable — null: not written down yet |
+| note | string | nullable |
+| addedBy | UUID | FK → User |
+| addedAt | timestamp | |
+| removedAt | timestamp | nullable — set when it is taken off the list |
+
+An order copies the name, unit and price, so nothing that happens to the list later touches it.
 
 ### LabOrder
 A "phiếu labo": some of one plan's services, made by one labo. Where it stands (late, at the labo, back, fitted,
@@ -1823,14 +1844,17 @@ Once to the labo and back.
 - 1–N → `LabTripPrice`
 
 ### LabTripPrice
-What the labo asks for one service on one trip. What a trip, an order or a labo costs is added up from these.
+What the labo makes for one service on one trip, and asks for it: one line or more. What a trip, an order or a labo costs is added up from these.
 
 | Field | Type | Notes |
 |-------|------|-------|
 | labTripId | UUID | PK, FK → LabTrip |
 | procedureId | UUID | PK, FK → TreatmentProcedure |
+| position | int | PK — the lines of one service, from 1 |
+| item | string | nullable — the labo's name for it that day. Null: nobody said, or sent before 2027-01-02 |
+| unit | string | nullable |
 | priceVnd | int | nullable — null: not written down yet. Always 0 on TryIn and LabFault |
-| units | int | how many times the price is asked: on the First trip the teeth of a bridge, or the pieces; otherwise 1 |
+| units | int | how many of the item. With no item: on the First trip the teeth of a bridge, or the pieces; otherwise 1 |
 
 ### LabOrderEvent
 What was done with an order and whose work it was. Append-only; the ledger reads it.
@@ -1839,11 +1863,11 @@ What was done with an order and whose work it was. Append-only; the ledger reads
 |-------|------|-------|
 | id | UUID | PK |
 | labOrderId | UUID | FK → LabOrder |
-| event | enum | Sent, Returned, Fitted, LabChanged, ShadeChanged, DueChanged, CostChanged, Cancelled |
+| event | enum | Sent, Returned, Fitted, LabChanged, ShadeChanged, DueChanged, ItemsChanged, CostChanged, Cancelled |
 | tripNumber | int | the trip it is about |
 | labId | UUID | FK → Lab — the labo at that time |
 | was, now | text | nullable — what a correction changed |
-| procedureId | UUID | nullable, FK → TreatmentProcedure — the service whose cost was changed |
+| procedureId | UUID | nullable, FK → TreatmentProcedure — the service whose items or cost were changed |
 | doneBy | UUID | FK → User |
 | recordedBy | UUID | FK → User |
 | recordedAt | timestamp | |

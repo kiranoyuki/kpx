@@ -221,7 +221,7 @@ export function insertTrip(tx: Tx, t: NewTrip): void {
   tx.run(tx.qb.insertInto('lab_trip').values({
     id: t.id, lab_order_id: t.orderId, number: t.number, reason: t.reason, instructions: t.instructions, sent_on: t.sentOn, due_on: t.dueOn,
   }))
-  tx.run(tx.qb.insertInto('lab_trip_price').values(t.prices.map((p) => ({ lab_trip_id: t.id, procedure_id: p.procedureId, price_vnd: p.priceVnd, units: p.units }))))
+  tx.run(tx.qb.insertInto('lab_trip_price').values(t.prices.map((p) => ({ lab_trip_id: t.id, procedure_id: p.procedureId, position: 1, price_vnd: p.priceVnd, units: p.units }))))
 }
 
 export function updatePrice(tx: Tx, tripId: string, procedureId: string, priceVnd: number | null): void {

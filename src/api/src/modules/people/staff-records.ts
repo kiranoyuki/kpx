@@ -32,7 +32,7 @@ export const TO_USER: Columns = {
   commission_rule: ['set_by'], contact_attempt: ['attempted_by'], deposit: ['received_by'], deposit_allocation: ['allocated_by'],
   discount_proposal: ['proposed_by', 'reviewed_by'], equipment_maintenance: ['performed_by'], follow_up_task: ['created_by', 'owner_id'],
   health_question_set: ['made_by'], health_record: ['last_updated_by'], health_survey: ['opened_by', 'reviewed_by'], inventory_log: ['logged_by'],
-  lab: ['added_by'], lab_order_event: ['done_by', 'recorded_by'],
+  lab: ['added_by'], lab_order_event: ['done_by', 'recorded_by'], lab_product: ['added_by'],
   notification: ['recipient_id', 'sender_id'], patient_media: ['taken_by', 'uploaded_by'], patient_profile: ['created_by', 'user_id'],
   payment: ['received_by'], payment_allocation: ['allocated_by'], payroll_adjustment: ['created_by'], payroll_record: ['approved_by'],
   plan_decision: ['decided_by'], price_list: ['set_by'], procedure_decision: ['decided_by'], promotion: ['created_by'],
