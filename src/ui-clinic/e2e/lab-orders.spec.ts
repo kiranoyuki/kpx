@@ -29,6 +29,12 @@ async function planWithCrowns(page: Page): Promise<{ planId: string; personId: s
 const clinicDay = (days: number): string => new Date(Date.now() + 7 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10)
 const typed = (days: number): string => clinicDay(days).split('-').reverse().join('/')
 const dialog = (page: Page) => page.getByRole('dialog')
+/** Typed, as a long list of labos draws only its first rows. */
+const chooseNewLab = async (page: Page) => {
+  await dialog(page).getByRole('combobox', { name: 'Lab', exact: true }).fill('Add a new lab')
+  await page.keyboard.press('Enter')
+  await expect(dialog(page).getByLabel('Name of the new lab')).toBeVisible()
+}
 const setDay = async (page: Page, label: string, days: number) => {
   const box = dialog(page).getByLabel(label)
   await box.click()
@@ -45,10 +51,7 @@ test('send two crowns to a labo from their plan; they are late until received', 
   await setDay(page, 'The lab delivers on', -4)
   await dialog(page).getByRole('checkbox', { name: /#11/ }).check()
   await dialog(page).getByRole('checkbox', { name: /#12/ }).check()
-  await dialog(page).getByRole('combobox', { name: 'Lab' }).click()
-  const labs = page.locator('.ant-select-dropdown:visible')
-  await expect(labs).not.toHaveClass(/slide/)
-  await labs.locator('.ant-select-item-option').getByText('Add a new lab…', { exact: true }).click()
+  await chooseNewLab(page)
   await dialog(page).getByLabel('Name of the new lab').fill(lab)
   await dialog(page).getByLabel(/^Shade/).fill('A2')
   await dialog(page).getByRole('spinbutton', { name: /^Lab price: .*#11/ }).fill('800000')
@@ -281,9 +284,7 @@ test("a patient's own work at the labos: on their tab, beside each service, and 
   await expect(dialog(page)).toContainText(patient)
   await expect(dialog(page).getByRole('combobox', { name: 'Patient' })).toHaveCount(0)
   await dialog(page).getByRole('checkbox', { name: /#11/ }).check()
-  await dialog(page).getByRole('combobox', { name: 'Lab' }).click()
-  await expect(page.locator('.ant-select-dropdown:visible')).not.toHaveClass(/slide/)
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').getByText('Add a new lab…', { exact: true }).click()
+  await chooseNewLab(page)
   await dialog(page).getByLabel('Name of the new lab').fill(lab)
   await setDay(page, 'Sent on', -6)
   await setDay(page, 'The lab delivers on', -2)
