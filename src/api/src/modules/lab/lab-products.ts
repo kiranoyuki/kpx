@@ -97,18 +97,24 @@ export function restoreProduct({ id, tx }: Pick<LabDeps, 'tx'> & { id: string })
   })
 }
 
-/** Another labo's list, added to this one's. A name it already has keeps its own line. */
+/** These lines, added to a labo's list. A name it already has keeps its own. */
+export function addMissing(t: Tx, labId: string, lines: readonly ProductWords[], { nextId, by, at }: { nextId: () => string; by: string; at: string }): string[] {
+  const added: string[] = []
+  for (const line of lines) {
+    if (has(productsOf(t, { labId }), line.name)) continue
+    const id = nextId()
+    insertProduct(t, { id, labId, name: line.name, unit: line.unit, priceVnd: line.priceVnd, note: line.note, by, at })
+    added.push(id)
+  }
+  return added
+}
+
+/** Another labo's list, added to this one's. */
 export function copyProducts({ input: { labId, fromLabId }, tx, clock, ids, recordedBy }: LabDeps & { input: { labId: string; fromLabId: string } }): { added: string[] } {
   return tx.write((t) => {
     checkLab(t, labId)
     checkLab(t, fromLabId)
-    const own = productsOf(t, { labId })
-    return {
-      added: productsOf(t, { labId: fromLabId }).filter((p) => !has(own, p.name)).map((p) => {
-        const id = ids.next()
-        insertProduct(t, { id, labId, name: p.name, unit: p.unit, priceVnd: p.price_vnd, note: p.note, by: recordedBy, at: clock.now() })
-        return id
-      }),
-    }
+    const lines = productsOf(t, { labId: fromLabId }).map((p) => ({ name: p.name, unit: p.unit, priceVnd: p.price_vnd, note: p.note }))
+    return { added: addMissing(t, labId, lines, { nextId: () => ids.next(), by: recordedBy, at: clock.now() }) }
   })
 }

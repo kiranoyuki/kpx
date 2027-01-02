@@ -21,9 +21,9 @@ export type AgainReason = (typeof AGAIN_REASONS)[number]
 export const mayCost = (reason: string): boolean => reason === 'First' || reason === 'ClinicFault'
 
 /**
- * How many times a labo asks its price for one service. The first time a crown
+ * How many of an item go to one service when nobody says. The first time a crown
  * is one tooth and a bridge as many as it has; work made by the piece counts its
- * pieces. What it asks for a mistake of the clinic is one amount for the service.
+ * pieces. What a labo asks for a mistake of the clinic is one amount for the service.
  */
 export function unitsOf(item: { toothScope: string; teeth: readonly unknown[]; quantity: number }, reason: string): number {
   if (reason !== 'First') return 1
@@ -31,14 +31,20 @@ export function unitsOf(item: { toothScope: string; teeth: readonly unknown[]; q
   return item.toothScope === 'Bridge' ? Math.max(1, item.teeth.length) : 1
 }
 
-/** `priceVnd` null: not written down yet. */
+/** One item for one service of a trip, in the labo's own words. `item` null: nobody said which. `priceVnd` null: not written down yet. */
 export interface TripPrice {
   procedureId: string
+  item: string | null
+  unit: string | null
   priceVnd: number | null
   units: number
 }
 
-/** What is written down so far, and how many services still have no price. */
+/** "1 Khung liên kết, 2 Attach đơn". Null when no item is named. */
+export const itemsSaid = (lines: readonly TripPrice[]): string | null =>
+  lines.filter((l) => l.item !== null).map((l) => `${String(l.units)} ${l.item ?? ''}`).join(', ') || null
+
+/** What is written down so far, and how many items still have no price. */
 export const costOf = (prices: readonly TripPrice[]): { costVnd: number; notWritten: number } => ({
   costVnd: prices.reduce((sum, p) => sum + (p.priceVnd ?? 0) * p.units, 0),
   notWritten: prices.filter((p) => p.priceVnd === null).length,

@@ -1,6 +1,6 @@
 /**
- * The work came back from the labo ("Đã nhận"). It can also say what a service
- * costs, when that was not known on sending; a price already written stays.
+ * The work came back from the labo ("Đã nhận"). It can also say what was made for a
+ * service, and for how much, when a price was missing; one with all its prices stays.
  *
  * | Rule | Code                  | Field        | Status |
  * |------|-----------------------|--------------|--------|
@@ -11,9 +11,10 @@
 
 import { clinicDateOf } from '../../shared/time.js'
 import { orderIn } from './get-order.js'
+import { linesFor, listNew, type GivenPrice } from './given-lines.js'
 import { checkDay } from './lab-days.js'
-import { insertOrderEvent, updatePrice, updateTrip } from './lab.repository.js'
-import { priceIn, type GivenPrice, type LabDeps } from './send-work.js'
+import { insertOrderEvent, replaceLines, updateTrip } from './lab.repository.js'
+import type { LabDeps } from './send-work.js'
 
 export function receiveWork({ input, tx, clock, ids, actingUserId, recordedBy }: LabDeps & { input: { orderId: string; returnedOn: string; prices: readonly GivenPrice[] } }): { id: string } {
   return tx.write((t) => {
@@ -22,7 +23,10 @@ export function receiveWork({ input, tx, clock, ids, actingUserId, recordedBy }:
     const { id, last, lab_id } = orderIn(t, input.orderId, today, ['Late', 'Out'])
     checkDay(input.returnedOn, 'returnedOn', { today, earliest: last.sent_on })
     updateTrip(t, last.id, { returned_on: input.returnedOn })
-    for (const { procedureId, priceVnd } of last.prices) if (priceVnd === null) updatePrice(t, last.id, procedureId, priceIn(input.prices, procedureId))
+    const missing = new Map(last.prices.filter((p) => p.priceVnd === null).map((p) => [p.procedureId, p.units]))
+    const now = input.prices.filter((p) => missing.has(p.procedureId))
+    for (const procedureId of new Set(now.map((p) => p.procedureId))) replaceLines(t, last.id, procedureId, linesFor(procedureId, missing.get(procedureId) ?? 1, now))
+    listNew(t, lab_id, now, { nextId: () => ids.next(), by: recordedBy, at })
     insertOrderEvent(t, { id: ids.next(), orderId: id, event: 'Returned', tripNumber: last.number, labId: lab_id, doneBy: actingUserId, recordedBy, at })
     return { id }
   })

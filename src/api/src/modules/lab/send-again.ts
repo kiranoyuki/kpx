@@ -17,12 +17,13 @@
 
 import { conflict, unprocessable } from '../../shared/errors/AppError.js'
 import { clinicDateOf } from '../../shared/time.js'
-import { mayCost, type AgainReason } from './domain/lab-order.js'
+import { mayCost, type AgainReason, type TripPrice } from './domain/lab-order.js'
 import { onOpenOrder, orderIn } from './get-order.js'
+import { linesFor, type GivenPrice } from './given-lines.js'
 import { checkDay, checkDue } from './lab-days.js'
 import { insertOrderEvent, insertTrip, itemsIn, updateOrder } from './lab.repository.js'
 import { refuseRemoved } from './remove-lab.js'
-import { priceIn, type GivenPrice, type LabDeps } from './send-work.js'
+import type { LabDeps } from './send-work.js'
 
 export interface SendAgainInput {
   orderId: string
@@ -50,7 +51,7 @@ export function sendAgain({ input, tx, clock, ids, actingUserId, recordedBy }: L
     const number = order.last.number + 1
     insertTrip(t, {
       id: ids.next(), orderId: order.id, number, reason: input.reason, instructions: input.instructions, sentOn: input.sentOn, dueOn: input.dueOn,
-      prices: items.map((id) => ({ procedureId: id, priceVnd: mayCost(input.reason) ? priceIn(input.prices, id) : 0, units: 1 })),
+      prices: items.flatMap((id): TripPrice[] => (mayCost(input.reason) ? linesFor(id, 1, input.prices) : [{ procedureId: id, item: null, unit: null, priceVnd: 0, units: 1 }])),
     })
     updateOrder(t, order.id, { fitted_on: null })
     insertOrderEvent(t, { id: ids.next(), orderId: order.id, event: 'Sent', tripNumber: number, labId: order.lab_id, doneBy: actingUserId, recordedBy, at })
