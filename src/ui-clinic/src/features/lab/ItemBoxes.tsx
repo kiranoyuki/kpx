@@ -119,8 +119,8 @@ function Line({ service, line, lab, onChange }: { service: ServiceLine; line: It
     onChange(product === undefined ? { item: null, unit: null, units, ...(value === OTHER ? { other: true } : {}) } : { item: product.name, unit: product.unit })
   }
   return (
-    <div className="k-itemline">
-      {typing ? name : (
+    <div className="k-itemline" data-testid="lab-item">
+      <div>{typing ? name : (
         <Select
           aria-label={t('itemFor', { work: service.label })} placeholder={t('chooseItem')} popupMatchSelectWidth={false} allowClear={line.item !== null}
           value={line.other === true ? OTHER : products.find((p) => p.name === line.item)?.id ?? line.item}
@@ -128,10 +128,10 @@ function Line({ service, line, lab, onChange }: { service: ServiceLine; line: It
           optionRender={(o) => <span className="k-itemchoice"><span>{o.label}</span><span className="k-num k-dim">{o.data.price}</span></span>}
           showSearch={{ ...typedSearch, filterOption: (typed, o) => o?.value === OTHER || typedSearch.filterOption(typed, o) }} onChange={choose}
         />
-      )}
+      )}</div>
       <InputNumber min={1} max={999} precision={0} aria-label={t('numberOf', { work })} value={units} suffix={line.unit} onChange={(v) => onChange({ ...line, units: v ?? 1 })} />
       <Price label={work} line={line} products={products} onChange={(v) => onChange({ ...line, price: v })} />
-      <output className="k-num">{price === null ? '' : money(price * units)}</output>
+      <span className="k-sum k-num">{price !== null && money(price * units)}</span>
       <button type="button" className="k-x" aria-label={t('dropItem', { work })} onClick={() => onChange(null)}>×</button>
       {line.other === true && (!typing || line.item !== null) && (
         <div className="k-itemother">

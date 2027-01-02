@@ -33,6 +33,7 @@ export function EachPrice({ prices, items }: { prices: readonly TripPrice[]; ite
           const times = only.units > 1 && only.priceVnd !== null && <span className="k-num">{t(item.toothScope === 'Quantity' ? 'timesPiece' : 'times', { n: only.units, price: money(only.priceVnd) })}</span>
           return name === false ? <Fragment key={item.id}>{times}</Fragment> : <div key={item.id} className="k-eachprice"><span>{name}{times && <small>{times}</small>}</span>{cost(only)}</div>
         }
+        if (only !== undefined && own.length === 1 && name === false) return <div key={item.id}>{words.product(only)}</div>
         return (
           <div key={item.id}>
             {name !== false && <div className="k-eachname">{name}</div>}

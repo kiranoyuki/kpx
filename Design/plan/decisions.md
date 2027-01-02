@@ -5,6 +5,37 @@ What changed, why, and which workflow docs and tests moved with it
 
 ---
 
+## 2027-01-02 — A dịch vụ is sent to a labo with the labo's own items, and Bác sĩ sees prices
+
+**Was.** Each dịch vụ on a phiếu labo had one price and nothing that said what the labo made for it. Bác sĩ saw no prices
+at all.
+
+**Now.** The owner's rulings, on a mockup:
+
+- **The items are chosen in "Gửi labo".** One dịch vụ can have several, each with a number and a price: 1 khung, 2 attach,
+  2 ron. The price comes from "Bảng giá labo" and can be typed over.
+- **The same dịch vụ at the same labo again has the items of last time filled in,** at the price the list has today.
+- **Bác sĩ sees the price of each dịch vụ on a kế hoạch, and what the labo asks.**
+- **A phiếu keeps the items, numbers and prices it was sent with,** whatever changes on the list later. "Sửa" corrects them,
+  and "Sổ ghi nhận" says what they are now.
+- **A phiếu can go without items.** It then says that a price is missing, and "Đã nhận" asks for both.
+
+Decided while building it, for the owner to change:
+
+- **An item that is not on the list can be typed.** Quản lý and Bác sĩ can add it to the list with one tick; Lễ tân is not
+  offered that.
+- **An item by the "răng" starts at the teeth of the bridge.** Any other starts at last time's number, or 1.
+- **With another labo chosen, the items it has too stay, at its own price.** If it has none of them, its own last time is
+  filled in.
+- **Bác sĩ still does not see** what a kế hoạch comes to, discounts, invoices, payments, deposits, or "Các labo và chi phí".
+- Work made again for the clinic's mistake still has one amount for each dịch vụ, without items.
+
+**Consequences.** This replaces "Bác sĩ is shown no prices" and "There is no price list for each labo to keep" of
+2026-12-30, and for these two prices the 2026-12-25 ruling that the doctor sees no money. `lab_trip_price` has a row for each
+item (`position`, `item`, `unit`, `units`), and `lab_order_event` has `ItemsChanged`. The upgrade is the one named below.
+
+---
+
 ## 2027-01-02 — Each labo has a price list of its own ("Bảng giá labo")
 
 **Was.** KPX knew what a labo asked only from the last time it made the same dịch vụ. What it makes, and for how much, was a

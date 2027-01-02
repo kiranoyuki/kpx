@@ -51,7 +51,7 @@ test('send two crowns to a labo from their plan; they are late until received', 
   await labs.locator('.ant-select-item-option').getByText('Add a new lab…', { exact: true }).click()
   await dialog(page).getByLabel('Name of the new lab').fill(lab)
   await dialog(page).getByLabel(/^Shade/).fill('A2')
-  await dialog(page).getByRole('spinbutton', { name: /#11/ }).fill('800000')
+  await dialog(page).getByRole('spinbutton', { name: /^Lab price: .*#11/ }).fill('800000')
   await dialog(page).getByRole('button', { name: 'Same for #12' }).click()
   await expect(dialog(page)).toContainText('1.600.000 đ')
   await dialog(page).getByRole('button', { name: 'Record as sent' }).click()
@@ -74,15 +74,16 @@ test('send two crowns to a labo from their plan; they are late until received', 
   await expect(order.getByRole('button', { name: 'Received' })).toHaveCount(0)
 })
 
-test('the doctor sends and receives without seeing what it costs', async ({ page }) => {
+test('the doctor sees what the work costs, and receives it', async ({ page }) => {
   const { planId, items, stamp } = await planWithCrowns(page)
   await post(page, '/lab-orders', { planId, procedureIds: items, labName: `Labo ${stamp}`, sentOn: clinicDay(-2), dueOn: clinicDay(3), prices: priced(items, 1_234_000) })
   await page.addInitScript(() => sessionStorage.setItem('kpx.viewRole', 'Doctor'))
   await page.goto(`/plans/${planId}`)
   await expect(page.getByTestId('lab-order')).toContainText('At the lab')
-  await expect(page.getByRole('main')).not.toContainText('1.234.000')
+  await expect(page.getByTestId('lab-order')).toContainText('Cost 2.468.000 đ')
   await page.getByTestId('lab-order').getByRole('button', { name: 'Received' }).click()
   await expect(dialog(page).getByLabel('Received on')).toBeVisible()
+  // Every price is known: nothing is left to ask.
   await expect(dialog(page).getByRole('spinbutton')).toHaveCount(0)
 })
 
@@ -188,11 +189,12 @@ test('each service has its price: the last one of that labo is filled in, a brid
   await dialog(page).getByRole('checkbox', { name: /#12/ }).check()
   await dialog(page).getByRole('checkbox', { name: /#24/ }).check()
   const crownPrice = dialog(page).getByRole('spinbutton', { name: /^Lab price: .*#12/ })
-  await expect(crownPrice).toHaveValue('')
+  await expect(dialog(page)).toContainText('Choose a lab to write its items and prices')
+  await expect(crownPrice).toHaveCount(0)
   await dialog(page).getByRole('combobox', { name: 'Lab', exact: true }).fill(lab)
   await page.keyboard.press('Enter')
   await expect(crownPrice).toHaveValue('800.000')
-  await expect(dialog(page)).toContainText(/Last price, sent \d\d\/\d\d/)
+  await expect(dialog(page)).toContainText(/As last time, sent \d\d\/\d\d/)
   await expect(dialog(page)).toContainText('1 without a price')
   await setDay(page, 'The lab delivers on', 4)
   await dialog(page).getByRole('button', { name: 'Record as sent' }).click()
@@ -200,10 +202,11 @@ test('each service has its price: the last one of that labo is filled in, a brid
   const order = page.getByTestId('lab-order').filter({ hasText: '#24' })
   await expect(order).toContainText('1 without a price')
   await order.getByRole('button', { name: 'Received' }).click()
-  // Only the one that is missing.
-  await expect(dialog(page).getByRole('spinbutton')).toHaveCount(1)
-  await dialog(page).getByRole('spinbutton', { name: /^Lab price of one tooth: .*#24/ }).fill('700000')
-  await expect(dialog(page)).toContainText('× 3 teeth = 2.100.000 đ')
+  // Only the one that is missing, for the three teeth of the bridge.
+  await expect(dialog(page).getByTestId('lab-item')).toHaveCount(1)
+  await expect(dialog(page).getByRole('spinbutton', { name: /^How many: .*#24/ })).toHaveValue('3')
+  await dialog(page).getByRole('spinbutton', { name: /^Lab price: .*#24/ }).fill('700000')
+  await expect(dialog(page)).toContainText('2.100.000 đ')
   await dialog(page).getByRole('button', { name: 'Record as received' }).click()
   await expect(order).toContainText('Cost 2.900.000 đ')
   await expect(order).toContainText('3 teeth × 700.000 đ')
